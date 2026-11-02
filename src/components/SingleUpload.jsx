@@ -22,6 +22,9 @@ const QNA_KEYWORDS = [
   "Vows",
   "Dress and Adornment",
   "Children",
+  "Thwalakh",
+  "Mayyith",
+  "Bathing and Menstruation",
 ];
 
 export default function SingleUpload() {

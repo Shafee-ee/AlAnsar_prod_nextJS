@@ -18,6 +18,9 @@ const ALLOWED_TOPICS = [
   "Vows",
   "Dress and Adornment",
   "Children",
+  "Thwalakh",
+  "Mayyith",
+  "Bathing and Menstruation",
 ];
 
 export async function POST(req) {

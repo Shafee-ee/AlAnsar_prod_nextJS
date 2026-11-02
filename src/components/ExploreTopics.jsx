@@ -19,6 +19,9 @@ const TOPICS = [
   { en: "Vows", kn: "ಹರಕೆಗಳು" },
   { en: "Dress and Adornment", kn: "ಉಡುಗೆ ಮತ್ತು ಅಲಂಕಾರ" },
   { en: "Children", kn: "ಮಕ್ಕಳು" },
+  { en: "Thwalakh", kn: "ತ್ವಲಾಖ್" },
+  { en: "Mayyith", kn: "ಮಯ್ಯಿತ್" },
+  { en: "Bathing and Menstruation", kn: "ಸ್ನಾನ & ಹೈಳ್" },
 ];
 
 const TEXT = {

@@ -10,14 +10,31 @@ export default function AdminLayout({ children }) {
   const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
+    if (!authReady || !user || !isAdmin) return;
+
     async function fetchCount() {
-      const res = await fetch("/api/qna/submissions-count");
-      const data = await res.json();
-      console.log("Count:", data);
-      setPendingCount(data.count);
+      try {
+        const idToken = await user.getIdToken();
+
+        const res = await fetch("/api/qna/submissions-count", {
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+          },
+        });
+
+        if (!res.ok) {
+          throw new Error(`Request failed: ${res.status}`);
+        }
+
+        const data = await res.json();
+        setPendingCount(data.count);
+      } catch (err) {
+        console.error("Count fetch error:", err);
+      }
     }
+
     fetchCount();
-  }, []);
+  }, [authReady, user, isAdmin]);
 
   useEffect(() => {
     // Wait until authReady — means provider finished admin check

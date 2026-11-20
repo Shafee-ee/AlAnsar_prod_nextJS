@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 
-const MODEL = "models/gemini-2.5-flash";
-
+const MODEL = "models/gemini-3.5-flash-lite";
 function cleanOutput(text) {
   if (!text) return "";
 

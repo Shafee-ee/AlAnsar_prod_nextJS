@@ -1,137 +1,136 @@
-// src/components/AuthProvider.js
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+} from "react";
+
 import {
-    getAuth,
-    onAuthStateChanged,
-    signInWithEmailAndPassword,
-    signOut,
-    getIdTokenResult,
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
 } from "firebase/auth";
-import firebaseClientApp from "@/lib/firebaseClient"; // default import from src/lib/firebaseClient
+
+import firebaseClientApp from "@/lib/firebaseClient";
 
 const AuthContext = createContext();
 
 function AuthProviderWrapper({ children }) {
-    const auth = getAuth(firebaseClientApp);
+  const auth = getAuth(firebaseClientApp);
 
-    const [user, setUser] = useState(null);
-    const [loading, setLoading] = useState(true); // firebase auth state being read
-    const [authReady, setAuthReady] = useState(false); // becomes true after admin check completes
-    const [isAdmin, setIsAdmin] = useState(false);
+  const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [authReady, setAuthReady] = useState(false);
+  const [authError, setAuthError] = useState(null);
 
-    const checkAdmin = useCallback(async (currentUser) => {
-        if (!currentUser) {
-            setIsAdmin(false);
-            return false;
-        }
+  const isAdmin = profile?.role === "admin";
+  const role = profile?.role || null;
 
-        try {
-            // Preferred: read custom claims from token
-            const tokenResult = await getIdTokenResult(currentUser, /* forceRefresh */ false);
-            const claims = tokenResult?.claims || {};
-            if (claims.admin === true || claims.isAdmin === true) {
-                console.debug("[AuthProvider] admin from custom claims");
-                setIsAdmin(true);
-                return true;
-            }
+  const loadProfile = useCallback(async (currentUser) => {
+    const idToken = await currentUser.getIdToken();
 
-            // Fallback: call API (optional) - adapt /api/is-admin to your backend
-            const idToken = await currentUser.getIdToken();
-            const res = await fetch("/api/is-admin", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${idToken}`,
-                },
-                body: JSON.stringify({ uid: currentUser.uid }),
-            });
+    const response = await fetch("/api/auth/profile", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+      },
+    });
 
-            if (!res.ok) {
-                console.debug("[AuthProvider] /api/is-admin returned", res.status);
-                setIsAdmin(false);
-                return false;
-            }
+    const data = await response.json();
 
-            const data = await res.json();
-            const adminFlag = !!(data && data.isAdmin);
-            setIsAdmin(adminFlag);
-            console.debug("[AuthProvider] admin from API:", adminFlag);
-            return adminFlag;
-        } catch (err) {
-            console.error("[AuthProvider] admin check error:", err);
-            setIsAdmin(false);
-            return false;
-        }
-    }, []);
+    if (!response.ok) {
+      throw new Error(data.error || "Unable to load user profile");
+    }
 
-    useEffect(() => {
-        setLoading(true);
-        const unsub = onAuthStateChanged(auth, async (currentUser) => {
-            console.debug("[AuthProvider] onAuthStateChanged:", !!currentUser);
-            setUser(currentUser || null);
+    if (!data.profile) {
+      throw new Error("Profile data missing from server response");
+    }
 
+    return data.profile;
+  }, []);
 
-            // reset admin state while checking
-            setAuthReady(false);
-            setIsAdmin(false);
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      setLoading(true);
+      setAuthReady(false);
+      setAuthError(null);
+      setUser(currentUser || null);
+      setProfile(null);
 
-            if (currentUser) {
-                await checkAdmin(currentUser);
-            } else {
-                setIsAdmin(false);
-            }
+      if (!currentUser) {
+        setLoading(false);
+        setAuthReady(true);
+        return;
+      }
 
-            setAuthReady(true);
-            setLoading(false);
-        });
+      try {
+        const userProfile = await loadProfile(currentUser);
+        setProfile(userProfile);
+      } catch (error) {
+        console.error("[AuthProvider] Profile loading error:", error);
+        setAuthError(error.message);
+      } finally {
+        setLoading(false);
+        setAuthReady(true);
+      }
+    });
 
-        return () => unsub();
-    }, [auth, checkAdmin]);
+    return () => unsubscribe();
+  }, [auth, loadProfile]);
 
-    const login = useCallback(
-        async (email, password) => {
-            setLoading(true);
-            try {
-                const cred = await signInWithEmailAndPassword(auth, email, password);
-                return cred;
-            } finally {
-                setLoading(false);
-            }
-        },
-        [auth]
-    );
+  const login = useCallback(
+    async (email, password) => {
+      setLoading(true);
 
-    const logout = useCallback(
-        async () => {
-            setLoading(true);
-            try {
-                await signOut(auth);
-                setUser(null);
-                setIsAdmin(false);
-                setAuthReady(true);
-            } finally {
-                setLoading(false);
-            }
-        },
-        [auth]
-    );
+      try {
+        const credential = await signInWithEmailAndPassword(
+          auth,
+          email,
+          password,
+        );
 
-    const value = {
-        user,
-        loading,
-        authReady,
-        isAdmin,
-        login,
-        logout,
-    };
+        return credential;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [auth],
+  );
 
-    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  const logout = useCallback(async () => {
+    setLoading(true);
+
+    try {
+      await signOut(auth);
+      setUser(null);
+      setProfile(null);
+      setAuthError(null);
+      setAuthReady(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [auth]);
+
+  const value = {
+    user,
+    profile,
+    role,
+    loading,
+    authReady,
+    authError,
+    isAdmin,
+    login,
+    logout,
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-// default export expected by ClientAppWrapper
 export default AuthProviderWrapper;
 
-// named hook
 export const useAuth = () => useContext(AuthContext);

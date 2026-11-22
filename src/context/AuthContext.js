@@ -9,33 +9,35 @@ import {
     signOut,
     onAuthStateChanged
 } from "firebase/auth";
+import { isAdminRole } from "@/lib/roles";
 
 // Firebase app (client)
 import { app } from "@/lib/firebaseClient";
-import { getFirestore, doc, getDoc } from "firebase/firestore";
 
 const AuthContext = createContext();
 export const useAuth = () => useContext(AuthContext);
 
 const auth = getAuth(app);
-const db = getFirestore(app);
 
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
-    const [isAdmin, setIsAdmin] = useState(false);
+    const [role, setRole] = useState(null);
+    const isAdmin = isAdminRole(role);
     const [loading, setLoading] = useState(true);
 
-    // -----------------------
-    //  Check Admin Role
-    // -----------------------
-    const checkAdminRole = async (uid) => {
+    const loadRole = async (currentUser) => {
         try {
-            const ref = doc(db, "admins", uid);
-            const snap = await getDoc(ref);
-            return snap.exists();
+            const idToken = await currentUser.getIdToken();
+            const response = await fetch("/api/auth/profile", {
+                method: "POST",
+                headers: { Authorization: `Bearer ${idToken}` },
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "Unable to load profile");
+            return data.profile?.role || null;
         } catch (err) {
-            console.error("Admin check error:", err);
-            return false;
+            console.error("Profile load error:", err);
+            return null;
         }
     };
 
@@ -61,11 +63,10 @@ export function AuthProvider({ children }) {
         const unsub = onAuthStateChanged(auth, async (currentUser) => {
             if (currentUser) {
                 setUser(currentUser);
-                const admin = await checkAdminRole(currentUser.uid);
-                setIsAdmin(admin);
+                setRole(await loadRole(currentUser));
             } else {
                 setUser(null);
-                setIsAdmin(false);
+                setRole(null);
             }
             setLoading(false);
         });
@@ -75,6 +76,7 @@ export function AuthProvider({ children }) {
 
     const value = {
         user,
+        role,
         isAdmin,
         loading,
         signIn,

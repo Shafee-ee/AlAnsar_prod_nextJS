@@ -1,8 +1,10 @@
 import { getAuth } from "firebase-admin/auth";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDB } from "@/lib/firebaseAdmin";
+import { SUPPORTED_ROLES, ROLE } from "@/lib/roles";
+import { resolveUserRole } from "@/lib/authorization";
 
-const SUPPORTED_ROLES = new Set(["user", "ustaad", "admin"]);
+const SUPPORTED_ROLE_SET = new Set(SUPPORTED_ROLES);
 
 function formatProfile(uid, profile) {
   return {
@@ -45,7 +47,7 @@ export async function POST(request) {
 
       if (
         existingProfile.status !== "active" ||
-        !SUPPORTED_ROLES.has(existingProfile.role)
+        !SUPPORTED_ROLE_SET.has(existingProfile.role)
       ) {
         return Response.json(
           { error: "Account is inactive or invalid" },
@@ -57,25 +59,20 @@ export async function POST(request) {
 
       return Response.json({
         message: "User profile already exists",
-        profile: formatProfile(uid, existingProfile),
+        profile: formatProfile(uid, {
+          ...existingProfile,
+          role: await resolveUserRole(uid, decodedToken, existingProfile),
+        }),
       });
     }
-
-    const adminUids = (process.env.ADMIN_UIDS || "")
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean);
-
-    const isLegacyAdmin =
-      decodedToken.admin === true ||
-      decodedToken.isAdmin === true ||
-      adminUids.includes(uid);
 
     const profile = {
       displayName: decodedToken.name || "",
       email: decodedToken.email || "",
       phoneNumber: decodedToken.phone_number || "",
-      role: isLegacyAdmin ? "admin" : "user",
+      // Registration only provisions a baseline account. Trusted grants are
+      // resolved separately and are never written from registration input.
+      role: ROLE.USER,
       status: "active",
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
@@ -95,7 +92,7 @@ export async function POST(request) {
 
         if (
           existingProfile.status !== "active" ||
-          !SUPPORTED_ROLES.has(existingProfile.role)
+          !SUPPORTED_ROLE_SET.has(existingProfile.role)
         ) {
           return Response.json(
             { error: "Account is inactive or invalid" },
@@ -105,7 +102,10 @@ export async function POST(request) {
 
         return Response.json({
           message: "User profile already exists",
-          profile: formatProfile(uid, existingProfile),
+          profile: formatProfile(uid, {
+            ...existingProfile,
+            role: await resolveUserRole(uid, decodedToken, existingProfile),
+          }),
         });
       }
 
@@ -115,7 +115,10 @@ export async function POST(request) {
     return Response.json(
       {
         message: "User profile created",
-        profile: formatProfile(uid, profile),
+        profile: formatProfile(uid, {
+          ...profile,
+          role: await resolveUserRole(uid, decodedToken, profile),
+        }),
       },
       { status: 201 },
     );

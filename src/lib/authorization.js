@@ -1,7 +1,8 @@
 import { getAuth } from "firebase-admin/auth";
 import { adminDB } from "@/lib/firebaseAdmin";
+import { ROLE, SUPPORTED_ROLES } from "@/lib/roles";
 
-const SUPPORTED_ROLES = new Set(["user", "ustaad", "admin"]);
+const SUPPORTED_ROLE_SET = new Set(SUPPORTED_ROLES);
 const INVALID_TOKEN_CODES = new Set([
   "auth/argument-error",
   "auth/id-token-expired",
@@ -23,7 +24,7 @@ function requiredRoleList(requiredRoles) {
   if (requiredRoles == null) return [];
   const roles = Array.isArray(requiredRoles) ? requiredRoles : [requiredRoles];
 
-  if (roles.some((role) => !SUPPORTED_ROLES.has(role))) {
+  if (roles.some((role) => !SUPPORTED_ROLE_SET.has(role))) {
     throw new TypeError("requiredRoles must contain supported roles");
   }
 
@@ -62,36 +63,86 @@ export async function authorizeRequest(request, { requiredRoles } = {}) {
   const uid = decodedToken.uid;
   const profileSnapshot = await adminDB.collection("users").doc(uid).get();
   const profile = profileSnapshot.exists ? profileSnapshot.data() : null;
+  const adminSnapshot = await adminDB.collection("admins").doc(uid).get();
 
   if (profileSnapshot.exists && profile?.status !== "active") {
     throw new AuthorizationError("Forbidden", 403);
   }
   let roles;
   if (profileSnapshot.exists) {
-    if (!SUPPORTED_ROLES.has(profile?.role)) {
+    if (!SUPPORTED_ROLE_SET.has(profile?.role)) {
       throw new AuthorizationError("Forbidden", 403);
     }
 
     roles = [profile.role];
   } else {
-    const adminUids = (process.env.ADMIN_UIDS || "")
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean);
-    const hasLegacyAdminClaim =
-      decodedToken.admin === true || decodedToken.isAdmin === true;
-    roles =
-      hasLegacyAdminClaim || adminUids.includes(uid) ? ["admin"] : ["user"];
+    roles = [ROLE.USER];
+  }
+
+  const superadminUids = (process.env.SUPERADMIN_UIDS || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const adminUids = (process.env.ADMIN_UIDS || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const hasSuperadminGrant =
+    decodedToken.superadmin === true ||
+    decodedToken.isSuperAdmin === true ||
+    superadminUids.includes(uid);
+  const hasLegacyAdminGrant =
+    decodedToken.admin === true ||
+    decodedToken.isAdmin === true ||
+    adminUids.includes(uid) ||
+    adminSnapshot.exists;
+
+  if (hasSuperadminGrant) {
+    roles = [ROLE.SUPERADMIN];
+  } else if (hasLegacyAdminGrant && !roles.includes(ROLE.SUPERADMIN)) {
+    roles = [ROLE.ADMIN];
   }
 
   if (
     allowedRoles.length &&
-    !allowedRoles.some((role) => roles.includes(role))
+    !allowedRoles.some(
+      (role) => roles.includes(role) || (role === ROLE.ADMIN && roles.includes(ROLE.SUPERADMIN)),
+    )
   ) {
     throw new AuthorizationError("Forbidden", 403);
   }
 
   return { uid, roles, profile };
+}
+
+/** Resolve a verified identity's role for profile provisioning and display. */
+export async function resolveUserRole(uid, decodedToken, profile) {
+  if (decodedToken.superadmin === true || decodedToken.isSuperAdmin === true) {
+    return ROLE.SUPERADMIN;
+  }
+
+  const superadminUids = (process.env.SUPERADMIN_UIDS || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (superadminUids.includes(uid)) return ROLE.SUPERADMIN;
+
+  const adminUids = (process.env.ADMIN_UIDS || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const adminSnapshot = await adminDB.collection("admins").doc(uid).get();
+  if (
+    decodedToken.admin === true ||
+    decodedToken.isAdmin === true ||
+    adminUids.includes(uid) ||
+    adminSnapshot.exists
+  ) {
+    return ROLE.ADMIN;
+  }
+
+  if (profile && SUPPORTED_ROLE_SET.has(profile.role)) return profile.role;
+  return ROLE.USER;
 }
 
 /** Convert an AuthorizationError into the project's standard JSON response. */

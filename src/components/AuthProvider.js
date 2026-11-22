@@ -16,6 +16,7 @@ import {
 } from "firebase/auth";
 
 import firebaseClientApp from "@/lib/firebaseClient";
+import { isAdminRole } from "@/lib/roles";
 
 const AuthContext = createContext();
 
@@ -28,7 +29,7 @@ function AuthProviderWrapper({ children }) {
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState(null);
 
-  const isAdmin = profile?.role === "admin";
+  const isAdmin = isAdminRole(profile?.role);
   const role = profile?.role || null;
 
   const loadProfile = useCallback(async (currentUser) => {

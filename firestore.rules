@@ -1,0 +1,94 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userProfilePath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function adminMembershipPath(uid) {
+      return /databases/$(database)/documents/admins/$(uid);
+    }
+
+    function hasValidActiveProfile() {
+      return !exists(userProfilePath(request.auth.uid))
+        || (
+          get(userProfilePath(request.auth.uid)).data.status == 'active'
+          && get(userProfilePath(request.auth.uid)).data.role in [
+            'user', 'ustaad', 'admin', 'superadmin'
+          ]
+        );
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && hasValidActiveProfile()
+        && (
+          request.auth.token.get('admin', false) == true
+          || request.auth.token.get('isAdmin', false) == true
+          || request.auth.token.get('superadmin', false) == true
+          || request.auth.token.get('isSuperAdmin', false) == true
+          || exists(adminMembershipPath(request.auth.uid))
+          || (
+            exists(userProfilePath(request.auth.uid))
+            && get(userProfilePath(request.auth.uid)).data.role in ['admin', 'superadmin']
+          )
+        );
+    }
+
+    match /users/{uid} {
+      // A user can read only their own profile. Admin SDK profile provisioning
+      // and role assignment bypass these client rules.
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list: if false;
+      allow create, delete: if false;
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName', 'email', 'phoneNumber', 'photoURL', 'updatedAt'
+        ]);
+    }
+
+    match /admins/{uid} {
+      // Membership is consumed by rules and trusted server code only.
+      allow read, write: if false;
+    }
+
+    match /digipaper_issues/{issueId} {
+      allow get, list: if isAdmin() || resource.data.status == 'published';
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /calendar_issues/{calendarId} {
+      // Public calendar pages currently read through Admin SDK. This permits
+      // published records to clients while hiding drafts from public clients.
+      allow get, list: if isAdmin() || resource.data.status == 'published';
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Q&A records can contain email, phone, submission IDs, and editor data.
+    // Existing public Q&A workflows use server routes with Admin SDK and do
+    // not need direct client access to these documents.
+    match /qna_items/{qnaId} {
+      allow read, write: if false;
+    }
+
+    match /qna_submissions/{submissionId} {
+      allow read, write: if false;
+
+      match /responses/{responseId} {
+        allow read, write: if false;
+      }
+    }
+
+    // No client-side Firestore access is currently required for other
+    // collections. Server-side Firebase Admin operations are unaffected.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -12,6 +12,7 @@ import { Toaster } from "react-hot-toast";
 export default function ClientAppWrapper({ children }) {
   const pathname = usePathname();
   const isReaderPage = /^\/digipaper\/[^/]+$/.test(pathname);
+  const isDedicatedAppRoute = pathname === "/app" || pathname.startsWith("/app/");
 
   return (
     <Suspense fallback={null}>
@@ -20,9 +21,9 @@ export default function ClientAppWrapper({ children }) {
           <Toaster position="top-right" />
 
           <div className="flex flex-col min-h-screen">
-            {!isReaderPage && <Navbar />}
+            {!isReaderPage && !isDedicatedAppRoute && <Navbar />}
             <main className="flex-grow">{children}</main>
-            {!isReaderPage && <Footer />}
+            {!isReaderPage && !isDedicatedAppRoute && <Footer />}
           </div>
         </AuthProviderWrapper>
       </LanguageProvider>

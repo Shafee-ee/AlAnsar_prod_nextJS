@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
+import { authorizeRequest, authorizationErrorResponse } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 
 export async function GET(req) {
   try {
+    await authorizeRequest(req, { requiredRoles: [ROLE.ADMIN, ROLE.SUPERADMIN] });
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
@@ -30,6 +33,7 @@ export async function GET(req) {
       phone: data.phone || "",
     });
   } catch (error) {
+    if (error?.status) return authorizationErrorResponse(error);
     console.error("Submission contact lookup failed:", error);
 
     return NextResponse.json(

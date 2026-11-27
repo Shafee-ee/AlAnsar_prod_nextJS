@@ -3,6 +3,13 @@ import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { adminDB } from "@/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 import { geminiTranslate } from "@/lib/geminiTranslate";
+import { authorizeRequest } from "@/lib/authorization";
+import { getWorkflowAdminRecipients } from "@/lib/workflowNotifications";
+import { createHash, randomUUID } from "node:crypto";
+
+function stableId(value) {
+  return createHash("sha256").update(String(value)).digest("hex");
+}
 
 export async function POST(req) {
   try {
@@ -47,41 +54,36 @@ export async function POST(req) {
 
     const body = await req.json();
     const { question, isAnonymous, email, countryCode, phone, name } = body;
-    if (!question || question.trim().length < 10) {
+    if (typeof question !== "string" || question.trim().length < 10) {
       return NextResponse.json(
         { error: "Question too short" },
         { status: 400 },
       );
     }
 
-    if (
-      !isAnonymous &&
-      (!email || !email.includes("@")) &&
-      (!phone || phone.trim().length < 7)
-    ) {
-      return NextResponse.json(
-        { error: "Please provide a valid email or phone number" },
-        { status: 400 },
-      );
+    let identity = null;
+    const authorization = req.headers.get("authorization");
+    if (authorization) {
+      try { identity = await authorizeRequest(req); }
+      catch (error) { return NextResponse.json({ error: error.message }, { status: error.status || 401 }); }
     }
-
-    if (!isAnonymous && (!name || name.trim().length < 2)) {
-      return NextResponse.json({ error: "Name is required" }, { status: 400 });
+    const contactEmail = email?.trim() || identity?.profile?.email || "";
+    const contactPhone = phone || (!contactEmail ? identity?.profile?.phoneNumber : "") || "";
+    if ((contactEmail && !/^\S+@\S+\.\S+$/.test(contactEmail)) || ((!contactEmail || !contactEmail.includes("@")) && String(contactPhone).trim().length < 7)) {
+      return NextResponse.json({ error: "Please provide a valid email or phone number" }, { status: 400 });
     }
 
     let normalizedPhone = null;
 
-    if (!isAnonymous && phone) {
-      if (!countryCode || !/^\+\d{1,4}$/.test(countryCode)) {
+    if (contactPhone) {
+      if (!String(contactPhone).startsWith("+") && (!countryCode || !/^\+\d{1,4}$/.test(countryCode))) {
         return NextResponse.json(
           { error: "Invalid country code" },
           { status: 400 },
         );
       }
 
-      const phoneNumber = parsePhoneNumberFromString(
-        `${countryCode}${phone.trim()}`,
-      );
+      const phoneNumber = parsePhoneNumberFromString(String(contactPhone).startsWith("+") ? String(contactPhone).trim() : `${countryCode || "+91"}${String(contactPhone).trim()}`);
 
       if (!phoneNumber || !phoneNumber.isValid()) {
         return NextResponse.json(
@@ -92,6 +94,7 @@ export async function POST(req) {
 
       normalizedPhone = phoneNumber.number;
     }
+    const originalQuestion = question;
     const trimmedQuestion = question.trim();
 
     const isKannada = /[\u0C80-\u0CFF]/.test(trimmedQuestion);
@@ -100,32 +103,18 @@ export async function POST(req) {
     let questionEnglish = trimmedQuestion;
     let questionKannada = trimmedQuestion;
 
-    if (isKannada) {
-      questionEnglish = await geminiTranslate(trimmedQuestion, "en");
-
-      if (!questionEnglish) {
-        return NextResponse.json(
-          {
-            error: "Unable to translate question to English. Please try again.",
-          },
-          { status: 500 },
-        );
-      }
-    } else {
-      questionKannada = await geminiTranslate(trimmedQuestion, "kn");
-
-      if (!questionKannada) {
-        return NextResponse.json(
-          {
-            error: "Unable to translate question to Kannada. Please try again.",
-          },
-          { status: 500 },
-        );
-      }
+    try {
+      if (isKannada) questionEnglish = await geminiTranslate(trimmedQuestion, "en") || "";
+      else questionKannada = await geminiTranslate(trimmedQuestion, "kn") || "";
+    } catch (translationError) {
+      console.warn("Question translation deferred to human review:", translationError?.message);
+      if (isKannada) questionEnglish = "";
+      else questionKannada = "";
     }
 
-    await adminDB.collection("qna_submissions").add({
-      question_original: trimmedQuestion,
+    const submission = {
+      question_original: originalQuestion,
+      question_original_exact: originalQuestion,
 
       // Language in which the user originally submitted the question
       language,
@@ -137,19 +126,44 @@ export async function POST(req) {
       // English version used by the existing workflow.
       translated_question_en: questionEnglish,
 
-      isAnonymous,
-      email: isAnonymous ? null : email?.trim() || null,
+      isAnonymous: !!isAnonymous,
+      userId: identity?.uid || null,
+      email: contactEmail || null,
       phone: normalizedPhone,
-      name: isAnonymous ? null : name.trim(),
+      name: isAnonymous ? null : name?.trim() || identity?.profile?.displayName || null,
 
-      status: "pending",
+      status: "pending_review",
+      workflowVersion: 2,
+      answer_status: null,
+      deliveryPreference: body.deliveryPreference === "email" && contactEmail ? "email" : "none",
+      workflow_history: [],
       createdAt: FieldValue.serverTimestamp(),
       answeredAt: null,
       promoted_qna_id: null,
       email_sent: false,
+    };
+    const requestId = typeof body.requestId === "string" && body.requestId.length >= 16 ? body.requestId : randomUUID();
+    const submissionRef = adminDB.collection("qna_submissions").doc(`aw_${stableId(requestId)}`);
+    const adminUids = await getWorkflowAdminRecipients();
+    const created = await adminDB.runTransaction(async (transaction) => {
+      const existing = await transaction.get(submissionRef);
+      if (existing.exists) return false;
+      transaction.create(submissionRef, submission);
+      transaction.create(submissionRef.collection("history").doc("submitted"), {
+        event: "question_submitted", actorUid: identity?.uid || null,
+        actorRole: identity?.roles?.[0] || "anonymous", createdAt: FieldValue.serverTimestamp(),
+      });
+      for (const uid of adminUids) {
+        transaction.create(adminDB.collection("notifications").doc(stableId(`question_pending:${submissionRef.id}:${uid}`)), {
+          recipientUid: uid, type: "question_pending", questionId: submissionRef.id,
+          title: "New question awaiting review", body: originalQuestion.slice(0, 180),
+          read: false, createdAt: FieldValue.serverTimestamp(),
+        });
+      }
+      return true;
     });
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, id: submissionRef.id, duplicate: !created });
   } catch (err) {
     console.error("Submission error:", err);
     return NextResponse.json({ error: "Server error" }, { status: 500 });

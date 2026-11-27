@@ -135,3 +135,38 @@ export async function sendEmailToUser({ email, question, answer }) {
     `,
   });
 }
+
+export async function sendQuestionStatusEmail({ email, title, message }) {
+  const safeMessage = String(message || "").replace(/[&<>\"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[character]);
+  return resend.emails.send({
+    from: "Al Ansar Weekly <editor@alansarweekly.com>",
+    replyTo: "alansarweekly786@gmail.com",
+    to: email,
+    subject: title,
+    html: `<p>${safeMessage}</p>`,
+  });
+}
+
+export async function sendUstaadInviteEmail({ email, displayName, resetLink }) {
+  return resend.emails.send({
+    from: "Al Ansar Weekly <editor@alansarweekly.com>", to: email,
+    subject: "Your Al Ansar Weekly Ustaad account",
+    html: `<p>Assalamu Alaikum ${displayName || ""},</p><p>Your Ustaad account is ready. Set your password using this secure link:</p><p><a href="${resetLink}">Set your password</a></p><p>Al Ansar Weekly</p>`,
+  });
+}
+
+export async function sendRegistrationOtpEmail({ email, code }) {
+  return resend.emails.send({
+    from: "Al Ansar Weekly <editor@alansarweekly.com>",
+    to: email,
+    subject: "Your Al Ansar Weekly verification code",
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;color:#222;">
+        <h2 style="color:#1D3F9A;">Verify your email address</h2>
+        <p>Enter this verification code to continue creating your Al Ansar Weekly account:</p>
+        <p style="font-size:30px;font-weight:700;letter-spacing:8px;padding:16px 0;">${code}</p>
+        <p>This code expires in 10 minutes. If you did not request it, you can ignore this email.</p>
+      </div>
+    `,
+  });
+}

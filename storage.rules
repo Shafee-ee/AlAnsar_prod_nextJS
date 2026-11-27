@@ -3,15 +3,51 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userProfilePath(uid) {
+      return /databases/(default)/documents/users/$(uid);
+    }
+
+    function adminMembershipPath(uid) {
+      return /databases/(default)/documents/admins/$(uid);
+    }
+
+    function hasActiveProfile() {
+      return !firestore.exists(userProfilePath(request.auth.uid))
+        || (
+          firestore.get(userProfilePath(request.auth.uid)).data.status == 'active'
+          && firestore.get(userProfilePath(request.auth.uid)).data.role in [
+            'user', 'ustaad', 'admin', 'superadmin'
+          ]
+        );
+    }
+
+    function isAdminOrSuperadmin() {
+      return signedIn()
+        && hasActiveProfile()
+        && (
+          request.auth.token.get('admin', false) == true
+          || request.auth.token.get('isAdmin', false) == true
+          || request.auth.token.get('superadmin', false) == true
+          || request.auth.token.get('isSuperAdmin', false) == true
+          || firestore.exists(adminMembershipPath(request.auth.uid))
+          || (
+            firestore.exists(userProfilePath(request.auth.uid))
+            && firestore.get(userProfilePath(request.auth.uid)).data.role in ['admin', 'superadmin']
+          )
+        );
+    }
+
     match /{allPaths=**} {
       // Anyone can read files.
       allow read: if true;
 
-      // Only admins can upload, update, or delete files.
-      allow write: if request.auth != null
-        && firestore.exists(
-          /databases/(default)/documents/admins/$(request.auth.uid)
-        );
+      // Preserve legacy admin membership and accept active role-based admins.
+      // Users and Ustaads cannot write Storage objects.
+      allow write: if isAdminOrSuperadmin();
     }
   }
 }

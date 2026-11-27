@@ -5,6 +5,7 @@ import { Menu, X } from "lucide-react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTransition } from "react";
+import { useAuth } from "@/components/AuthProvider";
 
 const primaryBlue = "bg-[#0B4C8C]";
 
@@ -61,8 +62,31 @@ function LanguageSwitcher({ highlight }) {
 
 const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = React.useState(false);
   const [showLanguageHint, setShowLanguageHint] = React.useState(true);
   const { lang } = useLanguage();
+  const { user, profile, role, logout } = useAuth();
+  const accountEmail = profile?.email || user?.email || "";
+  const identitySource = profile?.displayName?.trim() || accountEmail.split("@")[0];
+  const identityParts = identitySource.split(/[\s._-]+/).filter(Boolean);
+  const accountInitials = identityParts
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase() || "?";
+  const roleBorder = {
+    ustaad: "border-green-400",
+    user: "border-sky-300",
+    superadmin: "border-red-500",
+    admin: "border-amber-400",
+  }[role] || "border-white/60";
+
+  const handleLogout = async () => {
+    setIsAccountMenuOpen(false);
+    setIsMenuOpen(false);
+    await logout();
+  };
   const navText = {
     en: {
       home: "Home",
@@ -208,6 +232,39 @@ const Navbar = () => {
               <LanguageSwitcher />
             </Suspense>
 
+            {user && (
+              <div className="relative hidden md:block">
+                <button
+                  type="button"
+                  onClick={() => setIsAccountMenuOpen((open) => !open)}
+                  className={`flex h-9 w-9 items-center justify-center rounded-full border-2 ${roleBorder} bg-white/15 text-xs font-semibold text-white transition hover:bg-white/25`}
+                  aria-expanded={isAccountMenuOpen}
+                  aria-haspopup="menu"
+                  aria-label="Open account menu"
+                >
+                  <span className="leading-none">{accountInitials}</span>
+                </button>
+                {isAccountMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full z-50 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-md border border-gray-200 bg-white p-2 text-gray-800 shadow-lg"
+                  >
+                    <div className="break-all px-2 py-1.5 text-xs text-gray-600" title={accountEmail}>
+                      {accountEmail}
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleLogout}
+                      className="w-full rounded px-2 py-1.5 text-left text-sm font-medium hover:bg-gray-100"
+                    >
+                      Logout
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Mobile Burger */}
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
@@ -261,6 +318,36 @@ const Navbar = () => {
           >
             {t.calendar}
           </Link>
+
+          {user && (
+            <div className="relative flex justify-end border-t border-white/15 pt-3">
+              <button
+                type="button"
+                onClick={() => setIsAccountMenuOpen((open) => !open)}
+                className={`flex h-9 w-9 items-center justify-center rounded-full border-2 ${roleBorder} bg-white/15 text-xs font-semibold text-white transition hover:bg-white/25`}
+                aria-expanded={isAccountMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Open account menu"
+              >
+                <span className="leading-none">{accountInitials}</span>
+              </button>
+              {isAccountMenuOpen && (
+                <div role="menu" className="absolute right-0 top-full z-50 mt-1 w-56 max-w-[calc(100vw-2rem)] rounded border border-gray-200 bg-white p-2 text-gray-800 shadow-lg">
+                  <div className="break-all px-2 py-1.5 text-xs text-gray-600" title={accountEmail}>
+                    {accountEmail}
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleLogout}
+                    className="w-full rounded px-2 py-1.5 text-left text-sm font-medium hover:bg-gray-100"
+                  >
+                    Logout
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </nav>

@@ -3,9 +3,13 @@ import { adminDB } from "@/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 import { sendEmailToImam } from "@/lib/email";
 import { QNA_SUBMISSION_STATUS } from "@/lib/qna";
+import { authorizeRequest, authorizationErrorResponse } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
+import { isAccountWorkflowSubmission } from "@/lib/qnaWorkflow";
 
 export async function POST(req) {
   try {
+    await authorizeRequest(req, { requiredRoles: [ROLE.ADMIN, ROLE.SUPERADMIN] });
     const body = await req.json();
     const { id, status } = body;
 
@@ -32,6 +36,9 @@ export async function POST(req) {
     }
 
     const data = doc.data();
+    if (isAccountWorkflowSubmission(data)) {
+      return NextResponse.json({ error: "Account workflow submissions must be changed through /api/workflow" }, { status: 409 });
+    }
     const currentStatus = data.status;
 
     /*
@@ -154,6 +161,7 @@ export async function POST(req) {
 
     return NextResponse.json({ error: "Unsupported status" }, { status: 400 });
   } catch (err) {
+    if (err?.status) return authorizationErrorResponse(err);
     console.error(err);
 
     return NextResponse.json(

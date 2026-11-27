@@ -2,9 +2,13 @@ import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
 import { sendEmailToImam } from "@/lib/email";
 import { geminiTranslate } from "@/lib/geminiTranslate";
+import { authorizeRequest, authorizationErrorResponse } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
+import { isAccountWorkflowSubmission } from "@/lib/qnaWorkflow";
 
 export async function POST(req) {
   try {
+    await authorizeRequest(req, { requiredRoles: [ROLE.ADMIN, ROLE.SUPERADMIN] });
     const { id } = await req.json();
 
     if (!id) {
@@ -25,6 +29,10 @@ export async function POST(req) {
     }
 
     const data = doc.data();
+
+    if (isAccountWorkflowSubmission(data)) {
+      return NextResponse.json({ error: "Account workflow submissions cannot be resent through the legacy email workflow" }, { status: 409 });
+    }
 
     if (data.status !== "approved") {
       return NextResponse.json(
@@ -98,6 +106,7 @@ export async function POST(req) {
       message: "Email sent successfully",
     });
   } catch (err) {
+    if (err?.status) return authorizationErrorResponse(err);
     console.error("Resend imam email failed:", err);
 
     return NextResponse.json(

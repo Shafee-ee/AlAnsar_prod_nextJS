@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
 import { generateEmbedding } from "@/lib/vertexEmbedding";
+import { authorizeRequest, authorizationErrorResponse } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 
 export async function POST(req) {
   try {
+    await authorizeRequest(req, { requiredRoles: [ROLE.ADMIN, ROLE.SUPERADMIN] });
     const { id } = await req.json();
 
     if (!id) {
@@ -50,6 +53,7 @@ export async function POST(req) {
       embeddingLength: embedding.length,
     });
   } catch (err) {
+    if (err?.status) return authorizationErrorResponse(err);
     console.error("Fix-Embedding Error:", err);
 
     return NextResponse.json({

@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
+import { authorizeRequest, authorizationErrorResponse } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const BATCH_SIZE = 100;
 
-export async function DELETE() {
+export async function DELETE(request) {
     try {
+        await authorizeRequest(request, { requiredRoles: [ROLE.SUPERADMIN] });
         const ref = adminDB.collection("qna_items");
         let totalDeleted = 0;
 
@@ -27,6 +30,7 @@ export async function DELETE() {
             deleted: totalDeleted,
         });
     } catch (err) {
+        if (err?.status) return authorizationErrorResponse(err);
         console.error("Delete-all failed:", err);
         return NextResponse.json(
             { success: false },

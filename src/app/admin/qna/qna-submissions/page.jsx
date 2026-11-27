@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/components/AuthProvider";
 
 const STATUS = {
   PENDING: "pending",
@@ -22,6 +23,8 @@ export default function QnaSubmissionsPage() {
   const [resendingId, setResendingId] = useState(null);
 
   const router = useRouter();
+  const { user } = useAuth();
+  const authHeaders = async (json = false) => ({ ...(json ? { "Content-Type": "application/json" } : {}), Authorization: `Bearer ${await user.getIdToken()}` });
 
   useEffect(() => {
     setLoading(true);
@@ -36,7 +39,7 @@ export default function QnaSubmissionsPage() {
 
   const fetchSubmissions = async (status) => {
     try {
-      const res = await fetch(`/api/qna/submissions-list?status=${status}`);
+      const res = await fetch(`/api/qna/submissions-list?status=${status}`, { headers: await authHeaders() });
 
       if (!res.ok) {
         throw new Error("Failed to fetch submissions");
@@ -53,7 +56,7 @@ export default function QnaSubmissionsPage() {
 
   const fetchPromotedSubmissions = async () => {
     try {
-      const res = await fetch("/api/qna/submissions-list?status=promoted");
+      const res = await fetch("/api/qna/submissions-list?status=promoted", { headers: await authHeaders() });
 
       if (!res.ok) {
         throw new Error("Failed to fetch promoted submissions");
@@ -74,9 +77,7 @@ export default function QnaSubmissionsPage() {
     try {
       const res = await fetch("/api/qna/delete-submissions", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: await authHeaders(true),
         body: JSON.stringify({ id }),
       });
 
@@ -97,9 +98,7 @@ export default function QnaSubmissionsPage() {
     try {
       const res = await fetch("/api/qna/update-submission-status", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: await authHeaders(true),
         body: JSON.stringify({
           id,
           status: newStatus,
@@ -140,9 +139,7 @@ export default function QnaSubmissionsPage() {
 
       const res = await fetch("/api/qna/resend-imam-email", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: await authHeaders(true),
         body: JSON.stringify({ id }),
       });
 

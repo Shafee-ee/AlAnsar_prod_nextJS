@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
 import { QNA_SUBMISSION_STATUS } from "@/lib/qna";
+import { authorizeRequest, authorizationErrorResponse } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 
 async function attachResponses(doc) {
   const data = doc.data();
@@ -38,6 +40,7 @@ async function attachResponses(doc) {
 
 export async function GET(req) {
   try {
+    await authorizeRequest(req, { requiredRoles: [ROLE.ADMIN, ROLE.SUPERADMIN] });
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status") || QNA_SUBMISSION_STATUS.PENDING;
 
@@ -124,6 +127,7 @@ export async function GET(req) {
 
     return NextResponse.json({ submissions });
   } catch (err) {
+    if (err?.status) return authorizationErrorResponse(err);
     console.error(err);
 
     return NextResponse.json(

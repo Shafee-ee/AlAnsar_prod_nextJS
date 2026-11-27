@@ -43,7 +43,15 @@ function cosine(a = [], b = []) {
 async function getQnaById(id) {
   const snap = await adminDB.collection("qna_items").doc(id).get();
   if (!snap.exists) return null;
-  return snap.data();
+  const data = snap.data();
+  return {
+    question_en: data.question_en || "", question_kn: data.question_kn || "",
+    answer_en: data.answer_en || "", answer_kn: data.answer_kn || "",
+    editor_note_en: data.editor_note_en || "", editor_note_kn: data.editor_note_kn || "",
+    image_urls: Array.isArray(data.image_urls) ? data.image_urls : [],
+    imam_name: data.imam_name || null, source_title: data.source_title || null,
+    samputa: data.samputa ?? null, sanchike: data.sanchike ?? null,
+  };
 }
 
 export async function generateMetadata(props) {

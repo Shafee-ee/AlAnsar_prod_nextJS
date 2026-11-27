@@ -5,6 +5,7 @@ import {
   isValidPhoneNumber,
 } from "libphonenumber-js";
 import { useLanguage } from "@/context/LanguageContext";
+import { useAuth } from "@/components/AuthProvider";
 
 export default function AskQuestionBox({
   initialQuestion = "",
@@ -14,12 +15,14 @@ export default function AskQuestionBox({
   const [mode, setMode] = useState("collapsed");
   const [question, setQuestion] = useState("");
   const [email, setEmail] = useState("");
+  const [deliveryPreference, setDeliveryPreference] = useState("email");
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [country, setCountry] = useState("IN");
   const [phone, setPhone] = useState("");
   const qnaInputRef = useRef(null);
+  const submissionRequestRef = useRef(null);
 
   const emailIsValid =
     email.trim() === "" || /^\S+@\S+\.\S+$/.test(email.trim());
@@ -29,15 +32,19 @@ export default function AskQuestionBox({
 
   const hasContact = email.trim() !== "" || phone.trim() !== "";
   const { lang } = useLanguage();
+  const { user, profile } = useAuth();
   const isFormValid =
     question.trim().length >= 10 &&
-    (isAnonymous ||
-      (name.trim().length >= 2 && hasContact && emailIsValid && phoneIsValid));
+    hasContact &&
+    emailIsValid &&
+    phoneIsValid &&
+    (isAnonymous || name.trim().length >= 2);
 
   const reset = () => {
     setMode("collapsed");
     setQuestion("");
     setEmail("");
+    setDeliveryPreference("email");
     setPhone("");
     setName("");
     setIsAnonymous(false);
@@ -46,11 +53,11 @@ export default function AskQuestionBox({
   const AnonMessage = {
     kn: {
       title: "ದಯವಿಟ್ಟು ಗಮನಿಸಿ:",
-      text: "ನೀವು ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಅನಾಮಧೇಯವಾಗಿ ಸಲ್ಲಿಸಿದರೆ, ಅದರ ಉತ್ತರವನ್ನು ಇಮೇಲ್ ಅಥವಾ ವಾಟ್ಸಾಪ್ ಮೂಲಕ ನಿಮ್ಮೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಲು ನಮಗೆ ಸಾಧ್ಯವಾಗುವುದಿಲ್ಲ.",
+      text: "ನೀವು ಅನಾಮಧೇಯವಾಗಿ ಸಲ್ಲಿಸಿದರೆ, ಉತ್ತರವನ್ನು ಇಮೇಲ್ ಮೂಲಕ ಪಡೆಯಲು ಇಮೇಲ್ ವಿತರಣೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
     },
     en: {
       title: "Please note:",
-      text: "If you submit your question anonymously, we will not be able to share the answer with you via email or WhatsApp.",
+      text: "If you submit anonymously, choose email delivery if you want the answer sent to your email address.",
     },
   };
 
@@ -70,11 +77,11 @@ export default function AskQuestionBox({
   const SuccessMessage = {
     en: {
       title: "Question submitted",
-      text: "Your question has been submitted successfully. We will get back to you with the answer. The answer will be sent to the email address or mobile number you provided.",
+      text: "Your question has been submitted. Signed-in users can track it in their account. We will email the answer only if email delivery was selected.",
     },
     kn: {
       title: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಸಲ್ಲಿಸಲಾಗಿದೆ",
-      text: "ನಾವು ಉತ್ತರದೊಂದಿಗೆ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತೇವೆ. ನೀವು ನೀಡಿರುವ ಇಮೇಲ್ ವಿಳಾಸ ಅಥವಾ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗೆ ಉತ್ತರವನ್ನು ಕಳುಹಿಸಲಾಗುತ್ತದೆ.",
+      text: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸಲಾಗಿದೆ. ಖಾತೆಗೆ ಪ್ರವೇಶಿಸಿರುವವರು ಅದರ ಸ್ಥಿತಿಯನ್ನು ಖಾತೆಯಲ್ಲಿ ನೋಡಬಹುದು. ಇಮೇಲ್ ವಿತರಣೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿದ್ದರೆ ಮಾತ್ರ ಉತ್ತರವನ್ನು ಇಮೇಲ್ ಮಾಡಲಾಗುತ್ತದೆ.",
     },
   };
 
@@ -87,21 +94,33 @@ export default function AskQuestionBox({
     }
   }, [forceOpen, initialQuestion]);
 
+  useEffect(() => {
+    if (!profile) return;
+    setName((current) => current || profile.displayName || "");
+    setEmail((current) => current || profile.email || "");
+  }, [profile]);
+
   const submitQuestion = async (isAnonymousChoice) => {
     try {
       setLoading(true);
+      if (!submissionRequestRef.current) submissionRequestRef.current = crypto.randomUUID();
 
       const res = await fetch("/api/qna/user-submission", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...(user
+            ? { Authorization: `Bearer ${await user.getIdToken()}` }
+            : {}),
         },
         body: JSON.stringify({
-          question: question.trim(),
+          question,
+          requestId: submissionRequestRef.current,
           isAnonymous: isAnonymousChoice,
-          email: isAnonymousChoice ? null : email.trim(),
-          countryCode: isAnonymousChoice ? null : countryCallingCode,
-          phone: isAnonymousChoice ? null : phone.trim(),
+          email: email.trim(),
+          deliveryPreference,
+          countryCode: countryCallingCode,
+          phone: phone.trim(),
           name: isAnonymousChoice ? null : name.trim(),
         }),
       });
@@ -114,8 +133,10 @@ export default function AskQuestionBox({
         return;
       }
       setMode("success");
+      submissionRequestRef.current = null;
       setQuestion("");
       setEmail("");
+      setDeliveryPreference("email");
       setPhone("");
       setName("");
       setIsAnonymous(false);
@@ -175,8 +196,8 @@ export default function AskQuestionBox({
               />
               Submit anonymously
             </label>
-            {isAnonymous ? (
-              <div className="py-6 px-4 text-center">
+            {isAnonymous && (
+              <div className="py-2 px-4 text-center">
                 <p className="font-medium text-gray-700 ">
                   <span className="font-medium text-gray-600">
                     {AnonMessage[lang].title}
@@ -184,78 +205,91 @@ export default function AskQuestionBox({
                   {AnonMessage[lang].text}
                 </p>
               </div>
-            ) : (
-              <>
-                <input
-                  type="text"
-                  placeholder="Your name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  disabled={isAnonymous}
-                  className={`w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""
-                  }`}
-                />
-
-                <input
-                  type="email"
-                  placeholder="Your email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  disabled={isAnonymous}
-                  className={`w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""
-                  }`}
-                />
-
-                <div className="flex gap-2 w-full min-w-0">
-                  <select
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    disabled={isAnonymous}
-                    className={`w-[105px] min-w-0 max-w-[105px] shrink-0 border border-gray-300 rounded-lg px-3 py-3 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""
-                    }`}
-                  >
-                    {countryOptions.map((item) => (
-                      <option key={item.code} value={item.code}>
-                        {item.name} {item.callingCode}
-                      </option>
-                    ))}
-                  </select>
-
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    placeholder="Your phone number"
-                    value={phone}
-                    onChange={(e) => {
-                      const value = e.target.value
-                        .replace(/\D/g, "")
-                        .slice(0, 15);
-                      setPhone(value);
-                    }}
-                    disabled={isAnonymous}
-                    className={`flex-1 min-w-0 border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                      isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""
-                    }`}
-                  />
-                </div>
-              </>
             )}
-            {!isAnonymous && !hasContact && (
+            <div className="space-y-3">
+              <input
+                type="text"
+                placeholder="Your name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className={`w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                  isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""
+                }`}
+              />
+
+              <input
+                type="email"
+                placeholder="Your email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={`w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                  isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""
+                }`}
+              />
+              {email.trim() && (
+                <label className="block text-sm text-gray-700">
+                  Answer delivery
+                  <select
+                    value={deliveryPreference}
+                    onChange={(event) => setDeliveryPreference(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-3"
+                  >
+                    <option value="email">Email me the answer</option>
+                    <option value="none">Do not email the answer</option>
+                  </select>
+                </label>
+              )}
+
+              <div className="flex gap-2 w-full min-w-0">
+                <select
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                  className={`w-[105px] min-w-0 max-w-[105px] shrink-0 border border-gray-300 rounded-lg px-3 py-3 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                    isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""
+                  }`}
+                >
+                  {countryOptions.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.name} {item.callingCode}
+                    </option>
+                  ))}
+                </select>
+
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  placeholder="Your phone number"
+                  value={phone}
+                  onChange={(e) => {
+                    const value = e.target.value
+                      .replace(/\D/g, "")
+                      .slice(0, 15);
+                    setPhone(value);
+                  }}
+                  className={`flex-1 min-w-0 border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                    isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""
+                  }`}
+                />
+              </div>
+              {!email.trim() && phone.trim() && (
+                <p className="text-xs text-amber-700">
+                  Online answer delivery currently supports email only. Add an email address to receive the answer electronically.
+                </p>
+              )}
+            </div>
+            {!hasContact && (
               <p className="text-sm text-blue-600">
                 {ValidationMessage[lang].contact}
               </p>
             )}
 
-            {!isAnonymous && email.trim() !== "" && !emailIsValid && (
+            {email.trim() !== "" && !emailIsValid && (
               <p className="text-sm text-blue-600">
                 {ValidationMessage[lang].email}
               </p>
             )}
 
-            {!isAnonymous && phone.trim() !== "" && !phoneIsValid && (
+            {phone.trim() !== "" && !phoneIsValid && (
               <p className="text-sm text-blue-600">
                 {ValidationMessage[lang].phone}
               </p>

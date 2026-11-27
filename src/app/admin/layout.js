@@ -2,6 +2,7 @@
 
 import { useAuth } from "@/components/AuthProvider";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 export default function AdminLayout({ children }) {
@@ -71,12 +72,12 @@ export default function AdminLayout({ children }) {
           <a href="/admin/qna" className="block text-gray-700 hover:text-black">
             Q&A Manager
           </a>
-          <a
-            href="/admin/articles"
-            className="block text-gray-700 hover:text-black"
-          >
-            Articles
+          <a href="/admin/workflow" className="block text-gray-700 hover:text-black">
+            Q&amp;A Workflow
           </a>
+          <Link href="/admin/articles" className="block text-gray-700 hover:text-black">
+            Articles
+          </Link>
           <a
             href="/admin/qna/qna-submissions"
             className="flex items-center justify-between text-gray-700 hover:text-black"

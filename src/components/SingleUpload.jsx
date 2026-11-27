@@ -1,9 +1,10 @@
 "use client";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { storage } from "@/lib/firebaseClient";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { toast } from "react-hot-toast";
 import { useSearchParams } from "next/navigation";
+import { useAuth } from "@/components/AuthProvider";
 
 const QNA_KEYWORDS = [
   "Namaz",
@@ -28,6 +29,7 @@ const QNA_KEYWORDS = [
 ];
 
 export default function SingleUpload() {
+  const { user } = useAuth();
   const [questionEn, setQuestionEn] = useState("");
   const [questionKn, setQuestionKn] = useState("");
   const [answerEn, setAnswerEn] = useState("");
@@ -58,6 +60,10 @@ export default function SingleUpload() {
 
   //ResponseId
   const responseId = searchParams.get("responseId");
+  const authHeaders = useCallback(async (json = true) => {
+    const token = await user?.getIdToken();
+    return { ...(json ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  }, [user]);
 
   //deleted the duplicate line
   const questionFromUrl = searchParams.get("question");
@@ -66,9 +72,7 @@ export default function SingleUpload() {
   async function translateText(text, targetLang) {
     const res = await fetch("/api/qna/single", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: await authHeaders(),
       body: JSON.stringify({
         action: "translate",
         text: text.trim(),
@@ -108,9 +112,10 @@ export default function SingleUpload() {
     }
 
     if (submissionId) {
-      fetch(
+      authHeaders(false).then((headers) => fetch(
         `/api/qna/submission-contact?id=${encodeURIComponent(submissionId)}`,
-      )
+        { headers },
+      ))
         .then((res) => res.json())
         .then((data) => {
           if (data.success) {
@@ -122,7 +127,7 @@ export default function SingleUpload() {
           console.error("Failed to load submission contact:", error);
         });
     }
-  }, [fromSubmission, submissionId, questionFromUrl, answerFromUrl]);
+  }, [fromSubmission, submissionId, questionFromUrl, answerFromUrl, authHeaders]);
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -309,9 +314,7 @@ export default function SingleUpload() {
     try {
       const res = await fetch("/api/qna/single", {
         method: "POST",
-        headers: {
-          "Content-type": "application/json",
-        },
+        headers: await authHeaders(),
         body: JSON.stringify({
           action: "check-duplicate",
           question_en: questionEn,
@@ -369,7 +372,7 @@ export default function SingleUpload() {
 
     const res = await fetch("/api/qna/single", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: await authHeaders(),
       body: JSON.stringify({
         question_en: questionEn,
         question_kn: questionKn,

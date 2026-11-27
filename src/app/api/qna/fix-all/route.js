@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
+import { authorizeRequest, authorizationErrorResponse } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 
 async function delay(ms) {
     return new Promise(r => setTimeout(r, ms));
@@ -30,8 +32,9 @@ async function generateEmbedding(text) {
     }
 }
 
-export async function POST() {
+export async function POST(request) {
     try {
+        await authorizeRequest(request, { requiredRoles: [ROLE.ADMIN, ROLE.SUPERADMIN] });
         // Fetch all items
         const snap = await adminDB.collection("qna_items").get();
 
@@ -77,6 +80,7 @@ export async function POST() {
         });
 
     } catch (err) {
+        if (err?.status) return authorizationErrorResponse(err);
         console.error("Fix-all error:", err);
         return NextResponse.json(
             { success: false, message: err.toString() },

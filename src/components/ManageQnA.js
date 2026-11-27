@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { FiTrash2 } from "react-icons/fi";
 import toast from "react-hot-toast";
+import { useAuth } from "@/components/AuthProvider";
 
 const QNA_KEYWORDS = [
   "Namaz",
@@ -27,6 +28,8 @@ const QNA_KEYWORDS = [
 ];
 
 export default function ManageQnA() {
+  const { user } = useAuth();
+  async function authHeaders() { return { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` }; }
   const [items, setItems] = useState([]);
   const [allItems, setAllItems] = useState([]);
   const [allLoaded, setAllLoaded] = useState(false);
@@ -81,6 +84,7 @@ export default function ManageQnA() {
     try {
       const res = await fetch(
         `/api/qna/paginated?page=${pageNum}&search=${encodeURIComponent(search)}`,
+        { headers: await authHeaders() },
       );
 
       const data = await res.json();
@@ -99,7 +103,7 @@ export default function ManageQnA() {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/qna/list");
+      const res = await fetch("/api/qna/list", { headers: await authHeaders() });
       const data = await res.json();
 
       if (data.success) {
@@ -195,7 +199,7 @@ export default function ManageQnA() {
 
     const res = await fetch("/api/qna/delete", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: await authHeaders(),
       body: JSON.stringify({ id }),
     });
 
@@ -211,7 +215,7 @@ export default function ManageQnA() {
 
     await fetch("/api/qna/update", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: await authHeaders(),
       body: JSON.stringify({
         id: item.id,
         updates: { status: newStatus },
@@ -243,7 +247,7 @@ export default function ManageQnA() {
 
     const res = await fetch("/api/qna/update", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: await authHeaders(),
       body: JSON.stringify({
         id: selectedItem.id,
         updates: {

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
 import { generateEmbedding } from "@/lib/vertexEmbedding";
+import { authorizeRequest, authorizationErrorResponse } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 /* -----------------------------
    EMBEDDING
 ----------------------------- */
@@ -10,6 +12,7 @@ import { generateEmbedding } from "@/lib/vertexEmbedding";
 ----------------------------- */
 export async function POST(req) {
   try {
+    await authorizeRequest(req, { requiredRoles: [ROLE.ADMIN, ROLE.SUPERADMIN] });
     const { id, updates } = await req.json();
 
     if (!id || !updates) {
@@ -84,6 +87,7 @@ export async function POST(req) {
 
     return NextResponse.json({ success: true });
   } catch (err) {
+    if (err?.status) return authorizationErrorResponse(err);
     console.error("QNA UPDATE ERROR:", err);
     return NextResponse.json(
       { success: false, error: err.message },

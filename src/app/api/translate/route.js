@@ -16,15 +16,18 @@ export async function POST(req) {
 
     const { text, title, content, sourceLang, targetLang } = body;
 
+    const effectiveTargetLang = targetLang || (sourceLang === "en" ? "kn" : sourceLang === "kn" ? "en" : null);
+    const effectiveSourceLang = sourceLang || (targetLang === "kn" ? "en" : targetLang === "en" ? "kn" : null);
+
     const languageNames = {
       en: "English",
       kn: "Kannada",
     };
 
-    const sourceLanguage = languageNames[sourceLang] || sourceLang;
-    const targetLanguage = languageNames[targetLang] || targetLang;
+    const sourceLanguage = languageNames[effectiveSourceLang] || effectiveSourceLang || "detected source language";
+    const targetLanguage = languageNames[effectiveTargetLang] || effectiveTargetLang;
 
-    if (!targetLang || (!text && !title && !content)) {
+    if ((!effectiveTargetLang && !text) || (!text && !title && !content)) {
       return NextResponse.json({ translated: null });
     }
 
@@ -80,9 +83,20 @@ ${input}
         return NextResponse.json({ translated: "" });
       }
 
+      if (!effectiveTargetLang) {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1/${MODEL}:generateContent?key=${process.env.GOOGLE_API_KEY}`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: `Identify whether this text is Kannada (including Romanized Kannada) or English, then translate it into the other language. Preserve Islamic terminology carefully. Return only a valid JSON object with sourceLang and targetLang each set to either "kn" or "en", and translated set to the full translation. If uncertain, choose the most likely source language and retain the original meaning.\nTEXT:\n${trimmed}` }] }], generationConfig: { temperature: 0.0, responseMimeType: "application/json" } }),
+        });
+        if (!response.ok) return NextResponse.json({ translated: null }, { status: 502 });
+        const payload = await response.json();
+        const raw = payload?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        try { const parsed = JSON.parse(raw); if (!parsed.translated || !["en", "kn"].includes(parsed.targetLang)) throw new Error("Invalid response"); return NextResponse.json({ translated: cleanOutput(parsed.translated), sourceLang: parsed.sourceLang, targetLang: parsed.targetLang, needsHumanReview: true }); }
+        catch { return NextResponse.json({ translated: null, error: "Language detection failed" }, { status: 502 }); }
+      }
       const looksKannada = /[\u0C80-\u0CFF]/.test(trimmed);
 
-      if (targetLang === "kn" && looksKannada) {
+      if (effectiveTargetLang === "kn" && looksKannada) {
         return NextResponse.json({ translated: trimmed });
       }
 

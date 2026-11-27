@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { authorizeRequest, authorizationErrorResponse } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 import { adminDB } from "@/lib/firebaseAdmin";
 export const runtime = "nodejs";
 
@@ -96,6 +98,7 @@ function parseCSV(text) {
 ----------------------------------------- */
 export async function POST(request) {
     try {
+        await authorizeRequest(request, { requiredRoles: [ROLE.ADMIN, ROLE.SUPERADMIN] });
         const formData = await request.formData();
         const file = formData.get("file");
 
@@ -191,6 +194,7 @@ export async function POST(request) {
             failed,
         });
     } catch (err) {
+        if (err?.status) return authorizationErrorResponse(err);
         console.error("BulkUpload Server Error:", err);
         return NextResponse.json(
             { success: false, message: "Server error" },

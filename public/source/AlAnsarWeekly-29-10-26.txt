@@ -4500,3 +4500,651 @@ Planned implementation order:
 6. Implement expiry, renewal, and admin management.
 
 **First decision before implementing subscriptions:** determine whether UPI payments will be verified manually by an administrator or automatically through a payment integration.
+
+# Al Ansar Weekly — Project & Android App Progress Log
+**Last updated: 27 November 2026**
+
+---
+
+# 1. ORIGINAL APP PLAN & VISION
+
+## Goal
+
+Create a dedicated Al Ansar Weekly mobile app for Android and iOS, based on the existing AlAnsarWeekly.com platform.
+
+The app should not simply be a mobile version of the website. It should eventually have its own interface, navigation, and user experience while reusing the existing backend, Firebase infrastructure, Q&A system, authentication and services.
+
+### Architecture
+
+- Existing website: AlAnsarWeekly.com
+- Mobile app: Dedicated interface
+- Framework: Next.js 15 App Router
+- Mobile runtime: Capacitor
+- Backend: Existing Firebase infrastructure
+- Database: Firestore
+- Authentication: Existing Firebase Auth
+- Search: Existing Q&A semantic search system
+- Notifications: FCM (Firebase Cloud Messaging)
+
+The intention is to avoid maintaining a completely separate backend or duplicating core application logic.
+
+### Mobile app requirements
+
+- Separate interface from the website.
+- English and Kannada support.
+- Mobile-first design.
+- Fast search and navigation.
+- Dedicated app navigation.
+- User authentication.
+- Question submission and status tracking.
+- Notifications.
+- Ustaad/admin workflow integration.
+- Saved answers.
+- Native Android/iOS packaging.
+- Eventually publish on Google Play Store and Apple App Store.
+
+### App design direction
+
+Initial palette selected:
+
+| Color | Hex |
+|---|---|
+| Navy Blue | `#142C54` |
+| Cloud White | `#F8FAFC` |
+| Muted Gold | `#D6A84F` |
+| Pale Blue | `#E8EDF5` |
+| Slate | `#334155` |
+| Muted Slate | `#64748B` |
+
+Design principles:
+- Clean and modern.
+- Minimal.
+- Mobile-first.
+- Navy and white dominate.
+- Gold used sparingly for accents.
+- Should feel like a proper Islamic knowledge app, not a website embedded in a phone.
+
+The design is not final. The current priority is to establish a working application structure and functionality first. Visual polish will come later.
+
+---
+
+# 2. QUESTION SUBMISSION & ROLE WORKFLOW
+
+The app should eventually support the complete question submission and answer lifecycle.
+
+## A. User
+
+### User flow
+
+1. User opens the app.
+2. User searches the existing Q&A archive first.
+3. If the answer isn't satisfactory or the question is not adequately covered, the user can submit a new question.
+4. User authenticates using the intended phone-based flow:
+   - Phone number
+   - OTP verification
+   - Password
+5. User submits the question.
+6. The submission enters a pending-review state.
+7. User can track the submission's status through their account/dashboard.
+8. User receives notification updates as the submission progresses.
+9. Once answered and published, the user is notified.
+
+### User-facing statuses
+
+The intended workflow includes tracking the question through its lifecycle, such as:
+- Pending review
+- Approved
+- Assigned
+- Answered
+- Published
+- Rejected, where applicable
+
+The exact user-facing status labels may differ from internal workflow states.
+
+---
+
+## B. Superadmin / Admin
+
+Superadmin/admin is responsible for managing submitted questions.
+
+### Workflow
+
+1. Receive or view new submissions.
+2. Review submitted question.
+3. Approve or reject submission.
+4. Approved submissions can be assigned to an Ustaad.
+5. Manage the submission lifecycle.
+6. Review the Ustaad's response.
+7. Request revisions if necessary.
+8. Publish the final answer into the existing Q&A system.
+9. Ensure the published answer becomes available through the existing Q&A search system.
+
+The workflow is designed to preserve the original submitted question and maintain the submission lifecycle rather than treating the submitted question as an immediately published Q&A entry.
+
+Admin responsibilities also include management of assignments, revisions and publication.
+
+The existing web admin system remains the full management interface. The mobile app may eventually allow role-dependent management functionality, but the intended preference is a shared role-based application rather than separate apps for users, admins and Ustaads.
+
+---
+
+## C. Ustaad
+
+Ustaads are responsible for preparing answers to assigned questions.
+
+### Workflow
+
+1. Ustaad receives an assigned question.
+2. Ustaad accesses the assigned question.
+3. Ustaad prepares an answer.
+4. Answer is submitted for review.
+5. Admin may review the answer.
+6. Revisions may be requested.
+7. Ustaad revises and resubmits where necessary.
+8. Once approved, the answer can be published.
+
+The workflow includes assignment checks and review/revision handling.
+
+The Ustaad role should eventually have a dedicated experience within the app, allowing assigned questions and answer work to be handled conveniently.
+
+---
+
+## D. FCM — Firebase Cloud Messaging
+
+FCM is intended to provide notification delivery across the submission lifecycle.
+
+### Intended notification events
+
+- Question submission confirmation.
+- Submission approved.
+- Submission rejected.
+- Question assigned to Ustaad.
+- Ustaad notified of assignments.
+- Admin notified of relevant workflow events.
+- Answer submitted for review.
+- Revision requested.
+- Answer published.
+- User notified when the answer is available.
+
+FCM is intended to support mobile notifications.
+
+The workflow also includes in-app notification handling.
+
+FCM integration and notification logic have been implemented/audited as part of the existing workflow, but complete live-device notification testing has not yet been established.
+
+Notification reliability, token lifecycle, permissions and actual device delivery still need testing.
+
+---
+
+## E. Submission workflow overview
+
+```text
+USER
+  |
+  | Search existing Q&A archive
+  |
+  | No satisfactory answer
+  v
+SUBMIT QUESTION
+  |
+  | Authentication
+  | Phone + OTP + Password
+  v
+PENDING REVIEW
+  |
+  v
+ADMIN / SUPERADMIN REVIEW
+  |
+  |-- Reject
+  |
+  |-- Approve
+         |
+         v
+    ASSIGN USTAAD
+         |
+         v
+    USTAAD PREPARES ANSWER
+         |
+         v
+    SUBMIT FOR REVIEW
+         |
+         v
+    ADMIN REVIEW
+         |
+         |-- Revision requested
+         |       |
+         |       v
+         |   USTAAD REVISES
+         |       |
+         |       v
+         |   RESUBMIT
+         |
+         |-- Approve
+                |
+                v
+            PUBLISH
+                |
+                v
+        EXISTING Q&A SYSTEM
+                |
+                v
+        USER NOTIFICATION
+```
+
+---
+
+# 3. EXISTING SUBMISSION WORKFLOW — IMPLEMENTATION STATUS
+
+The existing submission workflow was previously developed and audited.
+
+### Code audit findings
+
+The audit found the following areas implemented or verified in code:
+
+- Account-based submissions.
+- Anonymous submissions.
+- Admin approval and rejection.
+- Ustaad assignment.
+- Assignment validation/checks.
+- Ustaad answer submission.
+- Draft and answer handling.
+- Revision workflow.
+- Admin review.
+- Publication into the existing `qna_items` system.
+- Embedding-related publication logic.
+- Notifications.
+- Role/token checks.
+- Workflow lifecycle handling.
+- Preservation of original submission data.
+
+### Publication
+
+Approved answers are integrated into the existing Q&A system.
+
+Publication includes the relevant existing Q&A functionality rather than creating an isolated Q&A database for the app.
+
+### Testing caveats
+
+The workflow was code-audited, but not every component has been fully tested end-to-end under real production conditions.
+
+Remaining verification includes:
+
+- External service dependencies.
+- Translation services.
+- Embedding generation.
+- Email delivery.
+- Live notification delivery.
+- FCM on physical devices.
+- Complete end-to-end workflow testing.
+
+Anonymous submissions may have limitations in in-app status tracking unless they are linked to an account.
+
+A registered-user submission was tested previously and the user dashboard displayed a pending-review status.
+
+---
+
+# 4. ANDROID APP — WORK COMPLETED
+
+## Capacitor setup
+
+Capacitor has been integrated into the existing Next.js project.
+
+App identifier:
+
+`com.alansarweekly.app`
+
+App name:
+
+`AlAnsar Weekly`
+
+Android project:
+
+`android/`
+
+Android Studio has been installed and the Android project has been opened and synced successfully.
+
+The Android emulator was successfully used to launch the application.
+
+### Architecture currently used
+
+The Capacitor app loads the live website using a remote URL through its WebView.
+
+The current Capacitor configuration uses:
+
+`https://www.alansarweekly.com`
+
+The app is therefore a hybrid application, not an offline copy of the website.
+
+Website changes can currently be reflected in the app because the app loads the live web application.
+
+---
+
+## Android launch issue — resolved
+
+Initially, the Android app launched the website in Chrome instead of remaining inside the application.
+
+### Root cause
+
+Capacitor was initially configured to load:
+
+`https://alansarweekly.com`
+
+The apex domain redirected to:
+
+`https://www.alansarweekly.com`
+
+Capacitor treated the redirected hostname as an external destination and launched Chrome.
+
+### Resolution
+
+The Capacitor configuration was changed to use:
+
+`https://www.alansarweekly.com`
+
+The Android project was synced successfully.
+
+The application subsequently remained inside the Android WebView.
+
+---
+
+# 5. SEPARATE APP INTERFACE — COMPLETED
+
+The goal is to prevent mobile-app-specific UI changes from affecting the existing website.
+
+A dedicated `/app` route was created.
+
+### Files
+
+`src/app/app/layout.jsx`
+
+`src/app/app/page.jsx`
+
+`src/components/ClientAppWrapper.js`
+
+The shared wrapper was modified narrowly to suppress the website navbar and footer for `/app` and its descendants.
+
+The existing website routes retain their normal website shell.
+
+The app interface is isolated from the existing website UI.
+
+### Current separation
+
+- Existing website homepage remains unchanged.
+- Existing website navbar remains unchanged outside `/app`.
+- Existing website footer remains unchanged outside `/app`.
+- `/app` has its own interface.
+- `/app` can be expanded independently.
+- Existing APIs and Firebase infrastructure are reused.
+
+The larger App Router restructuring was deliberately avoided.
+
+---
+
+# 6. APP HOME SCREEN — COMPLETED
+
+The initial placeholder was replaced with a dedicated app home screen.
+
+### Current UI
+
+- Al Ansar Weekly header.
+- Branding.
+- Welcome section.
+- Q&A search area.
+- Quick-access section.
+- Explore Topics.
+- Articles.
+- Islamic Calendar.
+- Ask a Question.
+- Bottom navigation.
+
+The app uses the selected palette:
+
+- Navy blue.
+- Cloud white.
+- Muted gold.
+- Pale blue.
+- Slate.
+
+The UI is mobile-first.
+
+The initial design is functional and intentionally not yet fully polished.
+
+---
+
+# 7. Q&A SEARCH — COMPLETED AND WORKING
+
+The existing semantic Q&A search system is reused.
+
+API:
+
+`/api/qa-search`
+
+The app-specific search interface sends requests to the existing API.
+
+The existing API and backend were not modified during app UI integration.
+
+### Features
+
+- Search input.
+- Submit using search button.
+- Submit using Enter.
+- Loading state.
+- Error state.
+- Empty-results state.
+- Search results rendered within `/app`.
+- App-specific answer view.
+- No redirect to the website Q&A interface.
+
+### Languages
+
+- English.
+- Kannada.
+
+A language selector was added to the app interface.
+
+The selected language is passed to the existing Q&A search API.
+
+The app-specific interface text switches between English and Kannada.
+
+Search results and answer presentation respect the selected language and existing API behaviour.
+
+### Search debugging
+
+The search button initially appeared to do nothing.
+
+The form and submit handler were inspected.
+
+The search issue was ultimately resolved after clearing the stale Next.js `.next` cache.
+
+Command used:
+
+```bash
+rm -rf .next
+```
+
+The development server was subsequently restarted.
+
+### Verified
+
+- English search works.
+- Kannada search works.
+- Results appear within the app.
+- Answer view works.
+- Language selection works.
+- Search results render in the app interface.
+
+The Q&A search is the first major functional feature completed in the dedicated app UI.
+
+---
+
+# 8. CURRENT APP STRUCTURE
+
+The current dedicated app interface is under:
+
+`src/app/app`
+
+App-specific components currently include:
+
+- `page.jsx`
+- `layout.jsx`
+- `AppHome.jsx`
+
+The exact implementation may evolve as the interface is expanded.
+
+### Existing website/backend systems that remain reusable
+
+- Firebase Authentication.
+- Firestore.
+- Existing Q&A search API.
+- Existing Q&A archive.
+- Existing question submission workflow.
+- Existing admin workflow.
+- Existing Ustaad workflow.
+- Existing translation system.
+- Existing notification infrastructure.
+- Existing APIs.
+
+The app is not intended to duplicate these systems.
+
+---
+
+# 9. CURRENT PRIORITIES & DEVELOPMENT PHILOSOPHY
+
+The agreed development strategy is:
+
+## Phase 1 — Functional structure
+
+Build a working app structure first.
+
+Priorities:
+
+- Dedicated app interface.
+- Navigation structure.
+- Search.
+- Explore.
+- Q&A answer viewing.
+- Authentication.
+- Question submission.
+- User dashboard/status.
+- Role-based functionality.
+- Notifications.
+- Saved answers.
+
+Avoid spending excessive time on visual polish at this stage.
+
+## Phase 2 — UI/UX refinement
+
+Once the functionality and structure are working:
+
+- Refine the home screen.
+- Improve typography.
+- Improve spacing.
+- Refine navigation.
+- Improve cards and components.
+- Add animations where appropriate.
+- Improve answer presentation.
+- Polish the app to feel like a proper mobile application.
+
+## Phase 3 — Performance
+
+Performance is a major requirement.
+
+Users should not experience unnecessary delays after tapping search or navigating.
+
+The goal is to make the app feel responsive and fast.
+
+Potential areas to investigate and implement appropriately:
+
+- Client-side caching.
+- Search-result caching.
+- Reusing previously retrieved results.
+- Optimistic UI where appropriate.
+- Loading feedback.
+- Request cancellation.
+- Debouncing where appropriate.
+- API latency reduction.
+- Firebase read optimization.
+- Efficient data loading.
+- Pagination.
+- Prefetching.
+- Persistent local cache where appropriate.
+- Capacitor-compatible storage strategies.
+
+Caching must be designed carefully so users are not shown stale or incorrect answers indefinitely.
+
+Performance work should be based on measuring actual bottlenecks rather than blindly adding caching.
+
+The desired user experience is that navigation and search feel immediate whenever possible.
+
+---
+
+# 10. CURRENT STATUS
+
+| Feature | Status |
+|---|---|
+| Capacitor setup | Complete |
+| Android project | Complete |
+| Android Studio integration | Complete |
+| Emulator launch | Verified |
+| WebView staying inside app | Verified |
+| Separate `/app` route | Complete |
+| Website/app separation | Complete |
+| App home screen | Complete |
+| Color palette | Established |
+| Q&A search | Working |
+| English | Working |
+| Kannada | Working |
+| App-specific answer display | Working |
+| Search loading/error states | Implemented |
+| App navigation | Visual placeholder / not fully functional |
+| Explore Topics | Pending integration |
+| Articles | Pending integration |
+| Islamic Calendar | Pending integration |
+| Ask a Question | Pending integration |
+| Authentication | Pending app integration |
+| User dashboard | Pending app integration |
+| Saved answers | Pending |
+| Admin functionality in app | Pending |
+| Ustaad functionality in app | Pending |
+| Submission workflow integration | Pending app integration |
+| FCM physical-device testing | Pending |
+| Native app icon | Pending polish |
+| Splash screen | Pending polish |
+| Android back behaviour | Pending verification |
+| Physical Android device testing | Pending |
+| Performance optimization/caching | Pending |
+| Play Store preparation | Pending |
+| iOS Capacitor setup | Pending |
+| iOS/macOS build | Pending |
+
+---
+
+# 11. NEXT SESSION — START HERE
+
+The structural foundation and first major feature are working.
+
+Do not revisit the initial Capacitor setup or repeat the domain-redirect investigation unless a new issue requires it.
+
+The next objective is to continue building the functional app structure.
+
+Suggested next progression:
+
+1. Make the app navigation functional.
+2. Build the Explore section.
+3. Integrate existing topic exploration.
+4. Build app-specific Q&A detail/navigation behaviour.
+5. Integrate the existing submission workflow into the app.
+6. Integrate authentication.
+7. Implement user status tracking.
+8. Integrate role-dependent interfaces.
+9. Integrate notification handling and test FCM.
+10. Optimize performance and caching.
+11. Polish the UI.
+12. Prepare Android release.
+13. Add iOS support.
+
+The existing website must remain unaffected by app-specific UI changes.
+
+The guiding principle is:
+
+**Build the functional structure first. Make it fast. Polish the interface afterward.**
+

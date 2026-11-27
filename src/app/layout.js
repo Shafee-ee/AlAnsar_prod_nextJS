@@ -1,9 +1,6 @@
 // src/app/layout.js
 import "./globals.css";
-import { Inter } from "next/font/google";
 import ClientAppWrapper from "../components/ClientAppWrapper";
-
-const inter = Inter({ subsets: ["latin"] });
 
 export const metadata = {
   title: "ALANSARWEEKLY - Your Islamic Guide",
@@ -38,7 +35,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body className={inter.className}>
+      <body className="font-sans">
         {/* ClientAppWrapper is a client component that includes AuthProvider, Navbar, Footer */}
         <ClientAppWrapper>{children}</ClientAppWrapper>
       </body>

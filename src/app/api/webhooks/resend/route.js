@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { adminDB } from "@/lib/firebaseAdmin";
+import { isAccountWorkflowSubmission } from "@/lib/qnaWorkflow";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -163,6 +164,17 @@ export async function POST(req) {
         },
         { status: 500 },
       );
+    }
+    if (isAccountWorkflowSubmission(submissionSnap.data())) {
+      await webhookRef.set({
+        status: "ignored",
+        reason: "account_workflow_submission",
+        submissionId,
+        from: email.from || "",
+        subject,
+        processedAt: new Date(),
+      }, { merge: true });
+      return NextResponse.json({ received: true, processed: false, reason: "account_workflow_submission" });
     }
     /*
      * ---------------------------------------------------------

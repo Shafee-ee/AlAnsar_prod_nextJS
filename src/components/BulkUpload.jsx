@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "react-hot-toast";
+import { useAuth } from "@/components/AuthProvider";
 
 const MAX_RETRIES = 2;
 const PER_ITEM_DELAY = 700;
@@ -30,6 +31,7 @@ function parseCSV(text) {
 }
 
 export default function BulkUpload() {
+    const { user } = useAuth();
     const [file, setFile] = useState(null);
     const [loading, setLoading] = useState(false);
     const [progress, setProgress] = useState(0);
@@ -52,7 +54,7 @@ export default function BulkUpload() {
             try {
                 const res = await fetch("/api/qna/single", {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
+                    headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
                     body: JSON.stringify({ question, answer, lang, keywords }),
                 });
 

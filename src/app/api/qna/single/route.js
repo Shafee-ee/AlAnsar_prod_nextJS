@@ -3,6 +3,9 @@ import { adminDB } from "@/lib/firebaseAdmin";
 import { generateEmbedding } from "@/lib/vertexEmbedding";
 import { sendEmailToUser } from "@/lib/email";
 import { QNA_SUBMISSION_STATUS } from "@/lib/qna";
+import { authorizeRequest, authorizationErrorResponse } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
+import { isAccountWorkflowSubmission } from "@/lib/qnaWorkflow";
 
 /* -------------------------------------------------------
    Detect Kannada
@@ -108,6 +111,7 @@ async function getSubmissionResponse(submissionId) {
 ------------------------------------------------------- */
 export async function POST(req) {
   try {
+    await authorizeRequest(req, { requiredRoles: [ROLE.ADMIN, ROLE.SUPERADMIN] });
     const body = await req.json();
 
     //.........................
@@ -242,6 +246,9 @@ export async function POST(req) {
       }
 
       submission = submissionSnap.data();
+      if (isAccountWorkflowSubmission(submission)) {
+        return NextResponse.json({ success: false, reason: "account-workflow-submission" }, { status: 409 });
+      }
 
       // Backend is the source of truth for contact information.
       if (!email.trim()) {
@@ -580,6 +587,7 @@ export async function POST(req) {
       id: newQnaId,
     });
   } catch (err) {
+    if (err?.status) return authorizationErrorResponse(err);
     console.error("Upload error:", err);
 
     return NextResponse.json(

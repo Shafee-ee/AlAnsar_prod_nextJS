@@ -1,0 +1,75 @@
+export const NAMAZ_COLLECTION = "namaz_timetables";
+export const LOCATION_ID = /^geonames-[1-9]\d{0,11}$/;
+export const MAX_RADIUS_KM = 20000;
+
+export function parseTimetableSelection(type, year) {
+  if ((type == null || type === "recurring") && (year == null || year === "")) {
+    return { type: "recurring", year: null };
+  }
+  if (type === "year-specific" && typeof year === "string" && /^(?!0000)\d{4}$/.test(year)) {
+    return { type, year: Number(year) };
+  }
+  return null;
+}
+
+export function timetableDocumentId(locationId, year) {
+  return year == null ? locationId : `${locationId}-${String(year).padStart(4, "0")}`;
+}
+
+export function timetableMonthLengths(year) {
+  const leap = year == null || (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0));
+  return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+}
+
+export function isValidPrayerDate(date) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)) return false;
+  const [year, month, day] = date.split("-").map(Number);
+  return year > 0 && day <= timetableMonthLengths(year)[month - 1];
+}
+
+export function appliesToYear(timetable, year) {
+  return timetable?.status === "published" && (
+    timetable.type === "year-specific" ? timetable.year === year :
+      timetable.type == null || timetable.type === "recurring"
+  );
+}
+
+export function validCoordinates(latitude, longitude) {
+  return Number.isFinite(latitude) && Math.abs(latitude) <= 90 &&
+    Number.isFinite(longitude) && Math.abs(longitude) <= 180;
+}
+
+export function distanceKm(a, b) {
+  const rad = Math.PI / 180;
+  const haversine = Math.sin((b.latitude - a.latitude) * rad / 2) ** 2 +
+    Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) *
+    Math.sin((b.longitude - a.longitude) * rad / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(Math.min(1, haversine)));
+}
+
+export function matchingTimetable(candidates, point) {
+  const matches = candidates
+    .filter((item) => item.status === "published" && item.coverage?.radiusKm > 0)
+    .map((item) => ({ item, distance: distanceKm(item.location, point) }))
+    .filter(({ item, distance }) => distance <= item.coverage.radiusKm)
+    .sort((a, b) => a.distance - b.distance || a.item.location.id.localeCompare(b.item.location.id));
+  return matches[0]?.item ?? null;
+}
+
+export function manualPrayerTimes(timetable, date, school) {
+  const [year, month, day] = date.split("-").map(Number);
+  if (!appliesToYear(timetable, year)) return null;
+  const row = timetable.ranges.find((entry) => entry.month === month && entry.fromDay <= day && entry.toDay >= day);
+  if (!row) return null;
+  const { Fajr, Sunrise, Dhuhr, AsrShafi, AsrHanafi, Maghrib, IshaShafi, IshaHanafi } = row.timings;
+  return {
+    date,
+    timeZone: timetable.location.timeZone,
+    source: "manual",
+    timings: {
+      Fajr, Sunrise, Dhuhr, Maghrib,
+      Asr: school === "1" ? AsrHanafi || AsrShafi : AsrShafi,
+      Isha: school === "1" ? IshaHanafi || IshaShafi : IshaShafi,
+    },
+  };
+}

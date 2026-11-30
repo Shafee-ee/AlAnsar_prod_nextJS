@@ -1,8 +1,4 @@
-import { getAuth } from "firebase-admin/auth";
-import { FieldValue } from "firebase-admin/firestore";
-import { adminDB } from "@/lib/firebaseAdmin";
 import { SUPPORTED_ROLES, ROLE } from "@/lib/roles";
-import { resolveUserRole } from "@/lib/authorization";
 
 const SUPPORTED_ROLE_SET = new Set(SUPPORTED_ROLES);
 
@@ -35,6 +31,17 @@ export async function POST(request) {
     if (!match) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    // Load Firebase Admin inside the request boundary so configuration or
+    // initialization failures are returned as JSON by this handler instead
+    // of escaping during module evaluation as a framework HTML error page.
+    const [{ getAuth }, { FieldValue }, { adminDB }, { resolveUserRole }] =
+      await Promise.all([
+        import("firebase-admin/auth"),
+        import("firebase-admin/firestore"),
+        import("@/lib/firebaseAdmin"),
+        import("@/lib/authorization"),
+      ]);
 
     const decodedToken = await getAuth().verifyIdToken(match[1], true);
     const uid = decodedToken.uid;

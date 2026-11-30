@@ -1,5 +1,5 @@
-import { FeaturePlaceholder } from "../AppShell";
+import QiblaCompassScreen from "../features/qibla/QiblaCompassScreen";
 
 export default function QiblaFeaturePage() {
-  return <FeaturePlaceholder featureKey="qibla" />;
+  return <QiblaCompassScreen />;
 }

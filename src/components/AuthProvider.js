@@ -42,7 +42,17 @@ function AuthProviderWrapper({ children }) {
       },
     });
 
-    const data = await response.json();
+    const responseText = await response.text();
+    let data;
+
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      const contentType = response.headers.get("content-type") || "unknown content type";
+      throw new Error(
+        `Profile endpoint returned a non-JSON response (HTTP ${response.status}, ${contentType})`,
+      );
+    }
 
     if (!response.ok) {
       throw new Error(data.error || "Unable to load user profile");

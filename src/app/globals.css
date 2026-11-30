@@ -58,6 +58,42 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+.app-container {
+  --app-container-max: 430px;
+  width: 100%;
+  max-width: var(--app-container-max);
+  min-width: 0;
+  margin-inline: auto;
+  overflow-x: clip;
+}
+
+.app-bottom-nav {
+  left: 50%;
+  width: min(100vw, var(--app-container-max));
+  transform: translateX(-50%);
+}
+
+.app-masthead { height: 155px; }
+.app-home { box-shadow: 0 0 0 100vmax #0B477F; }
+.app-article-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.prayer-qibla-grid { grid-template-columns: minmax(0, 1.55fr) minmax(128px, 1fr); }
+.prayer-date-compact { display: none; }
+
+@media (max-width: 380px) {
+  .prayer-qibla-grid { grid-template-columns: minmax(0, 1.7fr) minmax(112px, 1fr); }
+  .prayer-time-name { font-size: 9px; }
+  .prayer-time-value { font-size: 8px; }
+  .prayer-date-full { display: none; }
+  .prayer-date-compact { display: inline; font-size: 9px; }
+  .app-masthead { height: 150px; }
+}
+
 button,
 input[type="submit"] {
   appearance: auto;

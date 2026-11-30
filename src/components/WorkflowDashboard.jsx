@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ROLE } from "@/lib/roles";
 
 const adminSections = ["Overview", "Pending questions", "Approved / unassigned", "Assigned questions", "Answers awaiting review", "Revision requests", "Ustaad workload", "Published Q&A", "Notifications"];
@@ -11,6 +11,7 @@ const statusLabel = { pending_review: "Pending review", rejected: "Rejected", ap
 export default function WorkflowDashboard({ audience = "user" }) {
   const { user, role, loading, authReady } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [data, setData] = useState({ questions: [], notifications: [], accounts: [], unreadCount: 0, summary: { questions: 0, awaitingReview: 0 } });
   const [audit, setAudit] = useState([]);
   const [auditPage, setAuditPage] = useState(1);
@@ -26,6 +27,13 @@ export default function WorkflowDashboard({ audience = "user" }) {
   const operationIds = useRef({});
   const elevated = role === ROLE.ADMIN || role === ROLE.SUPERADMIN;
   const rootRole = audience === "admin" ? elevated : audience === "ustaad" ? role === ROLE.USTAAD || role === ROLE.SUPERADMIN : audience === "user" ? !!role : false;
+
+  useEffect(() => {
+    const requestedSection = searchParams.get("section");
+    if (requestedSection === "My questions" || requestedSection === "Saved content") {
+      setSection(requestedSection);
+    }
+  }, [searchParams]);
 
   const request = useCallback(async (url, method = "GET", body) => {
     const token = await user.getIdToken();

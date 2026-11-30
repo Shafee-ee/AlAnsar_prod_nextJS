@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   BookOpen, ChevronLeft, ChevronRight, LoaderCircle, Search,
 } from "lucide-react";
-import AskQuestionBox from "@/components/AskQuestionBox";
+import Link from "next/link";
 import { useAppLanguage } from "./AppLanguageContext";
 
 const EXPLORE_TOPICS = [
@@ -37,6 +37,8 @@ const copy = {
     back: "Back to results", question: "Question", strong: "Strong match", close: "Very close", related: "Related answer", unavailable: "The answer is not available for this result.",
     loading: "Searching the Q&A archive…", error: "Search is unavailable right now.", retryHint: "Please check your connection and try again.", retry: "Try again", none: "No matching answers", noMatch: "We couldn’t find an answer for", noMatchTail: "Try different words or ask a more specific question.", possible: "Possible answers", topicMatches: (topic) => `Questions about ${topic}`, noTopicResults: (topic) => `No questions found for ${topic} yet.`, loadingAnswer: "Loading Q&A…", answerError: "Could not load this Q&A.", relatedQuestions: "Related questions", relatedLoading: "Loading related questions…", answer: "Answer",
     library: "Your library", quick: "Quick access", quickLinks: ["Explore Topics", "Articles", "Islamic Calendar", "Ask a Question"], quickDetails: ["Browse the knowledge library", "Read the latest reflections", "Dates and observances", "Send a question to our team"],
+    askQuestion: "Submit your question",
+    askQuestionPrompt: "Didn't find your answer? Submit a question",
     nav: ["Home", "Explore", "Saved", "Profile"], navAria: "Main navigation", answerAria: "Answer",
   },
   kn: {
@@ -46,6 +48,8 @@ const copy = {
     back: "ಫಲಿತಾಂಶಗಳಿಗೆ ಹಿಂತಿರುಗಿ", question: "ಪ್ರಶ್ನೆ", strong: "ಬಲವಾದ ಹೊಂದಾಣಿಕೆ", close: "ತುಂಬಾ ಹತ್ತಿರ", related: "ಸಂಬಂಧಿತ ಉತ್ತರ", unavailable: "ಈ ಫಲಿತಾಂಶಕ್ಕೆ ಉತ್ತರ ಲಭ್ಯವಿಲ್ಲ.",
     loading: "ಪ್ರಶ್ನೋತ್ತರ ಸಂಗ್ರಹದಲ್ಲಿ ಹುಡುಕಲಾಗುತ್ತಿದೆ…", error: "ಈಗ ಹುಡುಕಾಟ ಲಭ್ಯವಿಲ್ಲ.", retryHint: "ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ", none: "ಹೊಂದಾಣಿಕೆಯ ಉತ್ತರಗಳು ಕಂಡುಬಂದಿಲ್ಲ", noMatch: "ಇದಕ್ಕೆ ಉತ್ತರ ಕಂಡುಬಂದಿಲ್ಲ:", noMatchTail: "ಬೇರೆ ಪದಗಳನ್ನು ಬಳಸಿ ಅಥವಾ ಹೆಚ್ಚು ನಿರ್ದಿಷ್ಟವಾಗಿ ಕೇಳಿ.", possible: "ಸಂಭಾವ್ಯ ಉತ್ತರಗಳು", topicMatches: (topic) => `${topic} ಕುರಿತ ಪ್ರಶ್ನೆಗಳು`, noTopicResults: (topic) => `${topic} ವಿಷಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದ ಪ್ರಶ್ನೆಗಳು ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ.`, loadingAnswer: "ಪ್ರಶ್ನೋತ್ತರವನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…", answerError: "ಈ ಪ್ರಶ್ನೋತ್ತರವನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.", relatedQuestions: "ಸಂಬಂಧಿತ ಪ್ರಶ್ನೆಗಳು", relatedLoading: "ಸಂಬಂಧಿತ ಪ್ರಶ್ನೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…", answer: "ಉತ್ತರ",
     library: "ನಿಮ್ಮ ಗ್ರಂಥಾಲಯ", quick: "ತ್ವರಿತ ಪ್ರವೇಶ", quickLinks: ["ವಿಷಯಗಳನ್ನು ಅನ್ವೇಷಿಸಿ", "ಲೇಖನಗಳು", "ಇಸ್ಲಾಮಿಕ್ ಕ್ಯಾಲೆಂಡರ್", "ಪ್ರಶ್ನೆ ಕೇಳಿ"], quickDetails: ["ಜ್ಞಾನ ಭಂಡಾರವನ್ನು ವೀಕ್ಷಿಸಿ", "ಇತ್ತೀಚಿನ ಚಿಂತನಗಳನ್ನು ಓದಿ", "ದಿನಾಂಕಗಳು ಮತ್ತು ಆಚರಣೆಗಳು", "ನಮ್ಮ ತಂಡಕ್ಕೆ ಪ್ರಶ್ನೆ ಕಳುಹಿಸಿ"],
+    askQuestion: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸಿ",
+    askQuestionPrompt: "ನಿಮ್ಮ ಉತ್ತರ ಸಿಗಲಿಲ್ಲವೇ? ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸಿ",
     nav: ["ಮುಖಪುಟ", "ಅನ್ವೇಷಿಸಿ", "ಉಳಿಸಿದವು", "ಪ್ರೊಫೈಲ್"], navAria: "ಮುಖ್ಯ ನ್ಯಾವಿಗೇಶನ್", answerAria: "ಉತ್ತರ",
   },
 };
@@ -171,10 +175,20 @@ export default function AppHome() {
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error("Answer is unavailable.");
+      if (requestId !== answerRequest.current) return;
 
-      let fullResult = { id: result.id, question: data.question, answer: data.answer };
-      const [sourceDetails, relatedQuestions] = await Promise.all([
-        fetchSourceDetails(fullResult).catch((error) => {
+      const answerResult = {
+        id: result.id,
+        question: data.question,
+        answer: data.answer,
+        sourcePending: true,
+      };
+      setSelectedResult(answerResult);
+      setOpeningResult(null);
+      setAnswerStatus("idle");
+
+      const secondaryData = Promise.all([
+        fetchSourceDetails(answerResult).catch((error) => {
           console.error("Could not load Q&A source details:", error);
           return null;
         }),
@@ -189,13 +203,25 @@ export default function AppHome() {
           })
           .catch(() => []),
       ]);
-      if (requestId !== answerRequest.current) return;
-      if (sourceDetails) fullResult = { ...fullResult, ...sourceDetails };
-      fullResult.relatedQuestions = relatedQuestions;
-      answerCache.current.set(cacheKey, fullResult);
-      setSelectedResult(fullResult);
-      setOpeningResult(null);
-      setAnswerStatus("idle");
+
+      secondaryData.then(([sourceDetails, relatedQuestions]) => {
+        if (requestId !== answerRequest.current) return;
+
+        const completeResult = {
+          ...answerResult,
+          ...(sourceDetails || {}),
+          sourcePending: false,
+          relatedQuestions,
+        };
+        answerCache.current.set(cacheKey, completeResult);
+        setSelectedResult((current) => current?.id === result.id ? completeResult : current);
+      }).catch((error) => {
+        if (requestId !== answerRequest.current) return;
+        console.error("Could not load Q&A secondary details:", error);
+        const answerWithFallback = { ...answerResult, sourcePending: false, relatedQuestions: [] };
+        answerCache.current.set(cacheKey, answerWithFallback);
+        setSelectedResult((current) => current?.id === result.id ? answerWithFallback : current);
+      });
     } catch {
       if (requestId === answerRequest.current) setAnswerStatus("error");
     }
@@ -262,7 +288,7 @@ export default function AppHome() {
   const hasSourceAttribution = hasSourceDetails(selectedResult);
 
   return (
-    <main className="mx-auto min-h-[calc(100dvh-68px)] w-full max-w-lg bg-[#F8FAFC] px-5 pb-10 pt-5 text-[#334155] sm:px-7">
+    <main className="min-h-[calc(100dvh-68px)] w-full min-w-0 bg-[#F8FAFC] px-5 pb-10 pt-5 text-[#334155] sm:px-7">
       {selectedResult ? (
         <section className="pt-8" aria-label={t.answerAria}>
           <button type="button" onClick={() => { answerRequest.current += 1; setSelectedResult(null); setOpeningResult(null); setAnswerStatus("idle"); }} className="mb-6 inline-flex items-center gap-1 text-sm font-medium text-[#142C54]"><ChevronLeft size={18} aria-hidden="true" /> {t.back}</button>
@@ -286,7 +312,7 @@ export default function AppHome() {
             ) : (
               <p className="whitespace-pre-line text-[15px] leading-7 text-[#334155]">{selectedResult.answer || t.unavailable}</p>
             )}
-            <div className="mt-6 border-l-4 border-green-300 pl-4 text-sm leading-relaxed text-gray-600">
+            {!selectedResult.sourcePending && <div className="mt-6 border-l-4 border-green-300 pl-4 text-sm leading-relaxed text-gray-600">
               <p className="mb-2 font-semibold text-gray-800">
                 <span className="text-green-600">
                   {language === "en" ? "Answer Source" : "ಉತ್ತರದ ಮೂಲ"}
@@ -356,7 +382,7 @@ export default function AppHome() {
                   </p>
                 </>
               )}
-            </div>
+            </div>}
           </article>
           {selectedResult.relatedQuestions?.length > 0 && <section className="mt-6" aria-label={t.relatedQuestions}>
             <h2 className="mb-3 text-sm font-semibold text-[#142C54]">{t.relatedQuestions}</h2>
@@ -399,7 +425,6 @@ export default function AppHome() {
             <form onSubmit={submitSearch} className="rounded-2xl bg-[#142C54] p-5 text-white shadow-sm">
               <p className="text-sm font-medium text-white/80">{t.searchLabel}</p><h2 className="mt-1 text-xl font-semibold">{t.searchHeading}</h2>
               <div className="mt-5 flex min-h-12 items-center gap-2 rounded-xl bg-white px-3">
-                <Search size={18} className="shrink-0 text-[#64748B]" aria-hidden="true" />
                 <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.placeholder} aria-label={t.searchAria} className="min-w-0 flex-1 bg-transparent py-3 text-sm text-[#334155] outline-none placeholder:text-[#64748B]" />
                 <button type="submit" disabled={!query.trim() || status === "loading"} aria-label={t.submit} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#D6A84F] text-[#142C54] disabled:opacity-50">{status === "loading" ? <LoaderCircle size={18} className="animate-spin" /> : <Search size={18} />}</button>
               </div>
@@ -411,9 +436,22 @@ export default function AppHome() {
               {status === "done" && results.length === 0 && discoveryType === "topic" && <div className="rounded-2xl bg-white p-5 ring-1 ring-[#E8EDF5]"><p className="text-sm text-[#334155]">{t.noTopicResults(activeTopic?.[language] || submittedQuery)}</p></div>}
               {status === "done" && results.length === 0 && discoveryType === "search" && <>
                 <div className="rounded-2xl bg-white p-5 ring-1 ring-[#E8EDF5]"><p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">{t.none}</p><p className="mt-2 text-sm leading-6 text-[#334155]">{t.noMatch} “{submittedQuery}”. {t.noMatchTail}</p></div>
-                <AskQuestionBox key={submittedQuery} initialQuestion={submittedQuery} forceOpen />
+                <Link
+                  href={`/app/qna/submit?question=${encodeURIComponent(submittedQuery)}`}
+                  className="mt-3 flex min-h-12 items-center justify-center rounded-xl bg-[#142C54] px-4 py-3 text-sm font-semibold text-white transition active:bg-[#203D6A]"
+                >
+                  {t.askQuestion}
+                </Link>
               </>}
-              {status === "done" && results.length > 0 && <div className="space-y-2"><p className="px-1 pb-1 text-xs font-semibold uppercase tracking-wider text-[#64748B]">{discoveryType === "topic" ? t.topicMatches(activeTopic?.[language] || "") : t.possible}</p>{results.map((result, index) => <button key={result.id || `${result.question}-${index}`} type="button" onClick={() => openResult(result)} className="flex w-full items-start gap-3 rounded-2xl bg-white p-4 text-left ring-1 ring-[#E8EDF5] transition active:bg-[#E8EDF5]"><span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E8EDF5] text-[#142C54]"><BookOpen size={16} aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-5 text-[#142C54]">{result.question || t.answer}</span></span><ChevronRight size={18} className="mt-1 shrink-0 text-[#94A3B8]" aria-hidden="true" /></button>)}</div>}
+              {status === "done" && results.length > 0 && <>
+                <div className="space-y-2"><p className="px-1 pb-1 text-xs font-semibold uppercase tracking-wider text-[#64748B]">{discoveryType === "topic" ? t.topicMatches(activeTopic?.[language] || "") : t.possible}</p>{results.map((result, index) => <button key={result.id || `${result.question}-${index}`} type="button" onClick={() => openResult(result)} className="flex w-full items-start gap-3 rounded-2xl bg-white p-4 text-left ring-1 ring-[#E8EDF5] transition active:bg-[#E8EDF5]"><span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E8EDF5] text-[#142C54]"><BookOpen size={16} aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-5 text-[#142C54]">{result.question || t.answer}</span></span><ChevronRight size={18} className="mt-1 shrink-0 text-[#94A3B8]" aria-hidden="true" /></button>)}</div>
+                {discoveryType === "search" && <Link
+                  href={`/app/qna/submit?question=${encodeURIComponent(submittedQuery)}`}
+                  className="mt-3 flex min-h-12 items-center justify-center rounded-xl bg-[#142C54] px-4 py-3 text-center text-sm font-semibold text-white transition active:bg-[#203D6A]"
+                >
+                  {t.askQuestionPrompt}
+                </Link>}
+              </>}
             </div>}
           </section>
 

@@ -70,6 +70,12 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    match /namaz_timetables/{locationId} {
+      // Published timings are exposed through the resolver. All writes pass through
+      // the admin API so workbook validation cannot be bypassed by a client.
+      allow read, write: if false;
+    }
+
     // Q&A records can contain email, phone, submission IDs, and editor data.
     // Existing public Q&A workflows use server routes with Admin SDK and do
     // not need direct client access to these documents.

@@ -163,7 +163,7 @@ export async function POST(req) {
   embeddingText = expandIslamicTerms(embeddingText);
 
   const qNorm = normalize(embeddingText); //added just now
-  const isKeywordQuery = qNorm.split(" ").length === 1;
+  const isKeywordQuery = normalize(query).split(" ").length === 1;
   const isLongQuery = qNorm.length > 80;
 
   // Intent gate ONLY for English full questions
@@ -272,6 +272,19 @@ export async function POST(req) {
   // does not require another QA search.
 
   if (!selectedId) {
+    if (isKeywordQuery) {
+      const results = scored
+        .filter((item) => item.confidenceScore > 0.25)
+        .slice(0, 10)
+        .map((item) => ({
+          id: item.id,
+          question: lang === "kn" ? item.question_kn : item.question_en,
+        }));
+
+      console.timeEnd("TOTAL");
+      return NextResponse.json({ success: true, mode: "explore", results });
+    }
+
     const suggestions = await Promise.all(
       scored
         .filter((item) => item.question_en && item.confidenceScore >= 0.5)
@@ -434,7 +447,7 @@ export async function POST(req) {
   if (isKeywordQuery) {
     const results = scored
       .filter((i) => i.confidenceScore > 0.25)
-      .slice(0, 5)
+      .slice(0, 10)
       .map((i) => ({
         id: i.id,
         question: lang === "kn" ? i.question_kn : i.question_en,

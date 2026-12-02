@@ -1,0 +1,25 @@
+export const articleCopy = {
+  en: {
+    articles: "Articles", featured: "Featured articles", viewArticles: "Explore articles",
+    read: "Read article", back: "Back", loading: "Loading articles…", emptyFeatured: "No featured articles yet.",
+    empty: "No articles found.", error: "Articles are temporarily unavailable.", retry: "Try again",
+    missing: "This article is unavailable.", search: "Search articles", topics: "Article topics",
+    previous: "Previous", next: "Next", page: (current, total) => `Page ${current} of ${total}`,
+    hadees: "Hadith of the Day", hadeesSlide: (index, total) => `Hadees article ${index} of ${total}`,
+    slide: (index, total) => `Featured article ${index} of ${total}`,
+    readingTime: (minutes) => `${minutes} min read`,
+    pause: "Pause carousel", play: "Play carousel",
+  },
+  kn: {
+    articles: "ಲೇಖನಗಳು", featured: "ವಿಶೇಷ ಲೇಖನಗಳು", viewArticles: "ಲೇಖನಗಳನ್ನು ನೋಡಿ",
+    read: "ಲೇಖನ ಓದಿ", back: "ಹಿಂದೆ", loading: "ಲೇಖನಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…",
+    emptyFeatured: "ಇನ್ನೂ ಯಾವುದೇ ವಿಶೇಷ ಲೇಖನಗಳಿಲ್ಲ.", empty: "ಯಾವುದೇ ಲೇಖನಗಳು ಕಂಡುಬಂದಿಲ್ಲ.",
+    error: "ಲೇಖನಗಳು ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ.", retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+    missing: "ಈ ಲೇಖನ ಲಭ್ಯವಿಲ್ಲ.", search: "ಲೇಖನಗಳನ್ನು ಹುಡುಕಿ", topics: "ಲೇಖನಗಳ ವಿಷಯಗಳು",
+    previous: "ಹಿಂದಿನದು", next: "ಮುಂದಿನದು", page: (current, total) => `ಪುಟ ${current} / ${total}`,
+    hadees: "ದಿನದ ಹದೀಸ್", hadeesSlide: (index, total) => `ಹದೀಸ್ ಲೇಖನ ${index} / ${total}`,
+    slide: (index, total) => `ವಿಶೇಷ ಲೇಖನ ${index} / ${total}`,
+    readingTime: (minutes) => `${minutes} ನಿಮಿಷ ಓದು`,
+    pause: "ಲೇಖನಗಳ ಸ್ವಯಂಚಾಲಿತ ಬದಲಾವಣೆ ನಿಲ್ಲಿಸಿ", play: "ಲೇಖನಗಳ ಸ್ವಯಂಚಾಲಿತ ಬದಲಾವಣೆ ಪ್ರಾರಂಭಿಸಿ",
+  },
+};

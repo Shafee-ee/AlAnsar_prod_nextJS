@@ -123,6 +123,8 @@ pdfjs-printing-not-ready = ಎಚ್ಚರಿಕೆ: PDF ಕಡತವು ಮು�
 
 pdfjs-toggle-sidebar-button =
     .title = ಬದಿಪಟ್ಟಿಯನ್ನು ಹೊರಳಿಸು
+pdfjs-toggle-sidebar-notification-button =
+    .title = ಬದಿಪಟ್ಟಿಯನ್ನು ಹೊರಳಿಸು (ದಸ್ತಾವೇಜಿನಲ್ಲಿ ಹೊರರೇಖೆ, ಲಗತ್ತುಗಳು ಅಥವಾ ಪದರಗಳಿವೆ)
 pdfjs-toggle-sidebar-button-label = ಬದಿಪಟ್ಟಿಯನ್ನು ಹೊರಳಿಸು
 pdfjs-document-outline-button-label = ದಸ್ತಾವೇಜಿನ ಹೊರರೇಖೆ
 pdfjs-attachments-button =

@@ -1,10 +1,8 @@
-import { adminDB } from "@/lib/firebaseAdmin";
+import { DIGIPAPER_PAGE_SIZE as PER_PAGE, getDigiPaperPage } from "@/lib/digiPaper";
 import Link from "next/link";
 import DigiFilters from "@/components/DigiFilters";
 
 export const dynamic = "force-dynamic";
-
-const PER_PAGE = 8;
 
 function formatDigiPaperTitle(title, type) {
   if (!title) {
@@ -73,88 +71,22 @@ function formatDigiPaperTitle(title, type) {
 export default async function DigiPaperListing(props) {
   const searchParams = await props.searchParams;
 
-  const page = parseInt(searchParams?.page || "1", 10);
+  const requestedPage = Math.max(1, parseInt(searchParams?.page || "1", 10) || 1);
   const selectedYear = searchParams?.year ? parseInt(searchParams.year) : null;
 
   const selectedType = searchParams?.type || "weekly";
 
-  const offset = (page - 1) * PER_PAGE;
-
-  let baseQuery = adminDB
-    .collection("digipaper_issues")
-    .where("status", "==", "published");
-
-  if (selectedType) {
-    baseQuery = baseQuery.where("type", "==", selectedType);
-  }
-
   const monthParam = searchParams?.month;
-
   const selectedMonth =
-    monthParam === undefined || monthParam === ""
-      ? null
-      : parseInt(monthParam, 10);
+    monthParam === undefined || monthParam === "" ? null : parseInt(monthParam, 10);
 
-  if (selectedYear) {
-    if (selectedMonth !== null) {
-      const startDate = new Date(selectedYear, selectedMonth, 1);
-      const endDate = new Date(selectedYear, selectedMonth + 1, 1);
-
-      baseQuery = baseQuery
-        .where("publishDate", ">=", startDate)
-        .where("publishDate", "<", endDate);
-    } else {
-      const startDate = new Date(selectedYear, 0, 1);
-      const endDate = new Date(selectedYear + 1, 0, 1);
-
-      baseQuery = baseQuery
-        .where("publishDate", ">=", startDate)
-        .where("publishDate", "<", endDate);
-    }
-  }
-
-  baseQuery = baseQuery.orderBy("createdAt", "asc");
-  //get total count efficiency
-  const totalSnapshot = await baseQuery.count().get();
-  const total = totalSnapshot.data().count;
-
-  //get needed pages only
-  let pageQuery = baseQuery.limit(PER_PAGE);
-
-  if (page > 1) {
-    const previousDocsSnapShot = await baseQuery
-      .limit((page - 1) * PER_PAGE)
-      .get();
-
-    const lastVisible =
-      previousDocsSnapShot.docs[previousDocsSnapShot.docs.length - 1];
-
-    pageQuery = baseQuery.startAfter(lastVisible).limit(PER_PAGE);
-  }
-
-  const snapshot = await pageQuery.get();
-
-  const issues = snapshot.docs.map((doc) => ({
-    id: doc.id,
-    ...doc.data(),
-  }));
-
-  const totalPages = Math.ceil(total / PER_PAGE);
-
-  // Fetch distinct years for dropdown
-  const yearSnapshot = await adminDB
-    .collection("digipaper_issues")
-    .where("status", "==", "published")
-    .select("publishDate")
-    .get();
-
-  const years = [
-    ...new Set(
-      yearSnapshot.docs.map((doc) =>
-        doc.data().publishDate.toDate().getFullYear(),
-      ),
-    ),
-  ].sort((a, b) => b - a);
+  const { issues, total, totalPages, years, page } = await getDigiPaperPage({
+    type: selectedType,
+    year: selectedYear,
+    month: selectedMonth,
+    page: requestedPage,
+  });
+  const offset = (page - 1) * PER_PAGE;
 
   return (
     <div className="min-h-screen bg-gray-100 py-10 px-4">

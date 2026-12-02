@@ -1,0 +1,33 @@
+"use client";
+
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
+import { useAppLanguage } from "../../AppLanguageContext";
+import { archivePath, archiveQuery, digiPaperCopy } from "./digiPaperCopy";
+
+export default function DigiPaperReader({ slug, title, filters }) {
+  const { language } = useAppLanguage();
+  const t = digiPaperCopy[language];
+  const query = archiveQuery({ ...filters, lang: language });
+  const viewerQuery = new URLSearchParams({
+    file: `/api/pdf/${encodeURIComponent(slug ?? "")}`,
+    lang: language,
+  });
+
+  return (
+    <main className="flex h-dvh w-full flex-col bg-[#F3F7FB] pb-[env(safe-area-inset-bottom)]">
+      <header className="shrink-0 bg-[#0B477F] px-4 pb-2 pt-[env(safe-area-inset-top)] text-white">
+        <Link href={`${archivePath}?${query}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold">
+          <ChevronLeft size={18} aria-hidden="true" />{t.back}
+        </Link>
+        <h1 className="truncate font-serif text-base font-semibold" title={title ?? undefined}>{title || t.heading}</h1>
+      </header>
+      {slug ? (
+        <iframe src={`/pdfjs/web/viewer.html?${viewerQuery}#zoom=page-width`}
+          title={title || t.heading} className="min-h-0 w-full flex-1 border-0" />
+      ) : (
+        <p role="status" className="p-4 text-[#142C54]">{t.missing}</p>
+      )}
+    </main>
+  );
+}

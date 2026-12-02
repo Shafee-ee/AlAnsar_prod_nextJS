@@ -5,8 +5,6 @@ import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  ArrowRight,
-  BookOpen,
   Bookmark,
   CalendarDays,
   ChevronDown,
@@ -17,12 +15,13 @@ import {
   MapPin,
   MessageCircleQuestion,
   Send,
-  Layers3,
   Star,
   UserRound,
 } from "lucide-react";
 import { useAppLanguage } from "./AppLanguageContext";
 import PrayerAndQiblaCard from "./features/prayer/PrayerAndQiblaCard";
+import FeaturedCarousel from "./features/articles/FeaturedCarousel";
+import LatestDigiPaperCard from "./features/digipaper/LatestDigiPaperCard";
 
 const copy = {
   en: {
@@ -30,7 +29,6 @@ const copy = {
     hijriToday: "18 Jumada II 1448 AH",
     hijriDates: "Hijri Dates", selectCity: "My Location", cities: ["Mangaluru", "Bengaluru", "Delhi", "Dubai"], hijriDatesFull: ["1 Sha’ban 1448", "1 Sha’ban 1448", "30 Rajab 1448", "1 Sha’ban 1448"],
     askTitle: "Ask a Question", askIntro: "Get answers from authentic Islamic sources.", questionPlaceholder: "Type your question…", askButton: "Ask", questionOfDay: "Question of the Day", dailyQuestion: "What is the best way to show gratitude in daily life?", featured: "TODAY’S FEATURE",
-    articleOfDay: "Article of the Day", readArticle: "Read article", articleFallback: "Thoughtful reading from Al Ansar Weekly", hadithOfDay: "Hadith of the Day", hadithText: "Actions are judged by intentions.", hadithSource: "Sahih al-Bukhari 1", readHadith: "Read hadith", sample: "A daily reflection",
     profile: "Profile", submitted: "Submitted", saved: "Saved",
   },
   kn: {
@@ -38,7 +36,6 @@ const copy = {
     hijriToday: "18 ಜುಮಾದಾ II 1448 ಹಿ.",
     hijriDates: "ಹಿಜ್ರಿ ದಿನಾಂಕಗಳು", selectCity: "ನಗರ ಆಯ್ಕೆಮಾಡಿ", cities: ["ಮಂಗಳೂರು", "ಬೆಂಗಳೂರು", "ದೆಹಲಿ", "ದುಬೈ"], hijriDatesFull: ["1 ಶಅಬಾನ್ 1448 ಹಿ.", "1 ಶಅಬಾನ್ 1448 ಹಿ.", "30 ರಜಬ್ 1448 ಹಿ.", "1 ಶಅಬಾನ್ 1448 ಹಿ."],
     askTitle: "ಪ್ರಶ್ನೆ ಕೇಳಿ", askIntro: "ವಿಶ್ವಾಸಾರ್ಹ ಇಸ್ಲಾಮಿಕ್ ಮೂಲಗಳಿಂದ ಉತ್ತರಗಳನ್ನು ಪಡೆಯಿರಿ.", questionPlaceholder: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಬರೆಯಿರಿ…", askButton: "ಕೇಳಿ", questionOfDay: "ದಿನದ ಪ್ರಶ್ನೆ", dailyQuestion: "ದೈನಂದಿನ ಜೀವನದಲ್ಲಿ ಕೃತಜ್ಞತೆಯನ್ನು ಹೇಗೆ ತೋರಿಸಬಹುದು?", featured: "ಇಂದಿನ ವಿಶೇಷ",
-    articleOfDay: "ದಿನದ ಲೇಖನ", readArticle: "ಲೇಖನ ಓದಿ", articleFallback: "ಅಲ್ ಅನ್ಸಾರ್ ವಾರಪತ್ರಿಕೆಯ ಚಿಂತನಪೂರ್ಣ ಓದು", hadithOfDay: "ದಿನದ ಹದೀಸ್", hadithText: "ಕರ್ಮಗಳು ನಿಯ್ಯತ್‌ಗಳ ಆಧಾರದ ಮೇಲೆ ನಿರ್ಧರಿಸಲ್ಪಡುತ್ತವೆ.", hadithSource: "ಸಹೀಹ್ ಅಲ್ ಬುಖಾರಿ 1", readHadith: "ಹದೀಸ್ ಓದಿ", sample: "ದಿನದ ಚಿಂತನೆ",
     profile: "ಪ್ರೊಫೈಲ್", submitted: "ಸಲ್ಲಿಸಿದವು", saved: "ಉಳಿಸಿದವು",
   },
 };
@@ -57,6 +54,8 @@ export function AppHeader() {
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     window.localStorage.setItem("lang", language);
   }, [language, pathname, router, searchParams]);
+
+  if (pathname.startsWith("/app/digipaper/")) return null;
 
   return (
     <header className="app-masthead relative isolate w-full overflow-hidden text-white">
@@ -106,23 +105,6 @@ export function AppHomeScreen() {
   const router = useRouter();
   const [question, setQuestion] = useState("");
   const [selectedCity, setSelectedCity] = useState(0);
-  const [article, setArticle] = useState(null);
-
-  useEffect(() => {
-    let active = true;
-    fetch(`/api/articles?lang=${language}`)
-      .then((response) => response.json())
-      .then(({ articles = [] }) => {
-        if (!active) return;
-        const published = articles.filter((item) => item.status === "published");
-        setArticle(published.find((item) => item.isFeatured) || published[0] || null);
-      })
-      .catch(() => { if (active) setArticle(null); });
-    return () => { active = false; };
-  }, [language]);
-
-  const articleHref = article?.slug ? `/article/${encodeURIComponent(article.slug)}?lang=${language}` : "/app/articles";
-
   function openQuestion(event) {
     event.preventDefault();
     router.push(`/app/qna/submit?question=${encodeURIComponent(question.trim())}`);
@@ -159,38 +141,29 @@ export function AppHomeScreen() {
           </Link>
         </section>
 
-        <section aria-label={`${t.articleOfDay} and ${t.hadithOfDay}`} className="grid grid-cols-1 gap-[10px]">
-          <article className="relative h-[210px] overflow-hidden rounded-[20px] border-2 border-white/90 bg-[#123A61] shadow-[0_6px_18px_rgba(20,44,84,0.2)]">
-            <Link href={articleHref} className="relative flex h-full min-h-[210px] flex-col justify-between overflow-hidden p-[16px] text-white">
-              {article?.coverImage && <Image src={article.coverImage} alt="" fill sizes="(max-width: 640px) 50vw, 240px" className="object-cover"/>}
-              {article?.coverImage && <span className="absolute inset-0 bg-gradient-to-t from-[#061B33]/95 via-[#061B33]/60 to-[#061B33]/35" aria-hidden="true"/>}
-              <span className="relative z-10 flex items-center gap-2 font-serif text-[17px] font-semibold leading-6"><BookOpen size={22} aria-hidden="true"/>{t.articleOfDay}</span>
-              <span className="relative z-10 mt-auto block pt-2">
-                <span className="app-article-title block font-serif text-[20px] font-semibold leading-6">{article?.title || t.articleFallback}</span>
-                <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-bold text-[#123A61]">{t.readArticle}<ArrowRight size={16} aria-hidden="true"/></span>
-              </span>
-            </Link>
-            <span className="pointer-events-none absolute right-0 top-0 z-0 h-[76px] w-[76px] bg-[url('/ornaments/top-right-corner.png')] bg-contain bg-top bg-no-repeat opacity-65" aria-hidden="true"/>
-          </article>
-          <article className="relative flex min-h-[230px] flex-col overflow-hidden rounded-[20px] border border-[#E4E8ED] bg-[#FCFCFD] p-[20px] shadow-[0_6px_18px_rgba(20,44,84,0.13)]">
-            <span className="pointer-events-none absolute right-0 top-0 z-0 h-[76px] w-[76px] bg-[url('/ornaments/top-right-corner.png')] bg-contain bg-top bg-no-repeat opacity-50" aria-hidden="true"/>
-            <h2 className="relative z-10 flex items-center gap-2 font-serif text-[17px] font-bold leading-6 text-[#104B84]"><Layers3 size={22} aria-hidden="true"/>{t.hadithOfDay}</h2>
-            <p className="relative z-10 mt-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-[#7A6541]">{t.sample}</p>
-            <p className="relative z-10 mt-7 flex-1 text-center font-serif text-[18px] leading-7 text-[#142C54]">“{t.hadithText}”</p>
-            <p className="relative z-10 mt-5 border-t border-[#D9DEE6] pt-3 text-[13px] text-[#40536C]">{t.hadithSource}</p>
-            <a href="https://sunnah.com/bukhari:1" target="_blank" rel="noreferrer" className="absolute bottom-4 right-4 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#D9DEE6] bg-white text-[#15558C] shadow-sm" aria-label={t.readHadith}><ChevronRight size={20} aria-hidden="true"/></a>
-          </article>
-        </section>
+        <div className="grid grid-cols-2 gap-[10px]">
+          <FeaturedCarousel language={language} hadees />
+          <FeaturedCarousel language={language} />
+          <LatestDigiPaperCard language={language} />
+        </div>
       </div>
 
-      <nav aria-label="Primary" className="app-bottom-nav fixed bottom-0 z-40 border-t border-white/15 bg-[#073768] px-5 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-2 text-white shadow-[0_-8px_24px_rgba(11,29,58,0.2)]">
+      <AppBottomNav />
+    </main>
+  );
+}
+
+export function AppBottomNav() {
+  const { language } = useAppLanguage();
+  const t = copy[language];
+  return (
+      <nav aria-label={language === "kn" ? "ಮುಖ್ಯ ನ್ಯಾವಿಗೇಶನ್" : "Primary"} className="app-bottom-nav fixed bottom-0 z-40 border-t border-white/15 bg-[#073768] px-5 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-2 text-white shadow-[0_-8px_24px_rgba(11,29,58,0.2)]">
         <div className="grid w-full grid-cols-3 gap-2">
           <Link href="/dashboard" className="flex flex-col items-center gap-1 rounded-xl py-1 text-white/95 transition active:bg-white/10"><UserRound size={27} aria-hidden="true"/><span className="font-serif text-[14px] font-semibold">{t.profile}</span></Link>
           <Link href="/dashboard?section=My%20questions" className="flex flex-col items-center gap-1 rounded-xl border-l border-white/30 py-1 text-white/95 transition active:bg-white/10"><ClipboardList size={27} aria-hidden="true"/><span className="font-serif text-[14px] font-semibold">{t.submitted}</span></Link>
           <Link href="/dashboard?section=Saved%20content" className="flex flex-col items-center gap-1 rounded-xl border-l border-white/30 py-1 text-white/95 transition active:bg-white/10"><Bookmark size={27} aria-hidden="true"/><span className="font-serif text-[14px] font-semibold">{t.saved}</span></Link>
         </div>
       </nav>
-    </main>
   );
 }
 

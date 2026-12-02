@@ -106,7 +106,7 @@ export default function PrayerAndQiblaCard() {
                     {language === "kn" ? "ಮುಕ್ತ ದತ್ತಾಂಶ ಪರವಾನಗಿ" : "Open data licence"}
                   </a>
                 </>
-              ) : todayData.source === "manual" ? (language === "kn" ? "ನಮಾಝ್ ವೇಳಾಪಟ್ಟಿ" : "Namaz timetable") : "Aladhan"}
+              ) : todayData.source === "manual" ? (todayData.sourceName || (language === "kn" ? "ನಮಾಝ್ ವೇಳಾಪಟ್ಟಿ" : "Namaz timetable")) : "Aladhan"}
             </p>
           )}
           {error && <span className="sr-only" role="status">{t.unavailable}</span>}

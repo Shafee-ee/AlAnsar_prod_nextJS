@@ -7,7 +7,7 @@ export async function GET(request, { params }) {
 
     const snap = await adminDB.collection("digipaper_issues").doc(slug).get();
 
-    if (!snap.exists) {
+    if (!snap.exists || snap.get("status") !== "published" || !snap.get("pdfUrl")) {
       return new NextResponse("Issues not found", { status: 404 });
     }
 

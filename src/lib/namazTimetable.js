@@ -27,6 +27,36 @@ export function isValidPrayerDate(date) {
   return year > 0 && day <= timetableMonthLengths(year)[month - 1];
 }
 
+export function readTimetableSource(form) {
+  const fields = ["sourceName", "sourceUrl", "sourcePublicationDate", "sourceFileReferences"];
+  if (fields.every((field) => !form.has(field))) return {};
+  const values = fields.map((field) => form.get(field) ?? "");
+  if (values.some((value) => typeof value !== "string")) return { error: "Invalid timetable source metadata." };
+  const [name, url, publicationDate, references] = values.map((value) => value.trim());
+  if (name.length > 120 || url.length > 2048 || references.length > 8000) {
+    return { error: "Timetable source metadata is too long." };
+  }
+  if (url) {
+    const parsed = URL.canParse(url) ? new URL(url) : null;
+    if (!parsed || !["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) {
+      return { error: "Enter a valid HTTP or HTTPS source URL." };
+    }
+  }
+  if (publicationDate && !isValidPrayerDate(publicationDate)) {
+    return { error: "Enter a valid source publication date." };
+  }
+  const fileReferences = references.split(/\r?\n/).map((reference) => reference.trim()).filter(Boolean);
+  if (fileReferences.length > 50 || fileReferences.some((reference) => reference.length > 300)) {
+    return { error: "Enter up to 50 source file references, each at most 300 characters." };
+  }
+  return { sourceMetadata: {
+    ...(name && { name }),
+    ...(url && { url }),
+    ...(publicationDate && { publicationDate }),
+    ...(fileReferences.length > 0 && { fileReferences }),
+  } };
+}
+
 export function appliesToYear(timetable, year) {
   return timetable?.status === "published" && (
     timetable.type === "year-specific" ? timetable.year === year :
@@ -66,6 +96,7 @@ export function manualPrayerTimes(timetable, date, school) {
     date,
     timeZone: timetable.location.timeZone,
     source: "manual",
+    ...(timetable.sourceMetadata?.name && { sourceName: timetable.sourceMetadata.name }),
     timings: {
       Fajr, Sunrise, Dhuhr, Maghrib,
       Asr: school === "1" ? AsrHanafi || AsrShafi : AsrShafi,

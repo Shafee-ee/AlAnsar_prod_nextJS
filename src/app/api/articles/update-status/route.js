@@ -18,16 +18,23 @@ export async function POST(req) {
     }
 
     const ref = adminDB.collection("articles").doc(articleId);
-    const snap = await ref.get();
+    const found = await adminDB.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      if (!snapshot.exists) return false;
+      const now = new Date();
+      const article = snapshot.data();
+      transaction.update(ref, {
+        status,
+        updatedAt: now,
+        ...(status === "published" && article.status !== "published" && !article.publishedAt
+          && { publishedAt: now }),
+      });
+      return true;
+    });
 
-    if (!snap.exists) {
+    if (!found) {
       return NextResponse.json({ error: "Article not found" }, { status: 404 });
     }
-
-    await ref.update({
-      status,
-      updatedAt: new Date(),
-    });
     invalidateArticleCache();
     return NextResponse.json({ success: true });
   } catch (err) {

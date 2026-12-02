@@ -10,6 +10,21 @@ import { placeLabel } from "@/lib/placeSearch";
 const ENDPOINT = "/api/admin/namaz-timetables";
 const primary = "rounded bg-blue-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50";
 const secondary = "rounded border border-gray-300 px-3 py-2 text-sm disabled:opacity-50";
+const sourceInput = "mt-1 block w-full rounded border border-gray-300 px-3 py-2";
+const sourceFields = [
+  ["sourceName", "Source name", "text", 120],
+  ["sourceUrl", "Source URL", "url", 2048],
+  ["sourcePublicationDate", "Publication date", "date"],
+];
+
+function sourceForm(metadata) {
+  return {
+    sourceName: metadata?.name || "",
+    sourceUrl: metadata?.url || "",
+    sourcePublicationDate: metadata?.publicationDate || "",
+    sourceFileReferences: metadata?.fileReferences?.join("\n") || "",
+  };
+}
 
 function timetableLabel({ type, year }) {
   return type === "year-specific" ? `Specific year (${year})` : "Recurring annually";
@@ -42,6 +57,7 @@ export default function NamazTimetableAdmin() {
   const [type, setType] = useState("recurring");
   const [year, setYear] = useState(() => String(new Date().getFullYear()));
   const [radius, setRadius] = useState("");
+  const [source, setSource] = useState(() => sourceForm());
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [records, setRecords] = useState(null);
@@ -88,6 +104,7 @@ export default function NamazTimetableAdmin() {
   function selectPlace(place, record = findRecord(place, selection)) {
     setLocation(place);
     setRadius(record?.coverage?.radiusKm?.toString() || "");
+    setSource(sourceForm(record?.sourceMetadata));
     setPreview(null);
   }
 
@@ -95,7 +112,14 @@ export default function NamazTimetableAdmin() {
     setType(nextType);
     setYear(nextYear);
     const scope = parseTimetableSelection(nextType, nextType === "year-specific" ? nextYear : null);
-    setRadius(findRecord(location, scope)?.coverage?.radiusKm?.toString() || "");
+    const record = findRecord(location, scope);
+    setRadius(record?.coverage?.radiusKm?.toString() || "");
+    setSource(sourceForm(record?.sourceMetadata));
+    setPreview(null);
+  }
+
+  function updateSource(field, value) {
+    setSource((previous) => ({ ...previous, [field]: value }));
     setPreview(null);
   }
 
@@ -111,6 +135,7 @@ export default function NamazTimetableAdmin() {
       body.set("locationId", location.id);
       body.set("radiusKm", radius);
       body.set("type", selection.type);
+      for (const [field, value] of Object.entries(source)) body.set(field, value);
       if (selection.year !== null) body.set("year", year);
       const result = await request("", { method: "POST", body });
       if (action === "preview") {
@@ -191,6 +216,21 @@ export default function NamazTimetableAdmin() {
             className="mt-1 block w-full text-sm" />
         </label>
         <p className="text-sm text-gray-600">Cover January 1 through December 31{selection && dayCount === 366 ? ", including February 29" : ""}. Split a template row when timings change within the month. Hanafi times are optional.</p>
+        <fieldset disabled={busy} className="space-y-2">
+          <legend className="text-sm font-medium">Source attribution (optional)</legend>
+          {sourceFields.map(([field, label, inputType, maxLength]) => (
+            <label key={field} className="block text-sm">
+              {label}
+              <input type={inputType} maxLength={maxLength} value={source[field]} className={sourceInput}
+                onChange={(event) => updateSource(field, event.target.value)} />
+            </label>
+          ))}
+          <label className="block text-sm">
+            Source file references (one filename or reference per line)
+            <textarea rows={3} maxLength={8000} value={source.sourceFileReferences} className={sourceInput}
+              onChange={(event) => updateSource("sourceFileReferences", event.target.value)} />
+          </label>
+        </fieldset>
         <button type="button" className={secondary} disabled={busy || !location || !file || !selection} onClick={() => upload("preview")}>Validate and preview</button>
         {preview && (
           <div className="space-y-3">
@@ -223,6 +263,7 @@ export default function NamazTimetableAdmin() {
                 <p className="font-medium">{placeLabel(place)}</p>
                 <p className="text-sm text-gray-600">
                   {timetableLabel(record)} · {status === "published" ? "Published" : "Unpublished"} · {coverage ? `${coverage.radiusKm} km coverage` : "Selected place only"} · Updated {new Date(updatedAt).toLocaleDateString()}
+                  {record.sourceMetadata?.name && ` · ${record.sourceMetadata.name}`}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -250,6 +291,21 @@ export default function NamazTimetableAdmin() {
               <h3 className="font-medium">{placeLabel(view.location)} · {timetableLabel(view)}</h3>
               <button type="button" className={secondary} onClick={() => setView(null)}>Close preview</button>
             </div>
+            {view.sourceMetadata && (
+              <dl className="space-y-1 break-words text-sm">
+                {Object.entries({
+                  "Source name": view.sourceMetadata.name,
+                  "Source URL": view.sourceMetadata.url,
+                  "Publication date": view.sourceMetadata.publicationDate,
+                  "Source files": view.sourceMetadata.fileReferences?.join("\n"),
+                }).filter(([, value]) => value).map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="font-medium">{label}</dt>
+                    <dd className="whitespace-pre-line">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             <TimetableTable ranges={view.ranges} />
           </div>
         )}

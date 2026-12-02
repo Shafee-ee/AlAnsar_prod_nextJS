@@ -562,6 +562,14 @@ const Type = {
   STRING: 0x08,
   UNDEFINED: 0x10
 };
+const requestedViewerLanguage = new URLSearchParams(location.search).get("lang");
+const viewerLanguage = { en: "en-US", kn: "kn" };
+const selectedViewerLanguage = Object.hasOwn(viewerLanguage, requestedViewerLanguage)
+  ? viewerLanguage[requestedViewerLanguage]
+  : null;
+if (selectedViewerLanguage) {
+  document.documentElement.lang = selectedViewerLanguage;
+}
 const defaultOptions = {
   allowedGlobalEvents: {
     value: null,
@@ -577,7 +585,7 @@ const defaultOptions = {
   },
   localeProperties: {
     value: {
-      lang: navigator.language || "en-US"
+      lang: selectedViewerLanguage || navigator.language || "en-US"
     },
     kind: OptionKind.BROWSER
   },

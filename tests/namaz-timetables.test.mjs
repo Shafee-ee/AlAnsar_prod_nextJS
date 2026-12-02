@@ -258,10 +258,20 @@ test("admin authorization, atomic publish/replace, public resolution, fallback a
   const scope27 = { type: "year-specific", year: "2027" };
   const workbook26 = await workbookWithTimes((sheet) => { sheet.getCell("D13").value = "05:26"; }, 2026);
   const workbook27 = await workbookWithTimes((sheet) => { sheet.getCell("D2").value = "05:27"; }, 2027);
+  const source = {
+    sourceName: "AWQAF", sourceUrl: "https://www.awqaf.gov.ae/prayer-times",
+    sourcePublicationDate: "2026-12-01", sourceFileReferences: "2027-01.pdf\r\n2027-02.pdf",
+  };
+  const sourceMetadata = {
+    name: "AWQAF", url: source.sourceUrl, publicationDate: source.sourcePublicationDate,
+    fileReferences: ["2027-01.pdf", "2027-02.pdf"],
+  };
+  assert.equal((await submit("admin", workbook27, "preview", "", { ...scope27, sourceUrl: "javascript:alert(1)" })).status, 400);
+  assert.equal((await submit("admin", workbook27, "preview", "", { ...scope27, sourcePublicationDate: "2027-02-29" })).status, 400);
   assert.equal((await submit("admin", valid, "publish", "", scope26)).status, 422);
   assert.equal((await submit("admin", workbook26, "publish", "", { ...scope26, year: "bad" })).status, 400);
   assert.equal((await submit("admin", workbook26, "publish", "", scope26)).status, 200);
-  assert.equal((await submit("admin", workbook27, "publish", "", scope27)).status, 200);
+  assert.equal((await submit("admin", workbook27, "publish", "", { ...scope27, ...source })).status, 200);
   assert.equal(records.size, 4);
   assert.equal(records.get(location.id), recurring);
   const adminGet = (query) => admin.GET(new Request(`https://example.com/admin?${query}`, {
@@ -271,7 +281,10 @@ test("admin authorization, atomic publish/replace, public resolution, fallback a
   assert.deepEqual(listed.filter((record) => record.location.id === location.id).map(({ type, year }) => [type, year]),
     [["recurring", null], ["year-specific", 2026], ["year-specific", 2027]]);
   const saved27 = await adminGet(`locationId=${location.id}&type=year-specific&year=2027`);
-  assert.equal((await saved27.json()).ranges[0].timings.Fajr, "05:27");
+  const savedWorkbook = await saved27.json();
+  assert.equal(savedWorkbook.ranges[0].timings.Fajr, "05:27");
+  assert.deepEqual(savedWorkbook.sourceMetadata, sourceMetadata);
+  assert.deepEqual(listed.find((record) => record.year === 2027).sourceMetadata, sourceMetadata);
   const template = await adminGet("template&type=year-specific&year=2027");
   assert.match(template.headers.get("content-disposition"), /namaz-timetable-2027\.xlsx/);
   const templateBook = new ExcelJS.Workbook();
@@ -286,6 +299,9 @@ test("admin authorization, atomic publish/replace, public resolution, fallback a
   const tomorrow = await fetchPrayerTimes(location, jan1);
   assert.equal(today.timings.Fajr, "05:26");
   assert.equal(tomorrow.timings.Fajr, "05:27");
+  assert.equal(today.sourceName, undefined);
+  assert.equal(tomorrow.sourceName, "AWQAF");
+  assert.equal(tomorrow.sourceMetadata, undefined);
   assert.equal(getUpcomingPrayer({ ...today.timings, tomorrowFajr: tomorrow.timings.Fajr }, dec31, location.timeZone, beforeMidnight).at,
     Date.parse("2026-12-31T23:57:00Z"));
   assert.equal((await fetchPrayerTimes(location, "2028-01-01")).timings.Fajr, "05:30");

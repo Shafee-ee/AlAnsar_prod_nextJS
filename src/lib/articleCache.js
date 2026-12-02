@@ -1,4 +1,5 @@
 import { adminDB } from "@/lib/firebaseAdmin";
+import { invalidateMobileArticleCache } from "./mobileArticleCache.js";
 
 const CACHE_TTL = 10 * 60 * 1000; //10 minutes
 const articleCache = new Map();
@@ -49,4 +50,5 @@ export async function getCachedArticles(lang = "kn") {
 
 export function invalidateArticleCache() {
   articleCache.clear();
+  invalidateMobileArticleCache();
 }

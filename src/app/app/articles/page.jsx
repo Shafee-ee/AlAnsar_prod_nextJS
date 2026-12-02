@@ -1,5 +1,6 @@
-import { FeaturePlaceholder } from "../AppShell";
+import { Suspense } from "react";
+import ArticlesLibrary from "../features/articles/ArticlesLibrary";
 
-export default function ArticlesFeaturePage() {
-  return <FeaturePlaceholder featureKey="articles" />;
+export default function ArticlesPage() {
+  return <Suspense><ArticlesLibrary /></Suspense>;
 }

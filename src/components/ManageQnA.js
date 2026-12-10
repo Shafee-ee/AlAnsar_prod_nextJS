@@ -122,7 +122,7 @@ export default function ManageQnA() {
   }, [search, allLoaded]);
 
   async function fetchAudit() {
-    const res = await fetch("/api/qna/audit");
+    const res = await fetch("/api/qna/audit", { headers: await authHeaders() });
     const data = await res.json();
 
     const bad = new Set(
@@ -233,12 +233,27 @@ export default function ManageQnA() {
 
     const res = await fetch("/api/translate", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: await authHeaders(),
       body: JSON.stringify({ text, targetLang }),
     });
 
     const data = await res.json();
     return data.translated || "";
+  }
+
+  async function downloadCatalogue(lang) {
+    try {
+      const response = await fetch(`/api/qna/export-html?lang=${lang}`, { headers: await authHeaders() });
+      if (!response.ok) throw new Error("Unable to download the Q&A catalogue.");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `alansar-qna-${lang}.txt`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      toast.error(error.message);
+    }
   }
 
   //edit QnA saving
@@ -304,19 +319,21 @@ export default function ManageQnA() {
   return (
     <div className="space-y-4 text-sm">
       <div className="flex gap-3 mb-6">
-        <a
-          href="/api/qna/export-html?lang=kn"
+        <button
+          type="button"
+          onClick={() => downloadCatalogue("kn")}
           className="px-4 py-2 bg-green-600 text-white rounded-lg"
         >
           Download All Kannada Q&A
-        </a>
+        </button>
 
-        <a
-          href="/api/qna/export-html?lang=en"
+        <button
+          type="button"
+          onClick={() => downloadCatalogue("en")}
           className="px-4 py-2 bg-blue-600 text-white rounded-lg"
         >
           Download All English Q&A
-        </a>
+        </button>
       </div>
 
       {/* Filters */}

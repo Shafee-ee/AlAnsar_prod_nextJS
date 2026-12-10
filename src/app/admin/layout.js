@@ -1,13 +1,17 @@
 "use client";
 
 import { useAuth } from "@/components/AuthProvider";
-import { useRouter } from "next/navigation";
+import { authenticatedFetch } from "@/lib/authenticatedFetch";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
 export default function AdminLayout({ children }) {
   const { loading, authReady, isAdmin, user } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+  const compactCalendar = pathname === "/admin/calendar";
+  const [calendarNavOpen, setCalendarNavOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
@@ -15,13 +19,7 @@ export default function AdminLayout({ children }) {
 
     async function fetchCount() {
       try {
-        const idToken = await user.getIdToken();
-
-        const res = await fetch("/api/qna/submissions-count", {
-          headers: {
-            Authorization: `Bearer ${idToken}`,
-          },
-        });
+        const res = await authenticatedFetch("/api/qna/submissions-count", {}, user);
 
         if (!res.ok) {
           throw new Error(`Request failed: ${res.status}`);
@@ -60,12 +58,17 @@ export default function AdminLayout({ children }) {
   }
 
   return (
-    <div className="flex min-h-screen bg-gray-100">
+    <div className={`flex min-h-screen bg-gray-100 ${compactCalendar ? "flex-col md:flex-row" : ""}`}>
       {/* Sidebar */}
-      <aside className="w-64 bg-white shadow-md p-4">
-        <h2 className="text-xl font-bold mb-6">Admin Panel</h2>
+      <aside className={`bg-white p-4 shadow-md ${compactCalendar ? "w-full md:w-64 md:shrink-0" : "w-64"}`}>
+        <h2 className={`text-xl font-bold ${compactCalendar ? "hidden md:mb-6 md:block" : "mb-6"}`}>Admin Panel</h2>
+        {compactCalendar && (
+          <button type="button" className="min-h-11 rounded-lg border border-slate-400 px-3 text-sm font-semibold md:hidden"
+            aria-expanded={calendarNavOpen} aria-controls="admin-navigation"
+            onClick={() => setCalendarNavOpen(!calendarNavOpen)}>Admin menu</button>
+        )}
 
-        <nav className="space-y-3">
+        <nav id="admin-navigation" className={`space-y-3 ${compactCalendar ? `${calendarNavOpen ? "mt-3 block" : "hidden"} md:mt-0 md:block` : ""}`}>
           <a href="/admin" className="block text-gray-700 hover:text-black">
             Dashboard
           </a>
@@ -111,7 +114,7 @@ export default function AdminLayout({ children }) {
       </aside>
 
       {/* Main content */}
-      <main className="flex-1 p-8">{children}</main>
+      <main className={`flex-1 ${compactCalendar ? "min-w-0 p-3 sm:p-6 md:p-8" : "p-8"}`}>{children}</main>
     </div>
   );
 }

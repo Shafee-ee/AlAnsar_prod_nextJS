@@ -31,7 +31,7 @@ export function ArticleCover({ src, className = "", eager = false, contain = fal
 }
 
 export function ArticleFrame({ children }) {
-  return <main className="min-h-[calc(100dvh-150px)] min-w-0 bg-gradient-to-b from-[#0B477F] via-[#E8EFF5] via-48 to-[#F6F8FA] px-[14px] pb-[calc(5rem+env(safe-area-inset-bottom))] text-[#27364A]">{children}</main>;
+  return <main className="min-h-[calc(100dvh-150px)] min-w-0 bg-gradient-to-b from-[#0B477F] via-[#E8EFF5] via-48 to-[#F6F8FA] px-[14px] text-[#27364A]">{children}</main>;
 }
 
 export function ArticleHeader({ href, title, back, detail }) {

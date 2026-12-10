@@ -67,12 +67,29 @@ body {
   overflow-x: clip;
 }
 
+:root {
+  --app-nav-height: 58px;
+  --app-nav-gap: 10px;
+  --app-nav-clearance: calc(var(--app-nav-height) + var(--app-nav-gap) + env(safe-area-inset-bottom, 0px) + 16px);
+}
+
 .app-bottom-nav {
   left: 50%;
-  width: min(100vw, var(--app-container-max));
+  bottom: calc(var(--app-nav-gap) + env(safe-area-inset-bottom, 0px));
+  width: calc(min(100vw, var(--app-container-max)) - 28px);
+  min-height: var(--app-nav-height);
   transform: translateX(-50%);
 }
 
+.app-with-bottom-nav > :first-child:not(.app-bottom-nav) {
+  padding-bottom: var(--app-nav-clearance);
+}
+
+html:has(.app-bottom-nav) {
+  scroll-padding-bottom: var(--app-nav-clearance);
+}
+
+.app-container:has(.app-masthead) { padding-top: env(safe-area-inset-top, 0px); }
 .app-masthead { height: 155px; }
 .app-home { box-shadow: 0 0 0 100vmax #0B477F; }
 .app-article-title {

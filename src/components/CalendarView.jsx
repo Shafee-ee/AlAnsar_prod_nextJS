@@ -1,11 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import WebsiteHijriDates from "./WebsiteHijriDates";
 export default function CalendarView({
   calendars,
   initialCalendarId,
   initialEventId,
   initialDuaDay,
+  language,
 }) {
   const years = useMemo(() => {
     return [
@@ -199,9 +201,10 @@ export default function CalendarView({
     return (
       <main className="max-w-6xl mx-auto px-4 py-12">
         <h1 className="text-3xl font-bold text-gray-900">Calendar</h1>
+        <div className="mt-5"><WebsiteHijriDates language={language} /></div>
 
         <p className="mt-2 text-gray-500">
-          No calendars are currently available.
+          No published calendar issues are currently available.
         </p>
       </main>
     );
@@ -211,6 +214,7 @@ export default function CalendarView({
     return (
       <main className="max-w-6xl mx-auto px-4 py-12">
         <h1 className="text-3xl font-bold text-gray-900">Calendar</h1>
+        <div className="mt-5"><WebsiteHijriDates language={language} /></div>
 
         <p className="mt-2 text-gray-500">
           No calendar available for {selectedYear}.
@@ -348,6 +352,8 @@ export default function CalendarView({
             </svg>
           </div>
         </div>
+
+        <WebsiteHijriDates language={language} />
 
         {/* Main calendar card */}
         <section className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">

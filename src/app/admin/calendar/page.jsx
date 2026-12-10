@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import HijriCalendarAdmin from "@/components/HijriCalendarAdmin";
 import CalendarManage from "@/components/CalendarManage";
 import NamazTimetableAdmin from "@/components/NamazTimetableAdmin";
 import CalendarUpload from "@/components/CalendarUpload";
 
-function HijriCalendar() {
+function CalendarIssues() {
   const [activeTab, setActiveTab] = useState("upload");
 
   return (
@@ -44,18 +45,20 @@ function HijriCalendar() {
 }
 
 export default function CalendarPage() {
-  const [activeTab, setActiveTab] = useState("hijri");
+  const [activeTab, setActiveTab] = useState("sighting");
   return (
     <div className="min-w-0">
-      <div className="mb-6 flex border-b border-gray-300" aria-label="Calendar sections">
-        {[["hijri", "Hijri Calendar"], ["namaz", "Namaz Timetables"]].map(([id, label]) => (
+      <div className="mb-4 grid grid-cols-3 border-b border-gray-300 sm:mb-6 sm:flex" aria-label="Calendar sections">
+        {[["sighting", "Moon Sighting"], ["issues", "Calendar Issues"], ["namaz", "Namaz Timetables"]].map(([id, label]) => (
           <button key={id} type="button" aria-pressed={id === activeTab} onClick={() => setActiveTab(id)}
-            className={`px-5 py-3 font-medium ${id === activeTab ? "border-b-2 border-blue-700 text-blue-700" : "text-gray-600"}`}>
+            className={`min-h-12 min-w-0 px-1.5 py-2 text-sm leading-tight font-semibold sm:px-5 sm:text-base ${id === activeTab ? "border-b-2 border-blue-700 text-blue-700" : "text-gray-600"}`}>
             {label}
           </button>
         ))}
       </div>
-      {activeTab === "hijri" ? <HijriCalendar /> : <NamazTimetableAdmin />}
+      {activeTab === "sighting" && <HijriCalendarAdmin />}
+      {activeTab === "issues" && <CalendarIssues />}
+      {activeTab === "namaz" && <NamazTimetableAdmin />}
     </div>
   );
 }

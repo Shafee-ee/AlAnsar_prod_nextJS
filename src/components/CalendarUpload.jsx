@@ -1,8 +1,9 @@
 "use client";
 
+import { authenticatedFetch } from "@/lib/authenticatedFetch";
+
 import { useState } from "react";
-import app from "@/lib/firebaseClient";
-import { getAuth } from "firebase/auth";
+import { auth } from "@/lib/firebaseClient";
 import toast from "react-hot-toast";
 
 export default function CalendarUpload() {
@@ -30,15 +31,12 @@ export default function CalendarUpload() {
     try {
       setLoading(true);
 
-      const auth = getAuth(app);
       const user = auth.currentUser;
 
       if (!user) {
         toast.error("You are not logged in.");
         return;
       }
-
-      const idToken = await user.getIdToken();
 
       const formData = new FormData();
 
@@ -48,11 +46,8 @@ export default function CalendarUpload() {
       formData.append("gregorianLabel", gregorianLabel);
       formData.append("calendarDate", calendarDate);
 
-      const res = await fetch("/api/calendar/upload", {
+      const res = await authenticatedFetch("/api/calendar/upload", {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${idToken}`,
-        },
         body: formData,
       });
 

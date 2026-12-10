@@ -1,8 +1,10 @@
 "use client";
 
+import { authenticatedFetch } from "@/lib/authenticatedFetch";
+import { clientUuid } from "@/lib/clientUuid";
+
 import { useEffect, useState } from "react";
-import { getAuth } from "firebase/auth";
-import { app, db } from "@/lib/firebaseClient";
+import { auth, db } from "@/lib/firebaseClient";
 import {
   collection,
   getDocs,
@@ -78,7 +80,6 @@ export default function CalendarManage() {
     if (!confirmed) return;
 
     try {
-      const auth = getAuth(app);
       const user = auth.currentUser;
 
       if (!user) {
@@ -86,12 +87,9 @@ export default function CalendarManage() {
         return;
       }
 
-      const idToken = await user.getIdToken();
-
-      const res = await fetch("/api/calendar/delete", {
+      const res = await authenticatedFetch("/api/calendar/delete", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${idToken}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -141,7 +139,6 @@ export default function CalendarManage() {
     try {
       setSavingDua(true);
 
-      const auth = getAuth(app);
       const user = auth.currentUser;
 
       if (!user) {
@@ -149,19 +146,14 @@ export default function CalendarManage() {
         return;
       }
 
-      const idToken = await user.getIdToken();
-
       const formData = new FormData();
 
       formData.append("calendarId", calendar.id);
       formData.append("day", duaDay);
       formData.append("image", duaImage);
 
-      const res = await fetch("/api/calendar/dua", {
+      const res = await authenticatedFetch("/api/calendar/dua", {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${idToken}`,
-        },
         body: formData,
       });
 
@@ -306,7 +298,7 @@ export default function CalendarManage() {
         );
       } else {
         const newEvent = {
-          id: crypto.randomUUID(),
+          id: clientUuid(),
           title: eventTitle.trim(),
           date: eventDate,
           time: eventTime.trim(),

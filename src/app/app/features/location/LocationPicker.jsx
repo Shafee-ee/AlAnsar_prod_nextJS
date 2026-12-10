@@ -11,6 +11,15 @@ const labels = {
   kn: { choose: "ನಮಾಝ್ ಸ್ಥಳ", auto: "ನನ್ನ ಪ್ರಸ್ತುತ ಸ್ಥಳ ಬಳಸಿ", cities: "ನಗರ ಆಯ್ಕೆಮಾಡಿ", close: "ಮುಚ್ಚಿ", loading: "ಸ್ಥಳ ಹುಡುಕಲಾಗುತ್ತಿದೆ…", denied: "ಸ್ಥಳ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ಕೆಳಗೆ ನಗರ ಆಯ್ಕೆಮಾಡಬಹುದು.", failed: "ಸ್ಥಳ ಪತ್ತೆ ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಕೆಳಗೆ ನಗರ ಆಯ್ಕೆಮಾಡಿ." },
 };
 
+const kannadaCityNames = {
+  Mangaluru: "ಮಂಗಳೂರು", Bengaluru: "ಬೆಂಗಳೂರು", Delhi: "ದೆಹಲಿ", Dubai: "ದುಬೈ",
+  London: "ಲಂಡನ್", "New York": "ನ್ಯೂಯಾರ್ಕ್",
+};
+
+export function locationName(location, language) {
+  return language === "kn" && Object.hasOwn(kannadaCityNames, location.city) ? kannadaCityNames[location.city] : location.city;
+}
+
 export default function LocationPicker({ language, onClose }) {
   const t = labels[language];
   const { location, selectLocation, detectCurrentLocation } = useAppLocation();
@@ -34,7 +43,7 @@ export default function LocationPicker({ language, onClose }) {
         <PlaceSearch language={language} disabled={loading} onSelect={(place) => { selectLocation(place); onClose(); }} />
       </div>
       <p className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-[#6A7888]">{t.cities}</p>
-      <div className="grid grid-cols-2 gap-2">{MANUAL_CITIES.map((city) => <button key={city.id} type="button" disabled={loading} onClick={() => { selectLocation(city); onClose(); }} aria-pressed={location.id === city.id} className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-sm ${location.id === city.id ? "border-[#0C5598] bg-[#EAF3FB] font-semibold text-[#0C5598]" : "border-[#E3E8EE] text-[#27364A]"}`}><MapPin size={15}/><span>{language === "kn" ? ({ Mangaluru: "ಮಂಗಳೂರು", Bengaluru: "ಬೆಂಗಳೂರು", Delhi: "ದೆಹಲಿ", Dubai: "ದುಬೈ", London: "ಲಂಡನ್", "New York": "ನ್ಯೂಯಾರ್ಕ್" }[city.city] || city.city) : city.city}</span></button>)}</div>
+      <div className="grid grid-cols-2 gap-2">{MANUAL_CITIES.map((city) => <button key={city.id} type="button" disabled={loading} onClick={() => { selectLocation(city); onClose(); }} aria-pressed={location.id === city.id} className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-sm ${location.id === city.id ? "border-[#0C5598] bg-[#EAF3FB] font-semibold text-[#0C5598]" : "border-[#E3E8EE] text-[#27364A]"}`}><MapPin size={15}/><span>{locationName(city, language)}</span></button>)}</div>
     </section>
   </div>;
 }

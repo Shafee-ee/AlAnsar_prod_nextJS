@@ -1,15 +1,14 @@
+import { withRequiredRole } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 import { NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
-
-//Debug 
-console.log("API KEY PRESENT:", !!process.env.GOOGLE_API_KEY);
 
 // Initialize Gemini with your API key
 const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY);
 const model = genAI.getGenerativeModel({ model: "text-embedding-004" });
 
-export async function POST(req) {
+async function handleRequest(req) {
     try {
         const { text } = await req.json();
 
@@ -33,3 +32,5 @@ export async function POST(req) {
         );
     }
 }
+
+export const POST = withRequiredRole(ROLE.ADMIN, handleRequest);

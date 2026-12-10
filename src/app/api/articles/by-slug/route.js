@@ -1,91 +1,30 @@
-import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
+import { hasPublicContentVisibility } from "@/lib/contentVisibility";
+import { articleSummary, readArticleTranslation } from "@/lib/articleReads";
 
-export async function GET(req) {
+const headers = { "Cache-Control": "no-store" };
+
+export async function GET(request) {
+  const params = new URL(request.url).searchParams;
+  const slug = params.get("slug");
+  const lang = params.get("lang")?.trim().toLowerCase() === "en" ? "en" : "kn";
+  if (!slug) return Response.json({ error: "Slug required" }, { status: 400, headers });
+
   try {
-    const { searchParams } = new URL(req.url);
-    const slug = searchParams.get("slug");
-    const rawLang = searchParams.get("lang") || "kn";
-    const lang = rawLang.trim().toLowerCase();
+    const snapshot = await adminDB.collection("articles").where("slug", "==", slug)
+      .where("status", "==", "published").limit(1).get();
+    const doc = snapshot.docs[0];
+    const translation = hasPublicContentVisibility(doc?.data()) && await readArticleTranslation(doc.ref, lang);
+    if (!translation) return Response.json({ error: "Article not found" }, { status: 404, headers });
 
-    if (!slug) {
-      return NextResponse.json({ error: "Slug required" }, { status: 400 });
-    }
-
-    // 1. construct article
-    const articleSnap = await adminDB
-      .collection("articles")
-      .where("slug", "==", slug)
-      .where("status", "==", "published")
-      .limit(1)
-      .get();
-
-    if (articleSnap.empty) {
-      return NextResponse.json({ error: "Article not found" }, { status: 404 });
-    }
-
-    const articleDoc = articleSnap.docs[0];
-    const article = { id: articleDoc.id, ...articleDoc.data() };
-
-    const translationRef = adminDB
-      .collection("articles")
-      .doc(article.id)
-      .collection("translations")
-      .doc(lang);
-
-    let translationSnap = await translationRef.get();
-
-    let translation = null;
-
-    if (translationSnap.exists) {
-      translation = translationSnap.data();
-    }
-
-    if (!translation && lang !== "kn") {
-      const fallbackSnap = await adminDB
-        .collection("articles")
-        .doc(article.id)
-        .collection("translations")
-        .doc("kn")
-        .get();
-
-      if (
-        fallbackSnap.exists &&
-        fallbackSnap.data().status === "published" &&
-        fallbackSnap.data().visibility === true
-      ) {
-        translation = fallbackSnap.data();
-      }
-    }
-
-    if (!translation) {
-      return NextResponse.json(
-        { error: "No published translation found" },
-        { status: 404 },
-      );
-    }
-
-    // 4. merge + return
-    return NextResponse.json({
-      id: article.id,
-      slug: article.slug,
-      category: article.category,
-      topics: article.topics,
-      image: article.coverImage,
-      isFeatured: article.isFeatured,
-      likes: article.likes || 0,
-      language: translation.language,
-      title: translation.title,
-      excerpt: translation.excerpt,
-      content: translation.content,
-      author: translation.author,
-      views: article.views || 0,
-    });
-  } catch (err) {
-    console.error("Fetch by slug failed:", err);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 },
-    );
+    const { id, category, coverImage, isFeatured, likes = 0, views = 0 } = articleSummary(doc);
+    const { language, title, excerpt, content, author } = translation;
+    return Response.json({
+      id, slug, category, topics: doc.data().topics, image: coverImage, isFeatured,
+      likes, views, language, title, excerpt, content, author,
+    }, { headers });
+  } catch (error) {
+    console.error("Fetch by slug failed:", error);
+    return Response.json({ error: "Internal server error" }, { status: 500, headers });
   }
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { authenticatedFetch } from "@/lib/authenticatedFetch";
+
 import CreateArticlePage from "./new/page";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -54,7 +56,7 @@ function ManageArticles() {
 
     if (!confirmed) return;
 
-    const res = await fetch("/api/articles/delete", {
+    const res = await authenticatedFetch("/api/articles/delete", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -73,7 +75,7 @@ function ManageArticles() {
   }
 
   async function handleFeaturedToggle(articleId, isFeatured) {
-    const res = await fetch("/api/articles/update-featured", {
+    const res = await authenticatedFetch("/api/articles/update-featured", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -102,7 +104,7 @@ function ManageArticles() {
   }
 
   async function handleStatusChange(articleId, status) {
-    const res = await fetch("/api/articles/update-status", {
+    const res = await authenticatedFetch("/api/articles/update-status", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -127,14 +129,14 @@ function ManageArticles() {
 
   useEffect(() => {
     async function load() {
-      const res = await fetch("/api/articles");
+      const res = await authenticatedFetch("/api/articles?manage=true");
       const data = await res.json();
 
-      console.log("ARTICLES:", data); // critical
+      if (!res.ok) throw new Error(data.error || "Failed to load articles");
       setArticles(data.articles || []);
     }
 
-    load();
+    load().catch((error) => alert(error.message));
   }, []);
   return (
     <div className="mt-4 bg-white rounded-xl shadow overflow-hidden">

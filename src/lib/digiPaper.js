@@ -1,8 +1,12 @@
 import { editionTypes } from "./digiPaperEditions";
 import { adminDB } from "./firebaseAdmin";
+import { hasPublicContentVisibility } from "./contentVisibility.js";
 import { safeImageUrl } from "./mobileArticleData";
 
 export const DIGIPAPER_PAGE_SIZE = 8;
+
+const visibilityFields = ["visibility", "isPublished", "deletedAt"];
+const summaryFields = ["type", "title", "slug", "coverImageUrl", "publishDate", ...visibilityFields];
 
 function issuesCollection() {
   return adminDB.collection("digipaper_issues");
@@ -26,6 +30,7 @@ export function digiPaperSummary(doc) {
 
 function publicationYears(snapshot) {
   return [...new Set(snapshot.docs
+    .filter((doc) => hasPublicContentVisibility(doc.data()))
     .map((doc) => doc.data().publishDate?.toDate?.().getFullYear())
     .filter(Number.isInteger))].sort((a, b) => b - a);
 }
@@ -41,24 +46,11 @@ export async function getDigiPaperPage({ type, year, month, page }) {
   }
 
   query = query.orderBy("createdAt", "asc");
-  const [count, yearSnapshot] = await Promise.all([
-    query.count().get(),
-    published.select("publishDate").get(),
+  const [snapshot, yearSnapshot] = await Promise.all([
+    query.select(...summaryFields).get(),
+    published.select("publishDate", ...visibilityFields).get(),
   ]);
-  const total = count.data().count;
-  const totalPages = Math.ceil(total / DIGIPAPER_PAGE_SIZE);
-  const currentPage = Math.min(page, Math.max(1, totalPages));
-  const years = publicationYears(yearSnapshot);
-
-  const offset = (currentPage - 1) * DIGIPAPER_PAGE_SIZE;
-  const snapshot = total ? await query.offset(offset).limit(DIGIPAPER_PAGE_SIZE).get() : null;
-  return {
-    issues: snapshot?.docs.map(digiPaperSummary) ?? [],
-    total,
-    totalPages,
-    page: currentPage,
-    years,
-  };
+  return summarizePage(snapshot.docs.filter((doc) => hasPublicContentVisibility(doc.data())), page, yearSnapshot);
 }
 
 // Month-only browsing on mobile spans all publication years in archive order.
@@ -69,16 +61,22 @@ export async function getMobileDigiPaperPage(filters) {
   const published = publishedIssues();
   const [monthly, dates] = await Promise.all([
     published.where("type", "==", type).orderBy("createdAt", "asc")
-      .select("type", "title", "slug", "coverImageUrl", "publishDate").get(),
-    published.select("publishDate").get(),
+      .select(...summaryFields).get(),
+    published.select("publishDate", ...visibilityFields).get(),
   ]);
-  const matches = monthly.docs.filter((doc) => doc.get("publishDate")?.toDate?.().getMonth() === month);
-  const totalPages = Math.ceil(matches.length / DIGIPAPER_PAGE_SIZE);
+  const matches = monthly.docs.filter((doc) => hasPublicContentVisibility(doc.data())
+    && doc.get("publishDate")?.toDate?.().getMonth() === month);
+  return summarizePage(matches, page, dates);
+}
+
+function summarizePage(matches, page, yearSnapshot) {
+  const total = matches.length;
+  const totalPages = Math.ceil(total / DIGIPAPER_PAGE_SIZE);
   const currentPage = Math.min(page, Math.max(1, totalPages));
   const offset = (currentPage - 1) * DIGIPAPER_PAGE_SIZE;
   return {
     issues: matches.slice(offset, offset + DIGIPAPER_PAGE_SIZE).map(digiPaperSummary),
-    total: matches.length, totalPages, page: currentPage, years: publicationYears(dates),
+    total, totalPages, page: currentPage, years: publicationYears(yearSnapshot),
   };
 }
 
@@ -98,10 +96,11 @@ async function hasDisplayableCover(coverUrl) {
 
 async function latestIssueForEdition(type) {
   const query = publishedIssues().where("type", "==", type).orderBy("publishDate", "desc")
-    .select("slug", "title", "type", "coverImageUrl", "publishDate").limit(8);
+    .select(...summaryFields).limit(8);
   let batch = await query.get();
   while (!batch.empty) {
     for (const doc of batch.docs) {
+      if (!hasPublicContentVisibility(doc.data())) continue;
       const coverImageUrl = safeImageUrl(doc.get("coverImageUrl"));
       if (doc.get("publishDate")?.toDate && coverImageUrl && await hasDisplayableCover(coverImageUrl)) {
         return { ...digiPaperSummary(doc), coverImageUrl };

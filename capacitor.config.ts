@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'AlAnsar Weekly',
   webDir: 'public',
   server: {
-url: 'https://www.alansarweekly.com/app',   
+url: process.env.CAPACITOR_APP_URL || 'https://www.alansarweekly.com/app',
  cleartext: false
   }
 };

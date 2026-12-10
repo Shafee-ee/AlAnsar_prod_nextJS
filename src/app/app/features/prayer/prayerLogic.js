@@ -1,3 +1,4 @@
+import { requestAladhanTimings } from "../../../../lib/aladhanPrayer.js";
 import { fetchManualPrayerTimes, fetchRegionalPrayerTimes, resolvePrayerTimes } from "./prayerSources.js";
 import { regionalPrayerTimeZone } from "../../../../lib/prayerLocation.js";
 
@@ -62,7 +63,7 @@ export function getUpcomingPrayer(timings, date, timeZone, now = Date.now()) {
   // The caller can supply tomorrow's Fajr timing for the Isha rollover.
   if (timings?.tomorrowFajr) {
     const item = { name: "Fajr", date: shiftDate(date, 1), time: timings.tomorrowFajr };
-    item.at = zonedDateTimeToEpoch(item.date, item.time, timeZone);
+    item.at = zonedDateTimeToEpoch(item.date, item.time, timings.tomorrowTimeZone || timeZone);
     return item;
   }
   return null;
@@ -88,14 +89,8 @@ async function fetchAladhanPrayerTimes({ location, date, method, school }) {
       if (value?.timings) return { ...value, source: "aladhan", timeZone: useApiTimeZone ? value.timeZone || timeZone : timeZone };
     }
   } catch { /* Fetch fresh times if cache is inaccessible or malformed. */ }
-  const [year, month, day] = date.split("-");
-  const params = new URLSearchParams({ latitude: location.latitude, longitude: location.longitude, school });
-  if (method !== "auto") params.set("method", method);
-  const response = await fetch(`https://api.aladhan.com/v1/timings/${day}-${month}-${year}?${params}`);
-  if (!response.ok) throw new Error(`Prayer times service returned ${response.status}.`);
-  const result = await response.json();
-  if (result.code !== 200 || !result.data?.timings) throw new Error("Prayer times were unavailable for this location.");
-  const value = { source: "aladhan", timings: result.data.timings, date: result.data.date?.gregorian?.date, timeZone: useApiTimeZone ? result.data.meta?.timezone || timeZone : timeZone, fetchedAt: Date.now() };
+  const data = await requestAladhanTimings({ location, date, method, school });
+  const value = { source: "aladhan", timings: data.timings, date: data.date?.gregorian?.date, timeZone: useApiTimeZone ? data.meta?.timezone || timeZone : timeZone, fetchedAt: Date.now() };
   try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* The live result remains usable without caching. */ }
   return value;
 }

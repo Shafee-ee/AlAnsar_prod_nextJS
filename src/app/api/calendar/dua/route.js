@@ -1,40 +1,10 @@
+import { withRequiredRole } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 import { adminDB, adminStorage } from "@/lib/firebaseAdmin";
-import admin from "firebase-admin";
 import { randomUUID } from "crypto";
 
-export async function POST(req) {
+async function handleRequest(req) {
   try {
-    // Verify admin
-    const authHeader = req.headers.get("authorization") || "";
-    const match = authHeader.match(/^Bearer (.+)$/);
-
-    if (!match) {
-      return Response.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const idToken = match[1];
-    const decoded = await admin.auth().verifyIdToken(idToken);
-    const uid = decoded.uid;
-
-    const hasAdminClaim = decoded.admin === true || decoded.isAdmin === true;
-
-    const adminUidsEnv = process.env.ADMIN_UIDS || "";
-
-    const adminUids = adminUidsEnv
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    const isAdminByUid = adminUids.includes(uid);
-
-    const adminDoc = await adminDB.collection("admins").doc(uid).get();
-
-    const isAdmin = hasAdminClaim || isAdminByUid || adminDoc.exists;
-
-    if (!isAdmin) {
-      return Response.json({ error: "Forbidden" }, { status: 403 });
-    }
-
     // Read form
     const formData = await req.formData();
 
@@ -91,7 +61,7 @@ export async function POST(req) {
 
     const duaId = randomUUID();
 
-    const filePath = `calendar/${calendar.hijriYear}-${calendar.hijriMonth}/duas/${duaId}-${image.name}`;
+    const filePath = `calendar/${calendarId}/duas/${duaId}-${image.name}`;
 
     const file = bucket.file(filePath);
 
@@ -144,3 +114,5 @@ export async function POST(req) {
     );
   }
 }
+
+export const POST = withRequiredRole(ROLE.ADMIN, handleRequest);

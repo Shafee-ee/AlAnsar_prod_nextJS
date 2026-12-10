@@ -1,3 +1,4 @@
+import { gregorianClock } from "./regionalPrayer/gregorianClock.js";
 import { isGregorianDate } from "./regionalPrayer/gregorianDate.js";
 
 const DAY_MS = 86_400_000;
@@ -24,54 +25,17 @@ function validHijriMonth(year, month) {
   return Number.isSafeInteger(year) && year > 0 && Number.isInteger(month) && month >= 1 && month <= 12;
 }
 
-function localParts(formatter, instant) {
-  return Object.fromEntries(formatter.formatToParts(instant).map(({ type, value }) => [type, value]));
-}
-
-function wallClockEpoch(formatter, instant) {
-  const { year, month, day, hour, minute, second } = localParts(formatter, instant);
-  return Date.parse(`${year.padStart(4, "0")}-${month}-${day}T${hour}:${minute}:${second}Z`);
-}
-
-function fixedBoundary(formatter, date, time) {
-  const target = Date.parse(`${date}T${time}:00Z`);
-  // Surround the boundary with offset samples to handle clock changes.
-  const offsets = new Set([-DAY_MS, 0, DAY_MS].map((delta) => {
-    const sample = target + delta;
-    return wallClockEpoch(formatter, sample) - sample;
-  }));
-  const candidates = [...offsets].map((offset) => {
-    const instant = target - offset;
-    return { instant, wall: wallClockEpoch(formatter, instant) };
-  });
-  // Prefer the earlier repeat. For a skipped wall time, move forward by the gap.
-  return candidates.filter(({ wall }) => wall >= target)
-    .sort((a, b) => a.wall - b.wall || a.instant - b.instant)[0]?.instant;
-}
-
 function makeBoundaries(timeZone, rollover, boundaryForDate) {
-  if (typeof timeZone !== "string" || !timeZone || /^[+-]/.test(timeZone)) {
-    throw new RangeError("An IANA calendar timezone is required.");
-  }
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    calendar: "gregory", numberingSystem: "latn", timeZone, year: "numeric",
-    month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
-    second: "2-digit", hourCycle: "h23",
-  });
+  const { dateAt, fixedBoundary } = gregorianClock(timeZone);
   const fixed = rollover?.kind === "fixed" && typeof rollover.time === "string" && CLOCK.test(rollover.time);
   const supplied = rollover?.kind === "supplied" && typeof boundaryForDate === "function";
   if (!fixed && !supplied) throw new RangeError("A valid calendar rollover policy is required.");
-
-  function dateAt(instant) {
-    const { year, month, day } = localParts(formatter, instant);
-    return `${year.padStart(4, "0")}-${month}-${day}`;
-  }
 
   const boundaries = new Map();
   function at(ordinal) {
     if (!boundaries.has(ordinal)) {
       const date = civilDate(ordinal);
-      const instant = fixed ? fixedBoundary(formatter, date, rollover.time) : boundaryForDate(date);
+      const instant = fixed ? fixedBoundary(date, rollover.time) : boundaryForDate(date);
       if (!isInstant(instant) || dateAt(instant) !== date) {
         throw new RangeError(`No valid rollover boundary for ${date}.`);
       }
@@ -177,7 +141,6 @@ export function resolveHijriDate({ calendar, sightings = [], asOf = Date.now(), 
       confirmation,
     },
     reminders: {
-      day28: { key: `${key}:day-28`, civilDate: civilDate(start + 27), due: hijriDay === 28 },
       day29: { key: `${key}:day-29`, civilDate: civilDate(start + 28), due: hijriDay === 29 && !confirmation },
       confirmed: { key: `${key}:confirmed`, confirmedAt: confirmation?.confirmedAt ?? null },
     },

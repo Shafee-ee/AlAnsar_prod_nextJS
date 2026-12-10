@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
+import { readRankedReleasedQna } from "@/lib/releasedQna";
 
 const ALLOWED_TOPICS = [
   "Namaz",
@@ -43,19 +44,15 @@ export async function POST(req) {
     const snapshot = await adminDB
       .collection("qna_items")
       .where("keywords", "array-contains", topic)
-      .limit(10)
+      .select()
       .get();
 
-    const results = snapshot.docs
-      .map((doc) => {
-        const data = doc.data();
-
-        return {
-          id: doc.id,
-          question:
-            lang === "en" ? data.question_en || "" : data.question_kn || "",
-        };
-      })
+    const entries = await readRankedReleasedQna(snapshot.docs, 10);
+    const results = entries
+      .map(({ candidate, data }) => ({
+        id: candidate.id,
+        question: data[`question_${lang}`] || "",
+      }))
       .filter((item) => item.question.trim() !== "");
 
     return NextResponse.json({

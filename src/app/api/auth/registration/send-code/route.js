@@ -129,10 +129,14 @@ export async function POST(request) {
     try {
       await getAuth().getUserByEmail(email);
       await invalidateChallenge(challengeId, emailDigest);
-      return Response.json(
-        { error: "An account with this email already exists. Sign in instead." },
-        { status: 409 },
-      );
+      // Keep the initial registration response indistinguishable for existing
+      // and new addresses. No OTP is sent for an existing account; completion
+      // remains protected by the verified registration token and Auth create.
+      return Response.json({
+        challengeId,
+        expiresInSeconds: OTP_LIFETIME_MS / 1000,
+        resendAfterSeconds: RESEND_COOLDOWN_MS / 1000,
+      }, { status: 202 });
     } catch (error) {
       if (error?.code !== "auth/user-not-found") {
         await invalidateChallenge(challengeId, emailDigest);

@@ -1,10 +1,12 @@
 "use client";
 
+import { authenticatedFetch } from "@/lib/authenticatedFetch";
+
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import PlaceSearch from "@/app/app/features/location/PlaceSearch";
 import { HEADERS, TIME_KEYS } from "@/lib/namazColumns";
-import { MAX_RADIUS_KM, parseTimetableSelection, timetableDocumentId, timetableMonthLengths } from "@/lib/namazTimetable";
+import { MAX_RADIUS_KM, MAX_RAMADAN_ADHAN_OFFSET, parseTimetableSelection, timetableDocumentId, timetableMonthLengths } from "@/lib/namazTimetable";
 import { placeLabel } from "@/lib/placeSearch";
 
 const ENDPOINT = "/api/admin/namaz-timetables";
@@ -28,6 +30,15 @@ function sourceForm(metadata) {
 
 function timetableLabel({ type, year }) {
   return type === "year-specific" ? `Specific year (${year})` : "Recurring annually";
+}
+
+function ramadanForm(rule) {
+  return { mode: rule?.mode ?? "none", offset: rule?.offsetMinutes?.toString() ?? "" };
+}
+
+function ramadanLabel(rule) {
+  if (rule.mode === "included") return "Source already accounts for Ramadan";
+  return `Ramadan Fajr Adhan ${Math.abs(rule.offsetMinutes)} minutes ${rule.offsetMinutes < 0 ? "earlier" : "later"}`;
 }
 
 function TimetableTable({ ranges }) {
@@ -58,6 +69,7 @@ export default function NamazTimetableAdmin() {
   const [year, setYear] = useState(() => String(new Date().getFullYear()));
   const [radius, setRadius] = useState("");
   const [source, setSource] = useState(() => sourceForm());
+  const [ramadan, setRamadan] = useState(() => ramadanForm());
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [records, setRecords] = useState(null);
@@ -75,11 +87,9 @@ export default function NamazTimetableAdmin() {
   }
 
   const request = useCallback(async (query = "", options = {}, workbook = false) => {
-    const response = await fetch(ENDPOINT + query, {
+    const response = await authenticatedFetch(ENDPOINT + query, {
       ...options,
-      cache: "no-store",
-      headers: { ...options.headers, Authorization: `Bearer ${await user.getIdToken()}` },
-    });
+    }, user);
     if (response.ok) return workbook ? response.blob() : response.json();
     const body = await response.json().catch(() => ({}));
     const error = new Error(body.error || "The timetable request failed.");
@@ -105,6 +115,7 @@ export default function NamazTimetableAdmin() {
     setLocation(place);
     setRadius(record?.coverage?.radiusKm?.toString() || "");
     setSource(sourceForm(record?.sourceMetadata));
+    setRamadan(ramadanForm(record?.ramadanFajr));
     setPreview(null);
   }
 
@@ -115,6 +126,7 @@ export default function NamazTimetableAdmin() {
     const record = findRecord(location, scope);
     setRadius(record?.coverage?.radiusKm?.toString() || "");
     setSource(sourceForm(record?.sourceMetadata));
+    setRamadan(ramadanForm(record?.ramadanFajr));
     setPreview(null);
   }
 
@@ -135,6 +147,8 @@ export default function NamazTimetableAdmin() {
       body.set("locationId", location.id);
       body.set("radiusKm", radius);
       body.set("type", selection.type);
+      body.set("ramadanFajrMode", ramadan.mode);
+      if (ramadan.mode === "adhan-offset") body.set("ramadanFajrOffset", ramadan.offset);
       for (const [field, value] of Object.entries(source)) body.set(field, value);
       if (selection.year !== null) body.set("year", year);
       const result = await request("", { method: "POST", body });
@@ -231,6 +245,26 @@ export default function NamazTimetableAdmin() {
               onChange={(event) => updateSource("sourceFileReferences", event.target.value)} />
           </label>
         </fieldset>
+        <fieldset disabled={busy || !location} className="space-y-2">
+          <legend className="text-sm font-medium">Ramadan Fajr Adhan</legend>
+          <label className="block text-sm">
+            Timetable rule
+            <select value={ramadan.mode} className={sourceInput}
+              onChange={(event) => { setRamadan(ramadanForm({ mode: event.target.value })); setPreview(null); }}>
+              <option value="none">No adjustment</option>
+              <option value="included">Source already accounts for Ramadan</option>
+              <option value="adhan-offset">Separate Adhan offset</option>
+            </select>
+          </label>
+          {ramadan.mode === "adhan-offset" && (
+            <label className="block text-sm">
+              Minutes relative to published Fajr (negative for earlier)
+              <input type="number" step="1" min={-MAX_RAMADAN_ADHAN_OFFSET} max={MAX_RAMADAN_ADHAN_OFFSET}
+                value={ramadan.offset} className={sourceInput}
+                onChange={(event) => { setRamadan({ ...ramadan, offset: event.target.value }); setPreview(null); }} />
+            </label>
+          )}
+        </fieldset>
         <button type="button" className={secondary} disabled={busy || !location || !file || !selection} onClick={() => upload("preview")}>Validate and preview</button>
         {preview && (
           <div className="space-y-3">
@@ -265,6 +299,7 @@ export default function NamazTimetableAdmin() {
                   {timetableLabel(record)} · {status === "published" ? "Published" : "Unpublished"} · {coverage ? `${coverage.radiusKm} km coverage` : "Selected place only"} · Updated {new Date(updatedAt).toLocaleDateString()}
                   {record.sourceMetadata?.name && ` · ${record.sourceMetadata.name}`}
                 </p>
+                {record.ramadanFajr && <p className="text-sm text-gray-600">{ramadanLabel(record.ramadanFajr)}</p>}
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={secondary} disabled={busy} onClick={() => run(async () => {

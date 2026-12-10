@@ -1,9 +1,11 @@
+import { withRequiredRole } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 import { PDFDocument } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import fs from "fs";
 import path from "path";
 
-export async function GET() {
+async function handleRequest() {
   const pdfDoc = await PDFDocument.create();
   pdfDoc.registerFontkit(fontkit);
 
@@ -44,3 +46,5 @@ export async function GET() {
     },
   });
 }
+
+export const GET = withRequiredRole(ROLE.ADMIN, handleRequest);

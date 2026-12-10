@@ -1,0 +1,28 @@
+export const mobileLibraryCopy = {
+  en: {
+    ask: "Submit a new question", back: "Back to submitted questions", submission: "Your submission",
+    loading: "Loading…", retry: "Try again", error: "Could not load this page.", missing: "This submission is unavailable.",
+    emptyQuestions: "You haven’t submitted any questions with this account yet.",
+    releasedAnswer: "Released answer", unavailableAnswer: "The released answer is no longer available.",
+    defaultQuestion: "Question", date: "Submitted", previous: "Previous", next: "Next", page: (n) => `Page ${n}`,
+    statuses: { received: "Received", in_progress: "In progress", answered: "Answered", closed: "Closed" },
+    filters: { all: "All", qna: "Q&A", article: "Articles", digipaper: "DigiPaper" },
+    filterLabel: "Content type", emptySaved: "No available bookmarks in this view.",
+    save: "Save", saved: "Saved", remove: "Remove bookmark", saving: "Saving…", removing: "Removing…",
+    saveError: "Could not update the bookmark. Try again.", checkError: "Could not check the bookmark.",
+    signIn: "Sign in to save", unavailable: "This item is unavailable.",
+  },
+  kn: {
+    ask: "ಹೊಸ ಪ್ರಶ್ನೆ ಸಲ್ಲಿಸಿ", back: "ಸಲ್ಲಿಸಿದ ಪ್ರಶ್ನೆಗಳಿಗೆ ಹಿಂತಿರುಗಿ", submission: "ನೀವು ಸಲ್ಲಿಸಿದ ಪ್ರಶ್ನೆ",
+    loading: "ಲೋಡ್ ಆಗುತ್ತಿದೆ…", retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ", error: "ಈ ಪುಟವನ್ನು ತೆರೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.", missing: "ಈ ಪ್ರಶ್ನೆ ಲಭ್ಯವಿಲ್ಲ.",
+    emptyQuestions: "ಈ ಖಾತೆಯಿಂದ ನೀವು ಇನ್ನೂ ಯಾವುದೇ ಪ್ರಶ್ನೆ ಸಲ್ಲಿಸಿಲ್ಲ.",
+    releasedAnswer: "ಪ್ರಕಟಿತ ಉತ್ತರ", unavailableAnswer: "ಪ್ರಕಟಿತ ಉತ್ತರ ಈಗ ಲಭ್ಯವಿಲ್ಲ.",
+    defaultQuestion: "ಪ್ರಶ್ನೆ", date: "ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ", previous: "ಹಿಂದಿನದು", next: "ಮುಂದಿನದು", page: (n) => `ಪುಟ ${n}`,
+    statuses: { received: "ಸ್ವೀಕರಿಸಲಾಗಿದೆ", in_progress: "ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ", answered: "ಉತ್ತರಿಸಲಾಗಿದೆ", closed: "ಮುಕ್ತಾಯಗೊಂಡಿದೆ" },
+    filters: { all: "ಎಲ್ಲವೂ", qna: "ಪ್ರಶ್ನೋತ್ತರ", article: "ಲೇಖನಗಳು", digipaper: "ಡಿಜಿಪೇಪರ್" },
+    filterLabel: "ವಿಷಯದ ಪ್ರಕಾರ", emptySaved: "ಈ ವಿಭಾಗದಲ್ಲಿ ಉಳಿಸಿದ ವಿಷಯ ಲಭ್ಯವಿಲ್ಲ.",
+    save: "ಉಳಿಸಿ", saved: "ಉಳಿಸಲಾಗಿದೆ", remove: "ಉಳಿಸಿದ ಪಟ್ಟಿಯಿಂದ ತೆಗೆದುಹಾಕಿ", saving: "ಉಳಿಸಲಾಗುತ್ತಿದೆ…", removing: "ತೆಗೆದುಹಾಕಲಾಗುತ್ತಿದೆ…",
+    saveError: "ಉಳಿಸಿದ ಪಟ್ಟಿಯನ್ನು ಬದಲಾಯಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", checkError: "ಉಳಿಸಿದ ಸ್ಥಿತಿಯನ್ನು ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+    signIn: "ಉಳಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ", unavailable: "ಈ ವಿಷಯ ಲಭ್ಯವಿಲ್ಲ.",
+  },
+};

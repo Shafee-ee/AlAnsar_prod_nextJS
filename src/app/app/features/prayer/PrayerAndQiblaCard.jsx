@@ -68,7 +68,11 @@ export default function PrayerAndQiblaCard() {
     return () => { current = false; window.clearInterval(interval); };
   }, [ready, location, date, method, school, selectLocation]);
 
-  const upcoming = todayData ? getUpcomingPrayer({ ...todayData.timings, ...(tomorrowData ? { tomorrowFajr: tomorrowData.timings.Fajr } : {}) }, date, todayData.timeZone || location.timeZone, now) : null;
+  const upcoming = todayData ? getUpcomingPrayer({
+    ...todayData.timings,
+    tomorrowFajr: tomorrowData?.timings.Fajr,
+    tomorrowTimeZone: tomorrowData?.timeZone,
+  }, date, todayData.timeZone || location.timeZone, now) : null;
   const bearing = bearingToKaaba(location.latitude, location.longitude);
   const cityName = location.city + (location.country && location.country !== "India" ? `, ${location.country}` : "");
   const prayerNames = { en: PRAYER_NAMES, kn: ["ಫಜ್ರ್", "ದುಹರ್", "ಅಸರ್", "ಮಗ್ರಿಬ್", "ಇಶಾ"] };

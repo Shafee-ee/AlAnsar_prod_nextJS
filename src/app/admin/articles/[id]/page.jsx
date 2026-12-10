@@ -1,5 +1,7 @@
 "use client";
 
+import { authenticatedFetch } from "@/lib/authenticatedFetch";
+
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { toast } from "react-hot-toast";
@@ -22,13 +24,14 @@ export default function ArticlePage() {
 
   useEffect(() => {
     async function load() {
-      const res = await fetch(`/api/articles/by-id?id=${id}`);
+      const res = await authenticatedFetch(`/api/articles/by-id?id=${id}`);
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load article");
       setArticle(data.article);
       setLoading(false);
     }
 
-    if (id) load();
+    if (id) load().catch((error) => { toast.error(error.message); setLoading(false); });
   }, [id]);
 
   useEffect(() => {
@@ -56,7 +59,7 @@ export default function ArticlePage() {
     }
     setSaving(true);
     try {
-      const categoryRes = await fetch("/api/articles/update-category", {
+      const categoryRes = await authenticatedFetch("/api/articles/update-category", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ articleId: id, category }),
@@ -75,7 +78,7 @@ export default function ArticlePage() {
 
     const detectedLanguage = /[\u0C80-\u0CFF]/.test(title) ? "kn" : "en";
 
-    const promise = fetch("/api/articles/translations/create", {
+    const promise = authenticatedFetch("/api/articles/translations/create", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -117,7 +120,7 @@ export default function ArticlePage() {
       formData.append("file", file);
       formData.append("articleId", id);
 
-      const res = await fetch("/api/articles/upload-image", {
+      const res = await authenticatedFetch("/api/articles/upload-image", {
         method: "POST",
         body: formData,
       });
@@ -193,7 +196,7 @@ export default function ArticlePage() {
           <option value="Vismaya Jagattu">Vismaya Jagattu</option>
           <option value="Vishleshanagalu">Vishleshanagalu</option>
           <option value="Quranic vyakhanagalu">Quranic vyakhanagalu</option>
-          <option value="Prophets in Qur'an">Prophets in Qur'an</option>
+          <option value="Prophets in Qur'an">Prophets in Qur&apos;an</option>
           <option value="History">Story</option>
           <option value="Serial">Serial</option>
           <option value="Poem">Poem</option>
@@ -222,7 +225,7 @@ export default function ArticlePage() {
         </div>
       </div>
       {image && (
-        <img src={image} className="w-full h-48 object-cover rounded border" />
+        <img alt="Article cover" src={image} className="w-full h-48 object-cover rounded border" />
       )}
 
       <button

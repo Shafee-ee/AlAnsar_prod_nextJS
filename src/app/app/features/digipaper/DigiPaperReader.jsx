@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { useAppLanguage } from "../../AppLanguageContext";
+import BookmarkButton from "../account/BookmarkButton";
 import { archivePath, archiveQuery, digiPaperCopy } from "./digiPaperCopy";
 
 export default function DigiPaperReader({ slug, title, filters }) {
@@ -17,9 +18,12 @@ export default function DigiPaperReader({ slug, title, filters }) {
   return (
     <main className="flex h-dvh w-full flex-col bg-[#F3F7FB] pb-[env(safe-area-inset-bottom)]">
       <header className="shrink-0 bg-[#0B477F] px-4 pb-2 pt-[env(safe-area-inset-top)] text-white">
-        <Link href={`${archivePath}?${query}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold">
-          <ChevronLeft size={18} aria-hidden="true" />{t.back}
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link href={`${archivePath}?${query}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold">
+            <ChevronLeft size={18} aria-hidden="true" />{t.back}
+          </Link>
+          {slug && <BookmarkButton type="digipaper" id={slug} />}
+        </div>
         <h1 className="truncate font-serif text-base font-semibold" title={title ?? undefined}>{title || t.heading}</h1>
       </header>
       {slug ? (

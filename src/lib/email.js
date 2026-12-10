@@ -1,12 +1,16 @@
 import { Resend } from "resend";
+import { IMAM_NOTIFICATION_LIST } from "./legacyQnaEmail.js";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+let resend;
+function getResend() {
+  return resend ||= new Resend(process.env.RESEND_API_KEY);
+}
 
-const IMAM_NOTIFICATION_LIST = [
-  "muyeen@technopulse.in",
-  "gmmkamil@gmail.com",
-  "shafeeghani@gmail.com",
-];
+export function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>\"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character]);
+}
 
 export async function sendEmailToImam({
   questionOriginal,
@@ -19,7 +23,7 @@ export async function sendEmailToImam({
   phone,
 }) {
   try {
-    const result = await resend.emails.send({
+    const result = await getResend().emails.send({
       from: "Al Ansar Weekly <editor@alansarweekly.com>",
       to: IMAM_NOTIFICATION_LIST,
       replyTo: "qna@hslaaxa.resend.app",
@@ -46,7 +50,7 @@ export async function sendEmailToImam({
     font-size:16px;
   ">
     <strong>Original Question:</strong><br/>
-    ${questionOriginal}
+    ${escapeHtml(questionOriginal)}
   </div>
 
   <div style="
@@ -57,7 +61,7 @@ export async function sendEmailToImam({
     font-size:16px;
   ">
     <strong>English Translation:</strong><br/>
-    ${questionEnglish || "Not available"}
+    ${escapeHtml(questionEnglish || "Not available")}
   </div>
 `
              : `
@@ -69,7 +73,7 @@ export async function sendEmailToImam({
     font-size:16px;
   ">
     <strong>Original Question:</strong><br/>
-    ${questionOriginal}
+    ${escapeHtml(questionOriginal)}
   </div>
 
   <div style="
@@ -80,7 +84,7 @@ export async function sendEmailToImam({
     font-size:16px;
   ">
     <strong>Kannada Translation:</strong><br/>
-    ${questionKannada || "Not available"}
+    ${escapeHtml(questionKannada || "Not available")}
   </div>
 `
          }
@@ -94,13 +98,13 @@ export async function sendEmailToImam({
   font-size:14px;
 ">
   <strong>Submitter Information:</strong><br/><br/>
-  <strong>Name:</strong> ${name || "Anonymous"}<br/>
-  <strong>Email:</strong> ${email || "Not provided"}<br/>
-  <strong>Phone:</strong> ${phone || "Not provided"}
+  <strong>Name:</strong> ${escapeHtml(name || "Anonymous")}<br/>
+  <strong>Email:</strong> ${escapeHtml(email || "Not provided")}<br/>
+  <strong>Phone:</strong> ${escapeHtml(phone || "Not provided")}
 </div>
 
 <p style="font-size:14px; color:#555;">
-  Submission ID: ${submissionId}
+  Submission ID: ${escapeHtml(submissionId)}
 </p>
        
           <p style="margin-top:30px; font-size:12px; color:#777;">
@@ -110,6 +114,7 @@ export async function sendEmailToImam({
         </div>
       `,
     });
+    if (result?.error) throw new Error("Staff notification email was not accepted");
 
     return result;
   } catch (err) {
@@ -118,37 +123,43 @@ export async function sendEmailToImam({
   }
 }
 
-export async function sendEmailToUser({ email, question, answer }) {
-  return resend.emails.send({
+export async function sendEmailToUser({ email, question, answer, idempotencyKey }) {
+  const result = await getResend().emails.send({
     from: "Al Ansar Weekly <editor@alansarweekly.com>",
     replyTo: "alansarweekly786@gmail.com",
     to: email,
     subject: "Your question has been answered",
     html: `
       <p>Your question:</p>
-      <p><strong>${question}</strong></p>
+      <p><strong>${escapeHtml(question)}</strong></p>
 
       <p>Answer:</p>
-      <p>${answer}</p>
+      <p>${escapeHtml(answer)}</p>
 
       <p>Thank you for reaching out.</p>
     `,
+    headers: { "Idempotency-Key": idempotencyKey || `qna-answer-${Buffer.from(`${email}:${question}`).toString("base64url").slice(0, 64)}` },
   });
+  if (result?.error) throw new Error("Answer email was not accepted");
+  return result;
 }
 
-export async function sendQuestionStatusEmail({ email, title, message }) {
+export async function sendQuestionStatusEmail({ email, title, message, idempotencyKey }) {
   const safeMessage = String(message || "").replace(/[&<>\"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[character]);
-  return resend.emails.send({
+  const result = await getResend().emails.send({
     from: "Al Ansar Weekly <editor@alansarweekly.com>",
     replyTo: "alansarweekly786@gmail.com",
     to: email,
     subject: title,
     html: `<p>${safeMessage}</p>`,
+    headers: { "Idempotency-Key": idempotencyKey || `qna-status-${Buffer.from(`${email}:${title}`).toString("base64url").slice(0, 64)}` },
   });
+  if (result?.error) throw new Error("Status email was not accepted");
+  return result;
 }
 
 export async function sendUstaadInviteEmail({ email, displayName, resetLink }) {
-  return resend.emails.send({
+  return getResend().emails.send({
     from: "Al Ansar Weekly <editor@alansarweekly.com>", to: email,
     subject: "Your Al Ansar Weekly Ustaad account",
     html: `<p>Assalamu Alaikum ${displayName || ""},</p><p>Your Ustaad account is ready. Set your password using this secure link:</p><p><a href="${resetLink}">Set your password</a></p><p>Al Ansar Weekly</p>`,
@@ -156,7 +167,7 @@ export async function sendUstaadInviteEmail({ email, displayName, resetLink }) {
 }
 
 export async function sendRegistrationOtpEmail({ email, code }) {
-  return resend.emails.send({
+  return getResend().emails.send({
     from: "Al Ansar Weekly <editor@alansarweekly.com>",
     to: email,
     subject: "Your Al Ansar Weekly verification code",
@@ -169,4 +180,19 @@ export async function sendRegistrationOtpEmail({ email, code }) {
       </div>
     `,
   });
+}
+
+
+export async function sendPasswordRecoveryEmail({ email, link, language }) {
+  const t = language === "kn"
+    ? { subject: "ಅಲ್ ಅನ್ಸಾರ್ ವಾರಪತ್ರಿಕೆಯ ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸಿ", action: "ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸಿ", ignore: "ನೀವು ಈ ಕೋರಿಕೆ ಮಾಡದಿದ್ದರೆ ಈ ಇಮೇಲ್ ಅನ್ನು ಕಡೆಗಣಿಸಿ." }
+    : { subject: "Reset your Al Ansar Weekly password", action: "Reset password", ignore: "If you did not request this, you can ignore this email." };
+  const href = link.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const result = await getResend().emails.send({
+    from: "Al Ansar Weekly <editor@alansarweekly.com>",
+    to: email,
+    subject: t.subject,
+    html: `<p><a href="${href}">${t.action}</a></p><p>${t.ignore}</p>`,
+  });
+  if (result?.error) throw new Error("Password recovery email was not accepted");
 }

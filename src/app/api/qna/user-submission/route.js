@@ -3,9 +3,15 @@ import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { adminDB } from "@/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 import { geminiTranslate } from "@/lib/geminiTranslate";
-import { authorizeRequest } from "@/lib/authorization";
-import { getWorkflowAdminRecipients } from "@/lib/workflowNotifications";
+import { assertAccountNotDeleted, assertActiveSession, AuthorizationError, authorizationErrorResponse, authorizeRequest } from "@/lib/authorization";
+import { qnaNotification, createQnaNotification } from "@/lib/qnaNotificationEvents";
 import { createHash, randomUUID } from "node:crypto";
+import { isIP } from "node:net";
+
+const MAX_QUESTION_LENGTH = 5000;
+const WINDOW_MS = 60 * 60 * 1000;
+const MAX_SUBMISSIONS = 20;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function stableId(value) {
   return createHash("sha256").update(String(value)).digest("hex");
@@ -13,50 +19,12 @@ function stableId(value) {
 
 export async function POST(req) {
   try {
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0] || "unknown";
-
-    const rateRef = adminDB.collection("submission_rate_limits").doc(ip);
-
-    const rateDoc = await rateRef.get();
-
-    const now = Date.now();
-    const WINDOW_MS = 60 * 60 * 1000; // 1 hour
-    const MAX_SUBMISSIONS = 20;
-
-    if (rateDoc.exists) {
-      const data = rateDoc.data();
-      const windowStart = data.windowStart;
-      const count = data.count;
-
-      if (now - windowStart < WINDOW_MS) {
-        if (count >= MAX_SUBMISSIONS) {
-          return NextResponse.json(
-            { error: "Too many submissions. Try again later." },
-            { status: 429 },
-          );
-        }
-
-        await rateRef.update({
-          count: count + 1,
-        });
-      } else {
-        await rateRef.set({
-          count: 1,
-          windowStart: now,
-        });
-      }
-    } else {
-      await rateRef.set({
-        count: 1,
-        windowStart: now,
-      });
-    }
-
     const body = await req.json();
     const { question, isAnonymous, email, countryCode, phone, name } = body;
-    if (typeof question !== "string" || question.trim().length < 10) {
+    const trimmedQuestion = typeof question === "string" ? question.trim() : "";
+    if (trimmedQuestion.length < 10 || trimmedQuestion.length > MAX_QUESTION_LENGTH) {
       return NextResponse.json(
-        { error: "Question too short" },
+        { error: trimmedQuestion.length > MAX_QUESTION_LENGTH ? "Question is too long" : "Question must be between 10 and 5000 characters" },
         { status: 400 },
       );
     }
@@ -65,12 +33,21 @@ export async function POST(req) {
     const authorization = req.headers.get("authorization");
     if (authorization) {
       try { identity = await authorizeRequest(req); }
-      catch (error) { return NextResponse.json({ error: error.message }, { status: error.status || 401 }); }
+      catch (error) {
+        if (error instanceof AuthorizationError) return authorizationErrorResponse(error);
+        throw error;
+      }
     }
-    const contactEmail = email?.trim() || identity?.profile?.email || "";
+    const contactEmail = String(email || identity?.profile?.email || "").trim().toLowerCase();
     const contactPhone = phone || (!contactEmail ? identity?.profile?.phoneNumber : "") || "";
-    if ((contactEmail && !/^\S+@\S+\.\S+$/.test(contactEmail)) || ((!contactEmail || !contactEmail.includes("@")) && String(contactPhone).trim().length < 7)) {
-      return NextResponse.json({ error: "Please provide a valid email or phone number" }, { status: 400 });
+    if (contactEmail && !EMAIL_PATTERN.test(contactEmail)) {
+      return NextResponse.json({ error: "Please provide a valid email address" }, { status: 400 });
+    }
+    if (!identity && !EMAIL_PATTERN.test(contactEmail)) {
+      return NextResponse.json({ error: "A valid email address is required for guest submissions" }, { status: 400 });
+    }
+    if (!contactEmail && String(contactPhone).trim().length < 7) {
+      return NextResponse.json({ error: "Please provide a valid email address or phone number" }, { status: 400 });
     }
 
     let normalizedPhone = null;
@@ -95,7 +72,6 @@ export async function POST(req) {
       normalizedPhone = phoneNumber.number;
     }
     const originalQuestion = question;
-    const trimmedQuestion = question.trim();
 
     const isKannada = /[\u0C80-\u0CFF]/.test(trimmedQuestion);
     const language = isKannada ? "kn" : "en";
@@ -112,6 +88,11 @@ export async function POST(req) {
       else questionKannada = "";
     }
 
+    const anonymous = Boolean(isAnonymous);
+    const submitterName = anonymous ? null : String(name || identity?.profile?.displayName || "").trim() || null;
+    if (!anonymous && (!submitterName || submitterName.length < 2)) {
+      return NextResponse.json({ error: "Please provide your name" }, { status: 400 });
+    }
     const submission = {
       question_original: originalQuestion,
       question_original_exact: originalQuestion,
@@ -126,11 +107,11 @@ export async function POST(req) {
       // English version used by the existing workflow.
       translated_question_en: questionEnglish,
 
-      isAnonymous: !!isAnonymous,
+      isAnonymous: anonymous,
       userId: identity?.uid || null,
       email: contactEmail || null,
       phone: normalizedPhone,
-      name: isAnonymous ? null : name?.trim() || identity?.profile?.displayName || null,
+      name: submitterName,
 
       status: "pending_review",
       workflowVersion: 2,
@@ -144,27 +125,43 @@ export async function POST(req) {
     };
     const requestId = typeof body.requestId === "string" && body.requestId.length >= 16 ? body.requestId : randomUUID();
     const submissionRef = adminDB.collection("qna_submissions").doc(`aw_${stableId(requestId)}`);
-    const adminUids = await getWorkflowAdminRecipients();
+    const forwarded = req.headers.get("x-vercel-forwarded-for") || req.headers.get("x-forwarded-for") || "";
+    const candidateIp = forwarded.split(",")[0].trim();
+    const ip = isIP(candidateIp) ? candidateIp : "unknown";
+    const rateRef = adminDB.collection("submission_rate_limits").doc(stableId(ip));
+    const now = Date.now();
     const created = await adminDB.runTransaction(async (transaction) => {
       const existing = await transaction.get(submissionRef);
       if (existing.exists) return false;
+      if (identity) {
+        const profile = (await transaction.get(adminDB.collection("users").doc(identity.uid))).data();
+        if (!profile) await assertAccountNotDeleted(identity.uid, (ref) => transaction.get(ref));
+        assertActiveSession(profile, identity.authTime);
+      }
+      const rateSnapshot = await transaction.get(rateRef);
+      const rate = rateSnapshot.data() || {};
+      const windowStart = Number(rate.windowStart) || now;
+      const withinWindow = now - windowStart < WINDOW_MS;
+      const count = withinWindow ? Number(rate.count) || 0 : 0;
+      if (count >= MAX_SUBMISSIONS) throw Object.assign(new Error("RATE_LIMIT"), { code: "QNA_RATE_LIMIT" });
+      transaction.set(rateRef, { count: count + 1, windowStart: withinWindow ? windowStart : now, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       transaction.create(submissionRef, submission);
       transaction.create(submissionRef.collection("history").doc("submitted"), {
         event: "question_submitted", actorUid: identity?.uid || null,
         actorRole: identity?.roles?.[0] || "anonymous", createdAt: FieldValue.serverTimestamp(),
       });
-      for (const uid of adminUids) {
-        transaction.create(adminDB.collection("notifications").doc(stableId(`question_pending:${submissionRef.id}:${uid}`)), {
-          recipientUid: uid, type: "question_pending", questionId: submissionRef.id,
-          title: "New question awaiting review", body: originalQuestion.slice(0, 180),
-          read: false, createdAt: FieldValue.serverTimestamp(),
-        });
-      }
+      createQnaNotification(transaction, adminDB, qnaNotification({
+        id: stableId(`qna:submitted:${submissionRef.id}`), type: "qna.review", questionId: submissionRef.id,
+        audience: { kind: "roles", roles: ["admin", "superadmin"] }, actorUid: identity?.uid || null,
+        variant: "question_submitted", expectedStatus: "pending_review",
+      }));
       return true;
     });
 
     return NextResponse.json({ success: true, id: submissionRef.id, duplicate: !created });
   } catch (err) {
+    if (err?.code === "QNA_RATE_LIMIT") return NextResponse.json({ error: "Too many submissions. Try again later." }, { status: 429 });
+    if (err instanceof AuthorizationError) return authorizationErrorResponse(err);
     console.error("Submission error:", err);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }

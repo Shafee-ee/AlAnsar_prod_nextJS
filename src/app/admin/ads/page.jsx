@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { authenticatedFetch } from "@/lib/authenticatedFetch";
+
+import { useEffect, useState } from "react";
 
 export default function AdsPage() {
   const [activeTab, setActiveTab] = useState("upload");
@@ -65,7 +67,7 @@ function UploadAds() {
       const formData = new FormData();
       formData.append("file", file);
 
-      const uploadRes = await fetch("/api/ads/upload", {
+      const uploadRes = await authenticatedFetch("/api/ads/upload", {
         method: "POST",
         body: formData,
       });
@@ -76,7 +78,7 @@ function UploadAds() {
         throw new Error(uploadData.error || "Image upload failed");
       }
 
-      const adRes = await fetch("/api/ads", {
+      const adRes = await authenticatedFetch("/api/ads", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -165,27 +167,27 @@ function ManageAds() {
   const [updatingId, setUpdatingId] = useState(null);
   const [message, setMessage] = useState("");
 
-  async function loadAds() {
-    try {
-      setLoading(true);
+  useEffect(() => {
+    async function loadAds() {
+      try {
+        setLoading(true);
 
-      const res = await fetch("/api/ads?manage=true");
-      const data = await res.json();
+        const res = await authenticatedFetch("/api/ads?manage=true");
+        const data = await res.json();
 
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to load ads");
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to load ads");
+        }
+
+        setAds(data.ads || []);
+      } catch (err) {
+        console.error(err);
+        setMessage(err.message);
+      } finally {
+        setLoading(false);
       }
-
-      setAds(data.ads || []);
-    } catch (err) {
-      console.error(err);
-      setMessage(err.message);
-    } finally {
-      setLoading(false);
     }
-  }
 
-  useState(() => {
     loadAds();
   }, []);
 
@@ -194,7 +196,7 @@ function ManageAds() {
       setUpdatingId(ad.id);
       setMessage("");
 
-      const res = await fetch("/api/ads", {
+      const res = await authenticatedFetch("/api/ads", {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",

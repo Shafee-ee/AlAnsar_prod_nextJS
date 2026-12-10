@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
+import { hasPublicContentVisibility } from "@/lib/contentVisibility";
 import { FieldValue } from "firebase-admin/firestore";
 
 export async function POST(req) {
   try {
     const { articleId, likeId } = await req.json();
 
-    if (!articleId || !likeId) {
+    if (typeof articleId !== "string" || !articleId || articleId.includes("/")
+      || typeof likeId !== "string" || !likeId || likeId.includes("/")) {
       return NextResponse.json(
         { error: "articleId and likeId are required" },
         { status: 400 },
@@ -17,7 +19,9 @@ export async function POST(req) {
     const likeRef = articleRef.collection("likes").doc(likeId);
 
     const result = await adminDB.runTransaction(async (transaction) => {
-      const likeSnap = await transaction.get(likeRef);
+      const [article, likeSnap] = await Promise.all([transaction.get(articleRef), transaction.get(likeRef)]);
+      const data = article.data();
+      if (!hasPublicContentVisibility(data) || data.status !== "published") return null;
 
       if (likeSnap.exists) {
         return { alreadyLiked: true };
@@ -27,18 +31,17 @@ export async function POST(req) {
         createdAt: FieldValue.serverTimestamp(),
       });
 
-      transaction.set(
+      transaction.update(
         articleRef,
         {
           likes: FieldValue.increment(1),
         },
-        { merge: true },
       );
 
       return { alreadyLiked: false };
     });
 
-    return NextResponse.json(result);
+    return result ? NextResponse.json(result) : NextResponse.json({ error: "Article not found" }, { status: 404 });
   } catch (error) {
     console.error("Article like error:", error);
 
@@ -53,7 +56,8 @@ export async function DELETE(req) {
   try {
     const { articleId, likeId } = await req.json();
 
-    if (!articleId || !likeId) {
+    if (typeof articleId !== "string" || !articleId || articleId.includes("/")
+      || typeof likeId !== "string" || !likeId || likeId.includes("/")) {
       return NextResponse.json(
         { error: "articleId and likeId are required" },
         { status: 400 },
@@ -64,7 +68,9 @@ export async function DELETE(req) {
     const likeRef = articleRef.collection("likes").doc(likeId);
 
     const result = await adminDB.runTransaction(async (transaction) => {
-      const likeSnap = await transaction.get(likeRef);
+      const [article, likeSnap] = await Promise.all([transaction.get(articleRef), transaction.get(likeRef)]);
+      const data = article.data();
+      if (!hasPublicContentVisibility(data) || data.status !== "published") return null;
 
       if (!likeSnap.exists) {
         return { alreadyUnliked: true };
@@ -72,18 +78,17 @@ export async function DELETE(req) {
 
       transaction.delete(likeRef);
 
-      transaction.set(
+      transaction.update(
         articleRef,
         {
           likes: FieldValue.increment(-1),
         },
-        { merge: true },
       );
 
       return { alreadyUnliked: false };
     });
 
-    return NextResponse.json(result);
+    return result ? NextResponse.json(result) : NextResponse.json({ error: "Article not found" }, { status: 404 });
   } catch (error) {
     console.error("Article unlike error:", error);
 

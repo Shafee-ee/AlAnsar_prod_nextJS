@@ -1,9 +1,11 @@
+import { withRequiredRole } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
 
 const KANNADA_REGEX = /[\u0C80-\u0CFF]/;
 
-export async function GET() {
+async function handleRequest() {
   const snap = await adminDB.collection("qna_items").get();
 
   const audited = snap.docs.map((doc) => {
@@ -72,3 +74,5 @@ export async function GET() {
     items: audited,
   });
 }
+
+export const GET = withRequiredRole(ROLE.ADMIN, handleRequest);

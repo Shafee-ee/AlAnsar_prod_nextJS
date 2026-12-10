@@ -1,0 +1,69 @@
+"use client";
+
+import { CalendarDays, ChevronDown, MapPin } from "lucide-react";
+import { usePublicHijriDates } from "@/hooks/usePublicHijriDates";
+import { estimatedHijriCopy, hijriDateLabel } from "@/lib/hijriDateLabel";
+import { LOCATION_ID } from "@/lib/namazTimetable";
+import { useAppLocation } from "./location/LocationContext";
+import { MANUAL_CITIES } from "./location/locationService";
+
+const featuredCities = MANUAL_CITIES.slice(0, 4);
+const copy = {
+  en: { heading: "Hijri Dates", select: "Hijri calendar city", location: "My Location", loading: "Loading…", unavailable: "Unavailable" },
+  kn: { heading: "ಹಿಜ್ರಿ ದಿನಾಂಕಗಳು", select: "ಹಿಜ್ರಿ ಕ್ಯಾಲೆಂಡರ್ ನಗರ", location: "ನನ್ನ ಸ್ಥಳ", loading: "ಲೋಡ್ ಆಗುತ್ತಿದೆ…", unavailable: "ಲಭ್ಯವಿಲ್ಲ",
+    cities: ["ಮಂಗಳೂರು", "ಬೆಂಗಳೂರು", "ದೆಹಲಿ", "ದುಬೈ"] },
+};
+
+export default function HijriDatesCard({ language }) {
+  const { location, calendarCity: selection, selectCalendarCity: setSelection } = useAppLocation();
+  const activeId = selection || location.id;
+  const { cities, status } = usePublicHijriDates(LOCATION_ID.test(activeId) ? activeId : undefined);
+  const t = copy[language];
+  const estimate = estimatedHijriCopy[language];
+  const byId = new Map(cities.map((city) => [city.id, city]));
+  const featured = featuredCities.map(({ id, city }, index) => ({
+    ...byId.get(id), id, name: t.cities?.[index] ?? byId.get(id)?.name ?? city,
+  }));
+  const moreCities = cities.filter(({ id }) => !featured.some((city) => city.id === id));
+  const options = [...featured, ...moreCities];
+  const selectedId = options.some(({ id }) => id === selection) ? selection : "";
+  const extra = !featured.some(({ id }) => id === activeId) && (byId.get(activeId) ?? { name: location.city });
+  const hasEstimate = featured.some(({ source, date }) => date && source === "estimated") || (extra?.date && extra.source === "estimated");
+
+  function dateLabel(date) {
+    if (date) return hijriDateLabel(date, language);
+    return status === "loading" ? t.loading : t.unavailable;
+  }
+
+  return (
+    <section aria-labelledby="hijri-heading" className="rounded-[22px] border border-[#E4E8ED] bg-[#FCFCFD] p-[10px] shadow-[0_6px_18px_rgba(20,44,84,0.11)]">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="hijri-heading" className="flex items-center gap-2 font-serif text-[21px] font-bold text-[#104B84]">
+          <CalendarDays size={24} className="shrink-0 text-[#15558C]" aria-hidden="true" />{t.heading}
+        </h2>
+        <label className="relative flex min-w-0 items-center text-[11px] font-medium text-[#142C54]">
+          <MapPin size={15} className="pointer-events-none absolute left-0" aria-hidden="true" />
+          <select aria-label={t.select} value={selectedId} onChange={(event) => setSelection(event.target.value)} className="min-h-8 max-w-32 appearance-none truncate bg-transparent pl-5 pr-4">
+            <option value="">{t.location}</option>
+            {options.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </select>
+          <ChevronDown size={14} className="pointer-events-none absolute right-0" aria-hidden="true" />
+        </label>
+      </div>
+      <div aria-live="polite">
+        <div className="mt-2 grid grid-cols-4">
+          {featured.map(({ id, name, date, source }) => (
+            <button key={id} type="button" onClick={() => setSelection(id)} aria-pressed={activeId === id} className="flex min-w-0 flex-col items-center border-r border-[#D8E0E8] px-1 py-1.5 text-center last:border-r-0">
+              <span className="block break-words text-[11px] font-bold text-[#104B84]">{name}</span>
+              <span className="mt-1 text-[9px] tabular-nums text-[#243957]">{dateLabel(date)}</span>
+              {date && source === "estimated" && <span className="text-[9px] font-medium text-[#435D76]">{estimate.label}</span>}
+              <span className={`mt-auto block h-[6px] w-6 border-b-2 ${activeId === id ? "border-[#0C5598]" : "border-transparent"}`} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+        {extra && <p className="mt-2 border-t border-[#D8E0E8] pt-2 text-center text-xs text-[#243957]"><strong>{extra.name}</strong> · {dateLabel(extra.date)}{extra.date && extra.source === "estimated" && ` · ${estimate.label}`}</p>}
+        {hasEstimate && <p className="mt-1 text-center text-[10px] text-[#435D76]">{estimate.note}</p>}
+      </div>
+    </section>
+  );
+}

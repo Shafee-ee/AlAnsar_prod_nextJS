@@ -1,6 +1,7 @@
+import { withRequiredRole } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
-import { invalidateArticleCache } from "@/lib/articleCache";
 
 const ALLOWED_CATEGORIES = [
   "Smariniyaru",
@@ -19,7 +20,7 @@ const ALLOWED_CATEGORIES = [
   "Hajj / Umrah",
 ];
 
-export async function PATCH(req) {
+async function handleRequest(req) {
   try {
     const { articleId, category } = await req.json();
 
@@ -46,7 +47,6 @@ export async function PATCH(req) {
       updatedAt: new Date(),
     });
 
-    invalidateArticleCache();
 
     return NextResponse.json({ success: true });
   } catch (err) {
@@ -58,3 +58,5 @@ export async function PATCH(req) {
     );
   }
 }
+
+export const PATCH = withRequiredRole(ROLE.ADMIN, handleRequest);

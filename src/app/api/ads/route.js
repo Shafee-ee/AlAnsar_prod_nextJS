@@ -1,7 +1,9 @@
+import { withRequiredRole } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
 
-export async function POST(req) {
+async function createAd(req) {
   try {
     const body = await req.json();
 
@@ -33,11 +35,8 @@ export async function POST(req) {
   }
 }
 
-export async function GET(req) {
+async function listAds(manage) {
   try {
-    const { searchParams } = new URL(req.url);
-    const manage = searchParams.get("manage") === "true";
-
     let query = adminDB.collection("ads");
 
     // Public website: only published ads
@@ -52,7 +51,7 @@ export async function GET(req) {
       ...doc.data(),
     }));
 
-    return NextResponse.json({ ads });
+    return NextResponse.json({ ads }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     console.error("Fetch ads failed:", err);
 
@@ -60,7 +59,7 @@ export async function GET(req) {
   }
 }
 
-export async function PATCH(req) {
+async function updateAd(req) {
   try {
     const body = await req.json();
 
@@ -96,3 +95,12 @@ export async function PATCH(req) {
     return NextResponse.json({ error: "Failed to update ad" }, { status: 500 });
   }
 }
+
+const listManagedAds = withRequiredRole(ROLE.ADMIN, () => listAds(true));
+
+export function GET(request) {
+  return new URL(request.url).searchParams.get("manage") === "true" ? listManagedAds(request) : listAds(false);
+}
+
+export const POST = withRequiredRole(ROLE.ADMIN, createAd);
+export const PATCH = withRequiredRole(ROLE.ADMIN, updateAd);

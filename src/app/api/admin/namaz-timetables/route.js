@@ -2,7 +2,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { authorizeRequest, authorizationErrorResponse, AuthorizationError } from "@/lib/authorization";
 import { adminDB } from "@/lib/firebaseAdmin";
 import { makeNamazTemplate, readNamazWorkbook } from "@/lib/namazWorkbook";
-import { LOCATION_ID, MAX_RADIUS_KM, NAMAZ_COLLECTION, parseTimetableSelection, readTimetableSource, timetableDocumentId } from "@/lib/namazTimetable";
+import { LOCATION_ID, MAX_RADIUS_KM, NAMAZ_COLLECTION, parseTimetableSelection, readRamadanFajrRule, readTimetableSource, timetableDocumentId } from "@/lib/namazTimetable";
 import { getPlace } from "@/lib/placeSearch";
 import { ROLE } from "@/lib/roles";
 
@@ -38,13 +38,13 @@ export const GET = adminRoute(async (request, collection) => {
     if (!LOCATION_ID.test(id)) return Response.json({ error: "Invalid location." }, { status: 400 });
     const snapshot = await collection.doc(timetableDocumentId(id, selection.year)).get();
     if (!snapshot.exists) return Response.json({ error: "Timetable not found." }, { status: 404 });
-    const { ranges, sourceMetadata } = snapshot.data();
-    return Response.json({ ranges, sourceMetadata }, { headers: { "Cache-Control": "no-store" } });
+    const { ranges, sourceMetadata, ramadanFajr } = snapshot.data();
+    return Response.json({ ranges, sourceMetadata, ramadanFajr }, { headers: { "Cache-Control": "no-store" } });
   }
   const snapshot = await collection.orderBy("location.city").get();
   return Response.json(snapshot.docs.map((doc) => {
-    const { location, status, coverage, updatedAt, ranges, type = "recurring", year = null, sourceMetadata } = doc.data();
-    return { location, status, coverage, type, year, sourceMetadata, updatedAt: updatedAt.toDate().toISOString(), rangeCount: ranges.length };
+    const { location, status, coverage, updatedAt, ranges, type = "recurring", year = null, sourceMetadata, ramadanFajr } = doc.data();
+    return { location, status, coverage, type, year, sourceMetadata, ramadanFajr, updatedAt: updatedAt.toDate().toISOString(), rangeCount: ranges.length };
   }), { headers: { "Cache-Control": "no-store" } });
 });
 
@@ -67,6 +67,8 @@ export const POST = adminRoute(async (request, collection) => {
   if (!selection) return invalidSelection();
   const { sourceMetadata, error } = readTimetableSource(form);
   if (error) return Response.json({ error }, { status: 400 });
+  const rule = readRamadanFajrRule(form);
+  if (rule.error) return Response.json({ error: rule.error }, { status: 400 });
   const parsed = await readNamazWorkbook(Buffer.from(await file.arrayBuffer()), selection.year);
   if (parsed.errors) return Response.json(parsed, { status: 422 });
   if (action === "preview") return Response.json(parsed);
@@ -84,8 +86,9 @@ export const POST = adminRoute(async (request, collection) => {
   if (!location) return Response.json({ error: "The selected location could not be found." }, { status: 400 });
 
   await adminDB.runTransaction(async (transaction) => {
-    const previous = await transaction.get(ref);
-    const storedSource = sourceMetadata ?? previous.data()?.sourceMetadata;
+    const previous = (await transaction.get(ref)).data();
+    const storedSource = sourceMetadata ?? previous?.sourceMetadata;
+    const ramadanFajr = rule.ramadanFajr === undefined ? previous?.ramadanFajr : rule.ramadanFajr;
     transaction.set(ref, {
       ...selection,
       location,
@@ -93,7 +96,8 @@ export const POST = adminRoute(async (request, collection) => {
       coverage: radiusKm === null ? null : { radiusKm },
       status: "published",
       ...(storedSource && Object.keys(storedSource).length > 0 && { sourceMetadata: storedSource }),
-      createdAt: previous.data()?.createdAt ?? FieldValue.serverTimestamp(),
+      ...(ramadanFajr && { ramadanFajr }),
+      createdAt: previous?.createdAt ?? FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
   });

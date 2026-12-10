@@ -27,9 +27,11 @@ export default function PrivacyPolicyPage() {
 
           <p>
             Depending on how you use the website, we may collect information
-            such as questions you submit, your email address if you choose to
-            provide it, and technical information required to maintain and
-            protect the website.
+            such as your account email, username, display name, phone number or
+            profile photo, questions and answers you submit, bookmarks,
+            notification and device-registration information, selected city or
+            location information, and technical information required to
+            maintain and protect the website.
           </p>
         </section>
 
@@ -45,7 +47,13 @@ export default function PrivacyPolicyPage() {
             abuse of the submission system.
           </p>
 
-          <p className="mt-4">Providing an email address is optional.</p>
+          <p className="mt-4">
+            Guest submissions require a valid email address. Signed-in users
+            may use their account contact details, and a phone number may be
+            supplied where the form permits it. Choosing anonymous display does
+            not by itself remove contact or workflow information from the
+            private submission record.
+          </p>
         </section>
 
         <section>
@@ -132,14 +140,38 @@ export default function PrivacyPolicyPage() {
           <h2 className="text-xl font-semibold mb-3">8. Data Retention</h2>
 
           <p>
-            We retain information for as long as reasonably necessary to provide
-            website functionality, maintain records, respond to submissions,
-            prevent abuse, and comply with applicable obligations.
+            Retention and deletion treatment for unpublished questions,
+            published questions and answers, contact details, workflow and
+            audit records, backups, provider copies and legal holds is under
+            review with the service owner. The account deletion page explains
+            what the current protected cleanup job removes and what remains
+            subject to that approval. We do not state a fixed retention period
+            until those decisions are approved.
           </p>
         </section>
 
         <section>
-          <h2 className="text-xl font-semibold mb-3">9. Your Rights</h2>
+          <h2 className="text-xl font-semibold mb-3">9. Accounts, location and notifications</h2>
+          <p>
+            Firebase Authentication and Firestore support account sign-in,
+            profile security, bookmarks and private submissions. The app may
+            store a selected city or location preference to provide prayer and
+            calendar features. If you enable device notifications, the service
+            stores the account-associated installation information needed to
+            manage delivery and preferences. Browser and device storage may
+            also keep language, location and prayer preferences locally.
+          </p>
+        </section>
+
+        <section lang="kn">
+          <h2 className="text-xl font-semibold mb-3">ಖಾತೆಗಳು, ಸ್ಥಳ ಮತ್ತು ಅಧಿಸೂಚನೆಗಳು</h2>
+          <p>
+            Firebase Authentication ಮತ್ತು Firestore ಸೇವೆಗಳು ಸೈನ್ ಇನ್, ಪ್ರೊಫೈಲ್ ಭದ್ರತೆ, ಉಳಿಸಿದ ವಿಷಯ ಮತ್ತು ಖಾಸಗಿ ಸಲ್ಲಿಕೆಗಳಿಗೆ ಬಳಸಲಾಗುತ್ತವೆ. ನಮಾಝ್ ಮತ್ತು ಕ್ಯಾಲೆಂಡರ್ ವೈಶಿಷ್ಟ್ಯಗಳಿಗಾಗಿ ನೀವು ಆಯ್ಕೆ ಮಾಡಿದ ನಗರ ಅಥವಾ ಸ್ಥಳದ ಮಾಹಿತಿಯನ್ನು ಬಳಸಬಹುದು. ಸಾಧನ ಅಧಿಸೂಚನೆಗಳನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿದರೆ, ವಿತರಣೆ ಮತ್ತು ಆದ್ಯತೆಗಳನ್ನು ನಿರ್ವಹಿಸಲು ಖಾತೆಗೆ ಸಂಬಂಧಿಸಿದ ಸ್ಥಾಪನಾ ಮಾಹಿತಿಯನ್ನು ಉಳಿಸಬಹುದು. ಭಾಷೆ, ಸ್ಥಳ ಮತ್ತು ನಮಾಝ್ ಆದ್ಯತೆಗಳು ಬ್ರೌಸರ್ ಅಥವಾ ಸಾಧನದಲ್ಲಿಯೂ ಉಳಿಯಬಹುದು.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-xl font-semibold mb-3">10. Your Rights</h2>
 
           <p>
             Depending on applicable law, you may have rights regarding personal
@@ -155,18 +187,21 @@ export default function PrivacyPolicyPage() {
 
         <section>
           <h2 className="text-xl font-semibold mb-3">
-            10. Changes to This Privacy Policy
+            11. Account deletion and changes
           </h2>
 
           <p>
-            We may update this Privacy Policy from time to time as the website,
-            its features, or applicable requirements change. Changes will be
-            posted on this page with an updated “Last Updated” date.
+            The public account-deletion information is available at
+            <a className="ml-1 underline" href="/delete-account">/delete-account</a>.
+            Self-service deletion remains disabled until the retention,
+            published-answer, audit and support decisions are approved. We may
+            update this policy as the website, its features or applicable
+            requirements change and will update the date above.
           </p>
         </section>
 
         <section>
-          <h2 className="text-xl font-semibold mb-3">11. Contact Us</h2>
+          <h2 className="text-xl font-semibold mb-3">12. Contact Us</h2>
 
           <p>Al Ansar Weekly</p>
           <p>Email: alansarweekly786@gmail.com</p>

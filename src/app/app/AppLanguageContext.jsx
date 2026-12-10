@@ -1,20 +1,29 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { readMobilePreference, writeMobilePreference } from "./mobilePreferences";
 
 const AppLanguageContext = createContext(null);
 
 export function AppLanguageProvider({ children }) {
   const [language, setLanguage] = useState("en");
 
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const linkedLanguage = new URLSearchParams(window.location.search).get("lang");
+    const savedLanguage = readMobilePreference("language");
+    const initial = linkedLanguage === "en" || linkedLanguage === "kn" ? linkedLanguage : savedLanguage;
+    if (initial === "en" || initial === "kn") {
+      setLanguage(initial);
+      writeMobilePreference("language", initial);
+    }
+    setReady(true);
+  }, []);
+
   useEffect(() => {
     const previousDocumentLanguage = document.documentElement.lang;
     document.documentElement.lang = language;
-
-    const savedLanguage = window.localStorage.getItem("alansar-app-language");
-    if (savedLanguage === "en" || savedLanguage === "kn") {
-      setLanguage(savedLanguage);
-    }
 
     return () => {
       document.documentElement.lang = previousDocumentLanguage;
@@ -24,11 +33,11 @@ export function AppLanguageProvider({ children }) {
   function changeLanguage(nextLanguage) {
     if (nextLanguage !== "en" && nextLanguage !== "kn") return;
     setLanguage(nextLanguage);
-    window.localStorage.setItem("alansar-app-language", nextLanguage);
+    writeMobilePreference("language", nextLanguage);
   }
 
   return (
-    <AppLanguageContext.Provider value={{ language, setLanguage: changeLanguage }}>
+    <AppLanguageContext.Provider value={{ language, ready, setLanguage: changeLanguage }}>
       {children}
     </AppLanguageContext.Provider>
   );

@@ -1,147 +1,162 @@
 "use client";
 
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  useCallback,
-} from "react";
-
-import {
-  getAuth,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signOut,
-} from "firebase/auth";
-
-import firebaseClientApp from "@/lib/firebaseClient";
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import { onIdTokenChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { auth } from "@/lib/firebaseClient";
+import { authenticatedFetch, SESSION_CHECK_EVENT, SESSION_ERROR_CODES } from "@/lib/authenticatedFetch";
 import { isAdminRole } from "@/lib/roles";
+import { clearNativePushTray, detachNativePush } from "@/app/app/features/notifications/nativePushClient";
 
 const AuthContext = createContext();
+const REVALIDATE_INTERVAL = 60_000;
 
-function AuthProviderWrapper({ children }) {
-  const auth = getAuth(firebaseClientApp);
-
-  const [user, setUser] = useState(null);
-  const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [authReady, setAuthReady] = useState(false);
-  const [authError, setAuthError] = useState(null);
-
-  const isAdmin = isAdminRole(profile?.role);
-  const role = profile?.role || null;
-
-  const loadProfile = useCallback(async (currentUser) => {
-    const idToken = await currentUser.getIdToken();
-
-    const response = await fetch("/api/auth/profile", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
-
-    const responseText = await response.text();
-    let data;
-
-    try {
-      data = JSON.parse(responseText);
-    } catch {
-      const contentType = response.headers.get("content-type") || "unknown content type";
-      throw new Error(
-        `Profile endpoint returned a non-JSON response (HTTP ${response.status}, ${contentType})`,
-      );
+async function loadProfile(user, signal) {
+  const token = await user.getIdToken();
+  const response = await fetch("/api/auth/profile", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    signal,
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(data?.error || "Unable to load account");
+    error.terminal = response.status === 401 || response.status === 403;
+    if (error.terminal) {
+      error.code = response.status === 403 ? "account-inactive"
+        : data?.code === "account-unavailable" ? "account-disabled" : "session-ended";
     }
+    throw error;
+  }
+  if (data?.profile?.uid !== user.uid) throw new Error("Unable to verify account");
+  return data.profile;
+}
 
-    if (!response.ok) {
-      throw new Error(data.error || "Unable to load user profile");
-    }
-
-    if (!data.profile) {
-      throw new Error("Profile data missing from server response");
-    }
-
-    return data.profile;
-  }, []);
+export default function AuthProviderWrapper({ children }) {
+  const [session, setSession] = useState({ user: null, profile: null, loading: true });
+  const [failure, setFailure] = useState(null);
+  const profileRevision = useRef(0);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setLoading(true);
-      setAuthReady(false);
-      setAuthError(null);
-      setUser(currentUser || null);
-      setProfile(null);
+    let currentUser;
+    let validation;
+    let revalidateAfter = false;
 
-      if (!currentUser) {
-        setLoading(false);
-        setAuthReady(true);
+    function revalidate(user, force = false) {
+      if (!user || auth.currentUser !== user || currentUser !== user) return;
+      if (validation) {
+        revalidateAfter ||= force;
         return;
       }
 
-      try {
-        const userProfile = await loadProfile(currentUser);
-        setProfile(userProfile);
-      } catch (error) {
-        console.error("[AuthProvider] Profile loading error:", error);
-        setAuthError(error.message);
-      } finally {
-        setLoading(false);
-        setAuthReady(true);
+      const controller = new AbortController();
+      validation = controller;
+      const revision = profileRevision.current;
+      const isCurrent = () => !controller.signal.aborted && auth.currentUser === user
+        && currentUser === user && profileRevision.current === revision;
+
+      void loadProfile(user, controller.signal).then((profile) => {
+        if (!isCurrent()) return;
+        setSession({ user, profile, loading: false });
+        setFailure(null);
+      }).catch(async (error) => {
+        if (!isCurrent()) return;
+        const terminal = error.terminal || SESSION_ERROR_CODES.has(error.code);
+        setSession({ user: terminal ? null : user, profile: null, loading: false });
+        const disabled = error.code === "auth/user-disabled";
+        const firebaseSessionError = SESSION_ERROR_CODES.has(error.code);
+        setFailure({
+          message: disabled ? "Account is disabled" : firebaseSessionError ? "Sign in again to continue" : error.message,
+          code: disabled ? "account-disabled" : firebaseSessionError ? "session-ended" : error.code ?? "profile-unavailable",
+        });
+        if (terminal) await signOut(auth).catch(console.error);
+      }).finally(() => {
+        if (validation !== controller) return;
+        validation = null;
+        if (revalidateAfter) {
+          revalidateAfter = false;
+          revalidate(user);
+        }
+      });
+    }
+
+    const unsubscribe = onIdTokenChanged(auth, (user) => {
+      if (currentUser !== user) {
+        validation?.abort();
+        validation = null;
+        revalidateAfter = false;
+        currentUser = user;
+        setSession({ user, profile: null, loading: Boolean(user) });
+        if (user) setFailure(null);
       }
+      revalidate(user);
     });
+    const onFocus = () => revalidate(auth.currentUser);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") onFocus();
+    };
+    const onDenied = (event) => revalidate(event.detail, true);
+    const interval = window.setInterval(onVisibility, REVALIDATE_INTERVAL);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener(SESSION_CHECK_EVENT, onDenied);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      unsubscribe();
+      validation?.abort();
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener(SESSION_CHECK_EVENT, onDenied);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
 
-    return () => unsubscribe();
-  }, [auth, loadProfile]);
-
-  const login = useCallback(
-    async (email, password) => {
-      setLoading(true);
-
-      try {
-        const credential = await signInWithEmailAndPassword(
-          auth,
-          email,
-          password,
-        );
-
-        return credential;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [auth],
-  );
+  const login = useCallback(async (email, password) => {
+    setFailure(null);
+    return signInWithEmailAndPassword(auth, email, password);
+  }, []);
 
   const logout = useCallback(async () => {
-    setLoading(true);
+    await Promise.allSettled([detachNativePush(), clearNativePushTray()]);
+    await signOut(auth);
+    setFailure(null);
+  }, []);
 
-    try {
-      await signOut(auth);
-      setUser(null);
-      setProfile(null);
-      setAuthError(null);
-      setAuthReady(true);
-    } finally {
-      setLoading(false);
+  const retryProfile = useCallback(() => {
+    const user = auth.currentUser;
+    if (!user) return;
+    setFailure(null);
+    setSession((previous) => previous.user === user && !previous.profile
+      ? { ...previous, loading: true } : previous);
+    window.dispatchEvent(new CustomEvent(SESSION_CHECK_EVENT, { detail: user }));
+  }, []);
+
+  const saveDisplayName = useCallback(async (user, displayName) => {
+    const response = await authenticatedFetch("/api/auth/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ displayName }),
+    }, user);
+    const data = await response.json().catch(() => null);
+    if (!response.ok || typeof data?.displayName !== "string") {
+      const error = new Error(data?.error || "Unable to update profile");
+      error.code = data?.code;
+      throw error;
     }
-  }, [auth]);
+    if (auth.currentUser !== user) return;
+    // Keep a profile read started before this write from restoring an old name.
+    profileRevision.current++;
+    setSession((previous) => previous.user === user && previous.profile
+      ? { ...previous, profile: { ...previous.profile, displayName: data.displayName } }
+      : previous);
+    window.dispatchEvent(new CustomEvent(SESSION_CHECK_EVENT, { detail: user }));
+  }, []);
 
-  const value = {
-    user,
-    profile,
-    role,
-    loading,
-    authReady,
-    authError,
-    isAdmin,
-    login,
-    logout,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  const { user, profile, loading } = session;
+  const role = profile?.role ?? null;
+  return <AuthContext.Provider value={{
+    user, profile, role, loading, authReady: !loading, isAdmin: isAdminRole(role), login, logout, retryProfile, saveDisplayName,
+    authError: failure?.message ?? null, authErrorCode: failure?.code ?? null,
+  }}>{children}</AuthContext.Provider>;
 }
-
-export default AuthProviderWrapper;
 
 export const useAuth = () => useContext(AuthContext);

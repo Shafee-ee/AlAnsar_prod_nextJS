@@ -18,15 +18,15 @@ const sighting = {
 const resolve = (iso, options) => resolveHijriDate({ calendar, asOf: Date.parse(iso), ...options });
 const date = ({ hijriYear, hijriMonth, hijriDay }) => [hijriYear, hijriMonth, hijriDay];
 
-test("counts civil days and exposes day 28/29 reminder keys scoped to the authority and month", () => {
+test("counts civil days and exposes the day-29 key scoped to the authority and month", () => {
   assert.deepEqual(date(resolve("2024-02-01T00:00Z")), [1448, 12, 1]);
   assert.equal(resolve("2024-02-01").dateStatus, "confirmed");
   assert.deepEqual(date(resolve("2024-02-02")), [1448, 12, 2]);
   assert.equal(resolve("2024-02-02").dateStatus, "derived");
   const day28 = resolve("2024-02-28T11:00Z");
-  assert.deepEqual(day28.reminders.day28, { key: "test-authority:1448-12:day-28", civilDate: "2024-02-28", due: true });
+  assert.equal(day28.hijriDay, 28);
+  assert.equal(day28.reminders.day29.due, false);
   const day29 = resolve("2024-02-29T18:00Z", { sightings: [sighting] });
-  assert.equal(day29.reminders.day28.due, false);
   assert.equal(day29.month.decisionStatus, "pending");
   assert.deepEqual(day29.reminders.day29, { key: "test-authority:1448-12:day-29", civilDate: "2024-02-29", due: true });
 });

@@ -1,6 +1,8 @@
+import { withRequiredRole } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 import { adminDB } from "@/lib/firebaseAdmin";
 
-export async function GET(req) {
+async function handleRequest(req) {
   const { searchParams } = new URL(req.url);
 
   const lang = searchParams.get("lang") || "kn";
@@ -35,3 +37,5 @@ ${lang === "en" ? item.answer_en || "" : item.answer_kn || ""}
     },
   });
 }
+
+export const GET = withRequiredRole(ROLE.ADMIN, handleRequest);

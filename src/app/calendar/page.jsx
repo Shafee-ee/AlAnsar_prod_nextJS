@@ -1,4 +1,6 @@
 import { adminDB } from "@/lib/firebaseAdmin";
+import { hasPublicContentVisibility } from "@/lib/contentVisibility";
+import { isContentId } from "@/lib/contentIdentifiers";
 import CalendarView from "@/components/CalendarView";
 
 export const dynamic = "force-dynamic";
@@ -13,20 +15,19 @@ export async function generateMetadata({ searchParams }) {
   let description = "Islamic (Hijri) Calendar with Gregorian Dates";
   let image = null;
 
-  if (calendarId) {
+  if (isContentId(calendarId)) {
     const calendarDoc = await adminDB
       .collection("calendar_issues")
       .doc(calendarId)
       .get();
 
-    if (!calendarDoc.exists || calendarDoc.data().status !== "published") {
+    const calendar = calendarDoc.data();
+    if (!hasPublicContentVisibility(calendar) || calendar.status !== "published") {
       return {
         title,
         description,
       };
     }
-
-    const calendar = calendarDoc.data();
 
     image = calendar.imageUrl || null;
 
@@ -80,6 +81,7 @@ export default async function CalendarPage({ searchParams }) {
     .get();
 
   const calendars = snapshot.docs
+    .filter((doc) => hasPublicContentVisibility(doc.data()))
     .map((doc) => {
       const data = doc.data();
 
@@ -110,6 +112,7 @@ export default async function CalendarPage({ searchParams }) {
       initialCalendarId={selectedCalendarId}
       initialEventId={selectedEventId}
       initialDuaDay={selectedDuaDay}
+      language={params?.lang === "kn" ? "kn" : "en"}
     />
   );
 }

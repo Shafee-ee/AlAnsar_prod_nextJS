@@ -2,151 +2,90 @@ import { getAuth } from "firebase-admin/auth";
 import { adminDB } from "@/lib/firebaseAdmin";
 import { ROLE, SUPPORTED_ROLES } from "@/lib/roles";
 
-const SUPPORTED_ROLE_SET = new Set(SUPPORTED_ROLES);
+import { assertActiveSession, AuthorizationError } from "./accountSession.js";
+
+export { assertActiveSession, AuthorizationError };
 const INVALID_TOKEN_CODES = new Set([
   "auth/argument-error",
   "auth/id-token-expired",
   "auth/id-token-revoked",
   "auth/invalid-id-token",
   "auth/invalid-credential",
+  "auth/user-not-found",
 ]);
-
-/** Error raised when a request fails an authentication or authorization check. */
-export class AuthorizationError extends Error {
-  constructor(message, status) {
-    super(message);
-    this.name = "AuthorizationError";
-    this.status = status;
-  }
-}
 
 function requiredRoleList(requiredRoles) {
   if (requiredRoles == null) return [];
   const roles = Array.isArray(requiredRoles) ? requiredRoles : [requiredRoles];
 
-  if (roles.some((role) => !SUPPORTED_ROLE_SET.has(role))) {
+  if (roles.some((role) => !SUPPORTED_ROLES.includes(role))) {
     throw new TypeError("requiredRoles must contain supported roles");
   }
 
   return roles;
 }
 
-function isInvalidTokenError(error) {
-  return INVALID_TOKEN_CODES.has(error?.code);
+export async function assertAccountNotDeleted(uid, read = (ref) => ref.get()) {
+  const deletion = await read(adminDB.collection("account_deletions").doc(uid));
+  if (deletion.exists) throw new AuthorizationError("Account is unavailable", 403, "account-unavailable");
 }
 
-/**
- * Verify a request's Firebase ID token and load its authorization profile.
- * Throws AuthorizationError with status 401 or 403 for expected denials.
- * Unexpected Firebase and infrastructure errors are allowed to propagate.
- */
 export async function authorizeRequest(request, { requiredRoles } = {}) {
   const allowedRoles = requiredRoleList(requiredRoles);
   const authorization = request?.headers?.get("authorization") || "";
   const match = authorization.match(/^Bearer\s+(\S+)$/i);
+  if (!match) throw new AuthorizationError("Unauthorized", 401);
 
-  if (!match) {
-    throw new AuthorizationError("Unauthorized", 401);
-  }
-
-  let decodedToken;
+  let token;
   try {
-    decodedToken = await getAuth().verifyIdToken(match[1], true);
+    token = await getAuth().verifyIdToken(match[1], true);
   } catch (error) {
-    if (isInvalidTokenError(error)) {
-      throw new AuthorizationError("Unauthorized", 401);
+    if (error?.code === "auth/user-disabled") {
+      throw new AuthorizationError("Account is disabled", 401, "account-unavailable");
+    }
+    if (INVALID_TOKEN_CODES.has(error?.code)) {
+      throw new AuthorizationError("Sign in again to continue", 401, "session-ended");
     }
     throw error;
   }
 
-  // The identity always comes from the verified token, never request data.
-  const uid = decodedToken.uid;
-  const profileSnapshot = await adminDB.collection("users").doc(uid).get();
-  const profile = profileSnapshot.exists ? profileSnapshot.data() : null;
-  const adminSnapshot = await adminDB.collection("admins").doc(uid).get();
+  const { uid, auth_time: authTime } = token;
+  const profile = (await adminDB.collection("users").doc(uid).get()).data() ?? null;
+  if (!profile) await assertAccountNotDeleted(uid);
+  assertActiveSession(profile, authTime);
+  const role = profile?.role ?? ROLE.USER;
 
-  if (profileSnapshot.exists && profile?.status !== "active") {
-    throw new AuthorizationError("Forbidden", 403);
-  }
-  let roles;
-  if (profileSnapshot.exists) {
-    if (!SUPPORTED_ROLE_SET.has(profile?.role)) {
-      throw new AuthorizationError("Forbidden", 403);
-    }
-
-    roles = [profile.role];
-  } else {
-    roles = [ROLE.USER];
-  }
-
-  const superadminUids = (process.env.SUPERADMIN_UIDS || "")
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-  const adminUids = (process.env.ADMIN_UIDS || "")
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-  const hasSuperadminGrant =
-    decodedToken.superadmin === true ||
-    decodedToken.isSuperAdmin === true ||
-    superadminUids.includes(uid);
-  const hasLegacyAdminGrant =
-    decodedToken.admin === true ||
-    decodedToken.isAdmin === true ||
-    adminUids.includes(uid) ||
-    adminSnapshot.exists;
-
-  if (hasSuperadminGrant) {
-    roles = [ROLE.SUPERADMIN];
-  } else if (hasLegacyAdminGrant && !roles.includes(ROLE.SUPERADMIN)) {
-    roles = [ROLE.ADMIN];
-  }
-
-  if (
-    allowedRoles.length &&
-    !allowedRoles.some(
-      (role) => roles.includes(role) || (role === ROLE.ADMIN && roles.includes(ROLE.SUPERADMIN)),
-    )
-  ) {
+  if (allowedRoles.length && !allowedRoles.includes(role)
+    && !(role === ROLE.SUPERADMIN && allowedRoles.includes(ROLE.ADMIN))) {
     throw new AuthorizationError("Forbidden", 403);
   }
 
-  return { uid, roles, profile };
+  return { uid, roles: [role], profile, token, authTime };
 }
 
-/** Resolve a verified identity's role for profile provisioning and display. */
-export async function resolveUserRole(uid, decodedToken, profile) {
-  if (decodedToken.superadmin === true || decodedToken.isSuperAdmin === true) {
-    return ROLE.SUPERADMIN;
-  }
-
-  const superadminUids = (process.env.SUPERADMIN_UIDS || "")
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-  if (superadminUids.includes(uid)) return ROLE.SUPERADMIN;
-
-  const adminUids = (process.env.ADMIN_UIDS || "")
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-  const adminSnapshot = await adminDB.collection("admins").doc(uid).get();
-  if (
-    decodedToken.admin === true ||
-    decodedToken.isAdmin === true ||
-    adminUids.includes(uid) ||
-    adminSnapshot.exists
-  ) {
-    return ROLE.ADMIN;
-  }
-
-  if (profile && SUPPORTED_ROLE_SET.has(profile.role)) return profile.role;
-  return ROLE.USER;
-}
-
-/** Convert an AuthorizationError into the project's standard JSON response. */
 export function authorizationErrorResponse(error) {
   if (!(error instanceof AuthorizationError)) throw error;
-  return Response.json({ error: error.message }, { status: error.status });
+  return Response.json({ error: error.message, code: error.code }, {
+    status: error.status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+
+export function withRequiredRole(requiredRoles, handler) {
+  return async function protectedHandler(request) {
+    let response;
+    try {
+      await authorizeRequest(request, { requiredRoles });
+      response = await handler(request);
+    } catch (error) {
+      if (error instanceof AuthorizationError) {
+        response = authorizationErrorResponse(error);
+      } else {
+        console.error("Protected API request failed", error);
+        response = Response.json({ error: "Internal server error" }, { status: 500 });
+      }
+    }
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  };
 }

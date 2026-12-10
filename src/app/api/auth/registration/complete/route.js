@@ -10,22 +10,12 @@ import {
   verifyRegistrationToken,
 } from "@/lib/registrationOtp";
 
+import { validPassword, validUsername } from "@/lib/registrationFields";
+
 export const runtime = "nodejs";
 
 const REGISTRATION_SESSION_MS = 15 * 60 * 1000;
 const CREATION_LEASE_MS = 10 * 60 * 1000;
-
-function validUsername(value) {
-  return typeof value === "string" && /^[A-Za-z0-9_]{3,24}$/.test(value);
-}
-
-function validPassword(value) {
-  return typeof value === "string"
-    && value.length >= 8
-    && value.length <= 128
-    && /[A-Za-z]/.test(value)
-    && /\d/.test(value);
-}
 
 async function releaseReservation({ challengeRef, usernameRef, challengeId, normalizedUsername }) {
   return adminDB.runTransaction(async (transaction) => {
@@ -148,13 +138,13 @@ export async function POST(request) {
       return Response.json({ success: true, email, username });
     }
     if (reservation.state === "complete-different-username") {
-      return Response.json({ error: "Registration is already complete. Sign in instead." }, { status: 409 });
+      return Response.json({ error: "Registration is already complete. Sign in instead.", code: "registration-complete" }, { status: 409 });
     }
     if (reservation.state === "username-taken") {
-      return Response.json({ error: "That username is already taken. Choose another one." }, { status: 409 });
+      return Response.json({ error: "That username is already taken. Choose another one.", code: "username-taken" }, { status: 409 });
     }
     if (reservation.state === "in-progress" || reservation.state === "in-progress-different-username") {
-      return Response.json({ error: "Registration is already being processed. Please try again shortly." }, { status: 409 });
+      return Response.json({ error: "Registration is already being processed. Please try again shortly.", code: "registration-in-progress" }, { status: 409 });
     }
     if (reservation.state !== "reserved") {
       return Response.json({ error: "Email verification expired. Verify your email again." }, { status: 401 });
@@ -183,10 +173,10 @@ export async function POST(request) {
       if (!authUser) {
         await releaseReservation({ challengeRef, usernameRef, challengeId, normalizedUsername });
         if (isEmailAlreadyExists(createError)) {
-          return Response.json({ error: "An account with this email already exists. Sign in instead." }, { status: 409 });
+          return Response.json({ error: "An account with this email already exists. Sign in instead.", code: "email-exists" }, { status: 409 });
         }
         if (createError?.code === "auth/invalid-password") {
-          return Response.json({ error: "Choose a stronger password." }, { status: 400 });
+          return Response.json({ error: "Choose a stronger password.", code: "weak-password" }, { status: 400 });
         }
         return Response.json({ error: "Unable to create your account. Please try again." }, { status: 500 });
       }
@@ -241,7 +231,7 @@ export async function POST(request) {
         await getAuth().deleteUser(challengeId);
         await releaseReservation({ challengeRef, usernameRef, challengeId, normalizedUsername });
         if (completion.state === "profile-exists") {
-          return Response.json({ error: "This registration could not be completed. Please contact support." }, { status: 409 });
+          return Response.json({ error: "This registration could not be completed. Please contact support.", code: "registration-conflict" }, { status: 409 });
         }
         return Response.json({ error: "Email verification expired. Verify your email again." }, { status: 401 });
       }

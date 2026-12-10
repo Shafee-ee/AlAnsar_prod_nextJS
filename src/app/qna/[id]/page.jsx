@@ -1,49 +1,10 @@
-import { adminDB } from "@/lib/firebaseAdmin";
+import { readReleasedQna } from "@/lib/releasedQna";
 import { notFound } from "next/navigation";
 import QnaContent from "@/components/QnaContent";
 
-let cachedQnaEmbeddings = null;
-let lastQnaLoadTime = 0;
-
-async function loadQnaEmbeddingsIfNeeded() {
-  const now = Date.now();
-
-  if (cachedQnaEmbeddings && now - lastQnaLoadTime < 10 * 60 * 1000) {
-    return cachedQnaEmbeddings;
-  }
-
-  const snap = await adminDB
-    .collection("qna_items")
-    .select("embedding", "question_en", "question_kn", "image_urls")
-    .get();
-
-  cachedQnaEmbeddings = snap.docs.map((doc) => ({
-    id: doc.id,
-    ...doc.data(),
-  }));
-
-  lastQnaLoadTime = now;
-
-  return cachedQnaEmbeddings;
-}
-
-/* ---------- PAGE COMPONENT ---------- */
-function cosine(a = [], b = []) {
-  let dot = 0,
-    na = 0,
-    nb = 0;
-  for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    na += a[i] * a[i];
-    nb += b[i] * b[i];
-  }
-  return na && nb ? dot / (Math.sqrt(na) * Math.sqrt(nb)) : 0;
-}
-
 async function getQnaById(id) {
-  const snap = await adminDB.collection("qna_items").doc(id).get();
-  if (!snap.exists) return null;
-  const data = snap.data();
+  const data = await readReleasedQna(id);
+  if (!data) return null;
   return {
     question_en: data.question_en || "", question_kn: data.question_kn || "",
     answer_en: data.answer_en || "", answer_kn: data.answer_kn || "",

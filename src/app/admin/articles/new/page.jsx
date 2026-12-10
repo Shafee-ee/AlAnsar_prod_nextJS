@@ -1,5 +1,7 @@
 "use client";
 
+import { authenticatedFetch } from "@/lib/authenticatedFetch";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -23,7 +25,7 @@ export default function NewArticlePage() {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/articles/create", {
+      const res = await authenticatedFetch("/api/articles/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -69,7 +71,7 @@ export default function NewArticlePage() {
             <option value="Vismaya Jagattu">Vismaya Jagattu</option>
             <option value="Vishleshanagalu">Vishleshanagalu</option>
             <option value="Quranic vyakhanagalu">Quranic vyakhanagalu</option>
-            <option value="Prophets in Qur'an">Prophets in Qur'an</option>
+            <option value="Prophets in Qur'an">Prophets in Qur&apos;an</option>
             <option value="History">History</option>
             <option value="Serial">Serial</option>
             <option value="Poem">Poem</option>

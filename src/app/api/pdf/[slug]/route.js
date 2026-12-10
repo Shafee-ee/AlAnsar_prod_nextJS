@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
+import { isContentId } from "@/lib/contentIdentifiers";
+import { hasPublicContentVisibility } from "@/lib/contentVisibility";
 import { adminDB, adminStorage } from "@/lib/firebaseAdmin";
 
 export async function GET(request, { params }) {
   try {
     const { slug } = await params;
 
-    const snap = await adminDB.collection("digipaper_issues").doc(slug).get();
+    const snap = isContentId(slug) ? await adminDB.collection("digipaper_issues").doc(slug).get() : null;
+    const issue = snap?.data();
 
-    if (!snap.exists || snap.get("status") !== "published" || !snap.get("pdfUrl")) {
+    if (!hasPublicContentVisibility(issue) || issue.status !== "published" || !issue.pdfUrl) {
       return new NextResponse("Issues not found", { status: 404 });
     }
-
-    const issue = snap.data();
 
     const url = new URL(issue.pdfUrl);
     const path = decodeURIComponent(url.pathname.split("/o/")[1]);
@@ -27,7 +28,7 @@ export async function GET(request, { params }) {
         "Content-Type": "application/pdf",
         "Content-Length": buffer.length.toString(),
         "Accept-Ranges": "bytes",
-        "Cache-Control": "public, max-age=3600",
+        "Cache-Control": "no-store",
         "Content-Disposition": "inline",
       },
     });

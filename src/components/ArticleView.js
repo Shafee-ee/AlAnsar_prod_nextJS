@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { clientUuid } from "@/lib/clientUuid";
 const ArticleView = ({ article }) => {
   console.log("ARTICLE PROP:", article);
   const router = useRouter();
@@ -70,7 +71,7 @@ const ArticleView = ({ article }) => {
       let likeId = localStorage.getItem("alansar_like_id");
 
       if (!likeId) {
-        likeId = crypto.randomUUID();
+        likeId = clientUuid();
         localStorage.setItem("alansar_like_id", likeId);
       }
 

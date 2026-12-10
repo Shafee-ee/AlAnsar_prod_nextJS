@@ -1,8 +1,9 @@
+import { withRequiredRole } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
-import { invalidateArticleCache } from "@/lib/articleCache";
 
-export async function POST(req) {
+async function handleRequest(req) {
   try {
     const { articleId } = await req.json();
 
@@ -30,7 +31,6 @@ export async function POST(req) {
     batch.delete(articleRef);
 
     await batch.commit();
-    invalidateArticleCache();
     return NextResponse.json({
       success: true,
     });
@@ -42,3 +42,5 @@ export async function POST(req) {
     );
   }
 }
+
+export const POST = withRequiredRole(ROLE.ADMIN, handleRequest);

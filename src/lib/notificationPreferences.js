@@ -1,0 +1,31 @@
+import { STAFF_HIJRI_EVENTS } from "./notificationEvents.js";
+import { isAdminRole, ROLE } from "./roles.js";
+
+const categories = {
+  qna: [
+    "question_approved", "question_rejected", "answer_published", "qna.owner-update", "qna.answer-published",
+    "question_assigned", "question_reassigned", "revision_requested", "answer_rejected", "qna.assignment",
+    "question_pending", "answer_submitted", "qna.review",
+  ],
+  occasions: ["hijri.occasion"],
+  moonSightings: ["hijri.sighting.announcement"],
+  staffCalendar: STAFF_HIJRI_EVENTS,
+};
+
+export function notificationPreferencesFor(role, stored = {}) {
+  const keys = isAdminRole(role) ? Object.keys(categories) : ["qna", "moonSightings", "occasions"];
+  return Object.fromEntries(keys.map((key) => [key, stored?.[key] !== false]));
+}
+
+export function mobileNotificationTypes(preferences) {
+  return ["account.update", ...Object.values(categories).flat()];
+}
+
+// Preferences affect future optional delivery. Existing inbox records remain readable.
+export function notificationDeliveryAllowed(profile, type) {
+  const preferences = notificationPreferencesFor(profile?.role, profile?.notificationPreferences);
+  const category = Object.entries(categories).find(([, types]) => types.includes(type))?.[0];
+  if (!category || ["qna", "staffCalendar"].includes(category)
+    && profile?.role !== ROLE.USER) return true;
+  return category ? preferences[category] !== false : true;
+}

@@ -1,3 +1,5 @@
+import { withRequiredRole } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 import { NextResponse } from "next/server";
 
 // Simple CSV → JSON parser
@@ -22,7 +24,7 @@ function parseCSV(text) {
     });
 }
 
-export async function POST(req) {
+async function handleRequest(req) {
     try {
         const formData = await req.formData();
         const file = formData.get("file");
@@ -50,3 +52,5 @@ export async function POST(req) {
         );
     }
 }
+
+export const POST = withRequiredRole(ROLE.ADMIN, handleRequest);

@@ -156,7 +156,7 @@ test("admin authorization, atomic publish/replace, public resolution, fallback a
         shortCircuit: true,
       };
       if (specifier === "firebase-admin/auth") return {
-        url: mockModule("export const getAuth = () => ({ verifyIdToken: async (uid) => ({ uid }) });"),
+        url: mockModule("export const getAuth = () => ({ verifyIdToken: async (uid) => ({ uid, auth_time: 1 }) });"),
         shortCircuit: true,
       };
       if (specifier.startsWith("@/lib/")) return next(new URL(`../src/${specifier.slice(2)}.js`, import.meta.url).href, context);
@@ -285,6 +285,16 @@ test("admin authorization, atomic publish/replace, public resolution, fallback a
   assert.equal(savedWorkbook.ranges[0].timings.Fajr, "05:27");
   assert.deepEqual(savedWorkbook.sourceMetadata, sourceMetadata);
   assert.deepEqual(listed.find((record) => record.year === 2027).sourceMetadata, sourceMetadata);
+  const invalidOffset = { ramadanFajrMode: "adhan-offset", ramadanFajrOffset: "-2.5" };
+  assert.equal((await submit("admin", workbook27, "preview", "", { ...scope27, ...invalidOffset })).status, 400);
+  const adhanRule = { ramadanFajrMode: "adhan-offset", ramadanFajrOffset: "-3" };
+  assert.equal((await submit("admin", workbook27, "publish", "", { ...scope27, ...adhanRule })).status, 200);
+  assert.deepEqual((await (await adminGet(`locationId=${location.id}&type=year-specific&year=2027`)).json()).ramadanFajr,
+    { mode: "adhan-offset", offsetMinutes: -3 });
+  assert.equal((await submit("admin", workbook27, "publish", "", { ...scope27, ramadanFajrMode: "included" })).status, 200);
+  assert.deepEqual(records.get(`${location.id}-2027`).ramadanFajr, { mode: "included" });
+  assert.equal((await submit("admin", workbook27, "publish", "", { ...scope27, ramadanFajrMode: "none" })).status, 200);
+  assert.equal(records.get(`${location.id}-2027`).ramadanFajr, undefined);
   const template = await adminGet("template&type=year-specific&year=2027");
   assert.match(template.headers.get("content-disposition"), /namaz-timetable-2027\.xlsx/);
   const templateBook = new ExcelJS.Workbook();

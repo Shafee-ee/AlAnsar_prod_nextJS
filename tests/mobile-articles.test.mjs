@@ -82,7 +82,11 @@ test("mobile carousels exclude overlap, backfill translations and reflect public
     };
   }
   const DB = {
-    collection: () => query(),
+    collection(name) {
+      if (name === "users") return { doc: () => ({ get: async () => makeDoc("fixture-admin", { status: "active", role: "admin" }) }) };
+      if (name === "admins") return { doc: () => ({ get: async () => makeDoc("fixture-admin") }) };
+      return query();
+    },
     async getAll(...refs) {
       refs.pop();
       translationReads.push(...refs.map(({ article, id }) => [article, id]));
@@ -109,6 +113,10 @@ test("mobile carousels exclude overlap, backfill translations and reflect public
         url: 'data:text/javascript,export const adminDB=globalThis[Symbol.for("mobile-article-test-db")]',
         shortCircuit: true,
       };
+      if (specifier === "firebase-admin/auth") return {
+        url: 'data:text/javascript,export const getAuth=()=>({verifyIdToken:async (uid)=>({uid,auth_time:1})})', shortCircuit: true,
+      };
+      if (specifier === "@/lib/authorization") return next(new URL("../src/lib/authorization.js?mobile-article-fixture", import.meta.url).href, context);
       if (specifier.startsWith("@/lib/")) return next(new URL(`../src/${specifier.slice(2)}.js`, import.meta.url).href, context);
       if (specifier === "next/server") return next("next/server.js", context);
       return next(specifier, context);
@@ -136,7 +144,7 @@ test("mobile carousels exclude overlap, backfill translations and reflect public
   assert.deepEqual(reads[0].filters, [["status", "published"], ["isFeatured", true]]);
   assert.equal(translationReads.length, 8);
   await get("scope=home-featured&lang=en");
-  assert.equal(reads.length, 1);
+  assert.equal(reads.length, 2, "recheck publication even when another request recently read the carousel");
   const hadees = await get("scope=hadees&lang=kn");
   assert.equal(hadees.articles.length, 7);
   assert.ok(hadees.articles.every(({ category, status }) => category === "Hadith" && status === "published"));
@@ -153,7 +161,7 @@ test("mobile carousels exclude overlap, backfill translations and reflect public
   assert.equal(summary.article.isFeatured, false);
 
   const response = await publishing.POST(new Request("http://example.test/publish", {
-    method: "POST", body: JSON.stringify({ articleId: "new", status: "published" }),
+    method: "POST", headers: { Authorization: "Bearer fixture-admin" }, body: JSON.stringify({ articleId: "new", status: "published" }),
   }));
   assert.equal(response.status, 200);
   assert.ok(storage.get("new").publishedAt instanceof Date);
@@ -162,7 +170,7 @@ test("mobile carousels exclude overlap, backfill translations and reflect public
   assert.equal(second.articles.at(-1).id, "item-3");
   assert.ok(reads.at(-1).filters.some(([k, v]) => k === "isFeatured" && v === true));
   const publishHadees = await publishing.POST(new Request("http://example.test/publish", {
-    method: "POST", body: JSON.stringify({ articleId: "new-hadees", status: "published" }),
+    method: "POST", headers: { Authorization: "Bearer fixture-admin" }, body: JSON.stringify({ articleId: "new-hadees", status: "published" }),
   }));
   assert.equal(publishHadees.status, 200);
   const refreshed = (await get("scope=hadees&lang=kn")).articles;

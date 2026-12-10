@@ -1,3 +1,4 @@
+import { hasPublicContentVisibility } from "./contentVisibility.js";
 import { HADITH_CATEGORY, articleCategories } from "./articleCategories.js";
 
 export const FEATURED_LIMIT = 7;
@@ -47,7 +48,7 @@ export function libraryOrder(articles, category, search = "") {
 }
 
 export function visibleTranslation(data) {
-  return data && data.visibility !== false && (!data.status || data.status === "published") && typeof data.title === "string" && data.title.trim();
+  return hasPublicContentVisibility(data) && (!data.status || data.status === "published") && typeof data.title === "string" && data.title.trim();
 }
 
 export function safeImageUrl(value) {

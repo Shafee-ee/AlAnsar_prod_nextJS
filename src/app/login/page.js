@@ -1,31 +1,39 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../../components/AuthProvider";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useLanguage } from "@/context/LanguageContext";
+import { accountSecurityCopy } from "@/lib/accountSecurityCopy";
+import { isAdminRole, ROLE } from "@/lib/roles";
 
 export default function LoginPage() {
     const router = useRouter();
-    // <-- FIX: use `login` exported by your AuthProvider
-    const { login } = useAuth();
+    const { lang } = useLanguage();
+    const { login, authError, role, user } = useAuth();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
+    const [signedInUid, setSignedInUid] = useState(null);
+
+    useEffect(() => {
+        if (signedInUid && user?.uid === signedInUid && role) {
+            router.replace(isAdminRole(role) ? "/admin" : role === ROLE.USTAAD ? "/ustaad" : "/dashboard");
+        }
+    }, [signedInUid, user, role, router]);
 
     const handleLogin = async (e) => {
         e.preventDefault();
         setError("");
+        setSignedInUid(null);
         setLoading(true);
 
         try {
-            if (typeof login !== "function") {
-                throw new Error("AuthProvider missing `login` function. Check AuthProvider exports.");
-            }
-
-            await login(email, password);
-            router.push("/admin");  // Redirect to admin dashboard
+            const { user: signedInUser } = await login(email, password);
+            setSignedInUid(signedInUser.uid);
         } catch (err) {
             setError(err?.message || "Login failed");
         } finally {
@@ -39,8 +47,8 @@ export default function LoginPage() {
 
                 <h1 className="text-2xl font-bold text-center mb-6">Admin Login</h1>
 
-                {error && (
-                    <p className="text-red-600 text-sm mb-4 text-center">{error}</p>
+                {(error || authError) && (
+                    <p className="text-red-600 text-sm mb-4 text-center">{error || authError}</p>
                 )}
 
                 <form onSubmit={handleLogin} className="space-y-4">
@@ -74,6 +82,9 @@ export default function LoginPage() {
                     />
 
                 </form>
+                <Link href={`/forgot-password?lang=${lang}`} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline">
+                    {accountSecurityCopy[lang].forgot}
+                </Link>
 
             </div>
         </div>

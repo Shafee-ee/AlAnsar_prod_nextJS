@@ -2,43 +2,102 @@
 
 import { useState } from "react";
 import { Share2 } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { Share } from "@capacitor/share";
 
 export default function QnaShareButton({ id, lang }) {
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const copy =
+    lang === "kn"
+      ? {
+          share: "ಹಂಚಿಕೊಳ್ಳಿ",
+          copied: "ಲಿಂಕ್ ನಕಲಿಸಲಾಗಿದೆ",
+          copyFailed: "ಲಿಂಕ್ ನಕಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+          title: "ಅಲ್ ಅನ್ಸಾರ್ ವಾರಪತ್ರಿಕೆ",
+        }
+      : {
+          share: "Share",
+          copied: "Link copied",
+          copyFailed: "Unable to copy the link.",
+          title: "Al Ansar Weekly",
+        };
 
   async function handleShare() {
-    const shareUrl = `${window.location.origin}/qna/${id}?lang=${lang}`;
+    setFailed(false);
+    const configuredOrigin = process.env.NEXT_PUBLIC_SITE_URL;
+    const origin = configuredOrigin?.startsWith("https://")
+      ? configuredOrigin.replace(/\/$/, "")
+      : "https://www.alansarweekly.com";
+    const shareUrl = `${origin}/qna/${encodeURIComponent(id)}?lang=${lang === "kn" ? "kn" : "en"}`;
+    const shareData = { title: copy.title, text: copy.title, url: shareUrl };
 
-    // Mobile native share
-    if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) {
+    const nativeShare = Capacitor.isNativePlatform?.()
+      ? Share
+      : window.Capacitor?.Plugins?.Share;
+    if (nativeShare?.share) {
       try {
-        await navigator.share({
-          title: "Al Ansar Weekly",
-          url: shareUrl,
-        });
+        await nativeShare.share({ ...shareData, dialogTitle: copy.share });
         return;
-      } catch {
-        return;
+      } catch (error) {
+        if (
+          error?.name === "AbortError" ||
+          error?.message?.toLowerCase().includes("cancel")
+        )
+          return;
       }
     }
 
-    // Desktop → copy
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch (error) {
+        if (
+          error?.name === "AbortError" ||
+          error?.message?.toLowerCase().includes("cancel")
+        )
+          return;
+      }
+    }
+
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      if (navigator.clipboard?.writeText)
+        await navigator.clipboard.writeText(shareUrl);
+      else {
+        const area = document.createElement("textarea");
+        area.value = shareUrl;
+        area.setAttribute("readonly", "true");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        if (!document.execCommand("copy")) throw new Error("Copy failed");
+        area.remove();
+      }
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      alert("Unable to copy link");
+      setFailed(true);
     }
   }
 
   return (
-    <button
-      onClick={handleShare}
-      className="inline-flex items-center gap-2 bg-indigo-600 text-white px-5 py-2 rounded-full hover:bg-indigo-700 transition"
-    >
-      <Share2 className="w-4 h-4" />
-      {copied ? "Link Copied" : "Share"}
-    </button>
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={handleShare}
+        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0C5598] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#104B84]"
+      >
+        <Share2 className="h-4 w-4" />
+        {copied ? copy.copied : copy.share}
+      </button>
+      {failed && (
+        <span role="alert" className="text-xs text-[#9B2525]">
+          {copy.copyFailed}
+        </span>
+      )}
+    </span>
   );
 }

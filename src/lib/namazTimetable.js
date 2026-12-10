@@ -1,6 +1,23 @@
 export const NAMAZ_COLLECTION = "namaz_timetables";
 export const LOCATION_ID = /^geonames-[1-9]\d{0,11}$/;
 export const MAX_RADIUS_KM = 20000;
+export const MAX_RAMADAN_ADHAN_OFFSET = 120;
+
+export function isRamadanAdhanOffset(value) {
+  return Number.isInteger(value) && value !== 0 && Math.abs(value) <= MAX_RAMADAN_ADHAN_OFFSET;
+}
+
+export function readRamadanFajrRule(form) {
+  const mode = form.get("ramadanFajrMode");
+  const offset = form.get("ramadanFajrOffset");
+  if (mode === null && offset === null) return {};
+  if (mode === "none" && !offset) return { ramadanFajr: null };
+  if (mode === "included" && !offset) return { ramadanFajr: { mode } };
+  if (mode === "adhan-offset" && typeof offset === "string" && /^-?\d+$/.test(offset) && isRamadanAdhanOffset(Number(offset))) {
+    return { ramadanFajr: { mode, offsetMinutes: Number(offset) } };
+  }
+  return { error: `Select a valid Ramadan rule. An Adhan offset must be a nonzero whole number between -${MAX_RAMADAN_ADHAN_OFFSET} and ${MAX_RAMADAN_ADHAN_OFFSET} minutes.` };
+}
 
 export function parseTimetableSelection(type, year) {
   if ((type == null || type === "recurring") && (year == null || year === "")) {

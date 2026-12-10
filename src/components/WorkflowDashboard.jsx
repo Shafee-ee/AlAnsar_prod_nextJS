@@ -4,12 +4,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ROLE } from "@/lib/roles";
+import { canEditAssignedAnswer, isRejectedAnswer } from "@/lib/qnaWorkflow";
+import { authenticatedFetch } from "@/lib/authenticatedFetch";
+import { clientUuid } from "@/lib/clientUuid";
+import { mobileReturnTo } from "@/app/app/features/auth/mobileAuthNavigation";
 
 const adminSections = ["Overview", "Pending questions", "Approved / unassigned", "Assigned questions", "Answers awaiting review", "Revision requests", "Ustaad workload", "Published Q&A", "Notifications"];
+
 const statusLabel = { pending_review: "Pending review", rejected: "Rejected", approved: "Approved", assigned: "Assigned", answer_submitted: "Awaiting admin review", revision_requested: "Revision requested", published: "Published" };
 
 export default function WorkflowDashboard({ audience = "user" }) {
-  const { user, role, loading, authReady } = useAuth();
+  const session = useAuth();
+  return <WorkflowDashboardSession key={`${session.user?.uid ?? ""}:${session.role ?? ""}`} audience={audience} session={session} />;
+}
+
+function WorkflowDashboardSession({ audience, session }) {
+  const { user, role, loading, authReady } = session;
   const router = useRouter();
   const searchParams = useSearchParams();
   const [data, setData] = useState({ questions: [], notifications: [], accounts: [], unreadCount: 0, summary: { questions: 0, awaitingReview: 0 } });
@@ -36,8 +46,10 @@ export default function WorkflowDashboard({ audience = "user" }) {
   }, [searchParams]);
 
   const request = useCallback(async (url, method = "GET", body) => {
-    const token = await user.getIdToken();
-    const response = await fetch(url, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const response = await authenticatedFetch(url, {
+      method,
+      ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+    }, user);
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Request failed");
     return result;
@@ -51,7 +63,7 @@ export default function WorkflowDashboard({ audience = "user" }) {
     setData({ ...workflow, notifications: notices.notifications || [], unreadCount: notices.unreadCount || 0 });
     setPagination(workflow.pagination || { page: requestedPage, pageSize: 25, totalCount: 0, totalPages: 0 });
   }, [page, queueAnswerStatus, queueStatus, request, user]);
-  useEffect(() => { if (authReady && user) refresh().catch((e) => setMessage(e.message)); }, [authReady, user, refresh]);
+  useEffect(() => { if (authReady && user && rootRole) refresh().catch((e) => setMessage(e.message)); }, [authReady, user, rootRole, refresh]);
   useEffect(() => { if (section === "Audit history" && role === ROLE.SUPERADMIN) request(`/api/workflow?audit=true&page=${auditPage}&pageSize=25`).then((result) => { setAudit(result.audit || []); setAuditPagination(result.pagination || { page: auditPage, totalPages: 0, totalCount: 0 }); }).catch((e) => setMessage(e.message)); }, [section, role, request, auditPage]);
   useEffect(() => { if (authReady && (!user || !rootRole)) router.replace("/login"); }, [authReady, user, rootRole, router]);
 
@@ -98,9 +110,9 @@ export default function WorkflowDashboard({ audience = "user" }) {
     if (!selected) return;
     setBusy(true); setMessage("");
     const operationKey = `${selected.id}:${action}`;
-    operationIds.current[operationKey] ||= crypto.randomUUID();
+    operationIds.current[operationKey] ||= clientUuid();
     try {
-      const result = await request("/api/workflow", "POST", { action, questionId: selected.id, operationId: operationIds.current[operationKey], ...fields });
+      const result = await request("/api/workflow", "POST", { action, questionId: selected.id, expectedVersion: selected.workflowRevision, operationId: operationIds.current[operationKey], ...fields });
       await refresh();
       delete operationIds.current[operationKey];
       if (options.keepOpen) {
@@ -114,8 +126,15 @@ export default function WorkflowDashboard({ audience = "user" }) {
   async function notifyRead(item) { try { await request("/api/workflow", "POST", { action: "mark-read", notificationId: item.id }); await refresh(); } catch (e) { setMessage(e.message); } }
   async function markAllRead() { try { await request("/api/workflow", "POST", { action: "mark-all-read" }); await refresh(); } catch (e) { setMessage(e.message); } }
   async function openNotification(item) {
-    if (!item.questionId) { setMessage("This notification has no linked question."); return; }
     try {
+      if (!item.questionId) {
+        const { destination } = await request("/api/notifications", "POST", { action: "open", id: item.id });
+        if (destination?.split("?")[0] === "/app/staff/moon-sighting") router.push("/admin/calendar");
+        else if (destination === "/app/calendar") router.push("/calendar");
+        else if (destination && mobileReturnTo(destination) === destination) router.push(destination);
+        else { await refresh(); setMessage("The linked item is unavailable."); }
+        return;
+      }
       const result = await request(`/api/workflow?questionId=${encodeURIComponent(item.questionId)}`);
       setSelected(result.question);
       if (!item.read) await request("/api/workflow", "POST", { action: "mark-read", notificationId: item.id });
@@ -130,9 +149,9 @@ export default function WorkflowDashboard({ audience = "user" }) {
       {message && <p role="status" className="mb-4 rounded-lg bg-blue-50 p-3 text-blue-900">{message}</p>}
       <div className="grid gap-5 lg:grid-cols-[230px_1fr]"><nav className="flex gap-2 overflow-x-auto rounded-xl bg-white p-3 shadow-sm lg:flex-col">{navSections.map((s) => <button key={s} onClick={() => selectSection(s)} className={`shrink-0 rounded-lg px-3 py-2 text-left text-sm ${section === s ? "bg-blue-700 text-white" : "text-slate-700 hover:bg-slate-100"}`}>{s}</button>)}{elevated && <button onClick={() => selectSection("Accounts")} className="rounded-lg px-3 py-2 text-left text-sm">{role === ROLE.SUPERADMIN ? "Manage accounts" : "Manage Ustaads"}</button>}{role === ROLE.SUPERADMIN && <button onClick={() => selectSection("Audit history")} className="rounded-lg px-3 py-2 text-left text-sm">Audit history</button>}</nav>
         <section className="min-w-0">
-          {section === "Notifications" && <div className="space-y-3">{!!data.unreadCount && <div className="flex justify-end"><button onClick={markAllRead} className="rounded-lg border bg-white px-3 py-2 text-sm hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">Mark all as read</button></div>}{data.notifications.map((n) => <article key={n.id} className={`rounded-xl border p-4 ${n.read ? "bg-white" : "bg-blue-50"}`}><button onClick={() => openNotification(n)} className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700"><b>{n.title}</b><p className="mt-1 text-sm text-slate-600">{n.body}</p><span className="mt-2 inline-block text-xs font-medium text-blue-800">Open question</span></button>{!n.read && <button onClick={() => notifyRead(n)} className="mt-2 text-xs text-slate-600 underline">Mark as read</button>}</article>)}{!data.notifications.length && <Empty text="No notifications yet."/>}</div>}
+          {section === "Notifications" && <div className="space-y-3">{!!data.unreadCount && <div className="flex justify-end"><button onClick={markAllRead} className="rounded-lg border bg-white px-3 py-2 text-sm hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">Mark all as read</button></div>}{data.notifications.map((n) => <article key={n.id} className={`rounded-xl border p-4 ${n.read ? "bg-white" : "bg-blue-50"}`}><button onClick={() => openNotification(n)} className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700"><b>{n.title}</b><p className="mt-1 text-sm text-slate-600">{n.body}</p><span className="mt-2 inline-block text-xs font-medium text-blue-800">{n.questionId ? "Open question" : "Open notification"}</span></button>{!n.read && <button onClick={() => notifyRead(n)} className="mt-2 text-xs text-slate-600 underline">Mark as read</button>}</article>)}{!data.notifications.length && <Empty text="No notifications yet."/>}</div>}
           {section === "Saved content" && <div className="rounded-xl bg-white p-6"><h2 className="text-xl font-semibold">Saved content</h2><p className="mt-2 text-slate-600">Your saved Q&A and bookmarks will appear here.</p></div>}
-          {section === "Accounts" && elevated && <AccountsPanel accounts={data.accounts} role={role} request={request} refresh={refresh} setMessage={setMessage}/>}
+          {section === "Accounts" && elevated && <AccountsPanel accounts={data.accounts} role={role} currentUid={user.uid} request={request} refresh={refresh} setMessage={setMessage}/>}
           {section === "Audit history" && role === ROLE.SUPERADMIN && <div className="space-y-3">{audit.map((item) => <article key={item.id} className="rounded-xl bg-white p-4"><strong>{item.event}</strong><p className="text-sm text-slate-600">By {item.actorUid} · Target {item.targetUid}{item.details?.email ? ` · ${item.details.email}` : ""}{item.details?.role ? ` · role: ${item.details.role}` : ""}{item.details?.status ? ` · status: ${item.details.status}` : ""}</p></article>)}{auditPagination.totalPages > 1 && <div className="flex items-center justify-between rounded-xl bg-white p-3"><button disabled={auditPage <= 1} onClick={() => setAuditPage((value) => value - 1)} className="rounded border px-3 py-2 disabled:opacity-40">Previous</button><span className="text-sm">Page {auditPage} of {auditPagination.totalPages} · {auditPagination.totalCount} events</span><button disabled={auditPage >= auditPagination.totalPages} onClick={() => setAuditPage((value) => value + 1)} className="rounded border px-3 py-2 disabled:opacity-40">Next</button></div>}{!audit.length && <Empty text="No audit events recorded yet."/>}</div>}
           {section === "Ustaad workload" && audience === "admin" && <div className="space-y-3">{data.accounts.filter((a) => a.role === "ustaad").map((a) => <div key={a.uid} className="flex justify-between rounded-xl bg-white p-4"><span>{a.displayName || a.email}</span><strong>{data.workloads?.[a.uid] || 0} active assignments</strong></div>)}</div>}
           {section !== "Notifications" && section !== "Saved content" && section !== "Accounts" && section !== "Audit history" && section !== "Ustaad workload" && <>
@@ -148,13 +167,57 @@ export default function WorkflowDashboard({ audience = "user" }) {
 
 function Empty({ text }) { return <div className="rounded-xl bg-white p-8 text-center text-slate-500">{text}</div>; }
 
-function AccountsPanel({ accounts, role, request, refresh, setMessage }) {
+function AccountsPanel({ accounts, role, currentUid, request, refresh, setMessage }) {
   const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [working, setWorking] = useState(false);
   const [search, setSearch] = useState("");
   const isSuperadmin = role === ROLE.SUPERADMIN;
   async function create(event) { event.preventDefault(); setWorking(true); try { await request("/api/workflow", "POST", { action: "create-ustaad", displayName: name, email }); setName(""); setEmail(""); await refresh(); setMessage("Ustaad account created; invitation email sent if email delivery is available."); } catch(e) { setMessage(e.message); } finally { setWorking(false); } }
   const filteredAccounts = accounts.filter((account) => (isSuperadmin || account.role === ROLE.USTAAD) && `${account.displayName || ""} ${account.email || ""} ${account.role || ""}`.toLowerCase().includes(search.toLowerCase()));
-  return <div className="space-y-4"><form onSubmit={create} className="grid gap-2 rounded-xl bg-white p-4 sm:grid-cols-[1fr_1fr_auto]"><input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ustaad name" className="rounded border p-2"/><input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" className="rounded border p-2"/><button disabled={working} className="rounded bg-blue-700 px-4 py-2 text-white">Create Ustaad</button></form><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={isSuperadmin ? "Find user, Ustaad, or admin by name/email" : "Find Ustaad by name/email"} className="w-full rounded-lg border bg-white p-3"/>{filteredAccounts.map((a) => <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4" key={a.uid}><span>{a.displayName || a.email || a.uid}<small className="ml-2 text-slate-500">{a.role} · {a.status}</small></span><div className="flex gap-2">{isSuperadmin && <><select defaultValue={a.role} id={`role-${a.uid}`} className="rounded border p-2"><option value="user">User</option><option value="ustaad">Ustaad</option><option value="admin">Admin</option></select><button className="rounded bg-blue-700 px-3 py-2 text-white" onClick={async () => { try { await request("/api/workflow", "POST", { action: "account-role", uid: a.uid, role: document.getElementById(`role-${a.uid}`).value }); await refresh(); } catch(e) { setMessage(e.message); } }}>Save role</button></>}<button className="rounded border px-3 py-2" onClick={async () => { try { await request("/api/workflow", "POST", { action: "account-status", uid: a.uid, status: a.status === "active" ? "inactive" : "active" }); await refresh(); } catch(e) { setMessage(e.message); } }}>{a.status === "active" ? "Deactivate" : "Activate"}</button></div></div>)}</div>;
+  async function change(action, uid, fields = {}) {
+    setWorking(true);
+    setMessage("");
+    try {
+      await request("/api/workflow", "POST", { action, uid, ...fields });
+      setMessage("Account access updated.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      await refresh().catch((error) => setMessage(error.message));
+      setWorking(false);
+    }
+  }
+  return <div className="space-y-4">
+    <form onSubmit={create} className="grid gap-2 rounded-xl bg-white p-4 sm:grid-cols-[1fr_1fr_auto]">
+      <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ustaad name" className="rounded border p-2"/>
+      <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" className="rounded border p-2"/>
+      <button disabled={working} className="rounded bg-blue-700 px-4 py-2 text-white">Create Ustaad</button>
+    </form>
+    <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={isSuperadmin ? "Find user, Ustaad, or admin by name/email" : "Find Ustaad by name/email"} className="w-full rounded-lg border bg-white p-3"/>
+    {filteredAccounts.map((account) => {
+      const manageable = account.uid !== currentUid && account.role !== ROLE.SUPERADMIN;
+      return <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4" key={account.uid}>
+        <span>{account.displayName || account.email || account.uid}
+          <small className="ml-2 text-slate-500">{account.role} · {account.status}</small>
+        </span>
+        {manageable && (account.sessionRevocationPending
+          ? <button disabled={working} className="rounded border px-3 py-2" onClick={() => change("account-retry-session", account.uid)}>Retry session revocation</button>
+          : <div className="flex gap-2">
+            {isSuperadmin && <form key={account.role} className="flex gap-2" onSubmit={(event) => {
+              event.preventDefault();
+              change("account-role", account.uid, { role: new FormData(event.currentTarget).get("role") });
+            }}>
+              <select aria-label="Account role" name="role" defaultValue={account.role} className="rounded border p-2">
+                <option value="user">User</option><option value="ustaad">Ustaad</option><option value="admin">Admin</option>
+              </select>
+              <button disabled={working} className="rounded bg-blue-700 px-3 py-2 text-white">Save role</button>
+            </form>}
+            <button disabled={working} className="rounded border px-3 py-2" onClick={() => change("account-status", account.uid, {
+              status: account.status === "active" ? "inactive" : "active",
+            })}>{account.status === "active" ? "Deactivate" : "Activate"}</button>
+          </div>)}
+      </div>;
+    })}
+  </div>;
 }
 
 function QuestionModal({ q, role, currentUserUid, accounts, busy, close, act, request, setMessage }) {
@@ -169,25 +232,25 @@ function QuestionModal({ q, role, currentUserUid, accounts, busy, close, act, re
   const isAdmin = role === ROLE.ADMIN || role === ROLE.SUPERADMIN;
   const assignedEditor = (role === ROLE.USTAAD || role === ROLE.SUPERADMIN) && q.assigneeUid === currentUserUid;
   const pendingQuestion = q.status === "pending_review";
-  const rejectedAnswer = q.status === "rejected" && q.answer_status === "rejected";
-  const answerEditable = assignedEditor && (["assigned", "revision_requested"].includes(q.status) || rejectedAnswer);
-  useEffect(() => { request(`/api/workflow?history=${encodeURIComponent(q.id)}&page=${historyPage}&pageSize=20`).then((d) => { setHistory(d.history || []); setHistoryPagination(d.pagination || { page: historyPage, totalPages: 0, totalCount: 0 }); }).catch(() => {}); }, [q.id, historyPage, request]);
+  const rejectedAnswer = isRejectedAnswer(q);
+  const answerEditable = assignedEditor && canEditAssignedAnswer(q);
+  useEffect(() => { if (role === ROLE.USER) return; request(`/api/workflow?history=${encodeURIComponent(q.id)}&page=${historyPage}&pageSize=20`).then((d) => { setHistory(d.history || []); setHistoryPagination(d.pagination || { page: historyPage, totalPages: 0, totalCount: 0 }); }).catch(() => {}); }, [q.id, historyPage, request, role]);
   async function translate() {
     if (!["en", "kn"].includes(translationSource)) return setMessage("Select the source language before translating.");
     const input = translationSource === "en" ? en : kn;
     const targetHasText = translationSource === "en" ? kn.trim() : en.trim();
     if (!input.trim()) return setMessage("Write an answer in the selected source language first.");
     if (targetHasText) return setMessage("The other language field already has content. Clear it before translating so existing text is preserved.");
-    try { const response = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: input, sourceLang: translationSource }) }); const result = await response.json(); if (!response.ok || !result.translated) throw new Error("Translation unavailable"); setAnswerLanguage(translationSource); if (translationSource === "en") setKn(result.translated); else setEn(result.translated); }
+    try { const result = await request("/api/translate", "POST", { text: input, sourceLang: translationSource }); if (!result.translated) throw new Error("Translation unavailable"); setAnswerLanguage(translationSource); if (translationSource === "en") setKn(result.translated); else setEn(result.translated); }
     catch (e) { setMessage(e.message); }
   }
   return <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-3 md:p-8"><div className="mx-auto my-4 max-w-3xl rounded-2xl bg-white p-5 shadow-xl md:p-7"><div className="flex justify-between"><h2 className="text-xl font-bold">Question workflow</h2><button onClick={close} className="text-2xl">×</button></div><label className="mt-5 block text-sm font-semibold">Original question (preserved)</label><div className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-100 p-3">{q.question_original_exact || q.question_original}</div>
     {(pendingQuestion || answerEditable || (isAdmin && q.status === "answer_submitted")) && <><label className="mt-4 block text-sm font-semibold">Corrected question — English</label><textarea value={correctedEn} onChange={(e) => setCorrectedEn(e.target.value)} rows={3} className="mt-1 w-full rounded-lg border p-3"/><label className="mt-4 block text-sm font-semibold">Corrected question — Kannada</label><textarea value={correctedKn} onChange={(e) => setCorrectedKn(e.target.value)} rows={3} className="mt-1 w-full rounded-lg border p-3"/><p className="mt-1 text-xs text-slate-600">The original question remains unchanged.</p></>}
     {pendingQuestion && isAdmin && <div className="mt-5 flex flex-wrap gap-2"><button disabled={busy} onClick={() => act("save-question", { questionCorrectedEn: correctedEn, questionCorrectedKn: correctedKn }, { keepOpen: true })} className="rounded border px-3 py-2">Save Changes</button><button disabled={busy} onClick={() => act("approve-question", { questionCorrectedEn: correctedEn, questionCorrectedKn: correctedKn })} className="rounded bg-emerald-700 px-3 py-2 text-white">Approve question</button><button disabled={busy} onClick={() => act("reject-question", { reason: note })} className="rounded bg-red-700 px-3 py-2 text-white">Reject question</button><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Rejection reason" className="rounded border p-2"/></div>}
     {answerEditable && <><label className="mt-4 block text-sm font-semibold">Answer — English</label><textarea value={en} onChange={(e) => setEn(e.target.value)} rows={6} className="mt-1 w-full rounded-lg border p-3"/><label className="mt-4 block text-sm font-semibold">Answer — Kannada</label><textarea value={kn} onChange={(e) => setKn(e.target.value)} rows={6} className="mt-1 w-full rounded-lg border p-3"/><label className="mt-3 block text-sm font-semibold">Preferred answer language</label><select value={translationSource} onChange={(e) => { setTranslationSource(e.target.value); setAnswerLanguage(e.target.value); }} className="mt-1 rounded-lg border p-2"><option value="">Select answer language</option><option value="en">English</option><option value="kn">Kannada</option></select><button onClick={translate} className="ml-2 mt-2 rounded-lg border px-3 py-2">Translate selected answer</button><p className="mt-2 text-xs text-amber-800">Machine translation must be reviewed by a human before submission or publication.</p><div className="mt-5 flex flex-wrap gap-2"><button disabled={busy} onClick={() => act("save-answer", { questionCorrectedEn: correctedEn, questionCorrectedKn: correctedKn, answerEn: en, answerKn: kn, answerLanguage })} className="rounded border px-3 py-2">Save draft</button><button disabled={busy} onClick={() => act("submit-answer", { questionCorrectedEn: correctedEn, questionCorrectedKn: correctedKn, answerEn: en, answerKn: kn, answerLanguage })} className="rounded bg-blue-700 px-3 py-2 text-white">{role === ROLE.SUPERADMIN ? "Publish answer" : "Submit for review"}</button></div></>}
-    {(isAdmin && (["approved", "assigned", "revision_requested"].includes(q.status) || rejectedAnswer)) && <div className="mt-5 flex gap-2"><select value={target} onChange={(e) => setTarget(e.target.value)} className="min-w-0 flex-1 rounded border p-2"><option value="">{role === ROLE.SUPERADMIN ? "Assign to Ustaad or yourself" : "Assign to Ustaad"}</option>{accounts.filter((a) => (a.role === "ustaad" || (role === ROLE.SUPERADMIN && a.uid === currentUserUid)) && a.status === "active").map((a) => <option key={a.uid} value={a.uid}>{a.displayName || a.email}{a.uid === currentUserUid ? " (you)" : ""}</option>)}</select><button disabled={busy || !target || (["assigned", "revision_requested"].includes(q.status) && target === q.assigneeUid)} onClick={() => act("assign", { assigneeUid: target })} className="rounded bg-blue-700 px-3 py-2 text-white">{q.assigneeUid ? "Reassign" : "Assign"}</button></div>}
+    {(isAdmin && (["approved", "assigned", "revision_requested"].includes(q.status) || rejectedAnswer)) && <div className="mt-5 flex gap-2"><select value={target} onChange={(e) => setTarget(e.target.value)} className="min-w-0 flex-1 rounded border p-2"><option value="">{role === ROLE.SUPERADMIN ? "Assign to Ustaad or yourself" : "Assign to Ustaad"}</option>{accounts.filter((a) => (a.role === "ustaad" || (role === ROLE.SUPERADMIN && a.uid === currentUserUid)) && a.status === "active" && !a.sessionRevocationPending).map((a) => <option key={a.uid} value={a.uid}>{a.displayName || a.email}{a.uid === currentUserUid ? " (you)" : ""}</option>)}</select><button disabled={busy || !target || (["assigned", "revision_requested"].includes(q.status) && target === q.assigneeUid)} onClick={() => act("assign", { assigneeUid: target })} className="rounded bg-blue-700 px-3 py-2 text-white">{q.assigneeUid ? "Reassign" : "Assign"}</button></div>}
     {isAdmin && q.status === "answer_submitted" && <><label className="mt-4 block text-sm font-semibold">Review comments</label><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} className="mt-1 w-full rounded-lg border p-3" placeholder="Required for revision or rejection"/><div className="mt-4 flex flex-wrap gap-2"><button disabled={busy} onClick={() => act("edit-submission", { questionCorrectedEn: correctedEn, questionCorrectedKn: correctedKn, answerEn: en, answerKn: kn })} className="rounded border px-3 py-2">Save edits</button><button disabled={busy} onClick={() => act("request-revision", { reason: note })} className="rounded bg-amber-600 px-3 py-2 text-white">Request revision</button><button disabled={busy} onClick={() => act("reject-answer", { reason: note })} className="rounded bg-red-700 px-3 py-2 text-white">Reject answer</button><button disabled={busy} onClick={() => act("publish", { questionCorrectedEn: correctedEn, questionCorrectedKn: correctedKn, answerEn: en, answerKn: kn })} className="rounded bg-emerald-700 px-3 py-2 text-white">Approve &amp; publish</button></div></>}
     {q.answer_status === "revision_requested" && <p className="mt-4 rounded bg-amber-50 p-3">Admin comment: {q.revisionComment}</p>}{q.answer_status === "rejected" && <p className="mt-4 rounded bg-red-50 p-3">Answer rejected: {q.revisionComment}</p>}{q.status === "rejected" && q.answer_status !== "rejected" && q.rejectionReason && <p className="mt-4 rounded bg-red-50 p-3">Question rejected: {q.rejectionReason}</p>}
-    <div className="mt-6 border-t pt-4"><h3 className="font-semibold">Workflow history</h3>{history.map((item) => <p key={item.id} className="mt-2 text-sm text-slate-600">{item.event}{item.details?.reason ? ` — ${item.details.reason}` : ""}</p>)}{historyPagination.totalPages > 1 && <div className="mt-3 flex items-center justify-between"><button disabled={historyPage <= 1} onClick={() => setHistoryPage((value) => value - 1)} className="rounded border px-3 py-1 disabled:opacity-40">Previous</button><span className="text-xs">Page {historyPage} of {historyPagination.totalPages} · {historyPagination.totalCount} events</span><button disabled={historyPage >= historyPagination.totalPages} onClick={() => setHistoryPage((value) => value + 1)} className="rounded border px-3 py-1 disabled:opacity-40">Next</button></div>}</div>
+    {role !== ROLE.USER && <div className="mt-6 border-t pt-4"><h3 className="font-semibold">Workflow history</h3>{history.map((item) => <p key={item.id} className="mt-2 text-sm text-slate-600">{item.event}{item.details?.reason ? ` — ${item.details.reason}` : ""}</p>)}{historyPagination.totalPages > 1 && <div className="mt-3 flex items-center justify-between"><button disabled={historyPage <= 1} onClick={() => setHistoryPage((value) => value - 1)} className="rounded border px-3 py-1 disabled:opacity-40">Previous</button><span className="text-xs">Page {historyPage} of {historyPagination.totalPages} · {historyPagination.totalCount} events</span><button disabled={historyPage >= historyPagination.totalPages} onClick={() => setHistoryPage((value) => value + 1)} className="rounded border px-3 py-1 disabled:opacity-40">Next</button></div>}</div>}
   </div></div>;
 }

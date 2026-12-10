@@ -1,7 +1,9 @@
+import { withRequiredRole } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
 
-export async function GET(req) {
+async function handleRequest(req) {
     try {
         const { searchParams } = new URL(req.url);
         const articleId = searchParams.get("articleId");
@@ -33,3 +35,5 @@ export async function GET(req) {
         );
     }
 }
+
+export const GET = withRequiredRole(ROLE.ADMIN, handleRequest);

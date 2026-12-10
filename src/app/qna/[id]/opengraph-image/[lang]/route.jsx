@@ -1,14 +1,14 @@
 import { ImageResponse } from "next/og";
-import { adminDB } from "@/lib/firebaseAdmin";
+import { readReleasedQna } from "@/lib/releasedQna";
 
 export const runtime = "nodejs";
 
 export async function GET(request, context) {
   const { id, lang } = await context.params;
 
-  const doc = await adminDB.collection("qna_items").doc(id).get();
+  const data = await readReleasedQna(id);
 
-  if (!doc.exists) {
+  if (!data) {
     return new ImageResponse(
       <div
         style={{
@@ -27,8 +27,6 @@ export async function GET(request, context) {
       { width: 1200, height: 630 },
     );
   }
-
-  const data = doc.data();
 
   const question =
     lang === "kn"

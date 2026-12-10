@@ -1,39 +1,10 @@
+import { withRequiredRole } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 import { adminDB, adminStorage } from "@/lib/firebaseAdmin";
-import admin from "firebase-admin";
 import { randomUUID } from "crypto";
 
-export async function POST(req) {
+async function handleRequest(req) {
   try {
-    const authHeader = req.headers.get("authorization") || "";
-    const match = authHeader.match(/^Bearer (.+)$/);
-
-    if (!match) {
-      return Response.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const idToken = match[1];
-    const decoded = await admin.auth().verifyIdToken(idToken);
-    const uid = decoded.uid;
-
-    const hasAdminClaim = decoded.admin === true || decoded.isAdmin === true;
-
-    const adminUidsEnv = process.env.ADMIN_UIDS || "";
-
-    const adminUids = adminUidsEnv
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    const isAdminByUid = adminUids.includes(uid);
-
-    const adminDoc = await adminDB.collection("admins").doc(uid).get();
-
-    const isAdmin = hasAdminClaim || isAdminByUid || adminDoc.exists;
-
-    if (!isAdmin) {
-      return Response.json({ error: "Forbidden" }, { status: 403 });
-    }
-
     const formData = await req.formData();
 
     const image = formData.get("image");
@@ -63,7 +34,8 @@ export async function POST(req) {
 
     const bucket = adminStorage.bucket();
 
-    const filePath = `calendar/${hijriYear}-${hijriMonth}/${image.name}`;
+    const calendarRef = adminDB.collection("calendar_issues").doc();
+    const filePath = `calendar/${calendarRef.id}/${image.name}`;
 
     const file = bucket.file(filePath);
 
@@ -82,7 +54,7 @@ export async function POST(req) {
       `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/` +
       `${encodeURIComponent(filePath)}?alt=media&token=${downloadToken}`;
 
-    const docRef = await adminDB.collection("calendar_issues").add({
+    await calendarRef.set({
       imageUrl,
       storagePath: filePath,
       hijriMonth,
@@ -96,7 +68,7 @@ export async function POST(req) {
 
     return Response.json({
       success: true,
-      id: docRef.id,
+      id: calendarRef.id,
       imageUrl,
     });
   } catch (err) {
@@ -111,3 +83,5 @@ export async function POST(req) {
     );
   }
 }
+
+export const POST = withRequiredRole(ROLE.ADMIN, handleRequest);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import SearchCombobox from "@/components/SearchCombobox";
 import { placeLabel, searchPlaces } from "@/lib/placeSearch";
 
 const messages = {
@@ -8,11 +9,8 @@ const messages = {
   kn: { label: "ನಗರ ಅಥವಾ ಸ್ಥಳ ಹುಡುಕಿ", loading: "ಹುಡುಕಲಾಗುತ್ತಿದೆ…", empty: "ಹೊಂದುವ ಸ್ಥಳಗಳು ಸಿಗಲಿಲ್ಲ.", error: "ಸ್ಥಳ ಹುಡುಕಾಟ ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ." },
 };
 
-export default function PlaceSearch({ onSelect, language = "en", disabled = false }) {
-  const [query, setQuery] = useState("");
+function usePlaceResults(name) {
   const [state, setState] = useState({ query: "", results: [] });
-  const t = messages[language];
-  const name = query.trim();
 
   useEffect(() => {
     if (name.length < 2) return;
@@ -29,7 +27,31 @@ export default function PlaceSearch({ onSelect, language = "en", disabled = fals
   }, [name]);
 
   const pending = name.length >= 2 && state.query !== name;
-  const results = !pending && name.length >= 2 ? state.results : [];
+  return { pending, failed: !pending && state.failed, results: !pending && name.length >= 2 ? state.results : [] };
+}
+
+export function PlaceCombobox({ label, value, onSelect, excludedIds, inputClassName, required }) {
+  const [query, setQuery] = useState("");
+  const { pending, failed, results } = usePlaceResults(query.trim());
+
+  return (
+    <SearchCombobox label={label} value={value} onSelect={onSelect} onSearch={setQuery} required={required}
+      inputClassName={inputClassName} getOptions={(text) => {
+        const options = results.filter((place) => !excludedIds.has(place.id)).map((place) => ({ ...place, label: placeLabel(place) }));
+        return {
+          visible: text.trim().length >= 2,
+          options,
+          message: pending ? messages.en.loading : failed ? messages.en.error : options.length ? null : "No matching cities available.",
+        };
+      }} />
+  );
+}
+
+export default function PlaceSearch({ onSelect, language = "en", disabled = false }) {
+  const [query, setQuery] = useState("");
+  const name = query.trim();
+  const { pending, failed, results } = usePlaceResults(name);
+  const t = messages[language];
 
   return (
     <div>
@@ -41,7 +63,7 @@ export default function PlaceSearch({ onSelect, language = "en", disabled = fals
       </label>
       {name.length >= 2 && (
         <p role="status" className="mt-1 text-sm text-gray-600">
-          {pending ? t.loading : state.failed ? t.error : results.length ? null : t.empty}
+          {pending ? t.loading : failed ? t.error : results.length ? null : t.empty}
         </p>
       )}
       {results.length > 0 && (

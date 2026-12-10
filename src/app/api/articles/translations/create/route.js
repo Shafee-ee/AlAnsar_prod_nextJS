@@ -1,6 +1,8 @@
+import { translateText } from "@/lib/articleTranslation";
+import { withRequiredRole } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
-import { invalidateArticleCache } from "@/lib/articleCache";
 
 function slugify(text) {
   return text
@@ -11,13 +13,14 @@ function slugify(text) {
     .replace(/-+/g, "-");
 }
 
-export async function POST(req) {
+async function handleRequest(req) {
   try {
     const body = await req.json();
 
     const { articleId, language, title, content, author, image } = body;
 
-    if (!articleId || !language || !title || !content) {
+    if (typeof articleId !== "string" || !articleId || typeof language !== "string"
+      || typeof title !== "string" || !title.trim() || typeof content !== "string" || !content.trim()) {
       return NextResponse.json(
         { error: "Missing required fields" },
         { status: 400 },
@@ -49,30 +52,16 @@ export async function POST(req) {
 
     const article = articleSnap.data();
 
-    // TRANSLATE FIRST
-    const translateRes = await fetch(
-      `${req.headers.get("origin")}/api/translate`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sourceLang: normalizedLanguage,
-          targetLang,
-          title,
-          content,
-        }),
-      },
-    );
-
-    if (!translateRes.ok) {
-      throw new Error("Translation API failed");
-    }
-
-    const translated = await translateRes.json();
-    console.log("TRANSLATION RESPONSE:", translated);
-
-    if (!translated?.title || !translated?.content) {
-      throw new Error("Invalid translation response");
+    let translated;
+    try {
+      const [translatedTitle, translatedContent] = await Promise.all([
+        translateText(title, normalizedLanguage, targetLang),
+        translateText(content, normalizedLanguage, targetLang),
+      ]);
+      translated = { title: translatedTitle, content: translatedContent };
+      if (!translated.title || !translated.content) throw new Error("Empty translation");
+    } catch {
+      return NextResponse.json({ error: "Translation unavailable" }, { status: 502 });
     }
 
     //create slug automatically
@@ -103,48 +92,15 @@ export async function POST(req) {
       }
     }
 
-    // helper
-    async function upsert(lang, data) {
-      const ref = adminDB
-        .collection("articles")
-        .doc(articleId)
-        .collection("translations")
-        .doc(lang);
-
-      await ref.set(
-        {
-          language: lang,
-          ...data,
-          updatedAt: new Date(),
-        },
-        { merge: true },
-      );
+    const batch = adminDB.batch();
+    const updatedAt = new Date();
+    for (const [lang, values] of [[normalizedLanguage, { title, content }], [targetLang, translated]]) {
+      batch.set(articleRef.collection("translations").doc(lang), {
+        language: lang, ...values, author: author || "unknown", updatedAt,
+      }, { merge: true });
     }
-
-    // SAVE BOTH (atomic mindset)
-    await upsert(normalizedLanguage, {
-      title,
-      content,
-      author: author || "unknown",
-    });
-
-    await upsert(targetLang, {
-      title: translated.title,
-      content: translated.content,
-      author: author || "unknown",
-    });
-
-    const articleUpdate = {
-      slug,
-      updatedAt: new Date(),
-    };
-
-    if (image !== undefined) {
-      articleUpdate.coverImage = image || null;
-    }
-
-    await articleRef.update(articleUpdate);
-    invalidateArticleCache();
+    batch.update(articleRef, { slug, updatedAt, ...(image !== undefined && { coverImage: image || null }) });
+    await batch.commit();
     return NextResponse.json({
       articleId,
       language: normalizedLanguage,
@@ -159,3 +115,5 @@ export async function POST(req) {
     );
   }
 }
+
+export const POST = withRequiredRole(ROLE.ADMIN, handleRequest);

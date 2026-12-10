@@ -1,10 +1,14 @@
+import { hasPublicContentVisibility } from "@/lib/contentVisibility";
 import { adminDB } from "@/lib/firebaseAdmin";
 import { readableArticleText } from "@/lib/articleReadingTime";
 import { HADITH_CATEGORY, articleCategories } from "@/lib/articleCategories";
-import { cachedMobileArticles } from "@/lib/mobileArticleCache";
 import { ARTICLE_PAGE_SIZE, FEATURED_LIMIT, carouselOrder, libraryOrder, visibleTranslation } from "@/lib/mobileArticleData";
 
-const FIELDS = ["slug", "category", "coverImage", "image", "status", "isFeatured", "createdAt", "publishedAt"];
+const headers = { "Cache-Control": "no-store" };
+const FIELDS = [
+  "slug", "category", "coverImage", "image", "status", "isFeatured", "createdAt", "publishedAt",
+  "visibility", "isPublished", "deletedAt",
+];
 
 function isoDate(value) {
   const date = value?.toDate?.() ?? (value ? new Date(value) : null);
@@ -19,7 +23,7 @@ function articleFromDoc(doc) {
 async function localize(articles, lang, detail = false, scope) {
   if (!articles.length) return [];
   const refs = articles.map(({ id }) => adminDB.collection("articles").doc(id).collection("translations").doc(lang));
-  const fieldMask = ["title", "excerpt", "language", "visibility", "status"];
+  const fieldMask = ["title", "excerpt", "language", "visibility", "isPublished", "deletedAt", "status"];
   if (scope === "home-featured") fieldMask.push("author");
   if (scope === "hadees") fieldMask.push("content");
   const options = detail ? {} : { fieldMask };
@@ -55,17 +59,13 @@ function publishedArticles() {
 }
 
 async function loadCarousel(scope, lang) {
-  const source = scope === "hadees" ? scope : "featured";
-  const metadata = await cachedMobileArticles(`carousel-metadata:${source}`, async () => {
-    // Filter featured metadata in memory before slicing so legacy articles without a
-    // category or publication timestamp stay eligible without additional indexes.
-    const query = scope === "hadees"
-      ? publishedArticles().where("category", "==", HADITH_CATEGORY)
-      : publishedArticles().where("isFeatured", "==", true);
-    const snapshot = await query.select(...FIELDS).get();
-    return snapshot.docs.map(articleFromDoc);
-  });
-  const ordered = carouselOrder(metadata, scope);
+  // Filter featured metadata in memory before slicing so legacy articles without a
+  // category or publication timestamp stay eligible without additional indexes.
+  const query = scope === "hadees"
+    ? publishedArticles().where("category", "==", HADITH_CATEGORY)
+    : publishedArticles().where("isFeatured", "==", true);
+  const snapshot = await query.select(...FIELDS).get();
+  const ordered = carouselOrder(snapshot.docs.filter((doc) => hasPublicContentVisibility(doc.data())).map(articleFromDoc), scope);
 
   const available = [];
   for (let index = 0; index < ordered.length && available.length < FEATURED_LIMIT;) {
@@ -77,23 +77,18 @@ async function loadCarousel(scope, lang) {
 }
 
 async function loadLibrary(lang, category, search, page) {
-  const articles = await cachedMobileArticles("library-metadata", async () => {
-    const snapshot = await publishedArticles().select(...FIELDS).get();
-    return snapshot.docs.map(articleFromDoc).filter(({ slug }) => slug)
-      .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
-  });
+  const snapshot = await publishedArticles().select(...FIELDS).get();
+  const articles = snapshot.docs.filter((doc) => hasPublicContentVisibility(doc.data())).map(articleFromDoc).filter(({ slug }) => slug)
+    .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
   const counts = { All: articles.length };
   for (const { category: value } of articles) counts[value] = (counts[value] || 0) + 1;
-  const available = search
-    ? (await cachedMobileArticles(`search-titles:${lang}`, async () => {
-      const localized = [];
-      for (let index = 0; index < articles.length; index += 100) {
-        localized.push(...await localize(articles.slice(index, index + 100), lang));
-      }
-      return localized.filter(Boolean);
-    }))
-    : articles;
-  const ordered = libraryOrder(available, category, search);
+  const available = [];
+  if (search) {
+    for (let index = 0; index < articles.length; index += 100) {
+      available.push(...(await localize(articles.slice(index, index + 100), lang)).filter(Boolean));
+    }
+  }
+  const ordered = libraryOrder(search ? available : articles, category, search);
   const totalPages = Math.ceil(ordered.length / ARTICLE_PAGE_SIZE);
   const currentPage = Math.min(page, Math.max(totalPages, 1));
   const start = (currentPage - 1) * ARTICLE_PAGE_SIZE;
@@ -106,7 +101,7 @@ async function loadLibrary(lang, category, search, page) {
 
 async function loadArticle(slug, lang, detail) {
   const snapshot = await publishedArticles().where("slug", "==", slug).select(...FIELDS).limit(1).get();
-  if (snapshot.empty) return null;
+  if (!hasPublicContentVisibility(snapshot.docs[0]?.data())) return null;
   const [article] = await localize(snapshot.docs.map(articleFromDoc), lang, detail);
   return article;
 }
@@ -117,25 +112,23 @@ export async function GET(request) {
   try {
     if (params.has("slug")) {
       const slug = params.get("slug");
-      if (!slug || slug.length > 240) return Response.json({ error: "Invalid article" }, { status: 400 });
+      if (!slug || slug.length > 240) return Response.json({ error: "Invalid article" }, { status: 400, headers });
       const detail = params.get("scope") !== "summary";
-      const article = await cachedMobileArticles(`${detail ? "detail" : "summary"}:${lang}:${slug}`, () => loadArticle(slug, lang, detail));
-      return article ? Response.json({ article }) : Response.json({ error: "Article not found" }, { status: 404 });
+      const article = await loadArticle(slug, lang, detail);
+      return article ? Response.json({ article }, { headers }) : Response.json({ error: "Article not found" }, { status: 404, headers });
     }
     const scope = params.get("scope");
     if (["featured", "home-featured", "hadees"].includes(scope)) {
-      const articles = await cachedMobileArticles(`carousel:${scope}:${lang}`, () => loadCarousel(scope, lang));
-      return Response.json({ articles });
+      const articles = await loadCarousel(scope, lang);
+      return Response.json({ articles }, { headers });
     }
     const requestedCategory = params.get("category");
     const category = articleCategories(lang).some(({ value }) => value === requestedCategory) ? requestedCategory : "All";
     const page = Math.max(1, Math.trunc(Number(params.get("page")) || 1));
     const search = (params.get("search") || "").trim().slice(0, 120);
-    const load = () => loadLibrary(lang, category, search, page);
-    const data = search ? await load() : await cachedMobileArticles(`library:${lang}:${category}:${page}`, load);
-    return Response.json(data);
+    return Response.json(await loadLibrary(lang, category, search, page), { headers });
   } catch (error) {
     console.error("Mobile articles request failed:", error);
-    return Response.json({ error: "Articles unavailable" }, { status: 500 });
+    return Response.json({ error: "Articles unavailable" }, { status: 500, headers });
   }
 }

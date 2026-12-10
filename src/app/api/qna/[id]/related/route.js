@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
+import { readRankedReleasedQna, readReleasedQna } from "@/lib/releasedQna";
 
 let cachedItems = null;
 let lastLoadTime = 0;
-const cachedResults = new Map();
-const RESULT_CACHE_TTL = 10 * 60 * 1000;
 
 async function loadItems() {
   const now = Date.now();
@@ -15,7 +14,7 @@ async function loadItems() {
 
   const snapshot = await adminDB
     .collection("qna_items")
-    .select("embedding", "question_en", "question_kn", "image_urls")
+    .select("embedding")
     .get();
 
   cachedItems = snapshot.docs.map((doc) => ({
@@ -45,25 +44,15 @@ export async function GET(request, { params }) {
   try {
     const { id } = await params;
 
-    const cached = cachedResults.get(id);
-
-    if (cached && Date.now() - cached.timestamp < RESULT_CACHE_TTL) {
-      return NextResponse.json({
-        success: true,
-        results: cached.results,
-      });
-    }
-
-    const currentDoc = await adminDB.collection("qna_items").doc(id).get();
-
-    if (!currentDoc.exists) {
+    const current = await readReleasedQna(id);
+    if (!current) {
       return NextResponse.json(
         { success: false, reason: "not-found" },
         { status: 404 },
       );
     }
 
-    const embedding = currentDoc.data().embedding || [];
+    const embedding = current.embedding || [];
 
     if (!embedding.length) {
       return NextResponse.json({ success: true, results: [] });
@@ -71,22 +60,18 @@ export async function GET(request, { params }) {
 
     const items = await loadItems();
 
-    const results = items
+    const ranked = items
       .filter((item) => item.id !== id && item.embedding?.length)
-      .map((item) => ({
-        id: item.id,
-        question_en: item.question_en || "",
-        question_kn: item.question_kn || "",
-        image_urls: item.image_urls || [],
-        score: cosine(embedding, item.embedding),
-      }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 10);
-
-    cachedResults.set(id, {
-      results,
-      timestamp: Date.now(),
-    });
+      .map((item) => ({ id: item.id, score: cosine(embedding, item.embedding) }))
+      .sort((a, b) => b.score - a.score);
+    const entries = await readRankedReleasedQna(ranked, 10);
+    const results = entries.map(({ candidate, data }) => ({
+      id: candidate.id,
+      question_en: data.question_en || "",
+      question_kn: data.question_kn || "",
+      image_urls: data.image_urls || [],
+      score: candidate.score,
+    }));
 
     return NextResponse.json({ success: true, results });
   } catch (error) {

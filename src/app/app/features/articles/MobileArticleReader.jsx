@@ -5,10 +5,10 @@ import { articleReadingMinutes } from "@/lib/articleReadingTime";
 import { useSearchParams } from "next/navigation";
 import { articleCategoryLabel } from "@/lib/articleCategories";
 import { useAppLanguage } from "../../AppLanguageContext";
-import { AppBottomNav } from "../../AppShell";
 import { articleCopy } from "./articleCopy";
 import { articleLibraryHref } from "./articleNavigation";
 import ArticleBody from "./ArticleBody";
+import BookmarkButton from "../account/BookmarkButton";
 import { ArticleCover, ArticleDate, ArticleFrame, ArticleHeader, ArticleStatus } from "./ArticleUI";
 import { useArticles } from "./useArticles";
 
@@ -34,11 +34,11 @@ export default function MobileArticleReader({ slug }) {
               <ArticleDate article={article} lang={language} />
               {readingMinutes !== null && <span className="inline-flex items-center gap-1"><Clock3 size={13} aria-hidden="true" />{copy.readingTime(readingMinutes)}</span>}
             </div>
+            <div className="mb-5"><BookmarkButton type="article" id={article.id} /></div>
             <ArticleBody content={article.content} language={article.language} />
           </div>
         </article>
       ) : <ArticleStatus loading={loading} error={error} empty={copy.missing} copy={copy} retry={retry} />}
-      <AppBottomNav />
     </ArticleFrame>
   );
 }

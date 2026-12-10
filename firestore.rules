@@ -10,64 +10,99 @@ service cloud.firestore {
       return /databases/$(database)/documents/users/$(uid);
     }
 
-    function adminMembershipPath(uid) {
-      return /databases/$(database)/documents/admins/$(uid);
-    }
-
-    function hasValidActiveProfile() {
-      return !exists(userProfilePath(request.auth.uid))
-        || (
-          get(userProfilePath(request.auth.uid)).data.status == 'active'
-          && get(userProfilePath(request.auth.uid)).data.role in [
-            'user', 'ustaad', 'admin', 'superadmin'
-          ]
-        );
+    function hasActiveSession(profile) {
+      return profile.status == 'active'
+        && profile.get('accountDeletionPending', false) == false
+        && profile.role in ['user', 'ustaad', 'admin', 'superadmin']
+        && profile.get('pendingSessionRevocation', null) == null
+        && request.auth.token.auth_time >= profile.get('sessionsValidAfter', 0);
     }
 
     function isAdmin() {
       return signedIn()
-        && hasValidActiveProfile()
-        && (
-          request.auth.token.get('admin', false) == true
-          || request.auth.token.get('isAdmin', false) == true
-          || request.auth.token.get('superadmin', false) == true
-          || request.auth.token.get('isSuperAdmin', false) == true
-          || exists(adminMembershipPath(request.auth.uid))
-          || (
-            exists(userProfilePath(request.auth.uid))
-            && get(userProfilePath(request.auth.uid)).data.role in ['admin', 'superadmin']
-          )
-        );
+        && exists(userProfilePath(request.auth.uid))
+        && hasActiveSession(get(userProfilePath(request.auth.uid)).data)
+        && get(userProfilePath(request.auth.uid)).data.role in ['admin', 'superadmin'];
+    }
+
+    function isPublicIssue(issue) {
+      return issue.status == 'published'
+        && issue.get('visibility', null) in [null, true, 'public']
+        && issue.get('isPublished', true) != false
+        && issue.get('deletedAt', null) == null;
     }
 
     match /users/{uid} {
       // A user can read only their own profile. Admin SDK profile provisioning
       // and role assignment bypass these client rules.
-      allow get: if signedIn() && request.auth.uid == uid;
+      allow get: if signedIn() && request.auth.uid == uid && hasActiveSession(resource.data);
       allow list: if false;
-      allow create, delete: if false;
-      allow update: if signedIn()
-        && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'displayName', 'email', 'phoneNumber', 'photoURL', 'updatedAt'
-        ]);
+      // Profile edits and verified-account changes go through server endpoints.
+      allow create, update, delete: if false;
+    }
+
+    match /users/{uid}/bookmarks/{bookmarkId} {
+      allow read, write: if false;
+    }
+
+    match /account_deletions/{uid} {
+      allow read, write: if false;
+    }
+
+    match /password_recovery_limits/{id} {
+      allow read, write: if false;
     }
 
     match /admins/{uid} {
-      // Membership is consumed by rules and trusted server code only.
+      // Legacy grants are retained for migration review.
       allow read, write: if false;
     }
 
     match /digipaper_issues/{issueId} {
-      allow get, list: if isAdmin() || resource.data.status == 'published';
+      allow get, list: if isAdmin() || isPublicIssue(resource.data);
       allow create, update, delete: if isAdmin();
     }
 
     match /calendar_issues/{calendarId} {
       // Public calendar pages currently read through Admin SDK. This permits
       // published records to clients while hiding drafts from public clients.
-      allow get, list: if isAdmin() || resource.data.status == 'published';
+      allow get, list: if isAdmin() || isPublicIssue(resource.data);
       allow create, update, delete: if isAdmin();
+    }
+
+    // Authoritative calendar data and audits are served through role-checked APIs.
+    match /hijri_calendars/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /hijri_city_calendars/{cityId} {
+      allow read, write: if false;
+    }
+
+    // Includes the per-event delivery ledger.
+    match /notification_events/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /notifications/{noticeId} {
+      allow read, write: if false;
+    }
+
+    // Email retry state contains recipient workflow metadata and is server-only.
+    match /qna_email_deliveries/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /users/{uid}/notification_devices/{deviceId} {
+      allow read, write: if false;
+    }
+
+    match /native_push_devices/{deviceId} {
+      allow read, write: if false;
+    }
+
+    match /native_push_token_bindings/{tokenHash} {
+      allow read, write: if false;
     }
 
     match /namaz_timetables/{locationId} {

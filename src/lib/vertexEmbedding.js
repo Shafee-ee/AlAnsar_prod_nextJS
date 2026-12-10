@@ -1,4 +1,5 @@
 import { GoogleAuth } from "google-auth-library";
+import { isQnaEmbeddingFixtureEnabled } from "./embeddingConfig.js";
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID;
 const LOCATION = "us-central1";
@@ -49,6 +50,12 @@ async function getAccessToken() {
 
 export async function generateEmbedding(text) {
     const key = text.trim().toLowerCase();
+
+    // Isolated verification only. This is never enabled by the production configuration.
+    if (isQnaEmbeddingFixtureEnabled()) {
+        if (text.includes("FIXTURE_EMBEDDING_FAILURE")) throw new Error("Fixture embedding failure");
+        return Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0);
+    }
 
     if (embeddingCache.has(key)) {
         return embeddingCache.get(key);

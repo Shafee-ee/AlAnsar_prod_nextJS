@@ -1,11 +1,15 @@
 import { adminDB } from "@/lib/firebaseAdmin";
+import { hasPublicContentVisibility } from "@/lib/contentVisibility";
+import { isContentId } from "@/lib/contentIdentifiers";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 export default async function EpaperViewer({ params }) {
   const { slug } = await params;
 
-  const snap = await adminDB.collection("digipaper_issues").doc(slug).get();
-  const issue = snap.data();
+  const snap = isContentId(slug) ? await adminDB.collection("digipaper_issues").doc(slug).get() : null;
+  const issue = snap?.data();
+  if (!hasPublicContentVisibility(issue) || issue.status !== "published" || !issue.pdfUrl) notFound();
 
   return (
     <div className="relative h-screen ">

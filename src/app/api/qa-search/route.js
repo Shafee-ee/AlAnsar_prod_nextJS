@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
 import { generateEmbedding } from "@/lib/vertexEmbedding";
 import { geminiTranslate } from "@/lib/geminiTranslate";
+import { readRankedReleasedQna } from "@/lib/releasedQna";
 
 let cachedItems = null;
 let lastLoadTime = 0;
@@ -33,7 +34,7 @@ async function loadEmbeddingsIfNeeded() {
   // Reload embeddings.
   const snap = await adminDB
     .collection("qna_items")
-    .select("embedding", "question_en", "question_kn", "answer_en", "answer_kn")
+    .select("embedding", "question_en", "question_kn")
     .get();
 
   cachedItems = snap.docs.map((d) => ({
@@ -131,356 +132,102 @@ function tokenOverlapScore(question = "", query = "") {
 
   return overlap / Math.max(queryTokens.size, 1);
 }
+function publicResult({ candidate, data }, lang) {
+  return { id: candidate.id, question: data[`question_${lang}`] || "" };
+}
+
+function bestMatch(row, lang, score) {
+  return {
+    ...publicResult(row, lang),
+    answer: row.data[`answer_${lang}`],
+    score,
+    editor_note_en: row.data.editor_note_en || "",
+    editor_note_kn: row.data.editor_note_kn || "",
+  };
+}
+
 export async function POST(req) {
-  console.time("TOTAL");
-  const { query, lang = "en", excludeId, mode, selectedId } = await req.json();
-  if (!query?.trim()) {
-    console.timeEnd("TOTAL");
+  const { query, lang: requestedLang, excludeId, selectedId } = await req.json();
+  if (typeof query !== "string" || !query.trim()) {
     return NextResponse.json({ success: false });
   }
 
-  let embeddingText = expandIslamicTerms(query);
-  function isKannada(text = "") {
-    return /[\u0C80-\u0CFF]/.test(text);
-  }
-
-  console.time("TRANSLATE");
-
-  if (isKannada(query)) {
+  const lang = requestedLang === "kn" ? "kn" : "en";
+  let embeddingText = query;
+  if (/[\u0C80-\u0CFF]/.test(query)) {
     const cleanedQuery = query.replace(/[“”‘’]/g, "").trim();
-    const translated = await geminiTranslate(cleanedQuery, "en");
-
-    if (translated) {
-      embeddingText = translated;
-    } else {
-      embeddingText = cleanedQuery; // fallback
-    }
+    embeddingText = (await geminiTranslate(cleanedQuery, "en")) || cleanedQuery;
   }
-  console.timeEnd("TRANSLATE");
-
   embeddingText = expandIslamicTerms(embeddingText);
-
-  embeddingText = expandIslamicTerms(embeddingText);
-
-  const qNorm = normalize(embeddingText); //added just now
+  const qNorm = normalize(embeddingText);
   const isKeywordQuery = normalize(query).split(" ").length === 1;
-  const isLongQuery = qNorm.length > 80;
 
-  // Intent gate ONLY for English full questions
   if (lang === "en" && !isKeywordQuery && !hasValidIntent(query)) {
-    console.timeEnd("TOTAL");
-    return NextResponse.json({
-      success: true,
-      noMatch: true,
-      reason: "invalid_intent",
-    });
+    return NextResponse.json({ success: true, noMatch: true, reason: "invalid_intent" });
   }
-
-  // exact DB match — whitespace/case insensitive
-  console.time("EXACT_DB");
 
   const items = await loadEmbeddingsIfNeeded();
-
-  const exactMatchItem = items.find(
-    (item) => normalize(item.question_en || "") === qNorm,
-  );
-
-  console.timeEnd("EXACT_DB");
-
-  if (exactMatchItem && selectedId) {
-    const fullDoc = await adminDB
-      .collection("qna_items")
-      .doc(exactMatchItem.id)
-      .get();
-
-    const data = fullDoc.data();
-
-    console.timeEnd("TOTAL");
-
-    return NextResponse.json({
-      success: true,
-      bestMatch: {
-        id: exactMatchItem.id,
-        question: lang === "kn" ? data.question_kn : data.question_en,
-        answer: lang === "kn" ? data.answer_kn : data.answer_en,
-        score: 1,
-        editor_note_en: data.editor_note_en || "",
-        editor_note_kn: data.editor_note_kn || "",
-      },
-      related: [],
-    });
+  if (selectedId) {
+    const exact = items.filter((item) => normalize(item.question_en || "") === qNorm);
+    const [match] = await readRankedReleasedQna(exact, 1);
+    if (match) return NextResponse.json({ success: true, bestMatch: bestMatch(match, lang, 1), related: [] });
   }
 
-  console.time("EMBED");
-
-  const cacheKey = normalize(embeddingText);
-
-  let queryEmbedding;
-
-  if (embeddingCache.has(cacheKey)) {
-    queryEmbedding = embeddingCache.get(cacheKey);
-  } else {
+  let queryEmbedding = embeddingCache.get(qNorm);
+  if (!queryEmbedding) {
     queryEmbedding = await generateEmbedding(embeddingText);
-    embeddingCache.set(cacheKey, queryEmbedding);
+    if (queryEmbedding.length) embeddingCache.set(qNorm, queryEmbedding);
   }
+  if (!queryEmbedding.length) return NextResponse.json({ success: false });
 
-  console.timeEnd("EMBED");
-
-  if (!queryEmbedding.length) {
-    console.timeEnd("TOTAL");
-
-    return NextResponse.json({ success: false });
-  }
-
-  console.time("SIMILARITY");
-  const scored = items.map((item) => {
-    const question = item.question_en;
-
-    if (!question || !item.embedding) {
-      return { ...item, rankScore: 0, confidenceScore: 0 };
-    }
-
-    const itemNorm = normalize(question);
-
-    const confidenceScore = cosine(queryEmbedding, item.embedding);
-
-    if (item.id === "T82sDYunkXXTW5BtXDff") {
-      console.log("TARGET SEARCH DEBUG:", {
-        embeddingText,
-        confidenceScore,
-        question: item.question_en,
-      });
-    }
-    const lexicalScore = tokenOverlapScore(itemNorm, qNorm);
-
-    const rankScore = confidenceScore;
-
-    return {
+  const scored = items
+    .map((item) => ({
       ...item,
-      rankScore,
-      confidenceScore,
-      lexicalScore,
-    };
-  });
+      score: item.question_en && item.embedding ? cosine(queryEmbedding, item.embedding) : 0,
+    }))
+    .sort((a, b) => b.score - a.score);
 
-  console.timeEnd("SIMILARITY");
-
-  scored.sort((a, b) => b.rankScore - a.rankScore);
-
-  // Initial search: return suggestions instead of opening an answer.
-  // The full Q&A is retrieved now so expanding a suggestion
-  // does not require another QA search.
+  if (isKeywordQuery) {
+    const rows = await readRankedReleasedQna(scored.filter((item) => item.score > 0.25), 10);
+    return NextResponse.json({ success: true, mode: "explore", results: rows.map((row) => publicResult(row, lang)) });
+  }
 
   if (!selectedId) {
-    if (isKeywordQuery) {
-      const results = scored
-        .filter((item) => item.confidenceScore > 0.25)
-        .slice(0, 10)
-        .map((item) => ({
-          id: item.id,
-          question: lang === "kn" ? item.question_kn : item.question_en,
-        }));
+    const rows = await readRankedReleasedQna(scored.filter((item) => item.score >= 0.5), 5);
+    if (!rows.length) return NextResponse.json({ success: true, noMatch: true });
+    const suggestions = rows.map((row, rank) => ({
+      ...publicResult(row, lang),
+      answer: row.data[`answer_${lang}`],
+      score: row.candidate.score,
+      rank,
+      imamName: row.data.imam_name || "",
+      samputa: row.data.samputa || "",
+      sanchike: row.data.sanchike || "",
+      sourceTitle: row.data.source_title || "",
+    }));
+    return NextResponse.json({ success: true, mode: "suggestions", suggestions });
+  }
 
-      console.timeEnd("TOTAL");
-      return NextResponse.json({ success: true, mode: "explore", results });
-    }
-
-    const suggestions = await Promise.all(
-      scored
-        .filter((item) => item.question_en && item.confidenceScore >= 0.5)
-        .slice(0, 5)
-        .map(async (item, index) => {
-          const doc = await adminDB.collection("qna_items").doc(item.id).get();
-
-          const data = doc.data();
-
-          return {
-            id: item.id,
-            question: lang === "kn" ? data.question_kn : data.question_en,
-            answer: lang === "kn" ? data.answer_kn : data.answer_en,
-            score: item.confidenceScore,
-            rank: index,
-
-            imamName: data.imam_name || "",
-            samputa: data.samputa || "",
-            sanchike: data.sanchike || "",
-            sourceTitle: data.source_title || "",
-          };
-        }),
+  const threshold = qNorm.length > 80 ? 0.23 : 0.25;
+  const rows = await readRankedReleasedQna(scored.filter((item) => item.score >= threshold), 5);
+  const [best, second] = rows;
+  const score = best?.candidate.score;
+  const gap = second ? score - second.candidate.score : 0;
+  if (!best || (score < 0.32 && gap < 0.03)) {
+    const normalizedQuery = normalize(query);
+    const fuzzy = items.filter((item) =>
+      tokenOverlapScore(item.question_en || "", qNorm) >= 0.7
+      || tokenOverlapScore(item.question_kn || "", normalizedQuery) >= 0.7,
     );
-
-    const targetDebug = scored.find(
-      (item) => item.id === "T82sDYunkXXTW5BtXDff",
-    );
-
-    console.log("TARGET SCORE:", targetDebug?.confidenceScore);
-
-    if (suggestions.length === 0) {
-      console.timeEnd("TOTAL");
-
-      return NextResponse.json({
-        success: true,
-        noMatch: true,
-      });
-    }
-
-    return NextResponse.json({
-      success: true,
-      mode: "suggestions",
-      suggestions,
-      targetDebug: (() => {
-        const target = scored.find(
-          (item) => item.id === "T82sDYunkXXTW5BtXDff",
-        );
-
-        return target
-          ? {
-              id: target.id,
-              question: target.question_en,
-              confidence: target.confidenceScore,
-              lexical: target.lexicalScore,
-            }
-          : null;
-      })(),
-    });
+    const [match] = await readRankedReleasedQna(fuzzy, 1);
+    if (match) return NextResponse.json({ success: true, bestMatch: bestMatch(match, lang, 0.75), related: [] });
+    return NextResponse.json({ success: true, noMatch: true, reason: "low_confidence" });
   }
 
-  console.log(
-    "TOP SEARCH RESULTS:",
-    scored.slice(0, 5).map((item) => ({
-      id: item.id,
-      question: item.question_en,
-      confidence: item.confidenceScore,
-      rank: item.rankScore,
-    })),
-  );
-
-  const best = scored[0];
-  const secondBest = scored[1];
-
-  const semanticGap = secondBest
-    ? best.confidenceScore - secondBest.confidenceScore
-    : 0;
-
-  const CONFIDENCE_THRESHOLD = isLongQuery ? 0.23 : 0.25;
-
-  if (
-    !isKeywordQuery &&
-    (!best ||
-      best.confidenceScore < CONFIDENCE_THRESHOLD ||
-      (best.confidenceScore < 0.32 && semanticGap < 0.03))
-  ) {
-    const fuzzyMatchItem = items.find((item) => {
-      const qEN = normalize(item.question_en || "");
-      const qKN = normalize(item.question_kn || "");
-
-      const enScore = tokenOverlapScore(qEN, qNorm);
-      const knScore = tokenOverlapScore(qKN, normalize(query));
-
-      return enScore >= 0.7 || knScore >= 0.7;
-    });
-
-    if (fuzzyMatchItem) {
-      console.timeEnd("TOTAL");
-
-      const fullDoc = await adminDB
-        .collection("qna_items")
-        .doc(fuzzyMatchItem.id)
-        .get();
-
-      const data = fullDoc.data();
-
-      return NextResponse.json({
-        success: true,
-        bestMatch: {
-          id: fuzzyMatchItem.id,
-          question: lang === "kn" ? data.question_kn : data.question_en,
-          answer: lang === "kn" ? data.answer_kn : data.answer_en,
-          score: 0.75,
-          editor_note_en: data.editor_note_en || "",
-          editor_note_kn: data.editor_note_kn || "",
-        },
-        related: [],
-      });
-    }
-
-    console.timeEnd("TOTAL");
-
-    return NextResponse.json({
-      success: true,
-      noMatch: true,
-      reason: "low_confidence",
-      debug: scored.slice(0, 10).map((item) => ({
-        id: item.id,
-        question: item.question_en,
-        confidence: item.confidenceScore,
-        lexical: item.lexicalScore,
-        rank: item.rankScore,
-      })),
-    });
-  }
-
-  const seen = new Set();
-  seen.add(best.id);
-  if (excludeId) seen.add(excludeId);
-
-  const related = [];
-
-  for (const item of scored) {
-    if (related.length === 3) break;
-    if (item.confidenceScore < 0.5) continue;
-    if (seen.has(item.id)) continue;
-
-    const qText = lang === "kn" ? item.question_kn : item.question_en;
-
-    if (!qText) continue;
-
-    seen.add(item.id);
-
-    related.push({
-      id: item.id,
-      question: qText,
-    });
-  }
-
-  // ---------- EXPLORE MODE (keyword search) ----------
-  if (isKeywordQuery) {
-    const results = scored
-      .filter((i) => i.confidenceScore > 0.25)
-      .slice(0, 10)
-      .map((i) => ({
-        id: i.id,
-        question: lang === "kn" ? i.question_kn : i.question_en,
-      }));
-
-    return NextResponse.json({
-      success: true,
-      mode: "explore",
-      results,
-    });
-  }
-  console.timeEnd("TOTAL");
-  const bestDoc = await adminDB.collection("qna_items").doc(best.id).get();
-
-  const bestData = bestDoc.data();
-
-  return NextResponse.json({
-    success: true,
-    bestMatch: {
-      id: best.id,
-      question: lang === "kn" ? bestData.question_kn : bestData.question_en,
-      answer: lang === "kn" ? bestData.answer_kn : bestData.answer_en,
-      score: best.confidenceScore,
-      editor_note_en: bestData.editor_note_en || "",
-      editor_note_kn: bestData.editor_note_kn || "",
-    },
-    related,
-
-    debug: scored.slice(0, 5).map((item) => ({
-      id: item.id,
-      question: item.question_en,
-      confidence: item.confidenceScore,
-      rank: item.rankScore,
-    })),
-  });
+  const related = rows.slice(1)
+    .filter((row) => row.candidate.id !== excludeId && row.candidate.score >= 0.5)
+    .map((row) => publicResult(row, lang))
+    .filter((row) => row.question)
+    .slice(0, 3);
+  return NextResponse.json({ success: true, bestMatch: bestMatch(best, lang, score), related });
 }

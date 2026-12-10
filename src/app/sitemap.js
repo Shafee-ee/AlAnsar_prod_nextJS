@@ -1,4 +1,7 @@
 import { adminDB } from "@/lib/firebaseAdmin";
+import { readRankedReleasedQna } from "@/lib/releasedQna";
+import { hasPublicContentVisibility } from "@/lib/contentVisibility";
+import { visibleTranslation } from "@/lib/mobileArticleData";
 export const dynamic = "force-dynamic";
 
 const SITE_URL =
@@ -24,25 +27,15 @@ export default async function sitemap() {
     },
   ];
 
-  //public QNA pages
-  console.log("[sitemap] Q&A query started", Date.now());
-  const qnaSnapshot = await adminDB.collection("qna_items").get();
-  console.log(
-    "[sitemap] Q&A query finished",
-    Date.now(),
-    "documents:",
-    qnaSnapshot.size,
-  );
-
-  for (const doc of qnaSnapshot.docs) {
-    const data = doc.data();
-
+  const qnaSnapshot = await adminDB.collection("qna_items").select().get();
+  const qnaEntries = await readRankedReleasedQna(qnaSnapshot.docs, qnaSnapshot.size);
+  for (const { candidate, data } of qnaEntries) {
     if (
       (data.question_kn || data.question_en) &&
       (data.answer_kn || data.answer_en)
     ) {
       urls.push({
-        url: `${SITE_URL}/qna/${doc.id}`,
+        url: `${SITE_URL}/qna/${candidate.id}`,
         lastModified: safeDate(data.updatedAt || data.createdAt, now),
         changeFrequency: "monthly",
         priority: 0.7,
@@ -67,7 +60,7 @@ export default async function sitemap() {
 
   for (const doc of articleSnapshot.docs) {
     const article = doc.data();
-    if (!article.slug) continue;
+    if (!hasPublicContentVisibility(article) || !article.slug) continue;
 
     const translationDoc = await doc.ref
       .collection("translations")
@@ -76,7 +69,7 @@ export default async function sitemap() {
     if (translationDoc.exists) {
       const translation = translationDoc.data();
 
-      if (translation.title && translation.content) {
+      if (visibleTranslation(translation) && translation.content) {
         urls.push({
           url: `${SITE_URL}/article/${article.slug}?lang=en`,
           lastModified: safeDate(article.updatedAt, now),
@@ -98,6 +91,7 @@ export default async function sitemap() {
     .get();
   console.timeEnd("sitemap: digipaper query");
   for (const doc of issuesSnapshot.docs) {
+    if (!hasPublicContentVisibility(doc.data())) continue;
     urls.push({
       url: `${SITE_URL}/digipaper/${encodeURIComponent(doc.id)}`,
       lastModified: safeDate(doc.data().updatedAt, now),

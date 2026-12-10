@@ -1,141 +1,87 @@
-import { SUPPORTED_ROLES, ROLE } from "@/lib/roles";
+import { FieldValue } from "firebase-admin/firestore";
+import { ROLE } from "@/lib/roles";
+import { normalizeDisplayName } from "@/lib/profileDisplayName";
 
-const SUPPORTED_ROLE_SET = new Set(SUPPORTED_ROLES);
-
-function formatProfile(uid, profile) {
-  return {
-    uid,
-    displayName: profile.displayName || "",
-    email: profile.email || "",
-    phoneNumber: profile.phoneNumber || "",
-    role: profile.role,
-    status: profile.status,
-  };
-}
-
-function isInvalidTokenError(error) {
-  return [
-    "auth/argument-error",
-    "auth/id-token-expired",
-    "auth/id-token-revoked",
-    "auth/invalid-id-token",
-    "auth/invalid-credential",
-  ].includes(error?.code);
-}
+const headers = { "Cache-Control": "private, no-store" };
 
 export async function POST(request) {
+  // Keep Firebase initialization inside the JSON error boundary.
+  let authorization;
   try {
-    const authorization = request.headers.get("authorization");
-    const match = authorization?.match(/^Bearer\s+(\S+)$/i);
-
-    if (!match) {
-      return Response.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // Load Firebase Admin inside the request boundary so configuration or
-    // initialization failures are returned as JSON by this handler instead
-    // of escaping during module evaluation as a framework HTML error page.
-    const [{ getAuth }, { FieldValue }, { adminDB }, { resolveUserRole }] =
-      await Promise.all([
-        import("firebase-admin/auth"),
-        import("firebase-admin/firestore"),
-        import("@/lib/firebaseAdmin"),
-        import("@/lib/authorization"),
-      ]);
-
-    const decodedToken = await getAuth().verifyIdToken(match[1], true);
-    const uid = decodedToken.uid;
-
-    const userRef = adminDB.collection("users").doc(uid);
-    const userSnapshot = await userRef.get();
-
-    if (userSnapshot.exists) {
-      const existingProfile = userSnapshot.data();
-
-      if (
-        existingProfile.status !== "active" ||
-        !SUPPORTED_ROLE_SET.has(existingProfile.role)
-      ) {
-        return Response.json(
-          { error: "Account is inactive or invalid" },
-          {
-            status: 403,
-          },
-        );
-      }
-
-      return Response.json({
-        message: "User profile already exists",
-        profile: formatProfile(uid, {
-          ...existingProfile,
-          role: await resolveUserRole(uid, decodedToken, existingProfile),
-        }),
-      });
-    }
-
-    const profile = {
-      displayName: decodedToken.name || "",
-      email: decodedToken.email || "",
-      phoneNumber: decodedToken.phone_number || "",
-      // Registration only provisions a baseline account. Trusted grants are
-      // resolved separately and are never written from registration input.
-      role: ROLE.USER,
-      status: "active",
-      createdAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
-    };
-
-    try {
-      await userRef.create(profile);
-    } catch (error) {
-      if (error.code === 6 || error.code === "already-exists") {
-        const existingSnapshot = await userRef.get();
-
-        if (!existingSnapshot.exists) {
-          throw error;
+    authorization = await import("@/lib/authorization");
+    const { uid, token, authTime, profile } = await authorization.authorizeRequest(request);
+    let currentProfile = profile;
+    let created = false;
+    if (!currentProfile) {
+      const { adminDB } = await import("@/lib/firebaseAdmin");
+      const userRef = adminDB.collection("users").doc(uid);
+      const baseline = {
+        displayName: token.name || "",
+        email: token.email || "",
+        phoneNumber: token.phone_number || "",
+        role: ROLE.USER,
+        status: "active",
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      };
+      ({ currentProfile, created } = await adminDB.runTransaction(async (transaction) => {
+        const current = (await transaction.get(userRef)).data();
+        if (current) {
+          authorization.assertActiveSession(current, authTime);
+          return { currentProfile: current, created: false };
         }
-
-        const existingProfile = existingSnapshot.data();
-
-        if (
-          existingProfile.status !== "active" ||
-          !SUPPORTED_ROLE_SET.has(existingProfile.role)
-        ) {
-          return Response.json(
-            { error: "Account is inactive or invalid" },
-            { status: 403 },
-          );
-        }
-
-        return Response.json({
-          message: "User profile already exists",
-          profile: formatProfile(uid, {
-            ...existingProfile,
-            role: await resolveUserRole(uid, decodedToken, existingProfile),
-          }),
-        });
-      }
-
-      throw error;
+        await authorization.assertAccountNotDeleted(uid, (ref) => transaction.get(ref));
+        transaction.create(userRef, baseline);
+        return { currentProfile: baseline, created: true };
+      }));
     }
 
-    return Response.json(
-      {
-        message: "User profile created",
-        profile: formatProfile(uid, {
-          ...profile,
-          role: await resolveUserRole(uid, decodedToken, profile),
-        }),
-      },
-      { status: 201 },
-    );
+    return Response.json({ profile: {
+      uid,
+      displayName: typeof currentProfile.displayName === "string" ? currentProfile.displayName : "",
+      username: typeof currentProfile.username === "string" ? currentProfile.username : "",
+      email: typeof currentProfile.email === "string" ? currentProfile.email : "",
+      phoneNumber: typeof currentProfile.phoneNumber === "string" ? currentProfile.phoneNumber : "",
+      role: currentProfile.role,
+      status: currentProfile.status,
+    } }, { status: created ? 201 : 200, headers });
   } catch (error) {
-    if (isInvalidTokenError(error)) {
-      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    if (authorization && error instanceof authorization.AuthorizationError) {
+      return authorization.authorizationErrorResponse(error);
+    }
+    console.error("Profile provisioning error", error);
+    return Response.json({ error: "Unable to load account" }, { status: 500, headers });
+  }
+}
+
+export async function PATCH(request) {
+  let authorization;
+  try {
+    authorization = await import("@/lib/authorization");
+    const { uid, authTime } = await authorization.authorizeRequest(request);
+    const body = await request.json().catch(() => null);
+    const fields = body && typeof body === "object" ? Object.keys(body) : [];
+    const displayName = fields.length === 1 && fields[0] === "displayName"
+      ? normalizeDisplayName(body.displayName)
+      : null;
+    if (!displayName) {
+      return Response.json({ error: "Enter a display name between 1 and 80 characters.", code: "invalid-display-name" }, { status: 400, headers });
     }
 
-    console.error("Profile provisioning error:", error);
-
-    return Response.json({ error: "Internal server error" }, { status: 500 });
+    const { adminDB } = await import("@/lib/firebaseAdmin");
+    const ref = adminDB.collection("users").doc(uid);
+    await adminDB.runTransaction(async (transaction) => {
+      const current = (await transaction.get(ref)).data();
+      if (!current) throw new authorization.AuthorizationError("Account profile has not been created", 409, "profile-unavailable");
+      authorization.assertActiveSession(current, authTime);
+      transaction.update(ref, { displayName, updatedAt: FieldValue.serverTimestamp() });
+    });
+    return Response.json({ displayName }, { headers });
+  } catch (error) {
+    if (authorization && error instanceof authorization.AuthorizationError) {
+      return authorization.authorizationErrorResponse(error);
+    }
+    console.error("Profile update error", error);
+    return Response.json({ error: "Unable to update profile" }, { status: 500, headers });
   }
 }

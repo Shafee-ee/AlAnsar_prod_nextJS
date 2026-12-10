@@ -11,42 +11,54 @@ service firebase.storage {
       return /databases/(default)/documents/users/$(uid);
     }
 
-    function adminMembershipPath(uid) {
-      return /databases/(default)/documents/admins/$(uid);
-    }
-
-    function hasActiveProfile() {
-      return !firestore.exists(userProfilePath(request.auth.uid))
-        || (
-          firestore.get(userProfilePath(request.auth.uid)).data.status == 'active'
-          && firestore.get(userProfilePath(request.auth.uid)).data.role in [
-            'user', 'ustaad', 'admin', 'superadmin'
-          ]
-        );
+    function hasAdminSession(profile) {
+      return profile.status == 'active'
+        && profile.get('accountDeletionPending', false) == false
+        && profile.role in ['admin', 'superadmin']
+        && profile.get('pendingSessionRevocation', null) == null
+        && request.auth.token.auth_time >= profile.get('sessionsValidAfter', 0);
     }
 
     function isAdminOrSuperadmin() {
-      return signedIn()
-        && hasActiveProfile()
-        && (
-          request.auth.token.get('admin', false) == true
-          || request.auth.token.get('isAdmin', false) == true
-          || request.auth.token.get('superadmin', false) == true
-          || request.auth.token.get('isSuperAdmin', false) == true
-          || firestore.exists(adminMembershipPath(request.auth.uid))
-          || (
-            firestore.exists(userProfilePath(request.auth.uid))
-            && firestore.get(userProfilePath(request.auth.uid)).data.role in ['admin', 'superadmin']
-          )
-        );
+      return signedIn() && hasAdminSession(firestore.get(userProfilePath(request.auth.uid)).data);
+    }
+
+    function published(collection, id) {
+      return firestore.exists(/databases/(default)/documents/$(collection)/$(id))
+        && firestore.get(/databases/(default)/documents/$(collection)/$(id)).data.get('status', '') == 'published';
+    }
+
+    // Published content is public by application contract. Admins retain access
+    // to draft objects for editorial work. All other objects are private.
+    match /articles/{articleId}/{fileName=**} {
+      allow read: if isAdminOrSuperadmin() || published('articles', articleId);
+      allow write: if isAdminOrSuperadmin();
+    }
+
+    match /digipaper/{issueId}/{fileName=**} {
+      allow read: if isAdminOrSuperadmin() || published('digipaper_issues', issueId);
+      allow write: if isAdminOrSuperadmin();
+    }
+
+    // New calendar uploads are namespaced by their Firestore document ID.
+    // Legacy tokenized URLs remain a migration concern; changing rules does not
+    // revoke those URLs.
+    match /calendar/{calendarId}/{fileName=**} {
+      allow read: if isAdminOrSuperadmin() || published('calendar_issues', calendarId);
+      allow write: if isAdminOrSuperadmin();
+    }
+
+    // Released Q&A media must use qna-images/{publishedQnaId}/... . Existing
+    // timestamp-based qna-images objects are intentionally not made public by
+    // rules and require the media inventory/migration documented in Stage 5.2.
+    match /qna-images/{qnaId}/{fileName=**} {
+      allow read: if isAdminOrSuperadmin() || published('qna_items', qnaId);
+      allow write: if isAdminOrSuperadmin();
     }
 
     match /{allPaths=**} {
-      // Anyone can read files.
-      allow read: if true;
+      allow read: if isAdminOrSuperadmin();
 
-      // Preserve legacy admin membership and accept active role-based admins.
-      // Users and Ustaads cannot write Storage objects.
       allow write: if isAdminOrSuperadmin();
     }
   }

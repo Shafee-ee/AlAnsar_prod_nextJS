@@ -61,3 +61,11 @@ export function createRegionalPrayerResolver({ cache, now = Date.now, onError = 
     } : null;
   };
 }
+
+export function regionalPrayerCache(db) {
+  const collection = db.collection("regional_prayer_cache");
+  return {
+    async read(key) { return (await collection.doc(key).get()).data(); },
+    merge(key, changes) { return collection.doc(key).set(changes, { merge: true }); },
+  };
+}

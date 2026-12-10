@@ -63,14 +63,7 @@ export function verifyRegistrationToken(secret, token) {
   }
 }
 
-export function normalizeEmail(value) {
-  if (typeof value !== "string") return "";
-  return value.trim().toLowerCase();
-}
-
-export function isValidEmail(email) {
-  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
+export { isValidEmail, normalizeEmail } from "./registrationFields.js";
 
 export function getRequestIp(request) {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();

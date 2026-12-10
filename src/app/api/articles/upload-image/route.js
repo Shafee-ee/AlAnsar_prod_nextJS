@@ -1,8 +1,10 @@
+import { withRequiredRole } from "@/lib/authorization";
+import { ROLE } from "@/lib/roles";
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { adminDB, adminStorage } from "@/lib/firebaseAdmin";
 
-export async function POST(req) {
+async function handleRequest(req) {
   try {
     const formData = await req.formData();
     const file = formData.get("file");
@@ -58,3 +60,5 @@ export async function POST(req) {
     return NextResponse.json({ error: "upload failed" }, { status: 500 });
   }
 }
+
+export const POST = withRequiredRole(ROLE.ADMIN, handleRequest);

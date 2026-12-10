@@ -6,7 +6,6 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { HADITH_CATEGORY, articleCategories, articleCategoryLabel } from "@/lib/articleCategories";
 import { useAppLanguage } from "../../AppLanguageContext";
-import { AppBottomNav } from "../../AppShell";
 import { articleCopy } from "./articleCopy";
 import { articleDetailHref, articleScrollKey } from "./articleNavigation";
 import { ArticleCover, ArticleDate, ArticleFrame, ArticleHeader, ArticleStatus } from "./ArticleUI";
@@ -147,7 +146,6 @@ export default function ArticlesLibrary() {
         <span className="text-center text-xs text-[#40536C]">{copy.page(data.page, data.totalPages)}</span>
         <button type="button" disabled={data.page >= data.totalPages} onClick={() => updateList("page", String(data.page + 1))} className={pageButton}>{copy.next}<ChevronRight size={15} /></button>
       </nav>}
-      <AppBottomNav />
     </ArticleFrame>
   );
 }

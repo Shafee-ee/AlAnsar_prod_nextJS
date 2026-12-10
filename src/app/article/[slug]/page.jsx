@@ -11,8 +11,8 @@ export async function generateMetadata({ params, searchParams }) {
   const { slug } = await params;
   const { lang = "kn" } = await searchParams;
   const res = await fetch(
-    `${process.env.NEXT_PUBLIC_SITE_URL}/api/articles/by-slug?slug=${slug}&lang=${lang}`,
-    { next: { revalidate: 60 } },
+    `${SITE_URL}/api/articles/by-slug?${new URLSearchParams({ slug, lang })}`,
+    { cache: "no-store" },
   );
 
   if (!res.ok) {
@@ -64,7 +64,7 @@ export default async function ArticlePage({ params, searchParams }) {
   console.log("SITE URL:", process.env.NEXT_PUBLIC_SITE_URL);
 
   const res = await fetch(
-    `${SITE_URL}/api/articles/by-slug?slug=${slug}&lang=${lang}`,
+    `${SITE_URL}/api/articles/by-slug?${new URLSearchParams({ slug, lang })}`,
     { cache: "no-store" },
   );
 

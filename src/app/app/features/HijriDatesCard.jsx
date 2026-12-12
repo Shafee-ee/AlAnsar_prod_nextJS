@@ -4,14 +4,16 @@ import { CalendarDays, ChevronDown, MapPin } from "lucide-react";
 import { usePublicHijriDates } from "@/hooks/usePublicHijriDates";
 import { estimatedHijriCopy, hijriDateLabel } from "@/lib/hijriDateLabel";
 import { LOCATION_ID } from "@/lib/namazTimetable";
+import Link from "next/link";
 import { useAppLocation } from "./location/LocationContext";
 import { MANUAL_CITIES } from "./location/locationService";
+import { buildCalendarRoute } from "./calendar/calendarNavigation";
 
 const featuredCities = MANUAL_CITIES.slice(0, 4);
 const copy = {
-  en: { heading: "Hijri Dates", select: "Hijri calendar city", location: "My Location", loading: "Loading…", unavailable: "Unavailable" },
+  en: { heading: "Hijri Dates", select: "Hijri calendar city", location: "My Location", loading: "Loading…", unavailable: "Unavailable", open: "Open calendar for" },
   kn: { heading: "ಹಿಜ್ರಿ ದಿನಾಂಕಗಳು", select: "ಹಿಜ್ರಿ ಕ್ಯಾಲೆಂಡರ್ ನಗರ", location: "ನನ್ನ ಸ್ಥಳ", loading: "ಲೋಡ್ ಆಗುತ್ತಿದೆ…", unavailable: "ಲಭ್ಯವಿಲ್ಲ",
-    cities: ["ಮಂಗಳೂರು", "ಬೆಂಗಳೂರು", "ದೆಹಲಿ", "ದುಬೈ"] },
+    cities: ["ಮಂಗಳೂರು", "ಬೆಂಗಳೂರು", "ದೆಹಲಿ", "ದುಬೈ"], open: "ಕ್ಯಾಲೆಂಡರ್ ತೆರೆಯಿರಿ:" },
 };
 
 export default function HijriDatesCard({ language }) {
@@ -53,12 +55,12 @@ export default function HijriDatesCard({ language }) {
       <div aria-live="polite">
         <div className="mt-2 grid grid-cols-4">
           {featured.map(({ id, name, date, source }) => (
-            <button key={id} type="button" onClick={() => setSelection(id)} aria-pressed={activeId === id} className="flex min-w-0 flex-col items-center border-r border-[#D8E0E8] px-1 py-1.5 text-center last:border-r-0">
+            <Link key={id} href={buildCalendarRoute({ cityId: id })} aria-label={`${t.open} ${name}`} className={`group flex min-w-0 flex-col items-center border-r border-[#D8E0E8] px-1 py-1.5 text-center outline-none last:border-r-0 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#0C5598] ${activeId === id ? "bg-[#F3F7FB]" : ""}`}>
               <span className="block break-words text-[11px] font-bold text-[#104B84]">{name}</span>
-              <span className="mt-1 text-[9px] tabular-nums text-[#243957]">{dateLabel(date)}</span>
+              <span className="mt-1 text-[9px] tabular-nums text-[#243957] group-active:text-[#0C5598]">{dateLabel(date)}</span>
               {date && source === "estimated" && <span className="text-[9px] font-medium text-[#435D76]">{estimate.label}</span>}
               <span className={`mt-auto block h-[6px] w-6 border-b-2 ${activeId === id ? "border-[#0C5598]" : "border-transparent"}`} aria-hidden="true" />
-            </button>
+            </Link>
           ))}
         </div>
         {extra && <p className="mt-2 border-t border-[#D8E0E8] pt-2 text-center text-xs text-[#243957]"><strong>{extra.name}</strong> · {dateLabel(extra.date)}{extra.date && extra.source === "estimated" && ` · ${estimate.label}`}</p>}

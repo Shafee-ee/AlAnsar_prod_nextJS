@@ -1,0 +1,30 @@
+"use client";
+
+import { calendarCellView, WEEKDAY_LABELS } from "./calendarPresentation";
+
+export default function HijriCalendarGrid({ data, mode, language = "en" }) {
+  const weekdays = WEEKDAY_LABELS[language] ?? WEEKDAY_LABELS.en;
+  const weeks = data?.weeks ?? [];
+  return (
+    <div role="grid" aria-label={language === "kn" ? "ಹಿಜ್ರಿ ಕ್ಯಾಲೆಂಡರ್" : "Hijri calendar"} className="min-w-0 overflow-hidden rounded-2xl border border-[#DCE4ED] bg-white">
+      <div role="row" className="grid grid-cols-7 border-b border-[#DCE4ED] bg-[#F3F7FB]">
+        {weekdays.map((weekday) => <div key={weekday} role="columnheader" className="min-w-0 px-0.5 py-2 text-center text-[10px] font-bold text-[#425D76]">{weekday}</div>)}
+      </div>
+      {weeks.map((week, weekIndex) => (
+        <div key={`week-${weekIndex}`} role="row" className="grid grid-cols-7 border-b border-[#E8EDF2] last:border-b-0">
+          {week.map((day, dayIndex) => {
+            const view = calendarCellView(day, mode, language);
+            return view ? (
+              <div key={day.gregorianDate} role="gridcell" aria-label={view.ariaLabel} className={`relative min-w-0 min-h-[67px] overflow-hidden border-r border-[#E8EDF2] px-0.5 py-1.5 text-center last:border-r-0 ${view.highlighted ? "bg-[#FFF8E8]" : "bg-white"} ${view.isToday ? "z-10 bg-[#E8F2FC] ring-2 ring-inset ring-[#0C5598]" : ""} ${view.unavailable ? "bg-[#F4F6F8] text-[#7A8795]" : ""}`}>
+                <span className={`block truncate font-serif text-[18px] font-bold leading-6 ${view.isToday ? "text-[#0C5598]" : "text-[#142C54]"}`}>{view.primary}</span>
+                <span className="block truncate text-[9px] font-medium leading-4 text-[#52677C]">{view.secondary}</span>
+                {!view.unavailable && <span className={`mx-auto mt-0.5 block size-1.5 rounded-full ${view.status === "estimated" ? "bg-[#C58A28]" : view.monthStartConfirmed ? "bg-[#218656]" : view.status === "historical" ? "bg-[#8B99A8]" : "bg-[#6C8EAC]"}`} aria-label={view.statusLabel} />}
+                {view.unavailable && <span className="mt-0.5 block truncate text-[8px] text-[#7A8795]">—</span>}
+              </div>
+            ) : <div key={`empty-${weekIndex}-${dayIndex}`} role="gridcell" aria-hidden="true" className="min-h-[67px] border-r border-[#E8EDF2] bg-[#FAFBFC] last:border-r-0" />;
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}

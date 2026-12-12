@@ -1,0 +1,3765 @@
+# Al Ansar Weekly — Additional Scope Requirements
+
+## Purpose
+
+This document records additional requirements agreed upon during the development of the Al Ansar Weekly mobile application.
+
+Only explicitly approved requirements shall be added to this document. It serves as the source of truth for additional development scope.
+
+### Development rules
+
+- Discuss and finalize requirements before implementation.
+- Reuse existing architecture, APIs, components and database structures wherever possible.
+- Do not introduce unrelated features, redesigns or refactoring.
+- Do not modify existing approved functionality unless required by an agreed scope addition.
+- Do not change the existing semantic Q&A search engine.
+- Website feature parity and nonessential post-launch improvements shall be tracked separately in `POST_APP.md`.
+- Implementation progress, testing results and technical blockers shall continue to be recorded in `docs/REMAINING_WORK.md`.
+- Any ambiguity affecting functionality must be clarified before implementation.
+
+---
+
+## SC-001 — Interactive Location-Specific Hijri Calendar
+
+**Status:** LOCKED — Approved for implementation
+
+**Date agreed:** 10 December 2026
+
+**Platform:** Mobile application (Android and iOS)
+
+**Estimated effort:** 2–3 working days, subject to technical assessment.
+
+### 1. Objective
+
+Extend the existing homepage Hijri date display into a dedicated, interactive, location-specific calendar.
+
+Users should be able to view the complete Islamic month, understand its relationship with the Gregorian calendar, browse previous and upcoming months, and receive updated calendar dates based on moon-sighting confirmations.
+
+### 2. Existing functionality
+
+The application currently includes:
+
+- Location-specific Hijri dates displayed on the homepage.
+- Moon-sighting authority configuration.
+- Mapping of cities to moon-sighting authorities.
+- Authorized moon-sighting confirmation through staff dashboards.
+- Confirmed and estimated Hijri dates.
+- Automatic Hijri date calculation based on existing month-start records.
+- Estimated calendar dates for locations without a configured moon-sighting authority.
+
+The new calendar must extend this existing functionality rather than replace it.
+
+### 3. Navigation and location behaviour
+
+Each city entry within the homepage Hijri calendar section must be clickable.
+
+Clicking a city must open a dedicated calendar page for that specific city.
+
+Examples:
+
+- Clicking Mangaluru opens the Mangaluru calendar.
+- Clicking Bengaluru opens the Bengaluru calendar.
+- Clicking Delhi opens the Delhi calendar.
+- Clicking Dubai opens the Dubai calendar.
+
+The selected city must be passed to the calendar page and retained while browsing different months.
+
+Opening another city's calendar must not change the user's saved location preference.
+
+The calendar must open as a separate application page, not as a popup, modal or expanded homepage card.
+
+A back navigation action must return the user to the previous screen.
+
+### 4. Calendar page requirements
+
+The calendar page must display:
+
+- Selected city name.
+- Current Hijri date for the selected city.
+- Corresponding Gregorian date.
+- Calendar confirmation or estimation status.
+- Current month and year.
+- Seven-column calendar grid with weekday labels.
+- Gregorian and Hijri dates together.
+- Previous month navigation.
+- Next month navigation.
+- Today button.
+- Gregorian/Hijri calendar view toggle.
+
+### 5. Gregorian calendar mode
+
+In Gregorian mode:
+
+- The primary calendar grid represents a Gregorian month.
+- Gregorian dates are displayed prominently.
+- Corresponding Hijri dates are displayed within each date cell.
+- The current Islamic month's date range must be visually highlighted.
+- Today's date must have a distinct visual treatment.
+- The highlighted Islamic month must continue across Gregorian month boundaries.
+
+For example, if Rajab begins on 10 December and continues into January, its corresponding dates must be highlighted in both December and January.
+
+The highlight must be calculated dynamically rather than hardcoded.
+
+### 6. Hijri calendar mode
+
+In Hijri mode:
+
+- The primary calendar grid represents an Islamic month.
+- Hijri dates are displayed prominently.
+- Corresponding Gregorian dates are displayed within each date cell.
+- The complete Islamic month is visible without requiring navigation between Gregorian months.
+- The month must contain either 29 or 30 days, depending on confirmed or estimated calendar information.
+- Today's date must be visually distinguishable.
+- The user can navigate to previous and upcoming Islamic months.
+
+Both calendar modes must use the same underlying calendar data.
+
+### 7. Month navigation
+
+Users must be able to:
+
+- Navigate to previous months.
+- Navigate to upcoming months.
+- Return to the current month using the Today button.
+- Switch between Gregorian and Hijri calendar modes.
+
+Changing the calendar month must not change the selected city.
+
+Historical dates must use reliable stored records where available.
+
+Future dates must be clearly identified as estimated when their month beginnings have not been confirmed.
+
+### 8. Moon-sighting integration
+
+The interactive calendar must reuse the existing moon-sighting authority system.
+
+When an authorized administrator confirms a moon sighting:
+
+- The confirmed beginning of the next Islamic month must be reflected in the calendar.
+- The preceding Islamic month's length must be updated accordingly.
+- Corresponding Gregorian and Hijri date mappings must be recalculated.
+- Future estimated dates must be adjusted accordingly.
+- All cities mapped to the affected moon-sighting authority must reflect the updated calendar.
+- Cities belonging to unrelated authorities must remain unaffected.
+- The homepage Hijri date and dedicated calendar page must remain consistent.
+
+No manual editing of individual calendar dates should be required.
+
+The system must not assume every Islamic month contains 30 days.
+
+### 9. Example: Rajab 1448
+
+The following example illustrates the expected calendar behaviour using the existing Mangaluru moon-sighting confirmation.
+
+Confirmed beginning of Rajab:
+
+- 1 Rajab 1448 — 10 December 2026
+- 29 Rajab 1448 — 7 January 2027
+- Possible 30 Rajab 1448 — 8 January 2027
+
+#### Scenario A — Moon sighted on 29 Rajab
+
+- Rajab contains 29 days.
+- 8 January becomes 1 Sha'ban.
+- The Rajab highlight ends on 7 January.
+- Subsequent estimated dates are recalculated.
+
+#### Scenario B — Moon not sighted on 29 Rajab
+
+- Rajab contains 30 days.
+- 8 January remains 30 Rajab.
+- 9 January becomes 1 Sha'ban.
+- The Rajab highlight ends on 8 January.
+- Subsequent estimated dates are recalculated.
+
+These dates are illustrative of the current calendar records and must not be hardcoded into the application.
+
+### 10. Confirmed and estimated dates
+
+The application must clearly distinguish between:
+
+- Islamic months whose beginning has been confirmed by the applicable moon-sighting authority.
+- Provisional dates within the current Islamic month.
+- Estimated future Islamic months.
+- Historical dates supported by reliable records.
+
+A confirmed month beginning does not mean that the month's final length has already been confirmed.
+
+Locations without a configured moon-sighting authority must continue using the existing estimated calendar mechanism.
+
+Estimated dates must never be presented as official moon-sighting confirmations.
+
+### 11. Language and interface
+
+The calendar must support both English and Kannada.
+
+It must follow the existing mobile application design system, including:
+
+- Typography.
+- Colours.
+- Spacing.
+- Navigation.
+- Loading states.
+- Error handling.
+- Mobile responsiveness.
+
+The calendar must remain usable on narrow mobile screens without horizontal overflow.
+
+### 12. Administration
+
+No new calendar administration module is required.
+
+The existing moon-sighting management system remains the source of truth for confirmed Islamic month beginnings.
+
+Existing authorization, authority mappings, audit history and confirmation workflows must be preserved.
+
+### 13. Implementation boundaries
+
+Included:
+
+- Clickable homepage Hijri city entries.
+- Dedicated location-specific calendar page.
+- Gregorian and Hijri calendar modes.
+- Current Islamic month highlighting.
+- Current date highlighting.
+- Previous and next month navigation.
+- Today button.
+- Confirmed and estimated date indicators.
+- Automatic moon-sighting integration.
+- English and Kannada support.
+
+Excluded:
+
+- Separate calendar administration system.
+- Manual editing of individual calendar dates.
+- Personal calendar events.
+- Date-specific Duas and Istighfar.
+- New Islamic occasion content management.
+- Additional notification features.
+- Unrelated homepage redesign.
+- Website calendar implementation.
+- Changes to the semantic Q&A search engine.
+
+Excluded features may be considered separately but must not be implemented as part of SC-001.
+
+### 14. Related decisions pending separately
+
+The following requirements are not finalized under SC-001:
+
+- Hijri date transition at Maghrib instead of midnight.
+- Late-night moon-sighting confirmation deadline.
+- Correction of previously confirmed month beginnings.
+- Islamic occasion indicators and associated devotional content.
+
+The calendar must remain compatible with the eventual approved Hijri date-transition policy.
+
+These decisions must not be silently introduced or resolved during SC-001 implementation.
+
+### 15. Acceptance criteria
+
+- [ ] Every homepage Hijri city entry opens its corresponding calendar page.
+- [ ] Mangaluru, Delhi and other cities retain their own calendar context.
+- [ ] Opening a calendar does not change the user's saved location.
+- [ ] Gregorian and Hijri dates are displayed together.
+- [ ] Gregorian/Hijri view toggle works correctly.
+- [ ] The current Islamic month is highlighted across Gregorian month boundaries.
+- [ ] Today's date is visually distinguishable.
+- [ ] Previous and next month navigation works in both calendar modes.
+- [ ] Today button returns to the current month.
+- [ ] Confirmed and estimated dates are clearly distinguishable.
+- [ ] A 29-day Islamic month is handled correctly.
+- [ ] A 30-day Islamic month is handled correctly.
+- [ ] Moon-sighting confirmation updates the affected calendar automatically.
+- [ ] Cities sharing an authority receive consistent updates.
+- [ ] Unrelated authorities remain unaffected.
+- [ ] Homepage and dedicated calendar dates remain consistent.
+- [ ] Locations without configured authorities display estimated dates.
+- [ ] English and Kannada interfaces work correctly.
+- [ ] Loading and error states work correctly.
+- [ ] Mobile layout has no horizontal overflow.
+- [ ] Back navigation works correctly.
+- [ ] Existing moon-sighting administration remains functional.
+- [ ] Existing application functionality passes regression testing.
+
+### 16. Implementation status
+
+Not started.
+
+Implementation may begin only after the additional scope discussion has been completed and development has been explicitly authorized.
+
+---
+
+## Scope register
+
+| ID | Requirement | Approval status | Implementation status |
+|---|---|---|---|
+| SC-001 | Interactive Location-Specific Hijri Calendar | Locked | Not started |
+
+## SC-002 — Quran, Devotional Library and Content Engagement
+
+**Status:** LOCKED — Approved for implementation
+
+**Date agreed:** 11 December 2026
+
+**Platform:** Mobile application (Android and iOS), with supporting website administration functionality.
+
+**Estimated effort:** 12–20 working days, subject to technical assessment, content availability and audio provider selection.
+
+### 1. Objective
+
+Expand Al Ansar Weekly into a comprehensive Islamic knowledge and devotional application by introducing:
+
+- A complete Quran reading module.
+- A manually curated devotional content library.
+- A shared Arabic reading experience.
+- Local-first content retrieval for fast and offline reading.
+- Quran Radio and Quran audio functionality.
+- Personal bookmarks and reading progress.
+- Likes and comments for existing editorial content.
+
+The implementation must retain Al Ansar Weekly's established identity as a religious knowledge platform and publication.
+
+Reference applications may be used to understand functionality and user expectations, but their visual designs must not be directly copied.
+
+---
+
+### 2. Core architectural principles
+
+The following principles apply throughout SC-002:
+
+- Reading content must be available locally wherever possible.
+- Opening an already downloaded Quran chapter or devotional entry must not require a server request.
+- Content retrieval must not depend on likes, comments, authentication or other network-dependent functionality.
+- Existing Firebase infrastructure must be reused.
+- Existing bookmark functionality must be extended rather than duplicated unnecessarily.
+- Shared components must be used wherever Quran and devotional reading requirements overlap.
+- Religious content must come from verified sources or authorized Al Ansar content managers.
+- Religious text must not be generated, rewritten or automatically corrected using AI.
+- Existing Q&A search functionality must remain unchanged.
+- Website public-facing feature parity is outside this scope and shall be reviewed in `POST_APP.md`.
+
+---
+
+### 3. Islamic content library
+
+#### 3.1 Content categories
+
+The application shall provide access to the following twelve content categories:
+
+| No. | Category | Content type |
+|---|---|---|
+| 1 | Quran | Dedicated Quran module |
+| 2 | Adkar | Curated devotional texts |
+| 3 | Dua | Curated devotional texts |
+| 4 | Swalath | Curated devotional texts |
+| 5 | Aurad | Curated devotional texts |
+| 6 | Prayer | Curated devotional texts |
+| 7 | Moulid | Curated devotional texts |
+| 8 | Qasida / Baith | Curated devotional texts |
+| 9 | Rathib / Mala | Curated devotional texts |
+| 10 | Jalsa | Curated devotional texts |
+| 11 | Hajj / Umrah | Curated devotional texts |
+| 12 | Ramadan | Curated devotional texts |
+
+Quran shall have its own dedicated content structure and reading functionality.
+
+The remaining eleven categories shall use a common devotional content system.
+
+Separate database structures, APIs and reader implementations must not be created for each devotional category.
+
+The category names and Kannada equivalents must be confirmed with the content managers before publication.
+
+#### 3.2 Initial content volume
+
+Approximately 331 devotional entries are expected to be prepared manually by two dedicated Al Ansar content managers.
+
+Known examples include:
+
+- Jalsa: approximately 70 entries.
+- Ramadan: approximately 33 entries.
+
+These numbers are planning references only.
+
+Category counts must be calculated from the actual published content and must not be hardcoded.
+
+The system must support future additions, corrections and removals without requiring application updates.
+
+---
+
+### 4. Application navigation and presentation
+
+#### 4.1 Homepage access
+
+The existing application homepage shall provide a clear entry point into the Islamic content library.
+
+Users must be able to access Quran and all eleven devotional categories.
+
+The exact homepage placement and visual presentation shall be finalized before UI implementation.
+
+The existing homepage must not undergo an unrelated redesign.
+
+#### 4.2 Library landing page
+
+The library landing page shall provide:
+
+- Access to Quran.
+- Access to all eleven devotional categories.
+- Search functionality.
+- Access to saved devotional content.
+- Clear category names and published entry counts.
+- English and Kannada interface support.
+
+The layout must follow Al Ansar's existing blue, white and gold design identity.
+
+The interface should resemble a curated religious library rather than a generic social media feed.
+
+#### 4.3 Devotional category page
+
+Selecting a devotional category must open its dedicated collection page.
+
+For example:
+
+- Selecting Jalsa opens the Jalsa collection.
+- Selecting Ramadan opens the Ramadan collection.
+- Selecting Moulid opens the Moulid collection.
+
+Each collection page must provide:
+
+- Category name.
+- Published entry count.
+- Search within the category.
+- Ordered list or table of contents.
+- Access to individual devotional entries.
+- An indication of saved entries where applicable.
+- An option to begin reading the collection sequentially.
+
+Entries must follow the display order defined by content managers.
+
+The complete text of every entry must not be rendered simultaneously on the category page.
+
+#### 4.4 Individual devotional reader
+
+Selecting an entry opens a dedicated reading page.
+
+The reader must display:
+
+- Localized English or Kannada heading.
+- Complete devotional text.
+- Category information.
+- Save or unsave action.
+- Arabic font-size controls.
+- Reading background and text-colour preferences.
+- Previous and next entry navigation.
+
+Users must be able to move between entries without returning to the category page each time.
+
+The reader must prioritize readability and minimize unnecessary visual distractions.
+
+Likes and comments must not be displayed for devotional entries.
+
+---
+
+### 5. Devotional content structure
+
+Each devotional entry must contain the following core fields:
+
+| Field | Required | Purpose |
+|---|---|---|
+| Permanent content ID | Yes | Stable internal identifier |
+| English heading | Yes | Heading displayed in English mode |
+| Kannada heading | Yes | Heading displayed in Kannada mode |
+| Dua / devotional text | Yes | Complete original devotional content |
+| Category | Yes | One of the eleven devotional categories |
+| Display order | Yes | Reading sequence within the category |
+| Source reference | Optional | Original religious or publication reference |
+| Publication status | Yes | Draft or published |
+| Created timestamp | System-managed | Creation history |
+| Updated timestamp | System-managed | Modification history |
+
+The permanent content ID must not change when an entry is edited, renamed, reordered or moved to another category.
+
+Existing bookmarks must remain associated with the correct entry after modifications.
+
+#### 5.1 Language behaviour
+
+When the application language is English:
+
+- Display the English heading.
+- Display the original devotional text.
+
+When the application language is Kannada:
+
+- Display the Kannada heading.
+- Display the same original devotional text.
+
+The devotional text must not be automatically translated when the application language changes.
+
+Separate English and Kannada translations of devotional meanings are not required under the current specification.
+
+If translated meanings are requested later, they must be explicitly approved as an additional requirement.
+
+#### 5.2 Text preservation
+
+The system must preserve:
+
+- Arabic characters.
+- Diacritics.
+- Right-to-left text direction.
+- Paragraph breaks.
+- Line breaks.
+- Original punctuation.
+- Long devotional passages.
+- Repeated phrases where intentionally provided.
+
+The system must not silently normalize, remove or modify religious text.
+
+Content managers remain responsible for religious accuracy.
+
+---
+
+### 6. Devotional content administration
+
+#### 6.1 Administration location
+
+A new devotional content management section shall be added to the existing website administration dashboard.
+
+This is a supporting administration requirement for the mobile application.
+
+A separate public-facing devotional library on the website is not included in SC-002.
+
+The existing authorized administrators and content managers shall manage the devotional collection.
+
+Existing authentication and authorization infrastructure must be reused.
+
+#### 6.2 Individual content management
+
+Authorized content managers must be able to:
+
+- Create an individual devotional entry.
+- Select its category.
+- Enter English and Kannada headings.
+- Enter the complete devotional text.
+- Set its display order.
+- Add an optional source reference.
+- Save as draft.
+- Preview content.
+- Edit existing content.
+- Publish content.
+- Unpublish content.
+- Move content between categories.
+- Remove content when necessary.
+
+The administration interface must support searching and filtering by category, heading and publication status.
+
+Published corrections must become available to application users through the content synchronization mechanism.
+
+#### 6.3 Excel bulk import
+
+An Excel-based bulk import system shall be provided to simplify preparation and uploading of the initial 331 devotional entries.
+
+The content managers must be able to download a standardized `.xlsx` template.
+
+The template shall contain the following columns:
+
+| Column | Required |
+|---|---|
+| Category | Yes |
+| Heading English | Yes |
+| Heading Kannada | Yes |
+| Dua Arabic | Yes |
+| Display Order | Yes |
+| Source Reference | No |
+
+Each row represents one devotional entry.
+
+The Category column should provide a dropdown containing the eleven approved devotional categories.
+
+The two content managers must be able to prepare and upload separate Excel files.
+
+The importer must not require all 331 entries to be uploaded simultaneously.
+
+#### 6.4 Import workflow
+
+The bulk import process must follow this sequence:
+
+1. Download the Excel template.
+2. Content manager prepares the devotional entries.
+3. Upload the completed Excel file.
+4. Validate the uploaded data.
+5. Display an import preview.
+6. Identify invalid rows and potential duplicates.
+7. Allow the administrator to correct or exclude problematic entries.
+8. Confirm the import.
+9. Store successfully imported entries as drafts.
+10. Review, edit and publish through the administration dashboard.
+
+The importer must not publish religious content automatically.
+
+#### 6.5 Import validation
+
+Validation must include:
+
+- Supported Excel file format.
+- Required column names.
+- Missing English headings.
+- Missing Kannada headings.
+- Missing devotional text.
+- Invalid categories.
+- Invalid display order values.
+- Potential duplicate entries.
+- Preservation of Arabic characters and formatting.
+- File and content size limits.
+
+Import errors must identify the affected rows and explain the problem.
+
+Repeated imports must not silently create duplicate entries.
+
+Existing entries must not be overwritten without explicit administrator confirmation.
+
+Long devotional passages exceeding Excel's cell limitations must remain manageable through the individual content editor.
+
+#### 6.6 Content ownership
+
+All devotional content shall be managed by Al Ansar Weekly.
+
+The devotional library must not depend on third-party religious content APIs.
+
+The application must display the content supplied and approved by the authorized content managers.
+
+---
+
+### 7. Local-first devotional content architecture
+
+#### 7.1 Source of truth
+
+Firebase Firestore shall remain the authoritative source of editable devotional content.
+
+The application shall maintain a persistent local copy of the published devotional library.
+
+Firestore shall be used for:
+
+- Content administration.
+- Publication status.
+- Category information.
+- Display ordering.
+- Content version information.
+- Distribution of published updates.
+
+Local application storage shall be used for:
+
+- Category browsing.
+- Entry lists.
+- Heading search.
+- Reading devotional text.
+- Sequential navigation.
+- Offline access.
+
+#### 7.2 Initial content availability
+
+The application should include an initial published devotional content snapshot where practical.
+
+If the initial collection is unavailable at application build time, the application shall download it during the first successful synchronization.
+
+After the initial library becomes available locally, users must not need to download individual devotional entries when opening them.
+
+#### 7.3 Content versioning
+
+The published devotional library must have a version or equivalent revision identifier.
+
+Publishing, correcting, unpublishing or removing content must trigger an appropriate library version update.
+
+The application must be able to determine whether its local library is current without retrieving every devotional document individually.
+
+#### 7.4 Background synchronization
+
+The application shall:
+
+1. Load the existing local library immediately.
+2. Check for a newer published library version in the background.
+3. Retrieve updated content when required.
+4. Validate the downloaded content.
+5. Replace or update the local library only after successful validation.
+6. Continue using the last valid local library if synchronization fails.
+
+Content synchronization must not block access to existing local content.
+
+The application must not perform a Firestore request every time a user opens a category or devotional entry.
+
+#### 7.5 Offline behaviour
+
+After the initial content snapshot is available, users must be able to perform the following without an internet connection:
+
+- Browse devotional categories.
+- View category contents.
+- Search devotional headings.
+- Open and read devotional entries.
+- Switch heading language.
+- Navigate between entries.
+- Adjust reading preferences.
+
+Internet access is required to retrieve newly published content and synchronize account-related information.
+
+#### 7.6 Synchronization reliability
+
+The application must handle:
+
+- Interrupted downloads.
+- Invalid content responses.
+- Temporary network failures.
+- Outdated local content.
+- Application restarts during synchronization.
+- Content corrections.
+- Unpublished or removed entries.
+
+A failed update must not erase a previously valid local library.
+
+Once an update succeeds, unpublished or removed entries must no longer appear as available content.
+
+The exact local storage technology shall be selected after reviewing the existing Capacitor architecture.
+
+IndexedDB or an appropriate native persistent storage mechanism may be evaluated.
+
+No additional storage dependency shall be introduced without technical justification.
+
+---
+
+### 8. Quran module
+
+#### 8.1 Objective
+
+Provide a complete Quran reading and listening experience within the Al Ansar Weekly application.
+
+The Quran module must remain independent of the editable devotional content library.
+
+#### 8.2 Quran content source
+
+The Quran must use a verified and appropriately licensed dataset.
+
+The selected dataset must contain:
+
+- Complete Arabic Quran text.
+- All 114 Surahs.
+- All 30 Juz.
+- Correct Ayah numbering.
+- Surah names.
+- Surah ordering.
+- Juz boundaries.
+- Stable Surah and Ayah identifiers.
+
+The content source, licensing terms and required attribution must be documented before implementation.
+
+The Quran text must not be manually recreated by the content managers or generated using AI.
+
+The Quran text must not be editable through the devotional content administration interface.
+
+#### 8.3 Local Quran storage
+
+The complete verified Quran text shall be stored locally.
+
+Reading Quran must not require a server request or an internet connection.
+
+The preferred approach is to distribute the verified Quran dataset with the application.
+
+If the existing hosted application architecture requires a different distribution mechanism, the implementation must still provide persistent local availability after installation or initial setup.
+
+The Quran dataset must not be repeatedly downloaded during normal application usage.
+
+Dataset updates shall occur only when required for verified corrections, source changes or technical maintenance.
+
+#### 8.4 Quran landing page
+
+The Quran landing page shall provide:
+
+- Last recited position.
+- Quran Radio.
+- Commonly recited Surahs.
+- Surah navigation.
+- Juz navigation.
+- Quran bookmarks.
+- Quran audio access.
+- Search functionality.
+
+The visual design shall follow Al Ansar's existing application identity.
+
+The reference application's layout must not be directly copied.
+
+#### 8.5 Surah navigation
+
+Users must be able to:
+
+- Browse all 114 Surahs.
+- View Surah names and numbers.
+- Search for a Surah by name or number.
+- Open a Surah directly.
+- Read its complete Arabic text.
+- Navigate to the previous or next Surah.
+
+Surah navigation and search must operate using local data.
+
+#### 8.6 Juz navigation
+
+Users must be able to:
+
+- Browse all 30 Juz.
+- Open a selected Juz.
+- Begin reading at the correct Surah and Ayah.
+- Continue reading through the corresponding Quran text.
+
+Juz boundaries must be obtained from the verified Quran dataset.
+
+#### 8.7 Commonly recited Surahs
+
+The Quran landing page shall provide quick access to commonly recited Surahs.
+
+Examples include:
+
+- Yaseen.
+- Al-Waqi'ah.
+- Al-Mulk.
+- Ar-Rahman.
+
+The final quick-access selection and ordering must be confirmed before implementation.
+
+This functionality must not require a separate content management system.
+
+#### 8.8 Last recited position
+
+The application must automatically remember the user's last Quran reading position.
+
+The saved position should identify:
+
+- Surah.
+- Ayah or equivalent reliable reading location.
+- Last reading timestamp.
+
+When the user returns to the Quran module, the last recited section must provide direct access to the previous reading position.
+
+The user must not need to manually bookmark an Ayah to retain their last reading position.
+
+Reading progress must persist locally across application restarts.
+
+Last recited position and manually saved bookmarks must remain separate functionalities.
+
+#### 8.9 Recitation tracking
+
+A basic weekly recitation tracker may be included to indicate reading activity.
+
+The exact rules for recording a reading day, displaying weekly consistency and maintaining streaks must be agreed before implementation.
+
+Advanced analytics, reading targets, competitive rankings and gamification are not included.
+
+#### 8.10 Quran translations
+
+The initial Quran module shall prioritize verified Arabic Quran text.
+
+English and Kannada Quran translations are not automatically included in the locked scope.
+
+Translation sources, licensing and religious approval must be established separately before introducing translated Quran meanings.
+
+English and Kannada application navigation and labels remain required.
+
+---
+
+### 9. Quran Radio
+
+#### 9.1 Objective
+
+Provide continuous Quran recitation streaming within the application.
+
+The Quran landing page shall include a clearly accessible Quran Radio player.
+
+#### 9.2 Basic functionality
+
+The radio player must provide:
+
+- Play.
+- Pause or stop.
+- Playback status.
+- Loading or buffering indication.
+- Network error handling.
+- Retry functionality.
+
+Quran Radio requires an active internet connection.
+
+Radio playback must not interfere with offline Quran reading.
+
+#### 9.3 Provider selection
+
+The Quran Radio provider has not yet been selected.
+
+Provider selection shall be completed when implementation reaches the Quran Radio workstream.
+
+The selected provider must be evaluated for:
+
+- Stream reliability.
+- Appropriate usage permissions.
+- HTTPS support.
+- Compatibility with Android and iOS.
+- Audio quality.
+- Availability.
+- Attribution requirements.
+- Background playback compatibility.
+
+The application must not extract or reuse a competitor application's private streaming endpoint.
+
+#### 9.4 Background playback
+
+Radio playback should support continued listening while navigating within the application.
+
+Playback while the application is backgrounded or the device is locked is the intended experience, subject to native implementation assessment.
+
+Platform-specific requirements must be verified before declaring background playback complete.
+
+---
+
+### 10. Quran audio recitation
+
+Quran audio and Quran Radio are separate functionalities.
+
+Quran Radio provides continuous streaming.
+
+Quran audio provides on-demand playback of selected Quran recitations.
+
+The Quran audio module shall support:
+
+- Selecting available Quran recitations.
+- Playing selected Surah audio.
+- Pause and resume.
+- Playback progress.
+- Appropriate loading and error states.
+
+The audio provider and available reciters must be selected during implementation.
+
+Audio licensing and usage permissions must be verified.
+
+Quran text availability must remain independent of audio availability.
+
+The following are not included unless separately approved:
+
+- Downloadable offline audio libraries.
+- Word-by-word synchronized audio.
+- Advanced memorization tools.
+- Repetition scheduling.
+- Audio recording.
+- Recitation pronunciation assessment.
+
+---
+
+### 11. Shared Arabic reading experience
+
+#### 11.1 Objective
+
+Provide a consistent and accessible reading experience across Quran and all devotional categories.
+
+Shared reading controls should be reused where appropriate.
+
+The Quran and devotional library may use different Arabic fonts when required for correct rendering.
+
+#### 11.2 Typography
+
+The reader must support:
+
+- Correct Arabic character shaping.
+- Right-to-left text direction.
+- Complete diacritic rendering.
+- Comfortable line spacing.
+- Natural text wrapping.
+- Long passages.
+- Responsive mobile layouts.
+- English and Kannada headings where applicable.
+
+A suitable verified Quran-compatible font must be evaluated for Quran text.
+
+A suitable Arabic reading font, such as Noto Naskh Arabic, may be evaluated for devotional content.
+
+Final font selection must be based on actual device rendering and religious text accuracy.
+
+#### 11.3 Font-size controls
+
+Users must be able to increase and decrease Arabic text size.
+
+The controls must be accessible directly from the reading interface.
+
+Font-size adjustments must:
+
+- Apply immediately.
+- Not require an internet connection.
+- Preserve Arabic character shaping.
+- Preserve diacritics.
+- Avoid clipping or horizontal overflow.
+- Remain effective across long passages.
+
+A reasonable default size and supported adjustment range shall be established through physical device testing.
+
+#### 11.4 Reading backgrounds
+
+The reader shall support selectable reading backgrounds.
+
+Proposed presets:
+
+- White.
+- Warm paper or sepia.
+- Dark reading mode.
+
+The final colour values must follow accessibility and contrast requirements.
+
+#### 11.5 Text colour preferences
+
+Users shall have a limited selection of readable Arabic text colours.
+
+The available colours must maintain sufficient contrast against the selected background.
+
+Unrestricted custom colour combinations are not required.
+
+#### 11.6 Preference persistence
+
+Reading preferences must be stored locally and retained across application restarts.
+
+Users must not need to adjust their font size or reading colours every time they open another entry.
+
+Changing reading preferences must not require authentication.
+
+#### 11.7 Reader boundaries
+
+The reading interface must prioritize religious content.
+
+Likes, comments, public reaction counts and social engagement elements must not appear within Quran or devotional reading screens.
+
+---
+
+### 12. Bookmarks and saved content
+
+#### 12.1 Engagement permissions
+
+The following content engagement matrix is locked:
+
+| Content type | Like | Comment | Save / Bookmark |
+|---|---|---|---|
+| Q&A | Yes | Yes | Yes |
+| Articles | Yes | Yes | Yes |
+| DigiPaper | Yes | Yes | Yes |
+| Devotional entries | No | No | Yes |
+| Quran | No | No | Yes |
+
+No likes or comments shall be implemented for Quran or devotional content.
+
+#### 12.2 Devotional bookmarks
+
+Users must be able to:
+
+- Save an individual devotional entry.
+- Identify whether an entry is saved.
+- Remove a saved entry.
+- Access saved devotional entries through the application's saved content functionality.
+- Open a saved entry directly.
+
+Bookmarks must use permanent content identifiers.
+
+Editing or reordering a devotional entry must not invalidate its bookmarks.
+
+#### 12.3 Quran bookmarks
+
+Users must be able to:
+
+- Bookmark individual Ayahs.
+- Maintain multiple bookmarks.
+- View saved Quran bookmarks.
+- Remove bookmarks.
+- Open a bookmark directly at the corresponding Quran location.
+
+Quran bookmarks must use stable Surah and Ayah identifiers.
+
+Quran bookmarks must remain independent of the automatically stored last recited position.
+
+#### 12.4 Account synchronization
+
+Existing authenticated bookmark functionality should be extended to support the new content types where appropriate.
+
+Registered users should retain their saved content across authenticated devices.
+
+Guest bookmarking and subsequent migration of guest bookmarks into an authenticated account remain implementation decisions requiring confirmation.
+
+The existing bookmark behaviour for Q&A, Articles and DigiPaper must not regress.
+
+---
+
+### 13. Likes for editorial content
+
+#### 13.1 Supported content
+
+Likes shall be implemented for:
+
+- Published Q&A entries.
+- Published articles.
+- Published DigiPaper issues.
+
+Likes shall not be implemented for:
+
+- Quran.
+- Devotional entries.
+- Draft or unpublished content.
+- Private question submissions.
+- Administrative workflow records.
+
+#### 13.2 Like behaviour
+
+Users must be able to:
+
+- View the like count.
+- Like supported content.
+- Unlike previously liked content.
+- Identify their current like status.
+
+Authentication is required to like or unlike content.
+
+Each authenticated user may have only one active like per content item.
+
+Repeated requests must not create duplicate likes or incorrect counters.
+
+Like counts must remain consistent when users like or unlike content.
+
+#### 13.3 Performance
+
+Like information must load independently of the main content.
+
+Failure to retrieve like information must not prevent the user from reading Q&A, articles or DigiPaper.
+
+The implementation must avoid downloading all user-like records merely to calculate a count.
+
+---
+
+### 14. Comments for editorial content
+
+#### 14.1 Supported content
+
+Comments shall be implemented for:
+
+- Published Q&A entries.
+- Published articles.
+- Published DigiPaper issues.
+
+Comments must not be enabled for Quran or devotional entries.
+
+#### 14.2 Basic commenting functionality
+
+Users must be able to:
+
+- View existing comments.
+- View comment counts.
+- Sign in to post a comment.
+- Submit a plain-text comment.
+- Delete their own comments.
+
+Each comment shall be associated with:
+
+- Permanent content identifier.
+- Content type.
+- Author account identifier.
+- Author display name.
+- Comment text.
+- Creation timestamp.
+- Moderation or visibility status where required.
+
+Private account information, including email addresses and phone numbers, must not be exposed through public comment responses.
+
+#### 14.3 Comment presentation
+
+Comments must appear separately from the main content.
+
+Comment retrieval must not block content loading.
+
+Comments must be paginated.
+
+The initial implementation shall use a simple, consistent chronological ordering.
+
+The exact default ordering and comment length limit must be finalized before implementation.
+
+#### 14.4 Basic moderation
+
+The initial moderation system shall remain deliberately simple.
+
+Authorized administrators must be able to remove inappropriate comments.
+
+Users must be able to remove their own comments.
+
+Comments do not require administrator approval before appearing under the initial proposed moderation model.
+
+Basic safeguards must include:
+
+- Authentication.
+- Comment length validation.
+- Rate limiting.
+- Prevention of duplicate submissions caused by retries.
+- Safe plain-text rendering.
+- Authorization checks.
+- Protection against unauthorized comment deletion.
+
+Any store-mandated user-generated content safeguards must be identified before release, including reporting, blocking and moderation requirements.
+
+A complex moderation approval workflow is not included.
+
+#### 14.5 Excluded social functionality
+
+The following are not included:
+
+- Nested comment threads.
+- Replies to comments.
+- Comment reactions.
+- User mentions.
+- User following.
+- Public social profiles.
+- Private messaging.
+- Social activity feeds.
+- Leaderboards.
+- Advanced automated moderation.
+- Comment attachment uploads.
+
+These must not be introduced during implementation without separate approval.
+
+---
+
+### 15. Shared Firebase engagement architecture
+
+Likes and comments must use a reusable architecture across supported editorial content types.
+
+Separate implementations for Q&A, Articles and DigiPaper should be avoided.
+
+The system must:
+
+- Reuse existing Firebase Authentication.
+- Use stable content identifiers.
+- Validate supported content types.
+- Verify that target content is publicly available.
+- Prevent unauthorized writes.
+- Maintain accurate engagement counts.
+- Support pagination.
+- Handle concurrent requests safely.
+- Prevent duplicate likes.
+- Prevent duplicate comment creation during retries.
+- Enforce comment ownership and administrator permissions.
+- Avoid exposing private account information.
+
+Existing bookmark infrastructure shall be extended where practical.
+
+Exact Firestore collection names, document structures, indexes and security rules shall be finalized after reviewing the current repository.
+
+No additional database service is required unless a genuine technical limitation is established.
+
+---
+
+### 16. Performance requirements
+
+Performance is a core requirement of SC-002.
+
+#### 16.1 Quran and devotional content
+
+- Quran text must be retrieved locally.
+- Previously synchronized devotional content must be retrieved locally.
+- Category navigation must not require repeated server requests.
+- Opening individual entries must not require repeated server requests.
+- Heading search must operate locally.
+- Previous and next entry navigation must operate locally.
+- Reading preferences must apply immediately.
+- Background synchronization must not block reading.
+- Authentication must not be required merely to read public religious content.
+- Already available local content must remain accessible during temporary network failures.
+
+#### 16.2 Editorial engagement
+
+- Likes and comments must load independently of main content.
+- Comments must be retrieved using pagination.
+- Engagement failures must not block existing content.
+- Engagement counts must not require unnecessary collection-wide reads.
+- Existing Q&A, Articles and DigiPaper performance must not regress.
+
+#### 16.3 Offline limitations
+
+The following require network access:
+
+- Quran Radio.
+- Streaming Quran audio.
+- Retrieval of newly published devotional content.
+- Live editorial engagement information.
+- Posting comments.
+- Liking or unliking editorial content.
+- Cross-device account synchronization.
+
+Offline availability of the hosted application shell, local fonts and supporting assets must be addressed sufficiently to make offline reading genuinely functional.
+
+Caching the text alone is not sufficient if the application cannot open its reading screens without an internet connection.
+
+---
+
+### 17. Security and content integrity
+
+The implementation must preserve existing security standards.
+
+Requirements include:
+
+- Only authorized administrators can manage devotional content.
+- Draft devotional entries must not appear in public content snapshots.
+- Quran text must come from a verified dataset.
+- Published religious content must not be modified by unauthorized users.
+- Local content synchronization must validate incoming data.
+- Failed synchronization must preserve the last valid local copy.
+- Engagement writes must require appropriate authentication.
+- Users must not be able to manipulate engagement counts directly.
+- Users must not be able to delete other users' comments without administrator authorization.
+- Account deletion must account for newly introduced user-owned engagement records and bookmarks.
+- Required privacy policy and application store disclosures must be updated before release.
+
+Existing security rules, authentication workflows and account deletion safeguards must not be weakened.
+
+---
+
+### 18. Implementation boundaries
+
+#### Included
+
+- Complete Quran reading module.
+- All 114 Surahs and 30 Juz.
+- Verified locally available Quran text.
+- Quran search and navigation.
+- Last recited position.
+- Quran bookmarks.
+- Commonly recited Surah shortcuts.
+- Quran Radio.
+- On-demand Quran audio.
+- Eleven devotional categories.
+- Approximately 331 initial manually prepared devotional entries.
+- Devotional Excel template and bulk import.
+- Individual devotional content management.
+- Draft and publication workflow.
+- Local-first devotional content retrieval.
+- Background content synchronization.
+- Shared Arabic reading controls.
+- Adjustable Arabic font size.
+- Reading backgrounds and text-colour preferences.
+- Persistent reading preferences.
+- Devotional bookmarks.
+- Likes and comments for Q&A, Articles and DigiPaper.
+- Basic comment moderation.
+- English and Kannada application interfaces.
+
+#### Excluded
+
+- Likes and comments for Quran and devotional entries.
+- Public-facing website feature parity.
+- Changes to the existing semantic Q&A search engine.
+- Local caching of the Q&A archive.
+- External devotional content APIs.
+- AI-generated religious content.
+- Quran editing through the administration dashboard.
+- Unapproved Quran or devotional translations.
+- Advanced social networking.
+- Khatm campaigns.
+- Hikma Hub.
+- Advanced recitation analytics.
+- Advanced memorization tools.
+- Unrelated application redesign.
+
+Excluded requirements shall not be implemented as part of SC-002.
+
+---
+
+### 19. Decisions to finalize during implementation planning
+
+The overall SC-002 scope is locked.
+
+The following details remain open and must be resolved before their corresponding implementation workstreams:
+
+1. Verified Quran dataset and licensing.
+2. Quran-compatible Arabic font.
+3. Quran Radio provider.
+4. Quran audio provider and available reciters.
+5. Native background audio implementation.
+6. Exact homepage library placement.
+7. Final library and reader visual design.
+8. Default Arabic font size and adjustment range.
+9. Final reading colour presets.
+10. Guest bookmark behaviour.
+11. Weekly recitation tracker inclusion and behaviour.
+12. Default comment ordering and maximum comment length.
+13. Required application store moderation safeguards.
+14. Exact local storage and offline application-shell architecture.
+15. Content manager approval of category names and Kannada labels.
+
+These are implementation details or explicitly unresolved product decisions.
+
+They must not be used as justification for adding unrelated functionality.
+
+---
+
+### 20. Acceptance criteria
+
+#### Devotional library
+
+- [ ] All eleven devotional categories are accessible.
+- [ ] Category counts reflect actual published content.
+- [ ] Category pages display entries in administrator-defined order.
+- [ ] English and Kannada headings switch correctly.
+- [ ] Original devotional text remains unchanged during language switching.
+- [ ] Individual entries open correctly.
+- [ ] Previous and next entry navigation works.
+- [ ] Local heading search works.
+- [ ] Saved devotional entries can be reopened.
+- [ ] No likes or comments appear on devotional entries.
+
+#### Administration and import
+
+- [ ] Excel template is downloadable.
+- [ ] Template includes all required content fields.
+- [ ] Category dropdown contains approved categories.
+- [ ] Multiple Excel files can be imported independently.
+- [ ] Invalid rows are identified.
+- [ ] Potential duplicates are identified.
+- [ ] Import preview works before confirmation.
+- [ ] Imported entries are initially stored as drafts.
+- [ ] Administrators can create individual entries.
+- [ ] Administrators can edit existing entries.
+- [ ] Administrators can reorder entries.
+- [ ] Administrators can publish and unpublish entries.
+- [ ] Arabic text and formatting are preserved.
+- [ ] Content corrections do not invalidate existing bookmarks.
+
+#### Local content and synchronization
+
+- [ ] Published devotional content is persistently stored locally.
+- [ ] Existing local content opens without a server request.
+- [ ] Category browsing works offline.
+- [ ] Devotional reading works offline.
+- [ ] Local search works offline.
+- [ ] Background version checks do not block reading.
+- [ ] Published corrections synchronize successfully.
+- [ ] Newly published entries become available.
+- [ ] Removed or unpublished entries disappear after successful synchronization.
+- [ ] Interrupted synchronization preserves the last valid library.
+- [ ] Local content remains available after application restart.
+
+#### Quran
+
+- [ ] Verified Quran source and licensing are documented.
+- [ ] All 114 Surahs are available.
+- [ ] All 30 Juz are available.
+- [ ] Surah and Ayah numbering is correct.
+- [ ] Quran text is available locally.
+- [ ] Quran reading works offline.
+- [ ] Surah search works locally.
+- [ ] Juz navigation opens the correct reading location.
+- [ ] Commonly recited Surah shortcuts work.
+- [ ] Last recited position persists across application restarts.
+- [ ] Quran bookmarks open the correct Ayahs.
+- [ ] Multiple Quran bookmarks are supported.
+- [ ] Quran bookmarks remain independent of last recited position.
+- [ ] No likes or comments appear on Quran content.
+
+#### Quran Radio and audio
+
+- [ ] Approved radio provider is documented.
+- [ ] Radio playback works.
+- [ ] Radio play and stop controls work.
+- [ ] Buffering and network errors are handled.
+- [ ] Approved Quran audio provider is documented.
+- [ ] Selected Surah audio plays correctly.
+- [ ] Audio controls work correctly.
+- [ ] Approved background playback behaviour works on physical devices.
+- [ ] Audio failures do not affect Quran reading.
+
+#### Reading experience
+
+- [ ] Arabic text renders correctly.
+- [ ] Diacritics are preserved.
+- [ ] Font-size controls work.
+- [ ] Reading background controls work.
+- [ ] Text-colour controls work.
+- [ ] Reading preferences persist locally.
+- [ ] Long devotional passages render correctly.
+- [ ] No horizontal overflow occurs on supported mobile screens.
+- [ ] Reading controls work without internet access.
+- [ ] Quran and devotional readers remain free from social engagement distractions.
+
+#### Likes and comments
+
+- [ ] Q&A supports likes and comments.
+- [ ] Articles support likes and comments.
+- [ ] DigiPaper supports likes and comments.
+- [ ] Existing save functionality remains operational.
+- [ ] Guests can view permitted engagement information.
+- [ ] Authentication is required to like or comment.
+- [ ] Duplicate likes are prevented.
+- [ ] Unlike functionality works.
+- [ ] Like counts remain consistent.
+- [ ] Comments are paginated.
+- [ ] Users can delete their own comments.
+- [ ] Administrators can remove inappropriate comments.
+- [ ] Unauthorized comment deletion is prevented.
+- [ ] Private user information is not exposed.
+- [ ] Basic spam protection works.
+- [ ] Required store moderation safeguards are satisfied.
+- [ ] Engagement failures do not block content reading.
+
+#### Regression and platform verification
+
+- [ ] Existing Q&A semantic search behaviour remains unchanged.
+- [ ] Existing Articles functionality remains operational.
+- [ ] Existing DigiPaper functionality remains operational.
+- [ ] Existing authentication functionality remains operational.
+- [ ] Existing bookmarks remain operational.
+- [ ] Existing administrative workflows remain operational.
+- [ ] Existing account deletion safeguards remain operational.
+- [ ] Existing Hijri calendar functionality remains operational.
+- [ ] Android physical device testing is completed.
+- [ ] iOS physical device testing is completed.
+- [ ] Relevant security and regression tests pass.
+
+---
+
+### 21. Implementation sequencing
+
+Recommended implementation order:
+
+1. Finalize content template and approved category definitions.
+2. Provide the Excel template to content managers.
+3. Implement devotional content administration and import.
+4. Implement local devotional content storage and synchronization.
+5. Implement devotional library navigation.
+6. Implement the shared Arabic reader.
+7. Integrate the verified local Quran dataset.
+8. Implement Quran navigation, bookmarks and last recited position.
+9. Implement Quran Radio and on-demand audio.
+10. Implement shared editorial likes and comments.
+11. Extend saved content functionality.
+12. Complete security, offline, performance and regression testing.
+
+Content preparation should proceed in parallel with development.
+
+The content managers should not need to wait for the entire application implementation before preparing their Excel files.
+
+### 22. Implementation status
+
+Not started.
+
+Implementation may begin only after the additional scope discussion has been completed and development has been explicitly authorized.
+
+All implementation progress, technical decisions, test results and blockers must be recorded in `docs/REMAINING_WORK.md`.
+
+---
+
+## SC-003 — Islamic Daily Utilities, Daily Routine, Streaks and XP
+
+**Status:** LOCKED — Functional scope agreed
+
+**Implementation status:** Not started
+
+**Platform:** Android and iOS
+
+### 1. Objective
+
+Introduce practical daily Islamic utilities that encourage consistent engagement with the Al Ansar Weekly application.
+
+The utilities must be lightweight, responsive, private and predominantly offline.
+
+Existing application functionality must be reused wherever possible. Separate backend infrastructure must not be introduced for functionality that can operate locally.
+
+---
+
+### 2. Utility navigation
+
+The application shall provide access to the following utilities:
+
+| Utility | Implementation |
+|---|---|
+| Daily Routine | Combined Habits and Salah Tracker |
+| Tasbih | New digital counter |
+| Qibla | Existing Qibla compass |
+| Hijri | Interactive calendar defined in SC-001 |
+| Masa'il | Existing Q&A and question submission functionality |
+
+Habits and Salah Tracker shall be combined into a single module rather than developed as independent systems.
+
+Qibla, Hijri and Masa'il must reuse their respective existing modules.
+
+The final homepage placement, icons and visual presentation shall be agreed before UI implementation.
+
+---
+
+### 3. Digital Tasbih
+
+#### 3.1 Core functionality
+
+Provide a digital Tasbih counter that allows users to manually count devotional recitations.
+
+The counter must provide:
+
+- Large, clearly visible count.
+- Large tapping area positioned towards the bottom of the screen for comfortable thumb access.
+- Immediate increment on each tap.
+- Reverse counting.
+- Reset with confirmation.
+- Preset targets of 33, 99 and 100.
+- Custom counting targets.
+- Unrestricted counting without a target.
+- Visual target progress.
+- Target completion indication.
+
+The counter must never decrement below zero.
+
+Reaching a target must not automatically reset the counter.
+
+#### 3.2 Haptic and audio feedback
+
+Each registered tap shall provide very light haptic feedback by default.
+
+Requirements:
+
+- Haptic feedback enabled by default.
+- Optional soft tapping sound.
+- Sound disabled by default.
+- Independent controls for sound and vibration.
+- Distinct haptic feedback when a target is reached.
+- Feedback must not delay or interrupt counting.
+- Rapid consecutive taps must register correctly.
+
+The existing Capacitor Haptics dependency should be reused.
+
+Feedback intensity must be verified on physical devices.
+
+Audio assets must be stored locally.
+
+#### 3.3 Saved counters
+
+Users must be able to:
+
+- Create multiple named counters.
+- Set individual counting targets.
+- Resume previously saved counters.
+- Rename counters.
+- Reset individual counters.
+- Delete counters.
+
+Current counts and preferences must persist automatically.
+
+Closing the application, navigating away or restarting the device must not unnecessarily reset a saved counter.
+
+#### 3.4 Technical requirements
+
+- Entirely local operation.
+- No authentication requirement.
+- No Firebase requests.
+- No server-side processing.
+- Complete offline functionality.
+- English and Kannada interface support.
+
+#### 3.5 Exclusions
+
+- Automatic counting.
+- Cloud synchronization.
+- Public counter statistics.
+- Competitive counting.
+- External audio dependencies.
+
+#### 3.6 Visual design
+
+The final Tasbih visual design remains pending.
+
+The interface should follow Al Ansar's established design identity while providing a distinctive and comfortable counting experience.
+
+The reference application's design must not be directly copied.
+
+---
+
+### 4. Daily Routine — Combined Habits and Salah Tracker
+
+#### 4.1 Objective
+
+Provide a unified personal routine management system combining:
+
+- Five obligatory daily prayers.
+- Additional prayers.
+- Personal recurring habits.
+- One-time tasks.
+- Reminders.
+- Historical completion records.
+- Personal statistics.
+- Streak tracking.
+
+The underlying scheduling, storage and historical record infrastructure should be shared.
+
+Obligatory Salah must remain visually and statistically separate from optional habits.
+
+#### 4.2 Main navigation
+
+The Daily Routine module shall provide three primary views:
+
+1. Today.
+2. Calendar.
+3. Statistics.
+
+The Today view shall contain:
+
+- Daily Salah progress.
+- Personal habit progress.
+- Five obligatory prayers.
+- Additional prayers.
+- Personal habits and scheduled tasks.
+- Controls for creating and managing habits.
+
+The Calendar view shall provide access to historical records.
+
+The Statistics view shall display personal completion patterns and progress.
+
+---
+
+### 5. Obligatory Salah tracking
+
+#### 5.1 Default prayers
+
+The following five prayers must be available automatically:
+
+- Fajr.
+- Dhuhr.
+- Asr.
+- Maghrib.
+- Isha.
+
+Users must not be required to create these prayers manually.
+
+The five obligatory prayer definitions must not be removable through personal habit management.
+
+#### 5.2 Prayer timing integration
+
+The Salah Tracker must reuse the existing Al Ansar Namaz timing system.
+
+It must respect:
+
+- Selected location.
+- Applicable prayer calculation method.
+- Existing manual prayer timetables.
+- Applicable regional prayer timing sources.
+- Relevant prayer calculation preferences.
+
+No independent prayer timing API or duplicate timing calculation system shall be introduced.
+
+Each prayer becomes available for recording when its applicable starting time is reached.
+
+Historical records must remain intact when the user changes location.
+
+#### 5.3 Recording prayer completion
+
+Selecting an available prayer shall open a small completion popup containing two primary options:
+
+- On time.
+- Qaza.
+
+Selecting either option records the corresponding completion status.
+
+The system must distinguish between the following states:
+
+| State | Meaning |
+|---|---|
+| Upcoming | Prayer time has not started |
+| Available | Prayer time has started and completion is not recorded |
+| On time | User confirms completion within the prescribed prayer time |
+| Qaza | User confirms completion after the prescribed prayer time |
+| Not recorded | No completion information has been provided |
+| Exempt | Prayer was not obligatory for the user during the applicable period |
+
+Upcoming and available are time-dependent presentation states.
+
+On time, Qaza and exempt are recorded states.
+
+An unrecorded prayer must not automatically be classified as missed.
+
+Recording a prayer after its prescribed time does not necessarily mean it was performed late. The user determines whether the prayer was performed on time or as Qaza.
+
+#### 5.4 Historical corrections
+
+Users must be able to:
+
+- View previously recorded prayers.
+- Record completion for previous dates.
+- Correct an On time record to Qaza.
+- Correct a Qaza record to On time.
+- Clear an incorrect completion record.
+- Record Qaza against the original applicable prayer date.
+
+Corrections must update the corresponding statistics.
+
+The same prayer occurrence must not be counted twice.
+
+#### 5.5 Prayer exemptions
+
+The tracker should accommodate circumstances in which particular prayers are not obligatory for the user.
+
+Exempt prayers must not negatively affect completion percentages or applicable streak calculations.
+
+Exemption information must remain private and local.
+
+The exact exemption interface and applicable religious rules must be confirmed before implementation.
+
+---
+
+### 6. Additional prayers
+
+Users shall be able to add additional prayers to their personal routine.
+
+Examples include:
+
+- Tahajjud.
+- Duha.
+- Witr.
+- Other user-defined prayers.
+
+Additional prayers must support:
+
+- Custom names.
+- Recurring schedules.
+- Optional reminders.
+- Manual completion.
+- Editing and removal.
+- Historical completion records.
+
+Additional prayers must not be included in the five obligatory prayer completion totals.
+
+The application must not automatically assign religious classifications or prescribed timings to custom prayers without an approved source.
+
+---
+
+### 7. Personal habits and tasks
+
+#### 7.1 Habit creation
+
+Users must be able to create personal habits through a simple form or bottom sheet.
+
+The creation form shall contain:
+
+| Field | Requirement |
+|---|---|
+| Title | Required |
+| Description | Optional |
+| Habit type | Recurring or one-time |
+| Frequency | Required for recurring habits |
+| Scheduled date | Required for one-time tasks |
+| Reminder | Optional |
+| Reminder time | Required when reminder is enabled |
+| Linked content | Optional |
+
+#### 7.2 Supported schedules
+
+Recurring habits shall support:
+
+- Daily.
+- Selected weekdays.
+- Monthly.
+
+One-time tasks shall support a specific scheduled date.
+
+Recurring habits must generate the correct scheduled occurrences without requiring users to recreate them.
+
+Monthly schedules involving dates unavailable in shorter months must have a consistent, documented handling rule.
+
+#### 7.3 Habit management
+
+Users must be able to:
+
+- Create habits.
+- Edit habits.
+- Delete habits.
+- Mark scheduled occurrences as completed.
+- Mark completed occurrences as incomplete.
+- View previous completion records.
+- Manage reminders.
+- Change linked content.
+
+Editing a habit's future schedule must not silently rewrite its historical completion records.
+
+#### 7.4 Completion behaviour
+
+Habit completion shall initially remain manual.
+
+Opening a linked Quran Surah, devotional entry or article must not automatically mark a habit as completed.
+
+The user explicitly confirms completion.
+
+Automatic completion based on linked activities is excluded from the initial implementation unless separately approved.
+
+---
+
+### 8. Linked content
+
+#### 8.1 Objective
+
+Allow users to associate personal habits with relevant content already available within Al Ansar Weekly.
+
+Supported linked content shall include:
+
+- Quran Surahs.
+- Individual devotional entries.
+- Devotional collections.
+- Tasbih counters.
+- Published Al Ansar articles.
+
+Examples:
+
+| Habit | Linked content |
+|---|---|
+| Recite Yaseen every Friday | Quran — Surah Yaseen |
+| Morning Adkar | Adkar collection |
+| Recite Istighfar 100 times | Tasbih counter with target 100 |
+| Recite Al-Mulk before sleeping | Quran — Surah Al-Mulk |
+| Read a religious article | Published Al Ansar article |
+
+#### 8.2 Navigation
+
+Selecting linked content must open the corresponding application module directly.
+
+Users must be able to return to their Daily Routine without losing their existing progress.
+
+Linked content must use stable identifiers wherever applicable.
+
+#### 8.3 Unavailable content
+
+If linked content has been removed, unpublished or is temporarily unavailable:
+
+- The habit must remain accessible.
+- Existing completion history must remain intact.
+- The user must be informed that the linked content is unavailable.
+- The user must be able to replace or remove the link.
+
+#### 8.4 Exclusions
+
+- Arbitrary file uploads.
+- External document management.
+- Automatic religious content generation.
+- Separate content libraries for habits.
+
+---
+
+### 9. Local reminders
+
+#### 9.1 Habit reminders
+
+Users must be able to enable optional reminders for individual habits.
+
+Reminders shall be scheduled locally on the device.
+
+The reminder system must respect the habit's applicable schedule.
+
+Editing or deleting a habit must update or cancel its associated reminders.
+
+#### 9.2 Salah reminders
+
+Users should be able to enable reminders associated with obligatory prayers.
+
+The reminders must reuse the existing prayer timing system.
+
+The exact reminder options and religiously appropriate prayer-end calculations must be confirmed before implementation.
+
+Prayer-end times must not automatically be assumed to equal the next prayer's starting time.
+
+#### 9.3 Native notification implementation
+
+Evaluate Capacitor Local Notifications for device-scheduled reminders.
+
+Requirements:
+
+- No Firebase Cloud Messaging dependency for routine reminders.
+- No server-side reminder scheduler.
+- Appropriate notification permission handling.
+- Correct cancellation and rescheduling.
+- Handling of timezone and location changes.
+- Handling of updated prayer timetables.
+- Prevention of duplicate reminders.
+- Appropriate behaviour when a scheduled activity has already been completed.
+
+Android and iOS scheduling restrictions must be evaluated.
+
+Exact delivery timing cannot be guaranteed when operating-system restrictions prevent it.
+
+---
+
+### 10. Calendar and completion history
+
+The Daily Routine module shall provide a monthly calendar for reviewing historical activity.
+
+Users must be able to:
+
+- Navigate between months.
+- Select an individual date.
+- View Salah records for that date.
+- View additional prayer records.
+- View scheduled personal habits.
+- View habit completion records.
+- Correct historical records where applicable.
+
+The calendar should provide compact visual indicators of daily completion.
+
+Salah and personal habit progress must remain distinguishable.
+
+The calendar shall reuse shared date and calendar components where appropriate.
+
+It must not create a separate moon-sighting or Hijri date calculation system.
+
+---
+
+### 11. Personal statistics
+
+#### 11.1 Salah statistics
+
+The system shall calculate:
+
+- Total prayers recorded as On time.
+- Total prayers recorded as Qaza.
+- Total unrecorded applicable prayers.
+- Exempt prayers.
+- On-time completion percentage.
+- Overall recorded completion percentage.
+- Individual breakdown for each of the five obligatory prayers.
+
+Statistics shall support:
+
+- Daily.
+- Monthly.
+- All-time.
+
+Users should be able to identify patterns in their recorded prayer activity.
+
+For example, a user may consistently record Maghrib on time while recording Fajr as Qaza more frequently.
+
+#### 11.2 Statistical accuracy
+
+The system must:
+
+- Exclude future prayer occurrences from elapsed-period statistics.
+- Exclude exempt prayers from applicable prayer totals.
+- Distinguish unrecorded prayers from confirmed Qaza.
+- Avoid duplicate completion records.
+- Recalculate statistics after historical corrections.
+- Preserve historical records after location changes.
+
+Statistics must represent recorded activity rather than make assumptions about whether a user performed an unrecorded prayer.
+
+#### 11.3 Personal habit statistics
+
+Personal habit statistics shall include:
+
+- Scheduled occurrences.
+- Completed occurrences.
+- Uncompleted occurrences.
+- Completion percentage.
+- Daily and monthly completion history.
+- Individual habit completion patterns.
+
+Additional prayers and personal habits must not inflate obligatory Salah completion statistics.
+
+#### 11.4 Privacy
+
+All personal routine and prayer statistics must remain private.
+
+No public prayer records, competitive rankings or comparative religious performance statistics shall be implemented.
+
+---
+
+### 12. Streak system
+
+#### 12.1 Objective
+
+Introduce a personal streak system that encourages consistent application engagement and routine completion.
+
+The current streak shall be accessible from the homepage.
+
+#### 12.2 Requirements
+
+The system must support:
+
+- Current streak.
+- Consecutive qualifying activity days.
+- Persistent local streak history.
+- Correct handling of missed days.
+- Prevention of multiple streak increments on the same day.
+- Correct handling of application restarts.
+- Consistent date and timezone handling.
+
+A streak must not increase merely because the user repeatedly opens the application.
+
+#### 12.3 Qualification rules
+
+The exact activities required to qualify for a streak day must be agreed before implementation.
+
+Potential qualifying activities include:
+
+- Completing scheduled personal habits.
+- Completing a Tasbih target.
+- Recording a Quran reading session.
+- Completing an applicable daily routine.
+
+These are proposed qualification criteria, not finalized rules.
+
+The streak system must not penalize users for religiously exempt periods.
+
+---
+
+### 13. XP system
+
+#### 13.1 Objective
+
+Introduce cumulative experience points to encourage continued use of application features and completion of personal activities.
+
+XP shall represent application engagement, not spiritual merit or religious reward.
+
+#### 13.2 Potential XP activities
+
+| Activity | Illustrative XP |
+|---|---:|
+| Complete a personal habit | 5 |
+| Complete a Tasbih target | 5 |
+| Record a Quran reading session | 10 |
+| Complete all scheduled daily habits | 20 |
+
+The values above are examples only.
+
+The final activities, qualification criteria and XP values must be approved before implementation.
+
+Obligatory Salah completion should remain independently tracked rather than assigned a numerical spiritual value.
+
+#### 13.3 XP integrity
+
+The XP system must prevent accidental duplicate rewards.
+
+Requirements:
+
+- Unique reward identification for qualifying activities.
+- No duplicate rewards from repeated requests or taps.
+- No duplicate rewards from application restarts.
+- No repeated rewards from toggling a completed habit.
+- Defined handling of corrected or deleted completion records.
+- Defined handling of repeated Tasbih targets.
+- Persistent local XP totals.
+
+XP must not depend on repeated page visits or arbitrary screen interactions.
+
+#### 13.4 Exclusions
+
+- Public leaderboards.
+- Competitive religious rankings.
+- Redeemable points.
+- Monetary rewards.
+- Paid XP.
+- Social comparison.
+- Complex achievement systems.
+
+---
+
+### 14. Homepage streak and XP indicators
+
+The application homepage shall display:
+
+- Current streak count.
+- Current cumulative XP.
+
+The indicators should be positioned compactly towards the upper-left area of the homepage header.
+
+The existing application branding, language controls and notification access must remain functional.
+
+Selecting the indicators should provide access to the relevant personal progress or statistics screen.
+
+The exact visual treatment shall be finalized during UI design.
+
+The homepage must retrieve these values locally without requiring a server request.
+
+---
+
+### 15. Local storage architecture
+
+#### 15.1 Locally stored information
+
+The following information shall be stored persistently on the device:
+
+- Tasbih counters.
+- Counter targets.
+- Counter preferences.
+- Personal habit definitions.
+- Habit schedules.
+- Habit completion records.
+- Salah completion records.
+- Prayer exemptions.
+- Additional prayer definitions.
+- Reminder preferences.
+- Linked content references.
+- Streak history.
+- XP reward records.
+- XP totals.
+
+Statistics should be calculated from the underlying records rather than maintained as unrelated, independently editable totals.
+
+#### 15.2 Shared infrastructure
+
+Habits, Salah tracking, reminders, streaks and XP should reuse appropriate shared infrastructure.
+
+The exact local storage technology must be selected after reviewing the existing Capacitor architecture and SC-002 offline content requirements.
+
+Avoid introducing separate storage technologies for each utility.
+
+#### 15.3 Authentication and Firebase
+
+The utilities must not require authentication for normal usage.
+
+Personal routine records must not be uploaded to Firebase.
+
+No additional Firestore collections, server APIs or cloud processing are required for storing personal routine activity.
+
+Existing network-dependent content and prayer timing services may still require connectivity.
+
+#### 15.4 Data persistence limitations
+
+Local records must persist across normal application restarts and updates.
+
+Users must be informed that uninstalling the application or clearing its data may permanently remove locally stored records.
+
+Cross-device synchronization, cloud backup and data restoration are not included in the initial scope.
+
+The implementation must define how local records behave when multiple authenticated accounts use the same device, without exposing one person's private routine history to another.
+
+---
+
+### 16. Offline and performance requirements
+
+- Tasbih counting must work offline.
+- Habit creation and completion must work offline.
+- Salah records must be accessible offline.
+- Historical records must be accessible offline.
+- Statistics must be calculated locally.
+- Streak and XP indicators must load locally.
+- Local reminders must not require an active server connection.
+- Navigation must not introduce unnecessary loading delays.
+- Local writes must not block immediate interface updates.
+- Linked Quran and devotional content must reuse SC-002 local content.
+- Previously available prayer timings should be reused where applicable.
+
+Unavailable prayer timings must not be fabricated.
+
+The hosted application shell must support genuine offline access to these utilities, consistent with SC-002.
+
+---
+
+### 17. Language support
+
+All utility interface labels, controls, validation messages and relevant notifications must support the existing English and Kannada languages.
+
+User-created habit titles, descriptions and counter names must remain in the language entered by the user.
+
+User-created text must not be automatically translated.
+
+Additional application languages shall be addressed separately under SC-004.
+
+---
+
+### 18. Existing module reuse
+
+#### Qibla
+
+Reuse the existing Qibla compass.
+
+Do not create another compass implementation, location service or sensor integration.
+
+#### Hijri
+
+Reuse the location-specific interactive Hijri calendar defined in SC-001.
+
+Do not introduce another calendar authority or moon-sighting system.
+
+#### Masa'il
+
+Reuse existing Al Ansar Q&A functionality, including:
+
+- Question archive.
+- Semantic search.
+- Question submission.
+- Published answers.
+- Existing administrative workflows.
+
+Do not introduce a separate Masa'il database or search engine.
+
+The existing client-approved Q&A search behaviour must remain unchanged.
+
+---
+
+### 19. Implementation boundaries
+
+#### Included
+
+- Digital Tasbih.
+- Multiple locally saved counters.
+- Haptic and optional audio feedback.
+- Combined Habits and Salah Tracker.
+- Five obligatory daily prayers.
+- On-time and Qaza recording.
+- Historical prayer corrections.
+- Additional prayers.
+- Recurring habits.
+- One-time tasks.
+- Linked religious content.
+- Local reminders.
+- Monthly calendar history.
+- Personal statistics.
+- Streak tracking.
+- XP tracking.
+- Homepage streak and XP indicators.
+- Persistent local storage.
+- Offline operation.
+- Existing module reuse.
+
+#### Excluded
+
+- Automatic Tasbih counting.
+- Cloud synchronization of routine records.
+- Public prayer statistics.
+- Public leaderboards.
+- Competitive religious rankings.
+- Arbitrary file uploads.
+- Advanced analytics.
+- Monetary rewards.
+- Separate prayer timing infrastructure.
+- Duplicate Qibla functionality.
+- Duplicate Hijri functionality.
+- Duplicate Q&A functionality.
+- Unrelated homepage redesign.
+- Public-facing website feature parity.
+
+Website feature parity shall be reviewed separately through `POST_APP.md`.
+
+---
+
+### 20. Decisions to finalize before corresponding implementation
+
+The overall functional scope is locked.
+
+The following details require confirmation or technical assessment:
+
+1. Final Tasbih visual design.
+2. Final Daily Routine visual design.
+3. Exact homepage utility placement.
+4. Physical device haptic feedback intensity.
+5. Prayer exemption interface and religious rules.
+6. Prayer-end reminder rules.
+7. Local notification scheduling limitations.
+8. Monthly habit scheduling edge cases.
+9. Streak qualification criteria.
+10. XP qualification criteria and reward values.
+11. XP handling after historical corrections.
+12. Interaction between streaks and exempt periods.
+13. Local record isolation on shared devices.
+14. Local storage and offline application-shell implementation.
+
+These decisions must be documented before their respective workstreams begin.
+
+They must not be used to introduce unrelated features.
+
+---
+
+### 21. Acceptance criteria
+
+#### Tasbih
+
+- [ ] Large bottom-positioned tapping area is accessible.
+- [ ] Every valid tap increments the counter immediately.
+- [ ] Rapid consecutive taps register correctly.
+- [ ] Reverse counting works.
+- [ ] Counter cannot decrement below zero.
+- [ ] Reset requires confirmation.
+- [ ] Preset targets work.
+- [ ] Custom targets work.
+- [ ] Free counting works.
+- [ ] Target progress is displayed correctly.
+- [ ] Target completion feedback works.
+- [ ] Light haptic feedback works on physical devices.
+- [ ] Optional tapping sound works.
+- [ ] Sound and haptics can be controlled independently.
+- [ ] Multiple named counters can be saved.
+- [ ] Counter state persists after application restart.
+- [ ] Counter operates offline.
+
+#### Salah Tracker
+
+- [ ] Five obligatory prayers are available automatically.
+- [ ] Existing Namaz timings are reused.
+- [ ] Upcoming prayer availability is handled correctly.
+- [ ] Completion popup provides On time and Qaza.
+- [ ] Prayer completion records persist.
+- [ ] Historical records can be corrected.
+- [ ] Duplicate prayer records are prevented.
+- [ ] Unrecorded prayers are not classified automatically as missed.
+- [ ] Approved exemption behaviour works.
+- [ ] Location changes preserve historical records.
+- [ ] Additional prayers can be created and managed.
+
+#### Personal habits
+
+- [ ] Habits can be created, edited and deleted.
+- [ ] Daily recurring schedules work.
+- [ ] Selected weekday schedules work.
+- [ ] Monthly schedules work.
+- [ ] One-time tasks work.
+- [ ] Habits can be marked completed or incomplete.
+- [ ] Historical completion records remain accurate.
+- [ ] Quran content can be linked.
+- [ ] Devotional content can be linked.
+- [ ] Tasbih counters can be linked.
+- [ ] Articles can be linked.
+- [ ] Unavailable linked content is handled gracefully.
+- [ ] Habit management works offline.
+
+#### Reminders
+
+- [ ] Optional local reminders can be enabled.
+- [ ] Reminder permission handling works.
+- [ ] Recurring reminders follow applicable schedules.
+- [ ] Editing a habit updates its reminders.
+- [ ] Deleting a habit cancels its reminders.
+- [ ] Duplicate reminders are prevented.
+- [ ] Approved Salah reminder behaviour works.
+- [ ] Timezone and location changes are handled appropriately.
+- [ ] Android physical device reminder testing is completed.
+- [ ] iOS physical device reminder testing is completed.
+
+#### Calendar and statistics
+
+- [ ] Monthly calendar navigation works.
+- [ ] Historical dates can be selected.
+- [ ] Salah records are displayed correctly.
+- [ ] Personal habit records are displayed correctly.
+- [ ] On-time and Qaza statistics remain separate.
+- [ ] Exempt prayers are excluded appropriately.
+- [ ] Future prayers do not distort elapsed-period statistics.
+- [ ] Individual prayer breakdowns are accurate.
+- [ ] Habit completion percentages are accurate.
+- [ ] Historical corrections update statistics.
+- [ ] Statistics work offline.
+
+#### Streak and XP
+
+- [ ] Approved streak qualification rules are implemented.
+- [ ] Current streak persists locally.
+- [ ] Missed days are handled correctly.
+- [ ] Duplicate daily streak increments are prevented.
+- [ ] Approved XP activities award the correct values.
+- [ ] Duplicate XP rewards are prevented.
+- [ ] Historical corrections follow approved reward rules.
+- [ ] XP totals persist after application restart.
+- [ ] Homepage displays current streak and XP.
+- [ ] Indicators open the appropriate progress screen.
+- [ ] Streak and XP calculations work offline.
+
+#### Integration and regression
+
+- [ ] Existing Qibla functionality remains operational.
+- [ ] SC-001 Hijri functionality remains operational.
+- [ ] Existing Q&A search behaviour remains unchanged.
+- [ ] Existing question submission functionality remains operational.
+- [ ] SC-002 Quran and devotional content integration works.
+- [ ] Existing authentication remains operational.
+- [ ] Existing notification functionality does not regress.
+- [ ] English and Kannada interfaces work correctly.
+- [ ] Private routine records are not exposed to other users.
+- [ ] No unnecessary Firebase requests are introduced.
+- [ ] Relevant security and regression tests pass.
+
+---
+
+### 22. Implementation sequencing
+
+Recommended implementation order:
+
+1. Review shared offline storage architecture from SC-002.
+2. Finalize Tasbih visual design.
+3. Implement Tasbih counting and saved counters.
+4. Implement shared local scheduling and completion infrastructure.
+5. Integrate existing prayer timings into Salah Tracker.
+6. Implement On-time and Qaza recording.
+7. Implement additional prayers and personal habits.
+8. Implement linked content navigation.
+9. Implement local reminders.
+10. Implement calendar history and statistics.
+11. Finalize streak and XP rules.
+12. Implement streak and XP calculations.
+13. Integrate homepage indicators.
+14. Complete offline, privacy, physical device and regression testing.
+
+### 23. Implementation status
+
+Not started.
+
+Implementation must begin only after the additional scope discussion is complete and development has been explicitly authorized.
+
+All implementation decisions, progress, blockers and test results must be recorded in `docs/REMAINING_WORK.md`.
+
+---
+
+## SC-004 — Language and Appearance Preferences
+
+**Status:** LOCKED — Functional scope agreed
+
+**Implementation status:** Not started
+
+**Platform:** Android and iOS
+
+### 1. Objective
+
+Make Al Ansar Weekly accessible to a wider multilingual audience while allowing users to personalize the application's appearance.
+
+The application must move away from an architecture restricted to English and Kannada and towards a scalable language and theme system.
+
+Adding a new supported language or theme in the future should not require substantial changes to individual application components.
+
+---
+
+### 2. Multilingual architecture
+
+#### 2.1 Candidate languages
+
+The application shall be designed to accommodate the following languages:
+
+| Language | Code | Direction |
+|---|---|---|
+| English | en | LTR |
+| Kannada | kn | LTR |
+| Malayalam | ml | LTR |
+| Tamil | ta | LTR |
+| Hindi | hi | LTR |
+| Urdu | ur | RTL |
+| Arabic | ar | RTL |
+| Turkish | tr | LTR |
+| Indonesian | id | LTR |
+
+English and Kannada are already supported.
+
+The final selection of additional languages for the initial release shall be confirmed during implementation planning.
+
+The architecture must not be restricted to the languages listed above.
+
+#### 2.2 Centralized interface translations
+
+Application interface translations shall use centralized language dictionaries or an equivalent scalable internationalization architecture.
+
+Translations must cover:
+
+- Navigation labels.
+- Buttons.
+- Screen headings.
+- Form labels.
+- Validation messages.
+- Error messages.
+- Empty states.
+- Confirmation dialogs.
+- Settings.
+- Notification messages.
+- Date and number formatting.
+- Accessibility labels.
+
+Interface translations shall be stored locally.
+
+Switching the application language must not require a translation API request.
+
+Existing English and Kannada translations must be preserved during migration.
+
+The existing language implementation must be audited before selecting the final internationalization architecture.
+
+#### 2.3 Right-to-left language support
+
+Arabic and Urdu require appropriate right-to-left interface support.
+
+The implementation must account for:
+
+- Text direction.
+- Text alignment.
+- Navigation direction.
+- Directional icons.
+- Form layouts.
+- Mixed-language content.
+- Appropriate font rendering.
+
+Arabic religious text must retain its correct reading direction regardless of the selected application language.
+
+---
+
+### 3. Independent language preferences
+
+Users shall be able to configure interface and content languages independently.
+
+The language settings screen shall provide the following preferences:
+
+| Setting | Controls |
+|---|---|
+| App language | Application interface |
+| Q&A language | Published questions and answers |
+| Articles and Hadith language | Editorial content and daily Hadith |
+| Quran translation | Quran meanings displayed alongside Arabic text |
+| Devotional language | Category names and devotional headings |
+
+Content language preferences shall provide a **Same as app** option where applicable.
+
+For example, a user may select:
+
+- Application interface: English.
+- Q&A: Malayalam.
+- Articles: Kannada.
+- Quran translation: Urdu.
+- Devotional headings: English.
+
+Changing one content language must not unnecessarily change other language preferences.
+
+Only languages supported by the corresponding content type should be selectable, with appropriate handling when a preferred translation is unavailable.
+
+Language preferences must persist locally across application restarts.
+
+---
+
+### 4. Content translation strategy
+
+#### 4.1 General principles
+
+The application must not call a translation service every time a user opens previously translated content.
+
+The preferred architecture is a combination of:
+
+- Local interface dictionaries.
+- Verified religious translation datasets.
+- Persistently stored editorial translations.
+- Cached translations.
+- Background content synchronization where applicable.
+
+The original published content must always be preserved.
+
+#### 4.2 Q&A translations
+
+The existing English and Kannada Q&A archive must remain intact.
+
+Additional language translations may be generated using the existing Gemini translation infrastructure, subject to client approval.
+
+The proposed translation workflow is:
+
+1. User requests content in a supported language.
+2. Check whether a current translation already exists.
+3. Retrieve the existing translation if available.
+4. Generate a missing translation when permitted.
+5. Store the generated translation persistently.
+6. Reuse it for subsequent requests.
+
+Requirements:
+
+- Avoid duplicate translation generation.
+- Avoid repeated translation costs.
+- Preserve the original approved answer.
+- Allow authorized administrators to correct translations.
+- Identify machine-generated translations appropriately.
+- Track the source content revision.
+- Invalidate outdated translations when the original content changes.
+- Handle translation failures gracefully.
+- Prevent uncontrolled translation API usage.
+
+The religious review and publication policy for machine-generated translations must be approved before implementation.
+
+The existing client-approved semantic search algorithm, ranking, thresholds and embeddings must not be modified as part of SC-004.
+
+Supporting search input in additional languages requires a separate compatibility assessment of the existing search pipeline.
+
+#### 4.3 Articles and Hadith
+
+Articles and Hadith shall reuse a common multilingual editorial content architecture.
+
+Existing translation infrastructure should be extended rather than duplicated.
+
+Additional translations should be generated once and stored for subsequent retrieval.
+
+The decision between translating during publication and translating on demand shall be finalized during implementation.
+
+Original article content must remain accessible.
+
+Religious translation accuracy and editorial review requirements must be respected.
+
+#### 4.4 Quran translations
+
+Quran translations must come from verified, appropriately licensed translation datasets.
+
+AI-generated Quran translations are not permitted.
+
+Requirements:
+
+- Original Arabic Quran text remains unchanged.
+- Arabic-only reading remains available.
+- Users may select an available translation language.
+- Translations must correspond to the correct Surah and Ayah.
+- Translation sources and attribution must be documented.
+- Downloaded translations should remain locally available.
+- Opening a previously downloaded translation must not require a server request.
+
+The application should avoid bundling every available translation dataset if this would unnecessarily increase installation size.
+
+The exact translation sources, supported languages and distribution mechanism shall be finalized alongside SC-002.
+
+#### 4.5 Devotional content
+
+Devotional headings and category names shall support additional languages through the shared multilingual architecture.
+
+The existing English and Kannada headings supplied by content managers must be preserved.
+
+Additional headings may be prepared through an approved translation workflow.
+
+Published translated headings shall be included in the local devotional content synchronization mechanism defined in SC-002.
+
+Original Arabic devotional text must not be modified when changing language.
+
+Translated devotional meanings are not automatically included in this requirement.
+
+#### 4.6 DigiPaper
+
+DigiPaper shall continue displaying the original published PDF.
+
+Automatic translation of entire DigiPaper issues is excluded.
+
+---
+
+### 5. Appearance preferences
+
+#### 5.1 Appearance modes
+
+Users shall be able to select one of three application appearance modes:
+
+| Mode | Behaviour |
+|---|---|
+| Light | Always use the light appearance |
+| Dark | Always use the dark appearance |
+| System | Follow the device's current appearance preference |
+
+System mode must respond appropriately when the device changes between light and dark appearance.
+
+Appearance changes must apply immediately without requiring an application restart.
+
+#### 5.2 Theme colours
+
+Users shall be able to select from a limited collection of predefined theme colour palettes.
+
+Initial proposed palettes:
+
+- Al Ansar Blue — existing brand identity.
+- Emerald Green — alternative Islamic-inspired colour palette.
+
+The existing Al Ansar blue theme shall remain the default brand palette.
+
+The final colour values and palette names must be approved during visual design.
+
+Unrestricted custom colour selection is not required.
+
+Additional predefined palettes should be straightforward to introduce in the future.
+
+#### 5.3 Independent preferences
+
+Appearance mode and theme colour must be independent settings.
+
+For example:
+
+- Light mode with Al Ansar Blue.
+- Dark mode with Al Ansar Blue.
+- Light mode with Emerald Green.
+- Dark mode with Emerald Green.
+- System mode with either colour palette.
+
+Changing the theme colour must not reset the selected appearance mode.
+
+---
+
+### 6. Centralized theme architecture
+
+The application shall use a centralized theme system based on reusable design tokens, CSS custom properties or an equivalent approach compatible with the existing Tailwind CSS architecture.
+
+Theme-aware design values shall include:
+
+- Primary colour.
+- Secondary colour.
+- Accent colour.
+- Application background.
+- Card background.
+- Elevated surfaces.
+- Primary text.
+- Secondary text.
+- Borders and dividers.
+- Input backgrounds.
+- Button colours.
+- Navigation backgrounds.
+- Selected states.
+- Disabled states.
+- Shadows.
+- Dialog and overlay backgrounds.
+
+Individual components should consume semantic theme values rather than relying on hardcoded colours.
+
+A new theme must not require manually changing every application screen.
+
+The existing website appearance must not be unintentionally affected by mobile application theme changes.
+
+---
+
+### 7. Theme coverage
+
+Appearance modes and theme palettes must apply consistently across the mobile application, including:
+
+- Homepage.
+- Bottom navigation.
+- Authentication screens.
+- Profile and settings.
+- Q&A search and results.
+- Question submission.
+- Published Q&A answers.
+- Articles and Hadith.
+- DigiPaper browsing.
+- Saved content.
+- Notifications.
+- Namaz timings.
+- Qibla compass.
+- Interactive Hijri calendar.
+- Quran navigation.
+- Devotional library.
+- Tasbih.
+- Daily Routine.
+- Salah Tracker.
+- Statistics.
+- Streak and XP indicators.
+- Mobile administrative workflows.
+- Dialogs and bottom sheets.
+- Loading and error states.
+
+Embedded PDF viewers and third-party interfaces must be evaluated separately where their appearance cannot be controlled directly.
+
+Published PDFs, article images and other original media must not be automatically inverted or recoloured.
+
+---
+
+### 8. Quran and devotional reader preferences
+
+The reading preferences defined in SC-002 shall remain available independently of the general application theme.
+
+These include:
+
+- Arabic font size.
+- Reading background.
+- Reading text colour.
+
+A user may prefer a dark application interface but a warm paper background when reading Quran.
+
+Explicit reader preferences must not be overwritten when the general application theme changes.
+
+The shared reader and application theme systems should reuse compatible design infrastructure without removing independent reading controls.
+
+---
+
+### 9. Accessibility and visual consistency
+
+All supported appearance modes and palettes must maintain readable contrast.
+
+Requirements:
+
+- Text must remain readable against its background.
+- Arabic and Kannada typography must remain legible.
+- Buttons and interactive controls must remain distinguishable.
+- Selected and disabled states must remain identifiable.
+- Error and success states must remain meaningful.
+- Information must not depend solely on colour.
+- Theme changes must not cause layout shifts.
+- Existing Al Ansar branding must remain recognizable.
+
+Status colours, such as prayer completion indicators and administrative workflow states, must retain their intended meaning across themes.
+
+---
+
+### 10. Native application appearance
+
+Where supported, the selected appearance mode should also apply to:
+
+- Android status bar.
+- Android navigation bar.
+- iOS status bar appearance.
+- Native application background.
+- Application startup appearance.
+
+The implementation must avoid unnecessary flashes of the incorrect theme during startup.
+
+Native appearance behaviour must be verified on physical Android and iOS devices.
+
+---
+
+### 11. Settings navigation
+
+The existing Profile and Preferences section shall provide access to:
+
+- Language preferences.
+- Appearance preferences.
+
+The language preferences screen shall contain independent interface and content language settings.
+
+The appearance preferences interface shall contain:
+
+- Light, Dark and System selection.
+- Available theme colour palettes.
+- Visual indication of the currently selected palette.
+
+A separate settings infrastructure or duplicate profile screen is not required.
+
+The final layout must follow Al Ansar's established visual identity rather than directly copying the reference application.
+
+---
+
+### 12. Local preference storage
+
+The following preferences shall persist locally:
+
+- Application language.
+- Q&A content language.
+- Article and Hadith language.
+- Quran translation language.
+- Devotional heading language.
+- Appearance mode.
+- Theme colour palette.
+- Independent reader preferences.
+
+Requirements:
+
+- No authentication required to change preferences.
+- No Firebase requests required for appearance changes.
+- No translation API requests required for interface language changes.
+- Preferences persist across normal application restarts.
+- Preferences remain accessible offline.
+- Existing user preferences must be preserved during migration where possible.
+
+Cross-device preference synchronization is not required under the initial scope.
+
+---
+
+### 13. Performance requirements
+
+- Interface language switching must be immediate once the dictionary is locally available.
+- Appearance changes must be immediate.
+- Theme switching must not trigger unnecessary content retrieval.
+- Language switching must not unnecessarily regenerate existing translations.
+- Previously downloaded Quran translations must remain locally accessible.
+- Existing devotional content must remain accessible during synchronization.
+- Translation failures must not prevent access to original content.
+- The application must not download every available content translation during startup.
+- Existing Q&A, Articles and DigiPaper performance must not regress.
+
+---
+
+### 14. Implementation boundaries
+
+#### Included
+
+- Extensible multilingual architecture.
+- Centralized interface translations.
+- Additional supported languages.
+- Independent interface and content language preferences.
+- Reusable content translation infrastructure.
+- Persistent translation caching.
+- Verified Quran translation support.
+- Right-to-left interface support.
+- Light mode.
+- Dark mode.
+- System appearance mode.
+- Predefined theme colour palettes.
+- Centralized theme design tokens.
+- Independent Quran and devotional reading preferences.
+- Local preference persistence.
+- Mobile application-wide theme integration.
+
+#### Excluded
+
+- Automatic translation of complete DigiPaper PDFs.
+- AI-generated Quran translations.
+- Modification of original Arabic religious text.
+- Unapproved changes to semantic Q&A search.
+- Repeated translation API calls for unchanged content.
+- Unlimited custom theme colours.
+- Custom theme creation tools.
+- Downloadable community themes.
+- Cloud synchronization of appearance preferences.
+- Unrelated homepage redesign.
+- Public website multilingual and theme feature parity.
+
+Website feature parity shall be reviewed separately through `POST_APP.md`.
+
+---
+
+### 15. Decisions to finalize during implementation
+
+The overall functional scope is locked.
+
+The following details remain open:
+
+1. Initial additional language selection.
+2. Internationalization library or dictionary architecture.
+3. Religious and editorial translation review policy.
+4. Client approval of on-demand machine translations.
+5. Q&A translation storage structure.
+6. Article translation generation strategy.
+7. Additional-language search compatibility.
+8. Verified Quran translation datasets and licensing.
+9. Quran translation download mechanism.
+10. Final theme palette colours.
+11. Default appearance mode for new installations.
+12. Native status bar and navigation bar integration.
+13. Appropriate fonts for additional scripts.
+14. Migration of existing language and appearance preferences.
+
+These decisions must be documented before their corresponding implementation workstreams begin.
+
+---
+
+### 16. Acceptance criteria
+
+#### Multilingual support
+
+- [ ] Existing English and Kannada support remains operational.
+- [ ] Interface translations use a centralized architecture.
+- [ ] Approved additional interface languages are available.
+- [ ] Interface language switching works without translation API requests.
+- [ ] Independent content language preferences work.
+- [ ] Same as app behaviour works correctly.
+- [ ] Language preferences persist across application restarts.
+- [ ] Unsupported translations are handled gracefully.
+- [ ] Original approved content remains accessible.
+- [ ] Existing translations are reused.
+- [ ] Outdated translations are identified after source corrections.
+- [ ] Machine-generated translations follow the approved review policy.
+- [ ] Arabic and Urdu right-to-left layouts work correctly.
+- [ ] Additional scripts render without clipping or missing characters.
+- [ ] Existing semantic Q&A search behaviour remains unchanged.
+
+#### Quran and devotional translations
+
+- [ ] Approved Quran translation sources are documented.
+- [ ] Quran translation licensing requirements are satisfied.
+- [ ] Translations correspond to the correct Ayahs.
+- [ ] Arabic-only Quran reading remains available.
+- [ ] Downloaded translations work offline.
+- [ ] Original Arabic Quran text remains unchanged.
+- [ ] Devotional headings switch correctly.
+- [ ] Original devotional text remains unchanged.
+- [ ] Local devotional synchronization supports approved translated headings.
+
+#### Appearance
+
+- [ ] Light mode works.
+- [ ] Dark mode works.
+- [ ] System mode follows device appearance.
+- [ ] Approved theme colour palettes work.
+- [ ] Theme colour and appearance mode remain independent.
+- [ ] Appearance changes apply immediately.
+- [ ] Appearance preferences persist locally.
+- [ ] All applicable mobile screens support the selected theme.
+- [ ] Dialogs, navigation and forms remain readable.
+- [ ] Loading and error states support all appearance modes.
+- [ ] Reading preferences remain independent of the general theme.
+- [ ] Original PDFs and media remain unchanged.
+- [ ] Native system bar appearance is verified.
+- [ ] No significant incorrect-theme flash occurs during startup.
+- [ ] Theme switching works offline.
+- [ ] Accessibility and contrast checks pass.
+
+#### Integration and regression
+
+- [ ] SC-001 interactive Hijri calendar remains operational.
+- [ ] SC-002 Quran and devotional library remain operational.
+- [ ] SC-003 daily utilities remain operational.
+- [ ] Existing Q&A functionality remains operational.
+- [ ] Existing Articles and DigiPaper functionality remains operational.
+- [ ] Existing authentication remains operational.
+- [ ] Existing administrative workflows remain operational.
+- [ ] Public website appearance remains unaffected.
+- [ ] Android physical device testing is completed.
+- [ ] iOS physical device testing is completed.
+- [ ] Relevant regression tests pass.
+
+---
+
+### 17. Implementation sequencing
+
+Recommended implementation order:
+
+1. Audit the existing language and styling architecture.
+2. Establish centralized internationalization infrastructure.
+3. Migrate existing English and Kannada translations.
+4. Establish centralized theme design tokens.
+5. Implement Light, Dark and System appearance modes.
+6. Implement approved theme colour palettes.
+7. Implement language and appearance settings.
+8. Integrate approved additional interface languages.
+9. Implement right-to-left layout support.
+10. Implement approved multilingual content translation infrastructure.
+11. Integrate verified Quran translations.
+12. Integrate multilingual devotional headings.
+13. Complete application-wide language and theme coverage.
+14. Complete accessibility, physical device and regression testing.
+
+The foundational internationalization and theme architecture should be established before extensive SC-001, SC-002 and SC-003 interface development to avoid unnecessary rework.
+
+### 18. Implementation status
+
+Not started.
+
+Implementation must begin only after the additional scope discussion is complete and development has been explicitly authorized.
+
+All implementation decisions, progress, blockers and test results must be recorded in `docs/REMAINING_WORK.md`.
+
+---
+## SC-005 — Qibla Compass Redesign
+
+**Status:** LOCKED
+
+**Implementation status:** Not started
+
+### 1. Objective
+
+Redesign the existing Qibla compass to provide a bold, immersive and intuitive direction-finding experience.
+
+The redesign shall prioritize immediate visual and physical feedback over unnecessary interface elements.
+
+### 2. Visual design requirements
+
+- Large, prominent compass occupying most of the screen.
+- Bold directional indicator.
+- Clearly identifiable Kaaba marker.
+- Minimal interface clutter.
+- Large, readable typography.
+- Current Qibla bearing.
+- Current device heading.
+- Clear directional guidance.
+- Full-screen colour feedback based on alignment.
+- Original graphical assets consistent with Al Ansar's design identity.
+
+The reference application serves as visual inspiration and must not be directly replicated.
+
+Custom compass assets shall be designed and generated during the implementation phase.
+
+### 3. Colour feedback
+
+The compass interface shall visually communicate the user's alignment with the Qibla.
+
+| State | Visual feedback |
+|---|---|
+| Not aligned | Default theme background |
+| Approaching alignment | Progressive visual feedback |
+| Correctly aligned | Prominent green background |
+| Sensor unavailable | Clear explanatory message |
+
+Colour transitions should be smooth and responsive.
+
+The user must be able to identify correct alignment without relying exclusively on colour.
+
+Display an explicit confirmation message when the user is facing the Qibla.
+
+### 4. Haptic feedback
+
+Provide distinct haptic feedback when the device becomes correctly aligned with the Qibla.
+
+Requirements:
+
+- Haptic feedback upon successful alignment.
+- No continuous vibration while remaining aligned.
+- Feedback reactivates after moving sufficiently away and returning to alignment.
+- Reuse the existing Capacitor Haptics integration.
+- Provide an option to disable haptic feedback.
+- Verify feedback on physical Android and iOS devices.
+
+### 5. Existing functionality reuse
+
+The existing Qibla implementation must remain the technical foundation.
+
+Reuse:
+
+- Compass sensor integration.
+- Geolocation infrastructure.
+- Qibla bearing calculations.
+- Magnetic declination correction.
+- Device heading calculations.
+- Alignment detection.
+- Existing haptic integration.
+- Permission handling.
+
+Do not introduce a separate compass engine or duplicate location services.
+
+The redesign must not compromise directional accuracy.
+
+### 6. Language and theme integration
+
+The redesigned compass must support the shared multilingual and appearance architecture defined in SC-004.
+
+Correct-alignment feedback must remain recognizable regardless of the selected application theme.
+
+### 7. Performance requirements
+
+- Immediate response to device rotation.
+- Smooth directional indicator movement.
+- No unnecessary server requests during compass usage.
+- No noticeable delay between alignment and feedback.
+- No excessive vibration caused by minor sensor fluctuations.
+- No fabricated heading information when sensors are unavailable.
+
+### 8. Acceptance criteria
+
+- [ ] Original bold compass design implemented.
+- [ ] Custom graphical assets integrated.
+- [ ] Directional indicator responds smoothly.
+- [ ] Correct alignment triggers prominent colour feedback.
+- [ ] Correct alignment triggers haptic feedback.
+- [ ] Haptic feedback does not repeat continuously.
+- [ ] Moving away and realigning reactivates feedback.
+- [ ] Existing Qibla calculations remain accurate.
+- [ ] Sensor and permission errors are handled correctly.
+- [ ] Multilingual support works.
+- [ ] Theme integration works.
+- [ ] Physical Android device testing completed.
+- [ ] Physical iOS device testing completed.
+
+### 9. Pending design decisions
+
+- Final compass artwork.
+- Directional indicator design.
+- Exact background colours.
+- Colour transition behaviour.
+- Animation style.
+- Final typography.
+- Haptic feedback intensity.
+
+These are visual and interaction decisions to be finalized during implementation, not additional functional scope.
+
+### 10. Implementation boundaries
+
+This requirement is a redesign and interaction improvement of the existing Qibla compass.
+
+No additional compass engine, external API, map-based Qibla finder or unrelated functionality is included.
+
+---
+### 11. Dedicated Namaz Dashboard
+
+**Status:** LOCKED
+
+**Implementation status:** Not started
+
+#### 11.1 Objective
+
+Expand the existing homepage Namaz timing card into a dedicated prayer dashboard that combines prayer timings, Salah tracking, reminders, personal statistics and nearby mosque discovery.
+
+The dashboard must reuse existing functionality and the requirements defined under SC-003 and SC-004.
+
+#### 11.2 Navigation
+
+- Clicking the Namaz timing card on the homepage shall open a dedicated page.
+- The page must display timings for the selected city.
+- The selected city must be clearly displayed.
+- Users must be able to change the city using the existing location selection functionality.
+- Returning to the homepage must preserve the selected location.
+- No additional permanent bottom navigation item is required.
+
+#### 11.3 Next prayer overview
+
+The upper section shall prominently display:
+
+- Name of the next prayer.
+- Arabic prayer name.
+- Scheduled prayer time.
+- Live countdown until the next prayer.
+- Visual progress indicator between the previous and upcoming prayer.
+- Previous prayer time.
+- Selected city.
+
+The countdown must update locally without repeated server requests.
+
+The next prayer must automatically update when the applicable prayer time is reached.
+
+Midnight and next-day Fajr transitions must be handled correctly.
+
+#### 11.4 Daily prayer timetable
+
+Display the complete daily prayer timetable:
+
+- Fajr.
+- Sunrise.
+- Dhuhr.
+- Asr.
+- Maghrib.
+- Isha.
+
+Each applicable prayer row shall display:
+
+- Localized prayer name.
+- Arabic prayer name.
+- Scheduled time.
+- Salah completion status.
+- Individual reminder control.
+
+Sunrise shall be displayed for informational purposes and must not be treated as an obligatory prayer or included in Salah completion statistics.
+
+The existing prayer timing sources, calculation preferences and manual timetables must remain unchanged.
+
+---
+
+### 12. Integrated Salah Tracker
+
+#### 12.1 Completion recording
+
+The Namaz dashboard shall integrate directly with the Salah Tracker defined under SC-003.
+
+Selecting an applicable prayer completion control shall display a small popup with:
+
+- On time.
+- Qaza.
+
+Existing historical correction and exemption rules shall apply.
+
+The Namaz dashboard and Daily Routine module must share the same underlying prayer records.
+
+Recording or correcting a prayer in either module must immediately reflect in the other.
+
+No duplicate Salah tracking database or completion system shall be introduced.
+
+#### 12.2 Prayer reminders
+
+Each obligatory prayer shall provide an individual reminder control.
+
+Reminder settings must use the shared local notification infrastructure defined under SC-003.
+
+Changing a reminder preference from the Namaz dashboard must update the corresponding preference in Daily Routine.
+
+Exact reminder scheduling options and religiously appropriate prayer-end calculations remain subject to approval.
+
+#### 12.3 Personal Salah overview
+
+The dashboard shall display a compact personal progress section containing:
+
+- Daily Salah completion.
+- Current Salah streak.
+- Recorded Qaza count.
+- Weekly completion overview.
+
+Selecting the progress section shall open the relevant Daily Routine calendar or statistics view.
+
+Salah streak calculations must follow the approved SC-003 rules.
+
+Unrecorded prayers must not automatically be classified as Qaza.
+
+All personal prayer records and statistics must remain local and private.
+
+---
+
+### 13. Nearby Mosque Discovery
+
+#### 13.1 Objective
+
+Allow users to discover mosques near their physical location directly from the Namaz dashboard.
+
+Mosque discovery shall be positioned below the prayer timetable and personal Salah overview.
+
+#### 13.2 Google Maps integration
+
+The preferred implementation shall use Google Maps Platform services.
+
+| Service | Purpose |
+|---|---|
+| Google Places API | Discover nearby mosques |
+| Google Maps SDK or compatible map integration | Display mosque locations |
+| Google Maps URLs | Open external directions |
+
+Use the supported mosque place category when retrieving nearby locations.
+
+No manually maintained mosque database is required.
+
+#### 13.3 Mosque discovery interface
+
+The mosque section should provide:
+
+- Map showing nearby mosque locations.
+- User's current location, when permission is granted.
+- Mosque location markers.
+- Mosque name.
+- Address.
+- Distance from the user's location.
+- Directions action.
+- Ability to explore additional nearby results.
+
+Selecting Directions shall open the corresponding mosque in Google Maps.
+
+Distance information must clearly distinguish straight-line distance from actual travel distance if applicable.
+
+#### 13.4 Physical location versus selected prayer city
+
+The selected Namaz city and the user's physical location must be treated independently.
+
+Example:
+
+- User's physical location: Mangaluru.
+- Selected Namaz city: Dubai.
+- Prayer timings displayed: Dubai.
+- Nearby mosques displayed: Mangaluru.
+
+The mosque section must clearly identify the location being used.
+
+Changing the selected prayer city must not silently replace the user's physical location for nearby mosque discovery.
+
+#### 13.5 Location permissions
+
+Reuse the existing application geolocation infrastructure.
+
+Requirements:
+
+- Request location permission only when necessary.
+- Handle denied permissions gracefully.
+- Handle unavailable location services.
+- Provide an appropriate fallback when physical location cannot be determined.
+- Do not prevent access to prayer timings if mosque discovery is unavailable.
+- Do not fabricate mosque locations or distances.
+
+#### 13.6 API usage and cost control
+
+Google Maps integration must be implemented with controlled API usage.
+
+Requirements:
+
+- Do not fetch mosque results during homepage initialization.
+- Retrieve mosque results only when the mosque section is accessed.
+- Avoid unnecessary repeated requests.
+- Restrict API credentials appropriately.
+- Configure usage quotas and billing alerts.
+- Handle API failures and quota exhaustion gracefully.
+- Comply with Google Maps attribution and data storage restrictions.
+
+Current API pricing, billing requirements and applicable usage restrictions must be verified before implementation.
+
+The exact map integration approach must be selected after reviewing compatibility with the existing Capacitor application architecture.
+
+#### 13.7 Mosque information limitations
+
+The application must not assume that Google Maps provides accurate:
+
+- Jama'at timings.
+- Friday prayer timings.
+- Mosque-specific prayer schedules.
+- Religious affiliations.
+- Temporary mosque availability.
+
+Such information must not be displayed unless obtained from a reliable and approved source.
+
+Mosque discovery is an online feature. Offline failure must not affect the remaining Namaz dashboard functionality.
+
+---
+
+### 14. Visual design requirements
+
+The Namaz dashboard shall follow the bold, minimal design principles observed in the reference application while maintaining Al Ansar's independent visual identity.
+
+Design priorities:
+
+- Prominent next-prayer typography.
+- Clear visual hierarchy.
+- Generous spacing.
+- Minimal interface clutter.
+- Compact prayer timetable.
+- Clearly distinguishable completion states.
+- Accessible reminder controls.
+- Integrated personal progress indicators.
+- Consistent mosque discovery section.
+
+Custom graphical assets may be generated during the design phase.
+
+The reference application's interface must not be directly copied.
+
+All components must support the multilingual and appearance architecture defined under SC-004.
+
+---
+
+### 15. Existing infrastructure reuse
+
+| Functionality | Source |
+|---|---|
+| Prayer timing calculations | Existing Namaz system |
+| Regional prayer timing sources | Existing implementation |
+| Manual prayer timetables | Existing implementation |
+| Next-prayer calculation | Existing prayer logic |
+| Location selection | Existing location infrastructure |
+| Salah completion records | SC-003 |
+| Prayer reminders | SC-003 |
+| Personal statistics | SC-003 |
+| Streak infrastructure | SC-003 |
+| Language preferences | SC-004 |
+| Theme preferences | SC-004 |
+| Mosque discovery | New Google Maps integration |
+| Dedicated Namaz dashboard | New interface |
+
+Existing functionality must be extended or reused rather than independently recreated.
+
+---
+
+### 16. Implementation boundaries
+
+#### Included
+
+- Dedicated city-specific Namaz dashboard.
+- Next-prayer countdown.
+- Prayer interval progress indicator.
+- Complete daily prayer timetable.
+- Integrated On time and Qaza recording.
+- Individual prayer reminder controls.
+- Personal Salah progress overview.
+- Weekly completion overview.
+- Salah streak display.
+- Nearby mosque discovery.
+- Interactive mosque map.
+- Google Maps directions.
+- Existing location infrastructure reuse.
+- Multilingual and theme integration.
+
+#### Excluded
+
+- Independent prayer timing calculation engine.
+- Duplicate Salah Tracker.
+- Separate mosque database.
+- Mosque registration or management portal.
+- User-submitted mosque listings.
+- Mosque reviews and ratings system.
+- Unverified Jama'at timings.
+- Built-in turn-by-turn navigation.
+- Continuous background location tracking.
+- Unrelated homepage redesign.
+
+---
+
+### 17. Pending implementation decisions
+
+1. Final Namaz dashboard visual design.
+2. Custom prayer-related graphical assets.
+3. Exact prayer interval progress behaviour.
+4. Approved Salah streak qualification rules.
+5. Approved prayer reminder scheduling rules.
+6. Google Maps API pricing and billing approval.
+7. Map integration compatibility with Capacitor.
+8. Default mosque search radius.
+9. Maximum number of initial mosque results.
+10. Location permission fallback behaviour.
+
+These decisions must be finalized before their corresponding implementation workstreams begin.
+
+---
+
+### 18. Acceptance criteria
+
+#### Namaz dashboard
+
+- [ ] Homepage Namaz card opens the dedicated dashboard.
+- [ ] Correct selected city is displayed.
+- [ ] Existing prayer timings are reused.
+- [ ] Next-prayer countdown updates correctly.
+- [ ] Prayer interval progress indicator works.
+- [ ] Next-day Fajr transition works.
+- [ ] All six timetable entries are displayed.
+- [ ] Sunrise is excluded from Salah completion records.
+- [ ] Location changes update the applicable prayer timings.
+
+#### Salah integration
+
+- [ ] On time and Qaza popup works.
+- [ ] Records synchronize locally between Namaz and Daily Routine.
+- [ ] Duplicate prayer records are prevented.
+- [ ] Individual prayer reminder controls work.
+- [ ] Daily completion overview is accurate.
+- [ ] Weekly completion overview is accurate.
+- [ ] Approved Salah streak rules are applied.
+- [ ] Recorded Qaza count is accurate.
+- [ ] Personal records remain private and local.
+
+#### Mosque discovery
+
+- [ ] Nearby mosques are retrieved successfully.
+- [ ] Mosque markers appear correctly on the map.
+- [ ] Mosque names and addresses are displayed.
+- [ ] Distance information is accurate and appropriately labelled.
+- [ ] Directions open Google Maps.
+- [ ] Physical location remains independent of the selected prayer city.
+- [ ] Location permission denial is handled gracefully.
+- [ ] API failures do not affect prayer functionality.
+- [ ] Unnecessary API requests are prevented.
+- [ ] API credentials are appropriately restricted.
+- [ ] Billing and quota controls are configured.
+- [ ] Google Maps usage and attribution requirements are satisfied.
+
+#### Integration and regression
+
+- [ ] Existing homepage Namaz card remains operational.
+- [ ] Existing Qibla functionality remains operational.
+- [ ] SC-003 Daily Routine integration works.
+- [ ] SC-004 language and appearance integration works.
+- [ ] Available cached prayer timings remain accessible offline.
+- [ ] Salah recording remains operational offline.
+- [ ] Android physical device testing completed.
+- [ ] iOS physical device testing completed.
+- [ ] Relevant regression tests pass.
+
+---
+
+### 19. Implementation status
+
+Not started.
+
+The functional scope is locked.
+
+Implementation must reuse existing and previously approved infrastructure.
+
+All implementation progress, technical decisions, blockers and test results must be recorded in `docs/REMAINING_WORK.md`.
+
+---
+
+## SC-006 — Native Home Screen and Lock Screen Widgets
+
+**Status:** LOCKED
+
+**Implementation status:** Not started
+
+**Platforms:** Android and iOS
+
+### 1. Objective
+
+Provide quick access to essential Islamic daily information without requiring users to open the Al Ansar application.
+
+The initial implementation shall be restricted to two widgets.
+
+### 2. Next Namaz Countdown Widget
+
+Display:
+
+- Upcoming prayer name.
+- Scheduled prayer time.
+- Remaining time until the next prayer.
+- Selected city.
+- Visual prayer interval progress indicator, where widget size permits.
+
+Requirements:
+
+- Reuse the existing Namaz timing infrastructure.
+- Respect the selected city, calculation preferences and approved manual timetables.
+- Automatically transition to the next prayer.
+- Correctly handle midnight and next-day Fajr transitions.
+- Use locally cached prayer timings.
+- Avoid unnecessary server requests.
+- Open the dedicated Namaz dashboard when tapped.
+- Support home screen and lock screen placement where supported by the operating system.
+
+### 3. Hijri Date Widget
+
+Display:
+
+- Current Hijri day.
+- Current Hijri month.
+- Hijri year.
+- Gregorian date.
+- Associated city.
+- Confirmed or estimated date status.
+
+Requirements:
+
+- Reuse the existing location-specific Hijri calendar infrastructure.
+- Respect the applicable moon-sighting authority.
+- Reflect confirmed moon-sighting updates and subsequent corrections.
+- Follow the approved Maghrib rollover and late-confirmation rules.
+- Clearly distinguish estimated dates from confirmed dates.
+- Retain the latest available calendar data locally.
+- Open the corresponding interactive Hijri calendar defined under SC-001 when tapped.
+- Support home screen and lock screen placement where supported.
+
+### 4. Native Widget Architecture
+
+Use platform-native widget infrastructure:
+
+- Android: App Widgets or Jetpack Glance.
+- iOS: WidgetKit and SwiftUI.
+- Capacitor bridge for sharing application data with native widgets.
+
+Both widgets must consume existing application data rather than introduce independent prayer or Hijri calculation systems.
+
+The shared widget infrastructure should accommodate additional widgets in the future without requiring architectural changes.
+
+### 5. Appearance and Language
+
+Widgets must:
+
+- Maintain Al Ansar's visual identity.
+- Support appropriate light and dark appearances.
+- Respect supported language preferences.
+- Maintain readable typography.
+- Adapt to supported widget dimensions.
+- Use original graphical assets where necessary.
+
+Final widget designs shall be prepared during implementation.
+
+### 6. Performance and Refresh Behaviour
+
+- Widgets must remain usable without opening the application.
+- Cached data must remain available offline.
+- Avoid independent, repeated Firebase queries.
+- Update when relevant application preferences or source data change.
+- Respect operating system background execution and refresh restrictions.
+- Handle unavailable or outdated data gracefully.
+- Use native countdown rendering where supported.
+
+Continuous background execution and unrestricted real-time widget refreshes are not required.
+
+### 7. Deferred Features
+
+The following widgets are not included in the initial implementation:
+
+- Full daily Namaz timetable.
+- Salah Tracker.
+- Habits and Daily Routine.
+- Streak and XP.
+- Tasbih counter.
+- Quran reading progress.
+- Daily Hadith.
+- Ramadan countdown.
+- Qibla shortcut.
+- Dynamic Island and Live Activities.
+
+Additional widgets shall be reconsidered after substantial completion of the existing scope creep requirements.
+
+### 8. Acceptance Criteria
+
+- [ ] Next Namaz widget can be added to the home screen.
+- [ ] Correct upcoming prayer and countdown are displayed.
+- [ ] Prayer transitions work correctly.
+- [ ] Selected city changes are reflected.
+- [ ] Hijri date widget can be added to the home screen.
+- [ ] Correct Hijri day, month and year are displayed.
+- [ ] Confirmed and estimated dates are distinguishable.
+- [ ] Moon-sighting updates and corrections are reflected within supported refresh constraints.
+- [ ] Approved Hijri rollover behaviour is respected.
+- [ ] Both widgets work with locally cached data.
+- [ ] Widget taps open the corresponding application pages.
+- [ ] Supported lock screen configurations work.
+- [ ] Language and appearance integration works.
+- [ ] Physical Android device testing completed.
+- [ ] Physical iOS device testing completed.
+
+### 9. Pending Implementation Decisions
+
+- Final widget designs and dimensions.
+- Native shared data storage architecture.
+- Background synchronization mechanism.
+- Supported Android and iOS versions.
+- Platform-specific lock screen availability.
+- Countdown refresh behaviour.
+- Moon-sighting update propagation.
+
+### 10. Implementation Status
+
+Not started.
+
+Only the two approved widgets shall be implemented under the initial scope.
+
+Further widget requirements must receive explicit approval.
+
+---

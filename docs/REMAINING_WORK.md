@@ -100,6 +100,136 @@ Stage 3.1 implements the routine workflow with the shared Hijri manager, moon-si
 - Pending client decisions include approval to configure the Mangaluru Subhi Adhan offset, how to present published Fajr and Adhan times, approval of bilingual occasion content and schedules, and the Day of Arafah policy.
 - Production scheduler configuration and shared delivery remain pending. FCM, mobile notification permissions, email delivery and the mobile admin dashboard belong to later phases.
 
+### SC-001 Stage 2 · Shared Calendar Range Resolver
+
+- Implemented the isolated `src/lib/hijriCalendarRange.js` helper and `tests/hijri-calendar-range.test.mjs`. The helper uses `resolveHijriDate()` as the authoritative point resolver and does not modify the existing resolver, Firestore adapter, rollover policies or application surfaces.
+- `resolveCalendarRange({ source, mode, year, month, asOf, today, boundaryForDate, maxFutureMonths })` supports `gregorian` and `hijri` modes through one canonical day model. The response includes normalized `days`, seven-column `weeks`, current date, selected period, source metadata, rollover timestamps and `knowledgeCutoff`.
+- Authority ranges use the supplied calendar snapshot and sightings. Sightings with `confirmedAt` after `asOf` are excluded from future projections, so the resolved date and the instant at which confirmation information is known remain distinct. The default future navigation limit is 12 months and is configurable per call.
+- Each day separates `temporalStatus` (`historical`, `current`, `upcoming`), confirmation status, provenance and the derived classification (`historical`, `confirmed`, `provisional` or `estimated`). A confirmed month beginning does not imply that its final length is confirmed; the response also exposes `month.lengthStatus`.
+- Gregorian ranges return unavailable cells for dates before the verified anchor and reject ranges entirely before the anchor with `BEFORE_VERIFIED_ANCHOR`. Hijri ranges before the anchor are rejected. Existing fixed and supplied timezone boundaries, DST behavior and rollover semantics remain in force.
+- Confirmed sightings produce 29-day ranges; absent or not-yet-known sightings produce 30-day projections. Range generation recalculates from the supplied snapshot and does not persist or manually edit dates. Estimated sources require an injected `resolveDate` function, preserve UAQ provenance, perform no network requests, and cache each requested civil date within the range operation.
+- Verification passed: 7 focused range tests, all six existing `tests/hijri-calendar*.test.mjs` files, and targeted ESLint with zero errors or warnings.
+- Limitations: estimated Hijri-month lookup uses a bounded ±14-day search around an arithmetic approximation and the injected date resolver; a future API integration should supply a batched/cached provider if its external service cannot tolerate the bounded lookup. No API, homepage link, dedicated calendar page, UI, or external estimate integration was implemented in this stage.
+- Next SC-001 stage: add the approved mobile API/page integration using a consistent authority snapshot, city context and the range response. Keep administration, website calendar behavior, late-confirmation policy and correction policy unchanged.
+
+### SC-001 Stage 3 · Public Calendar Range API
+
+- Added read-only `GET /api/calendar/hijri/range` without changing `GET /api/calendar/hijri` or its current response contract. The route accepts `cityId`, `mode` (`gregorian` or `hijri`), `year` and `month`, validates bounded numeric periods, returns `Cache-Control: no-store`, and delegates all calendar semantics to `resolveCalendarRange()`.
+- Mapped cities are resolved from `hijri_city_calendars/{cityId}` and the authority configuration plus `sightings` subcollection are read in the same read-only Firestore transaction. The response carries the selected city context, authority revision, canonical day cells, seven-column weeks, current date, rollover instants, confirmation/provisional/historical status, and `knowledgeCutoff`. No history or write paths are read.
+- Unmapped preset or GeoNames cities reuse the existing manual/place timezone data and Aladhan UAQ converter. Estimated ranges use a bounded 24-hour, 64-entry month-result cache in addition to the existing per-Gregorian-date Aladhan cache, so repeated month navigation does not repeat conversion requests. Cache keys include city, timezone, mode, requested period, local as-of/today dates and converter identity; authority ranges are never range-cached, so new sightings are visible on the next request.
+- Errors return structured `{ error, code }` responses: invalid city/mode/period/input/limit/provider requests are 400, missing cities are 404, historical-anchor and future-limit violations are 422, and missing authority configuration, invalid boundaries or unavailable estimation providers are 503. The endpoint does not modify saved location preferences.
+- Verification passed: 4 focused API tests, the 7 Stage 2 range tests, all six existing Hijri test files, with 47 passing and one environment-dependent Firestore rules test skipped in the combined 48-test run. Targeted ESLint passed with zero errors and warnings.
+- The Stage 3 range tests exposed and corrected an estimated-Hijri normalization/distance defect in the shared range layer; the authoritative `resolveHijriDate()` resolver was not changed. The estimated provider still relies on the existing bounded lookup and external UAQ date conversion rather than a batch Aladhan month endpoint.
+- Pending: mobile API client/hook, dedicated calendar page, homepage city links, Gregorian/Hijri UI, and mobile loading/error presentation. These are intentionally deferred to the next SC-001 stage.
+
+### SC-001 Stage 4 · Client Calendar Data Hook
+
+- Added `useHijriCalendarRange({ cityId, mode, year, month, refreshOnFocus })` in `src/hooks/useHijriCalendarRange.js`. It requests only the public range endpoint and exposes `data`, `current`, `loading`, `refreshing`, `error`, `retry` and `refresh`. The hook accepts an independent calendar city ID and never reads or writes the saved prayer location or `LocationContext` selection.
+- Requests are keyed by city, mode, year and month. Changing the selection aborts the obsolete `fetch`, and response guards prevent late results from replacing a newer selection. Same-period refreshes retain the existing range while setting `refreshing`; initial loads use `loading`. Retry and refresh calls are deduplicated while a request is in flight.
+- Visibility changes, window focus and the server-provided `current.nextRolloverAt` trigger refreshes using the existing five-minute/rollover conventions. Background refreshes preserve the selected period and use the API as the sole source of Hijri calculations. Structured API codes and HTTP statuses are retained for unsupported historical periods, future limits, unavailable estimates and network failures.
+- Initial uncached UAQ estimate measurement remains unchanged from the Stage 3 provider: the fixture's Hijri-mode month request made 45 unique Aladhan `gToH` conversions (one current-date lookup, a bounded search around the estimated month start, and 30 month cells). A Gregorian 31-day range requires 31 unique conversions. Subsequent equivalent requests reuse the existing provider/range caches. No provider integration was modified.
+- Verification passed: 3 focused hook contract tests, 4 Stage 3 API tests, all Stage 2 range tests, and the full Hijri suite with 50 passing and one environment-dependent Firestore rules test skipped. Targeted ESLint passed with zero errors and warnings.
+- Pending: calendar page/grid UI, homepage city links, mobile presentation and interaction states. The hook is intentionally not connected to any UI in this stage.
+
+### SC-001 Stage 5 · Interactive Calendar Grid and Dedicated Mobile Calendar Page
+
+- Replaced the `/app/calendar` placeholder with a location-specific page using `useHijriCalendarRange()`. It reads the independent `calendarCity` preference when present and otherwise uses the validated prayer-location city/fallback; it never writes either preference. The page supports direct server-period rendering through query parameters for fixture/future integration, while navigation and mode controls remain disabled until Stage 6.
+- Added reusable `CalendarRangeView`, `HijriCalendarGrid` and `calendarPresentation` components. The grid consumes API `weeks` and canonical `days` directly, renders Gregorian-primary or Hijri-primary cells, shows weekday headings, current-month highlighting, today treatment, 29/30-day ranges, historical/unavailable cells, and explicit confirmed-start, provisional, historical and estimated status markers. Confirmed month beginnings remain distinct from provisional month length.
+- Added English and Kannada copy for page headings, date summaries, statuses, loading/error/empty states, retry, disabled controls and grid labels. Back uses the existing `router.back()` mobile convention. The page is excluded from the bottom navigation by the existing route rules and remains narrow-screen safe with a seven-column min-width-constrained grid.
+- Verification passed: 3 focused presentation tests, the full Hijri/presentation suite with 53 passing and one environment-dependent Firestore rules test skipped, targeted JSX ESLint, and the production build (121 routes). A mocked 360px Chromium visual check passed with no horizontal overflow, one calendar grid and the dedicated page heading; screenshot saved as `/tmp/alansar-stage5-calendar-360.png`.
+- Pending production performance concern: the initial uncached estimated Hijri month still requires 45 unique UAQ `gToH` conversions in the measured fixture scenario (31 for a 31-day Gregorian range). Existing provider/range caching reduces repeat navigation, but production monitoring or an approved batch-provider change may be needed before broad rollout.
+- Pending: enabled month navigation, Today behavior, mode switching, homepage city links and any additional calendar interaction/UI polish. These are intentionally deferred to Stage 6.
+
+### SC-001 Stage 6 · Calendar Navigation and Mode Switching
+
+- Added controlled browsing state to `/app/calendar` with `{ mode, year, month }`. Query parameters seed the initial period only; subsequent navigation is local state and remains independent of the saved prayer location and calendar-city preferences.
+- Added `calendarNavigation.js` for month stepping, current-period detection, mode-switch mapping and boundary checks. Gregorian December/January and Hijri Dhul Hijjah/Muharram transitions use numeric month arithmetic, while mode switches use the API's canonical date mappings and never perform client-side Hijri conversion.
+- Reference-date behavior is explicit: switching modes while viewing the current period selects the API `current` mapping, preserving today's context. When viewing a historical or future period, it selects the first mapped canonical day in the displayed range and opens that day in the target mode. This keeps the selected period meaningful without inventing a conversion.
+- Previous/next controls are enabled in both modes. Known authority anchor and configured future limits disable the corresponding control. If the server rejects an otherwise navigable period, the page shows the structured error and restores the last valid period, so a failed request cannot leave the calendar trapped in an invalid state. Today returns to the API current period in the selected mode without changing city.
+- Background rollover, visibility and focus refreshes retain the selected period. The hook's abort and stale-response guards, together with the page's last-good-range fallback, prevent rapid navigation or refreshes from mixing headings and grids.
+- Verification passed: focused navigation/presentation tests and the full Hijri suite completed with 56 passing and one environment-dependent Firestore rules test skipped. Targeted ESLint and `git diff --check` passed. The production build passed with 121 routes. Mocked Chromium checks at 360px and 390px covered Gregorian and Hijri switching, previous/next navigation, a Gregorian year transition, Today, a rejected historical boundary with recovery, request sequencing and no horizontal overflow.
+- Screenshots: `/tmp/alansar-stage6-calendar-360.png` and `/tmp/alansar-stage6-calendar-390.png`.
+- No resolver, API contract, Firestore schema, administration workflow, homepage, public website or Aladhan integration was changed. The measured uncached estimated Hijri month concern remains: 45 unique UAQ `gToH` conversions in the fixture scenario; existing caching reduces repeat requests but production monitoring or an approved batch-provider change is still pending.
+- Remaining SC-001 work includes homepage city-link integration and any approved interaction polish. Native-device validation, production boundary configuration and the future-limit coordination between client display and server configuration remain deployment limitations.
+
+### SC-001 Stage 7 · Homepage Hijri Calendar Integration
+
+- The existing homepage `HijriDatesCard` keeps its current `/api/calendar/hijri` data source, layout, city selector and English/Kannada presentation. Its four featured city entries are now accessible links to `/app/calendar?cityId={canonicalCityId}` with visible focus/active feedback. The selector remains the separate saved calendar-city control.
+- The calendar page gives an explicit valid `cityId` query parameter precedence over the saved calendar city and prayer location for that browsing session. It does not call `selectCalendarCity`, `selectLocation` or write any location preference. A missing city parameter retains the existing calendar-city, prayer-location and Mangaluru fallback order. An invalid explicit city produces the hook's structured invalid-context error without falling back to another city; an unknown but well-formed city is handled by the existing API/provider error contract.
+- Route parameters remain compatible with Stage 6: `cityId` is required for homepage links, while optional `mode`, `year` and `month` continue to seed the dedicated page. Mapped cities use the authority snapshot; unmapped featured cities use the existing UAQ estimate path. Existing mode switching, navigation, Today, refresh and back behavior are preserved.
+- Verification passed: the full Hijri regression suite completed with 56 passing and one environment-dependent Firestore rules test skipped. Focused navigation, presentation and hook tests passed. ESLint and `git diff --check` passed. The production build passed with 121 routes.
+- Mocked Chromium verification passed at 360px and 390px. It opened Bengaluru, Delhi and Dubai from homepage entries, checked city IDs on range requests and estimated/authoritative rendering, confirmed direct fallback and invalid-city handling, preserved the saved calendar selection, exercised back navigation and Kannada rendering, and found no horizontal overflow. Screenshots: `/tmp/alansar-stage7-calendar-360.png` and `/tmp/alansar-stage7-calendar-390.png`.
+- Remaining SC-001 work is limited to approved follow-up polish and native-device validation. Homepage links do not modify the saved calendar selection by design; users can still change that preference through the existing selector. Production monitoring of the uncached estimated-month UAQ request volume remains pending.
+
+### SC-001 Stage 8 · Moon-Sighting Propagation and Authority Consistency Verification
+
+- Added `tests/hijri-calendar-stage8.test.mjs`, an isolated fixture-backed integration scenario. It provisions a verified Asia/Kolkata authority anchor and fixed rollover, maps two cities to that authority, provisions a separate unrelated authority, and leaves an estimated UAQ city unmapped.
+- Before confirmation, the current-date surface and Hijri range both reported day 29 and a 30-day provisional month. A confirmation submitted through `writeHijriCalendar()` at the permitted day-29 time changed the range to 29 days and moved the following month to the expected Gregorian start. A request with a knowledge cutoff before `confirmedAt` continued to return the provisional 30-day projection and preserved its cutoff timestamp.
+- Both cities sharing the authority reflected the same confirmation and subsequent correction. The unrelated authority retained its own 30-day result, and the estimated city retained `source: "estimated"` and was not affected. Withdrawing the confirmation through the existing permitted correction action restored the 30-day month and shifted the following month forward by one civil day.
+- The existing current-date API helper (`listPublicHijriDates`) and public range resolver were compared against the same fixture state at rollover boundaries. Existing snapshot reads, no-store route behavior and authority cache isolation were exercised by the public/range API tests; authoritative ranges are recalculated on each request, so the confirmation was visible immediately without stale range-cache reuse.
+- Existing admin tests continue to cover authenticated admin confirmation, superadmin-only correction/configuration, revision conflicts, audit behavior and invalidating-later-sighting protection. Existing resolver and public tests cover fixed/supplied boundaries, timezone behavior, automatic 30-day completion, shared-city consistency and independent authority isolation.
+- Client propagation was verified through the existing Stage 6/7 mocked Chromium and hook coverage: refresh requests preserve city, mode and browsing period; the homepage and dedicated calendar use their existing refresh paths; location preference isolation remains intact. No real-time listener or push mechanism was introduced.
+- Test environment: the new Stage 8 test uses the repository's deterministic in-memory Firestore fixture. `FIRESTORE_EMULATOR_HOST` was not configured and no local Firestore emulator was running, so no emulator-backed write was attempted. No production authority records were read or modified.
+- Verification found no resolver, administration, API, caching, authority-isolation or client-refresh defect requiring a code correction. The range model intentionally keeps month-length certainty separate from confirmed month-start provenance; confirmed starts do not imply an unqualified final-length label on every cell.
+- Remaining production-readiness work: run the same propagation matrix against a deployed staging Firestore/Auth emulator or staging project, verify live admin/browser refresh timing after a real confirmation, monitor uncached UAQ request volume, and complete native-device validation. SC-001 Stage 9 and SC-002 remain unstarted.
+
+### SC-001 Stage 9 · Final Verification, Performance Review and Production Readiness
+
+#### Estimated calendar performance review
+
+- The current estimated path uses `src/lib/aladhanHijri.js` and the AlAdhan `gToH/{DD-MM-YYYY}?calendarMethod=UAQ` endpoint. Successful per-Gregorian-date results are shared for 24 hours; failures cool down for 30 seconds. The public range layer adds a bounded 64-entry, 24-hour estimated-month cache. Authority ranges are never range-cached.
+- AlAdhan's official Islamic Calendar API documents `gToHCalendar/{gregorianMonth}/{gregorianYear}?calendarMethod=UAQ`, returning one record per Gregorian day, and `hToGCalendar/{hijriMonth}/{hijriYear}?calendarMethod=UAQ`, returning one record per Hijri month. Both accept the same UAQ method as the current converter. See the [official AlAdhan Islamic Calendar API](https://aladhan.com/islamic-calendar-api) and [UAQ method documentation](https://api.aladhan.com/v1/islamicCalendar/methods).
+- The documentation establishes method and response intent, but a live sample-by-sample comparison against the current per-day converter was not completed in this restricted review. Month-level results must be compared for every returned Gregorian date, Hijri day, month length, method and date formatting across representative 29/30-day months before adoption.
+- Proposed bounded strategy, pending approval: use one validated `gToHCalendar` request for a Gregorian month, or one validated `hToGCalendar` request for a Hijri month, plus at most one `gToHCalendar` request for the city's current local Gregorian month when the current date is outside the selected month. Keep local-timezone date selection and rollover calculation in the application. Validate exact requested dates, UAQ method, Hijri day range and month length; cache validated month payloads by provider method/calendar/period with the existing short failure cooldown and bounded LRU/TTL. Treat malformed, partial or provider-error responses as estimate-unavailable rather than silently mixing provider strategies.
+- Expected request volume is approximately 1 request for a current Gregorian month, 1–2 for a non-current Gregorian month, and 1–2 for a Hijri month, versus the measured 45 unique per-day conversions for an uncached Hijri month and 31 for a Gregorian month. This is an estimate, not an implementation result. The canonical `resolveCalendarRange()` response, provenance, timezone rollover and failure semantics must remain unchanged.
+- No provider integration was modified in Stage 9. Approval is required before implementing or deploying this strategy.
+
+#### Configuration consistency review
+
+- The server-side resolver uses `DEFAULT_MAX_FUTURE_MONTHS = 12` in `src/lib/hijriCalendarRange.js`; `src/lib/publicHijriCalendar.js` passes the resolver default through the public range API. The client mirrors this as `MAX_FUTURE_MONTHS = 12` in `src/app/app/features/calendar/calendarNavigation.js`.
+- This is duplicated configuration. A safe future correction is a small dependency-free client-safe module exporting the approved limit, imported by the resolver and client navigation. It must contain no Firebase/Admin SDK or server-only imports. The public API should continue enforcing the server value regardless of client state. No configuration change was implemented pending approval.
+
+#### SC-001 acceptance matrix
+
+| Locked requirement | Implementation | Evidence | Status |
+| --- | --- | --- | --- |
+| Homepage city entries open the dedicated calendar | `HijriDatesCard.jsx`, `buildCalendarRoute()` | Stage 7 Chromium at 360/390px opened Bengaluru, Delhi and Dubai | Complete in mocked browser |
+| City context is retained while browsing | `calendar/page.jsx`, `useHijriCalendarRange.js` | Stage 6 navigation tests and Stage 7 city-request checks | Complete in mocked browser |
+| Opening another city does not change saved location | `calendar/page.jsx`, `LocationContext.jsx` | Stage 7 preference-isolation check; hook contract test | Complete in mocked browser/fixture |
+| Dedicated page, not popup/modal | `/app/calendar` | Stage 6/7 Chromium page navigation | Complete in mocked browser |
+| Back returns to previous screen | `router.back()` in calendar page | Stage 6/7 Chromium back navigation | Complete in mocked browser |
+| City, current Hijri/Gregorian dates and source status | `CalendarRangeView.jsx` | Presentation tests and screenshots | Complete in mocked browser |
+| Seven-column grid and both date systems | `HijriCalendarGrid.jsx` | Presentation tests and browser screenshots | Complete |
+| Dynamic current Islamic-month highlighting | `hijriCalendarRange.js`, `calendarPresentation.js` | Range and presentation tests across Gregorian boundaries | Complete in fixtures |
+| Distinct today treatment | `HijriCalendarGrid.jsx` | Presentation tests and Stage 6 browser checks | Complete in mocked browser |
+| Gregorian mode | Range API and grid mode rendering | Presentation and Stage 6 mode tests | Complete |
+| Hijri mode with complete 29/30-day month | Range resolver/API and grid | Range tests, Stage 8 propagation test | Complete in fixtures |
+| Previous/next navigation and year transitions | `calendarNavigation.js` | Navigation tests and Stage 6 Chromium checks | Complete in mocked browser |
+| Today button | Calendar page/view | Navigation tests and Stage 6 Chromium checks | Complete in mocked browser |
+| Confirmed, provisional, historical and estimated labels | Range status model and presentation | Range/presentation tests and screenshots | Complete in fixtures/mocked browser |
+| Automatic moon-sighting propagation | Existing admin writer, resolver, current/range APIs | Stage 8 fixture integration plus emulator admin suite | Partially verified; staging API propagation pending |
+| Shared authority consistency | `hijriCalendarStore.js`, public resolver | Stage 8 fixture test and existing emulator scheduler tests | Partially verified; staging matrix pending |
+| Unrelated authorities remain isolated | Public resolver and authority snapshot | Stage 8 fixture test and existing public tests | Partially verified; no staging run |
+| Estimated cities remain estimated | `publicHijriCalendar.js`, AlAdhan infrastructure | Stage 8 fixture test and public estimate tests | Complete in fixtures; provider production review pending |
+| Homepage and dedicated calendar remain consistent | Current-date API, range API, homepage hook, range hook | Stage 8 fixture comparison and Stage 7 browser request checks | Partially verified; live staging refresh pending |
+| English and Kannada | Existing app language context and calendar copy | Presentation tests and Stage 7 Chromium | Complete in mocked browser |
+| Loading, error and retry states | Hook and `CalendarRangeView.jsx` | Hook/presentation tests and invalid-city Chromium check | Complete in fixtures/mocked browser; network-loss device test pending |
+| Narrow mobile layout without overflow | Existing mobile styles/grid | Stage 6/7 Chromium at 360/390px | Complete in mocked browser; physical devices pending |
+| Existing administration, authorization, revisions and audit preserved | `hijriCalendarAdmin.js`, admin route | Admin regression suite and 8-test Firestore emulator run | Complete for tested paths; staging deployment pending |
+| Existing application regression remains green | Existing resolver/API/admin/client tests | 59 Hijri tests: 58 pass, 1 environment skip | Partially verified; full repository and release matrix outside SC-001 |
+
+#### Emulator, staging and native verification
+
+- `firebase.json` loads the checked-in Firestore rules and indexes. `.firebaserc` points to the production project by default, so emulator commands must always pass an explicit `demo-*` project. The cached Firebase CLI and Firestore emulator ran successfully with cached JBR Java using `demo-stage15`; all 8 existing Hijri administration/notification tests passed, including the Firestore rules case. No production project or data was accessed.
+- Required staging verification: use a separate Firebase project with Auth/Firestore emulators or staging credentials; seed one authority, two shared cities, one unrelated authority and one estimated city; exercise admin confirmation, public current-date/range reads, correction, stale revision, permission denial, knowledge cutoff, rollover and client refresh; capture Firestore reads/writes and confirm no production endpoints or records are involved.
+- Android checklist: install a staging-signed debug build, verify homepage city links and back behavior, 360/390/430dp layouts, English/Kannada, offline/online retry, background/foreground rollover refresh, rapid navigation, saved-location isolation, admin confirmation propagation and WebView persistence. Keep production Firebase configuration and notification providers disabled.
+- iOS checklist: test the equivalent staging build on narrow and large phones, foreground/background refresh, cancellation, back-swipe/navigation, language switching, timezone/device-date changes, location preference isolation, network recovery and confirmation propagation. Verify no production Firebase project is embedded.
+
+#### Final production-readiness assessment
+
+- SC-001 implementation is functionally complete for the locked mobile calendar surface, but not fully production-certified. Remaining blockers are month-level UAQ equivalence/performance approval, shared future-limit configuration approval, staging confirmation-to-client verification, native Android/iOS validation, production authority-anchor review and the unresolved policy decisions listed in SC-001 (Maghrib transition, late confirmation deadline and correction policy).
+- No application code, provider integration, configuration, database schema or production data was modified during Stage 9. Stage 9 stops here pending approval for any performance or configuration implementation.
+
 ## Phase 2 · Authentication, profiles and access
 
 ### Stage 2.1 audit scope
@@ -1415,3 +1545,42 @@ The precheck found all four target signatures absent. Only the four authorized `
 The local `firestore.indexes.json` was updated only with the missing Admin definition `status ASC`, `answer_status ASC`, `createdAt DESC`. The final deployed qna workflow catalog contains the existing READY indexes plus all four new READY indexes. The five notification composites were rechecked and remain READY with their previously recorded IDs: `CICAgLiIjZIK`, `CICAgNi4o4sK`, `CICAgLjRyYIK`, `CICAgJjmnIgK` and `CICAgNjaxJEK`.
 
 No index was deleted, no full Firebase index deployment was run, and no production document, security rule, application logic or semantic search behavior was changed. The workflow index remediation is complete; proceed with manual Ustaad assignment testing against the now-READY indexes.
+
+## SC-001 Stage 9A — Estimated Calendar Optimisation and Shared Configuration
+
+Stage 9A was implemented after the Stage 9 review approval. No authoritative resolver, administration workflow, Firestore schema, production record or Aladhan per-day converter contract was changed.
+
+### Provider equivalence evidence
+
+A bounded live sample of 28 read-only UAQ requests was compared before implementation. It covered Gregorian February 2023 (28 days), February 2024 (29), April 2024 (30), December 2024 (31), January 2025 (31), Gregorian year transition, complete ordered unique sequences, UAQ method markers, and first/middle/last cross-checks against existing `gToH` conversion. A dynamically selected 29-day Hijri month and 30-day Hijri month were checked with `hToGCalendar` and reverse sampled `gToH` conversions.
+
+The sample passed with Gregorian lengths `28, 29, 30, 31`, Hijri samples `1444-07` = 29 days and `1445-09` = 30 days, ordered date sequences, no duplicates or gaps, and consistent UAQ markers. A live December 2026 response was additionally parsed successfully as 31 ordered rows, including the Bengaluru local current date. Provider documentation confirms the `gToHCalendar` and `hToGCalendar` endpoints and the `calendarMethod=UAQ` parameter.
+
+This is bounded equivalence evidence, not an exhaustive historical/provider certification. The existing per-day converter remains in place for current-date and other application features.
+
+### Implementation
+
+- `src/lib/aladhanHijri.js` now validates Gregorian- and Hijri-month payloads, rejects malformed/incomplete/non-UAQ sequences, caches successful months for 24 hours, cools down failures for 30 seconds, bounds the cache to 32 entries, and deduplicates concurrent requests for the same provider month.
+- `src/lib/publicHijriCalendar.js` uses the month provider only for default estimated range resolution. The public current-date API and injected/custom converter paths retain their existing behavior and contract.
+- `src/lib/hijriCalendarRange.js` consumes validated canonical month rows while preserving estimated provenance, unavailable states, timezone/rollover handling, knowledge cutoffs and future limits. Authority resolution is unchanged.
+- `src/lib/hijriCalendarConfig.js` exports the dependency-free client-safe `MAX_FUTURE_MONTHS = 12`. Calendar navigation imports this value, while server-side enforcement remains authoritative. The prior duplicated default is now an alias to the shared value.
+
+### Request volume and caching
+
+The prior uncached Gregorian estimated-range path required one current-date conversion plus one conversion per displayed day: 31 requests for a 31-day Gregorian month (45 requests in the existing broad range fixture including its additional mapping work). The month-backed path requires one Gregorian-month request for a Gregorian range, or one Gregorian-month request for the current-date lookup plus one Hijri-month request for a Hijri range; repeated rows, concurrent requests and subsequent navigations reuse bounded in-process caches. Thus the normal uncached target is one or two provider requests per range, while the existing per-day converter remains available elsewhere.
+
+### Verification
+
+- Focused month-provider, range, API and navigation tests: 7 focused tests passed.
+- Full `tests/hijri-calendar*.test.mjs`: 62 tests, 61 passed, 1 expected Firestore-rules test skipped when no emulator is attached.
+- ESLint: passed for all Stage 9A implementation and focused test files.
+- `git diff --check`: passed.
+- Production build with fixture Firebase configuration: passed; Next.js generated all 121 static pages and the Hijri range route.
+- Firestore emulator-backed Hijri administration/rules suite: the accepted Stage 9 run remains valid and passed 8/8 tests, including rules coverage. Stage 9A does not touch administration or rules code, so no new emulator fixture or production record was required.
+- Existing Chromium calendar verification remains applicable: prior 360px and 390px runs showed no horizontal overflow and successful calendar interactions. Stage 9A changes only provider/configuration internals, not calendar presentation or navigation behavior.
+
+### Remaining limitations and production requirements
+
+The live equivalence set is intentionally small and does not prove every provider month, timezone, or future provider response. Month cache state is process-local; multi-instance deployments may issue one request per instance. The 24-hour estimated cache and provider cooldown are bounded but should be observed in staging for operational tuning. Provider availability, malformed payloads and rate limits still produce structured estimated-unavailable responses.
+
+SC-001 is not production-certified. Staging must verify representative mapped and unmapped cities, fresh moon-sighting propagation, cache behavior across multiple server instances, rate limits, logs and metrics. Android and iOS physical-device checks remain required for calendar navigation, background refresh, back navigation, narrow screens, English/Kannada rendering and saved-location isolation. No deployment was performed and SC-002 has not begun.

@@ -1584,3 +1584,89 @@ The prior uncached Gregorian estimated-range path required one current-date conv
 The live equivalence set is intentionally small and does not prove every provider month, timezone, or future provider response. Month cache state is process-local; multi-instance deployments may issue one request per instance. The 24-hour estimated cache and provider cooldown are bounded but should be observed in staging for operational tuning. Provider availability, malformed payloads and rate limits still produce structured estimated-unavailable responses.
 
 SC-001 is not production-certified. Staging must verify representative mapped and unmapped cities, fresh moon-sighting propagation, cache behavior across multiple server instances, rate limits, logs and metrics. Android and iOS physical-device checks remain required for calendar navigation, background refresh, back navigation, narrow screens, English/Kannada rendering and saved-location isolation. No deployment was performed and SC-002 has not begun.
+
+## SC-001 Stage 9B Part 1 — Final Browser Verification
+
+### Previous browser failure root cause
+
+The previous Stage 9A browser failure was a harness timing defect, not an application defect. `AppLocationProvider` restores local preferences and sets `ready` in a client effect. `CalendarFeaturePage` intentionally passes an empty city ID to `useHijriCalendarRange` until that readiness flag is true; the hook then starts the range fetch in its own effect. A harness assertion that expected the range request immediately after navigation could therefore run before the request was eligible to exist. The route and hook behavior were inspected and left unchanged. The corrected harness installs request observers before navigation, waits for the calendar route and readiness-driven request, and waits for rendered response content before asserting UI state.
+
+### Repository browser verification
+
+- Added `tests/hijri-calendar-stage9b.browser.mjs`, using isolated Playwright Chromium contexts at 360px and 390px. It covers homepage-to-calendar links, city-specific range requests, authoritative Mangaluru and estimated Bengaluru rendering, Gregorian/Hijri switching, previous/next and Today, delayed out-of-order navigation responses, retry after a 503, focus refresh, preference isolation, English/Kannada-capable UI wiring, back navigation and horizontal-overflow checks.
+- Both 360px and 390px runs passed. Screenshots: `/tmp/alansar-stage9b-calendar-360.png` and `/tmp/alansar-stage9b-calendar-390.png`.
+- No production application files, Firestore records, deployments or unrelated scope were changed.
+
+### Actual UAQ month-provider verification
+
+- Controlled read-only requests against the actual provider used `gToHCalendar/12/2026?calendarMethod=UAQ` and `hToGCalendar/6/1448?calendarMethod=UAQ`.
+- The first Gregorian and Hijri range lookups required 2 provider requests total: 1 Gregorian month request and 1 Hijri month request. Repeating both lookups issued 0 additional provider requests through the in-process cache.
+- Returned data was valid and consistent across repeated reads: Gregorian December 2026 returned 31 ordered rows (`1448-06-21` through `1448-07-22`); Hijri 1448-06 returned 29 ordered rows from 2026-11-11 through 2026-12-09. The parsed rows remained identical on cached reads and matched the validated UAQ method marker.
+
+### Regression and blockers
+
+- `tests/hijri-calendar*.test.mjs`: 61 passed, 1 expected Firestore-rules test skipped without an emulator.
+- Targeted Stage 9B/calendar ESLint and `git diff --check` passed. Full `npm run lint` remains blocked by pre-existing generated Android/PDF assets and an unrelated existing conditional-hooks error in `src/components/ArticleView.js`; no Stage 9B file introduced an ESLint error.
+- Remaining blockers are unchanged: staging/multi-instance provider observation, production authority-anchor review, native Android/iOS validation and the approved policy/deployment decisions listed above. Manual acceptance testing is intentionally deferred. SC-002 has not begun.
+
+## SC-001 Stage 9B Part 3 — Final Calendar Presentation Corrections
+
+Presentation-only corrections were applied after automated verification and manual functional acceptance identified minor mobile readability issues. The resolver, range API, provider, Firestore schema, administration workflow and calendar behavior were not changed.
+
+### Corrections
+
+- Gregorian-mode cells now show compact localized Hijri month abbreviations without the Hijri year. Full Hijri dates, including the year, remain in the current-date summary and accessible cell descriptions. All 12 English and Kannada month abbreviations are covered by presentation tests.
+- The summary card no longer repeats the city or browsed month heading, keeps both complete current dates, and uses tighter spacing. The browsed month remains between the navigation arrows in the calendar section.
+- Duplicate estimated-status text was removed while retaining the estimated-calendar disclaimer. Legend indicators now use distinct, matching colors for estimated, confirmed, historical and provisional states.
+- Weekday labels, controls, status text and secondary dates received small typography/spacing adjustments for Kannada and narrow screens. Homepage Hijri city links received a subtle directional affordance without changing the card structure.
+- Existing Islamic-month highlighting, today border, confirmation markers, navigation, mode switching, refresh/retry behavior and location isolation were preserved.
+
+### Verification
+
+- Focused presentation/navigation/hook tests: 3 passed, including all 12 month abbreviations and full-year accessible descriptions.
+- Existing Stage 9B Chromium regression passed at 360px and 390px in English and Kannada, covering Gregorian and Hijri modes, with no horizontal overflow or truncated secondary labels observed.
+- Screenshots captured for both widths and both modes in English and Kannada: `/tmp/alansar-stage9b-calendar-{360,390}.png`, `/tmp/alansar-stage9b-calendar-{360,390}-en-hijri.png`, `/tmp/alansar-stage9b-calendar-{360,390}-kn-gregorian.png` and `/tmp/alansar-stage9b-calendar-{360,390}-kn-hijri.png`.
+- Full Hijri regression suite passed with 62 passing and 1 expected emulator-dependent skip. Targeted ESLint completed with no errors (three existing ignored-file warnings), and `git diff --check` passed. No production records or deployment operations were performed.
+
+Manual final acceptance is complete for SC-001. Remaining limitations are production/staging certification, provider observation across instances, authority-anchor review and native Android/iOS validation. SC-002 remains unopened.
+
+## SC-001 Final Calendar Grid Presentation Adjustment
+
+The final grid-only presentation adjustment supersedes the earlier compact Hijri-cell abbreviations. Gregorian-mode cells now render the Gregorian day, Hijri day and full localized Hijri month name as separate vertical lines. Long month names wrap naturally across two lines; cells use a consistent fixed height and do not use ellipsis or clipping. Hijri-mode cells retain the existing Gregorian secondary date. Status indicators are positioned in the top-right corner in both modes while preserving their existing colors, highlighting, today border and accessible descriptions.
+
+The presentation tests cover all 12 English and Kannada month names, including Jumadil Akhir and Rabiul Awwal. The existing Stage 9B Chromium regression passed at 360px and 390px in English and Kannada, with explicit checks for no horizontal overflow and no clipped secondary/month text. Updated screenshots were captured at `/tmp/alansar-stage9b-calendar-{360,390}.png`, `/tmp/alansar-stage9b-calendar-{360,390}-en-hijri.png`, `/tmp/alansar-stage9b-calendar-{360,390}-kn-gregorian.png` and `/tmp/alansar-stage9b-calendar-{360,390}-kn-hijri.png`.
+
+No calendar logic, API, provider, Firestore or administration functionality changed. Remaining limitations are the existing production/staging certification and native Android/iOS validation requirements. SC-002 remains unopened.
+
+## SC-001 Development Closure
+
+SC-001 development is formally complete following project-owner final manual functional and visual acceptance. The locked requirements in `docs/SCOPE_CREEP.md` were not modified.
+
+### Completed scope and stages
+
+- Stages 1–8 completed the authoritative resolver integration, administration and authority mapping workflow, public current-date/range surfaces, client calendar page, bilingual presentation, navigation/refresh safeguards, shared-authority propagation and isolated estimated-city verification.
+- Stage 9 review completed the implementation/readiness review and identified the estimated-range request-volume concern.
+- Stage 9A implemented the optimized validated Aladhan month provider, bounded 24-hour month caching, concurrent request deduplication, failure cooldown, canonical range consumption and shared `MAX_FUTURE_MONTHS` navigation configuration. Gregorian estimated ranges use one provider month request; Hijri estimated ranges use the current-date Gregorian-month lookup plus one Hijri-month lookup when needed, with repeated requests served from cache.
+- Stage 9B Part 1 completed final Chromium verification and established the prior failure as a harness readiness/request-timing race. The repository browser harness now covers city-specific requests, authority/estimate status, both modes, navigation, Today, stale responses, retry, focus refresh, preference isolation, language switching, back navigation and narrow-screen overflow/clipping checks.
+- Stage 9B Part 3 and the final grid adjustment completed the accepted presentation decisions: compact summary without duplicate city/month headings, full current dates, readable bilingual legends, subtle homepage link affordances, full localized month names in Gregorian cells, vertical Gregorian/Hijri/month lines, natural two-line wrapping, consistent cell heights and top-right status dots in both modes. Existing highlighting, today border, confirmation indicators, accessible full-year descriptions and calendar behavior were preserved.
+
+### Verification and acceptance record
+
+- Full Hijri regression suite: 62 passing, 1 expected Firestore-rules test skipped without an emulator.
+- Presentation/navigation/hook tests and all-12-month English/Kannada label coverage passed.
+- Existing Stage 9B Chromium regression passed at 360px and 390px in English and Kannada, including explicit no-overflow and no-clipped-secondary/month assertions. English and Kannada Gregorian/Hijri screenshots were captured, including Jumadil Akhir and Rabiul Awwal coverage.
+- Controlled read-only UAQ verification confirmed one Gregorian month request and one Hijri month request for the tested ranges, with repeated lookups issuing no additional provider requests through the in-process cache. Returned rows were ordered, validated and consistent with the UAQ provider results.
+- Targeted ESLint completed with no errors and `git diff --check` passed. The project owner completed final manual functional and visual acceptance.
+
+### Development completion versus production certification
+
+Development completion means the approved SC-001 implementation, tests, documentation and accepted presentation are complete. It does not certify production readiness. The following remain release-level requirements:
+
+- Staging verification, including representative authority/estimated cities, confirmation propagation, cache behavior, rate limits and observability.
+- Physical Android and iOS testing, including native navigation, background/foreground refresh, offline recovery, language rendering, narrow layouts and location isolation.
+- Production authority-anchor and city-mapping verification.
+- Provider monitoring across production instances, including request volume, cache effectiveness, failures and rate limits.
+- Approved decisions for Maghrib rollover, late-confirmation timing and correction policy.
+- Unrelated existing repository-wide ESLint issues, including generated Android/PDF asset diagnostics and the existing `ArticleView.js` conditional-hooks error.
+
+No deployment, production Firestore modification, provider configuration change or SC-002 work was performed. SC-001 is closed for development and remains release-certification gated by the requirements above.

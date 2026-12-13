@@ -38,10 +38,12 @@ export function calendarCellView(day, mode, language = "en") {
   const hijri = day.hijri;
   const status = statusKey(day);
   const primary = mode === "hijri" ? hijri?.day ?? "—" : Number(dateParts[2]) || "—";
-  const secondary = mode === "hijri" ? formatGregorianDate(day.gregorianDate, language, { month: "short", day: "numeric" }) : hijri ? hijriDateLabel({ hijriDay: hijri.day, hijriMonth: hijri.month, hijriYear: hijri.year }, language) : labels.unavailable;
+  const secondary = mode === "hijri" ? formatGregorianDate(day.gregorianDate, language, { month: "short", day: "numeric" }) : hijri ? String(hijri.day) : labels.unavailable;
+  const monthName = hijri ? hijriMonthLabel(hijri.month, hijri.year, language).replace(/\s+\d+$/, "") : labels.unavailable;
+  const accessibleSecondary = hijri ? hijriDateLabel({ hijriDay: hijri.day, hijriMonth: hijri.month, hijriYear: hijri.year }, language) : secondary;
   const statusLabel = labels[status];
   const lengthLabel = day.month?.lengthStatus === "provisional" ? labels.lengthProvisional : null;
-  return { primary: String(primary), secondary, status, statusLabel, lengthLabel, monthStartConfirmed: Boolean(hijri?.day === 1 && day.month?.startConfirmed), isToday: Boolean(day.isToday), highlighted: Boolean(day.isInSelectedHijriMonth), unavailable: !hijri, ariaLabel: [primary, secondary, statusLabel, lengthLabel, day.isToday && labels.current].filter(Boolean).join(", ") };
+  return { primary: String(primary), secondary, monthName, status, statusLabel, lengthLabel, monthStartConfirmed: Boolean(hijri?.day === 1 && day.month?.startConfirmed), isToday: Boolean(day.isToday), highlighted: Boolean(day.isInSelectedHijriMonth), unavailable: !hijri, ariaLabel: [primary, accessibleSecondary, statusLabel, lengthLabel, day.isToday && labels.current].filter(Boolean).join(", ") };
 }
 
 export function calendarStatusItems(data, language = "en") {

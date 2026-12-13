@@ -9,6 +9,7 @@ const hooks = registerHooks({
   },
 });
 const { WEEKDAY_LABELS, calendarCellView, calendarStatusItems, calendarTitle } = await import("../src/app/app/features/calendar/calendarPresentation.js");
+const { hijriMonthLabel } = await import("../src/lib/hijriDateLabel.js");
 hooks.deregister();
 
 const day = (date, hijri, extra = {}) => ({
@@ -22,7 +23,7 @@ const day = (date, hijri, extra = {}) => ({
 test("renders Gregorian-primary and Hijri-primary canonical cells", () => {
   const value = day("2026-12-04", { year: 1448, month: 6, day: 24 }, { isToday: true, isInSelectedHijriMonth: true });
   assert.deepEqual(calendarCellView(value, "gregorian", "en"), {
-    primary: "4", secondary: "24 Jumadil Akhir 1448", status: "confirmed", statusLabel: "Confirmed month beginning",
+    primary: "4", secondary: "24", monthName: "Jumadil Akhir", status: "confirmed", statusLabel: "Confirmed month beginning",
     lengthLabel: "Month length provisional", monthStartConfirmed: false, isToday: true, highlighted: true, unavailable: false,
     ariaLabel: "4, 24 Jumadil Akhir 1448, Confirmed month beginning, Month length provisional, Today",
   });
@@ -30,6 +31,18 @@ test("renders Gregorian-primary and Hijri-primary canonical cells", () => {
   assert.equal(hijri.primary, "24");
   assert.match(hijri.secondary, /ಡಿಸೆಂ/);
   assert.equal(hijri.highlighted, true);
+});
+
+test("provides full localized month names for Gregorian cells while keeping year-free visuals accessible", () => {
+  for (let month = 1; month <= 12; month += 1) {
+    assert.match(hijriMonthLabel(month, 1448, "en"), /\s1448$/);
+    assert.doesNotMatch(hijriMonthLabel(month, 1448, "kn"), /undefined/);
+  }
+  const cell = calendarCellView(day("2026-12-04", { year: 1448, month: 6, day: 24 }), "gregorian", "kn");
+  assert.equal(cell.secondary, "24");
+  assert.equal(cell.monthName, "ಜುಮಾದಿಲ್ ಆಖಿರ್");
+  assert.match(cell.ariaLabel, /1448/);
+  assert.equal(calendarCellView(day("2026-12-04", { year: 1448, month: 3, day: 24 }), "gregorian", "en").monthName, "Rabiul Awwal");
 });
 
 test("keeps 29-day and 30-day ranges, estimated status and unavailable cells explicit", () => {

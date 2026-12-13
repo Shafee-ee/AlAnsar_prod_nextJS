@@ -2,7 +2,7 @@
 
 import { ArrowLeft, ChevronLeft, ChevronRight, LoaderCircle, RefreshCw } from "lucide-react";
 import { hijriDateLabel } from "@/lib/hijriDateLabel";
-import { calendarStatusItems, calendarTitle, formatGregorianDate, statusCopy } from "./calendarPresentation";
+import { calendarStatusItems, calendarTitle, formatGregorianDate } from "./calendarPresentation";
 import HijriCalendarGrid from "./HijriCalendarGrid";
 
 const copy = {
@@ -11,11 +11,10 @@ const copy = {
 };
 
 function StatusLegend({ data, language }) {
-  const labels = statusCopy(language);
   const statuses = calendarStatusItems(data, language);
-  return <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-[#52677C]" aria-label={language === "kn" ? "ಸ್ಥಿತಿ" : "Calendar status"}>
-    {statuses.map(({ key, label }) => <span key={key} className="inline-flex items-center gap-1"><span className={`size-1.5 rounded-full ${key === "estimated" ? "bg-[#C58A28]" : key === "confirmed" ? "bg-[#218656]" : "bg-[#8B99A8]"}`} aria-hidden="true" />{label}</span>)}
-    {data?.source?.kind === "estimated" && <span className="basis-full text-[#7A5A20]">{labels.estimated}</span>}
+  const indicator = { estimated: "bg-[#C58A28]", confirmed: "bg-[#218656]", historical: "bg-[#8B99A8]", provisional: "bg-[#6C8EAC]", "length-provisional": "bg-[#8B99A8]" };
+  return <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] leading-4 text-[#52677C]" aria-label={language === "kn" ? "ಸ್ಥಿತಿ" : "Calendar status"}>
+    {statuses.map(({ key, label }) => <span key={key} className="inline-flex items-center gap-1 whitespace-nowrap"><span className={`size-1.5 shrink-0 rounded-full ${indicator[key] || indicator.provisional}`} aria-hidden="true" />{label}</span>)}
   </div>;
 }
 
@@ -33,9 +32,9 @@ export default function CalendarRangeView({ data, current, cityName, mode, langu
         <div className="space-y-3">
           {error && <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-[#E7CACA] bg-[#FFF7F7] px-3 py-2 text-xs text-[#8A3434]"><span>{error.message || t.error}</span><button type="button" onClick={retry} className="min-h-9 shrink-0 rounded-full border border-[#C87B7B] px-3 font-semibold">{t.retry}</button></div>}
           <section className="rounded-[23px] border border-[#DCE4ED] border-t-[#E8C77D] bg-[#FCFCFD] p-3 shadow-[0_9px_24px_rgba(20,44,84,0.14)]">
-            <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-semibold uppercase tracking-[.12em] text-[#718399]">{cityName}</p><h2 className="mt-0.5 truncate font-serif text-[23px] font-bold leading-7 text-[#104B84]">{title}</h2></div>{refreshing && <RefreshCw size={17} className="mt-1 shrink-0 animate-spin text-[#0C5598]" aria-label={t.refreshing} />}</div>
-            <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-xl bg-[#E8F2FC] px-3 py-2"><span className="block text-[10px] font-semibold uppercase tracking-wide text-[#52677C]">{t.currentDate}</span><strong className="mt-0.5 block truncate font-serif text-lg text-[#104B84]">{current ? hijriDateLabel({ hijriDay: current.hijriDay, hijriMonth: current.hijriMonth, hijriYear: current.hijriYear }, language) : "—"}</strong></div><div className="rounded-xl bg-[#F3F7FB] px-3 py-2"><span className="block text-[10px] font-semibold uppercase tracking-wide text-[#52677C]">{t.gregorianDate}</span><strong className="mt-0.5 block text-sm text-[#142C54]">{formatGregorianDate(current?.gregorianDate, language)}</strong></div></div>
-            <div className="mt-3"><StatusLegend data={data} language={language} />{data.source.kind === "estimated" && <p className="mt-1 text-[10px] text-[#7A5A20]">{t.estimated}</p>}</div>
+            <div className="flex items-center justify-end">{refreshing && <RefreshCw size={17} className="shrink-0 animate-spin text-[#0C5598]" aria-label={t.refreshing} />}</div>
+            <div className="grid grid-cols-2 gap-2"><div className="min-w-0 rounded-xl bg-[#E8F2FC] px-3 py-2"><span className="block text-[10px] font-semibold uppercase tracking-wide text-[#52677C]">{t.currentDate}</span><strong className="mt-0.5 block break-words font-serif text-base leading-5 text-[#104B84]">{current ? hijriDateLabel({ hijriDay: current.hijriDay, hijriMonth: current.hijriMonth, hijriYear: current.hijriYear }, language) : "—"}</strong></div><div className="min-w-0 rounded-xl bg-[#F3F7FB] px-3 py-2"><span className="block text-[10px] font-semibold uppercase tracking-wide text-[#52677C]">{t.gregorianDate}</span><strong className="mt-0.5 block break-words text-sm leading-5 text-[#142C54]">{formatGregorianDate(current?.gregorianDate, language)}</strong></div></div>
+            <div className="mt-2"><StatusLegend data={data} language={language} />{data.source.kind === "estimated" && <p className="mt-2 text-[11px] leading-4 text-[#7A5A20]">{t.estimated}</p>}</div>
           </section>
 
           <section aria-label={t.calendar} className="rounded-[23px] border border-[#DCE4ED] bg-[#FCFCFD] p-2.5 shadow-[0_6px_18px_rgba(20,44,84,0.11)]">

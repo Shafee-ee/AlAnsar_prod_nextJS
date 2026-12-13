@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChevronDown, MapPin } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronRight, MapPin } from "lucide-react";
 import { usePublicHijriDates } from "@/hooks/usePublicHijriDates";
 import { estimatedHijriCopy, hijriDateLabel } from "@/lib/hijriDateLabel";
 import { LOCATION_ID } from "@/lib/namazTimetable";
@@ -59,7 +59,7 @@ export default function HijriDatesCard({ language }) {
               <span className="block break-words text-[11px] font-bold text-[#104B84]">{name}</span>
               <span className="mt-1 text-[9px] tabular-nums text-[#243957] group-active:text-[#0C5598]">{dateLabel(date)}</span>
               {date && source === "estimated" && <span className="text-[9px] font-medium text-[#435D76]">{estimate.label}</span>}
-              <span className={`mt-auto block h-[6px] w-6 border-b-2 ${activeId === id ? "border-[#0C5598]" : "border-transparent"}`} aria-hidden="true" />
+              <span className={`mt-auto flex h-[7px] items-center justify-center gap-0.5 border-b-2 ${activeId === id ? "border-[#0C5598]" : "border-transparent"}`} aria-hidden="true"><span className="h-px w-3 bg-[#9FB2C4] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" /><ChevronRight size={12} className="text-[#6F8BA4] opacity-70 transition-transform group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5" /></span>
             </Link>
           ))}
         </div>

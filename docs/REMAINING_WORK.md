@@ -1670,3 +1670,1894 @@ Development completion means the approved SC-001 implementation, tests, document
 - Unrelated existing repository-wide ESLint issues, including generated Android/PDF asset diagnostics and the existing `ArticleView.js` conditional-hooks error.
 
 No deployment, production Firestore modification, provider configuration change or SC-002 work was performed. SC-001 is closed for development and remains release-certification gated by the requirements above.
+
+## SC-002 Stage 1 and Stage 1B — Technical Audit, Architecture Assessment and Roadmap
+
+SC-002 remains in planning. This section consolidates the Stage 1 audit and the Stage 1B outstanding architecture assessment. No application source, Firebase configuration, production data, dependency or deployment was changed during this assessment.
+
+The locked SC-002 requirements in `docs/SCOPE_CREEP.md` were read in full, including all 22 sections, the Quran and Arabic-reader requirements, editorial engagement rules, local-first requirements, security boundaries, acceptance criteria and implementation sequencing.
+
+### Repository state and SC-001 checkpoint
+
+- Current branch: `main`.
+- Current `HEAD`: `2c48e6a` (`calendar`).
+- Remote tracking: `main...origin/main`; `HEAD`, `origin/main` and `origin/HEAD` point to the same commit.
+- Worktree: clean; no staged, unstaged or untracked files at the time of this assessment.
+- The preceding SC-001 implementation checkpoint is `41c95fc` (`SC-001`). Commit `2c48e6a` contains the final calendar-grid presentation adjustment, its presentation-test changes, the Stage 9B browser regression test and the corresponding documentation update.
+
+The earlier audit report described uncommitted SC-001 files because that status snapshot was taken before the final `calendar` checkpoint was created. The later clean-worktree report was taken after that commit. The reflog records `2c48e6a` at `2026-12-13 21:27:21 +0530`, following `41c95fc` at `2026-12-12 21:05:13 +0530`. Thus the discrepancy is explained by the intervening commit, not by a reset, deletion or omitted untracked change. No uncommitted SC-001 changes are present now.
+
+### Stage 1B.1 Quran and shared Arabic reader assessment
+
+#### Existing implementation findings
+
+The repository does not currently contain a Quran module, shared Arabic reader, Quran navigation model or local Quran search index. Relevant existing reading surfaces are:
+
+- `src/app/app/features/articles/MobileArticleReader.jsx` and `ArticleBody.jsx` for mobile article reading.
+- `src/app/app/features/digipaper/DigiPaperReader.jsx` for PDF/DigiPaper reading.
+- `src/app/app/features/account/BookmarkButton.jsx` and `MobileSavedScreen.jsx` for saved-content actions.
+- `src/app/app/AppLanguageContext.jsx` and `src/app/app/mobilePreferences.js` for language and mobile preference persistence.
+- `src/app/globals.css` for global typography and layout styles.
+- `public/fonts/NotoSansKannada-Regular.ttf` and `public/fonts/NotoSansKannada-VariableFont_wdth,wght.ttf` for bundled Kannada fonts.
+
+Arabic currently relies on browser/system font fallback and generic typography classes. No Quran-compatible Arabic font, `@font-face` Arabic declaration, RTL reader abstraction, script-specific text normalization layer or audio reader exists. No local Quran text or Quran search index was found.
+
+Existing search is not a reusable local Quran-search solution:
+
+- Q&A search uses server-side APIs and embeddings through `src/app/api/qa-search/route.js` and `src/lib/vertexEmbedding.js`.
+- Article library filtering is client-side over data returned by `src/app/api/articles/mobile/route.js` and `src/lib/mobileArticleData.js`.
+- Neither provides offline Arabic search, Surah search or Ayah search.
+
+Persistent preferences currently use browser storage rather than a content database. Relevant paths include `src/app/app/mobilePreferences.js`, `src/app/app/AppLanguageContext.jsx`, prayer preference storage in `src/app/app/features/prayer/PrayerAndQiblaCard.jsx` and prayer caching in `src/app/app/features/prayer/prayerLogic.js`. There is no existing reading-position store.
+
+#### Quran dataset requirements
+
+The dataset must be selected and documented before integration. It must provide:
+
+- Complete Arabic text for all 114 Surahs.
+- Stable Surah and Ayah identifiers independent of display text or translation.
+- A stable global Ayah index if efficient local search or sequential reading requires it.
+- Verified Juz membership and exact Juz start/end Ayah boundaries.
+- Surah names and ordering metadata, with a clear policy for Arabic and transliterated labels.
+- A source checksum/version and reproducible provenance record.
+- A license permitting distribution inside Android, iOS and hosted application assets.
+- Clear treatment of Unicode encoding, diacritics, tatweel, waqf marks, ligatures and any Uthmani text presentation choices.
+
+The recommended logical identifier is `{surahNumber, ayahNumber}`. A bookmark should use a canonical serialized form such as `quran:002:255`, while the dataset may additionally store `globalAyahIndex` for search and sequential navigation. Juz boundaries must be read from the same verified dataset rather than reconstructed from an unrelated table.
+
+Text integrity should be checked before packaging and on application startup/version activation using the published dataset checksum. The application must never normalize, rewrite or AI-generate the canonical Quran text. Search normalization, if used, must operate on a derived index and must not replace the displayed source text.
+
+The initial locked scope does not automatically include translations. Any translation requires separate source, license, religious review and distribution decisions. Arabic-only reading must remain available regardless of translation availability.
+
+#### Shared Arabic reader requirements
+
+The shared reader should be a presentation layer over either a Quran Ayah sequence or a devotional entry. It should provide:
+
+- RTL Arabic layout with correct shaping.
+- Separate Quran and devotional font configuration when required.
+- Arabic font-size controls with bounded, accessible values.
+- Reader-specific background and text-color preferences.
+- Persistent preferences available offline.
+- Stable reader boundaries so the Quran text is never edited through devotional administration.
+- Accessible labels that identify Surah/Ayah or devotional entry context without exposing private metadata.
+
+The reader should not contain likes, comments or public reaction counts. Bookmark controls, last-recited position and audio controls should remain separate concerns.
+
+### Stage 1B.2 Editorial engagement assessment
+
+#### Existing identifiers and publication checks
+
+The existing bookmark/content-resolution infrastructure provides the clearest identifier map:
+
+| Content | Authoritative identifier | Existing public resolver |
+| --- | --- | --- |
+| Q&A | Released Q&A document ID | `src/lib/releasedQna.js`, `src/app/api/qna/by-id/route.js` |
+| Article | Firestore article document ID; public URL also uses validated `slug` | `src/lib/bookmarkContent.js`, `src/app/api/articles/by-id/route.js`, `src/app/api/articles/by-slug/route.js` |
+| DigiPaper | `digipaper_issues` document ID; public reader route uses the issue identifier | `src/lib/digiPaper.js`, `src/app/api/digipaper/by-slug/route.js`, `src/app/api/pdf/[slug]/route.js` |
+
+Public visibility is centralized in `src/lib/contentVisibility.js`. Q&A publication is additionally checked by `src/lib/releasedQna.js`. Article and DigiPaper APIs verify publication status and public visibility before returning content. Engagement must use the same live resolver checks and must never make unpublished or withdrawn content visible.
+
+#### Existing article likes
+
+The existing implementation is in `src/components/ArticleView.js` and `src/app/api/articles/like/route.js`.
+
+- The browser creates or reuses an anonymous `likeId` in `localStorage` under `alansar_like_id`.
+- A per-article local marker records whether that browser has liked the article.
+- The API stores likes at `articles/{articleId}/likes/{likeId}`.
+- A transaction checks the published/public article, prevents the same anonymous identifier from being counted twice, and increments or decrements the article `likes` counter.
+- The API does not require Firebase authentication.
+- No dedicated like rate limit was found for this endpoint.
+- The current model is device/browser identity, not account identity, and cannot safely be mapped to a user account.
+
+These records must not be silently deleted or assigned to authenticated users. The safest migration path is to preserve the existing anonymous likes as legacy engagement, keep the legacy endpoint and counters read-only or compatibility-supported during a planned transition, and introduce a separate authenticated engagement namespace. Whether the displayed count combines legacy and authenticated counts requires owner approval and an explicit reconciliation plan. No anonymous `likeId` should be converted into an account like.
+
+#### Authentication, rate limiting, moderation and deletion
+
+- Authenticated server operations use `src/lib/authorization.js`, `src/lib/accountSession.js`, `src/lib/roles.js` and `src/lib/authenticatedFetch.js`.
+- Existing rate-limiting patterns are present for registration, password recovery, Q&A submission and related workflows, but not for article likes and no reusable comment rate limiter currently exists.
+- Existing publication checks use `src/lib/contentVisibility.js`, `src/lib/releasedQna.js`, `src/lib/mobileArticleData.js` and `src/lib/digiPaper.js`.
+- Existing account deletion is implemented by `src/lib/accountDeletion.js` and `src/app/api/auth/account-deletion/route.js`. It recursively deletes `users/{uid}/bookmarks` and user-owned notification/registration records, disables and deletes the Firebase account, then removes the profile. New authenticated likes/comments must be included in the same user-owned cleanup.
+- No public comment implementation or general-purpose comment moderation workflow was found. Q&A review comments in `src/components/WorkflowDashboard.jsx` are internal editorial workflow notes and must not be reused as public comments.
+
+#### Proposed unified authenticated architecture
+
+For Q&A, Articles and DigiPaper, use one logical engagement service keyed by `(contentType, contentId)` while retaining the existing content-specific publication resolvers.
+
+Recommended structure:
+
+```text
+content_engagement/{sha256(contentType + ":" + contentId)}
+  contentType
+  contentId
+  likeCount
+  commentCount
+  updatedAt
+
+content_engagement/{engagementKey}/likes/{uid}
+  uid
+  createdAt
+
+content_engagement/{engagementKey}/comments/{commentId}
+  uid
+  body
+  status: visible | removed
+  createdAt
+  updatedAt
+  removedAt
+  removedBy
+```
+
+The exact collection names remain subject to implementation approval, but the following behavior is required:
+
+- Firebase authentication is required for like, unlike, comment creation and comment deletion.
+- One like per authenticated UID and content item, enforced transactionally and by deterministic document ID.
+- Idempotency keys for comment creation so retries cannot duplicate comments.
+- Server-side allowlisting of Q&A, Article and DigiPaper content types.
+- A live publication/visibility check before every write and before public engagement reads.
+- Comment bodies stored as plain text with a final owner-approved length limit.
+- Comment responses expose display-safe author information only; never email addresses or phone numbers.
+- Users can delete only their own comments; authorized administrators can remove inappropriate comments and record moderation metadata.
+- Per-account and per-IP rate limits for comment creation and high-frequency engagement requests.
+- Counts and current-user like state loaded independently from the main reader so engagement failure never blocks reading.
+- User-owned engagement records included in account deletion; anonymous legacy article likes remain outside account deletion.
+
+The existing bookmark model is a useful pattern for deterministic IDs, live content resolution and pagination, but likes/comments should not be placed inside `users/{uid}/bookmarks` because public counts, moderation and content-level queries have different access patterns.
+
+### Stage 1B.3 Offline feasibility assessment
+
+The current baseline is a remotely hosted Capacitor WebView: `capacitor.config.ts` sets `webDir: "public"` and `server.url` to `https://www.alansarweekly.com/app`. No service worker, IndexedDB layer, Cache Storage strategy, local Quran asset or native content database is present. The Android shell is `android/app/src/main/java/com/alansarweekly/app/MainActivity.java`; no iOS project is currently checked in.
+
+| Approach | Cold start without internet | Android WebView / future iOS WKWebView | Next.js compatibility | Auth/API behavior | Regression and update risk | Local assets and snapshot | Complexity |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Hosted Capacitor app plus service-worker caching | Works only after an online visit has installed and populated the cache; first cold start offline is not reliable | Modern HTTPS WebViews can support service workers, but Android/iOS cache limits and lifecycle behavior require device testing | Requires careful caching of App Router documents, route chunks, fonts and static assets; server APIs remain unavailable | Authentication and all APIs fail offline; locally available readers must avoid them | Caching stale Next chunks, deploy invalidation and route-level regressions are significant | Possible for cached Quran/devotional assets, but persistent snapshot still needs IndexedDB or native storage | Medium to high maintenance |
+| Bundled local application shell | Reliable cold start if all required shell assets are included in the native package | Strong Android compatibility; future WKWebView compatibility is good if the bundle uses standard web APIs | Requires a compatible local build/export strategy; server-only App Router routes cannot run locally | Auth/API connectivity resumes online; offline readers must be pure local routes | Requires build/package changes and explicit versioned asset updates; broader risk to the existing hosted app | Best fit for bundled Quran, fonts and an offline-capable snapshot store | High initial, moderate long-term |
+| Dedicated locally bundled offline reader | Reliable cold start for the isolated reader if its route, data and fonts are bundled | Smallest surface to test on Android and later WKWebView; avoids converting every existing route | Can be a deliberately static/client-only reader, avoiding server-dependent App Router pages | Existing application/auth remains online-only; reader works independently without credentials | Lowest regression risk to existing features; requires a deliberate handoff route and duplicated shell integration only where necessary | Directly validates bundled Quran data, local devotional snapshot, local search and preferences | Lowest viable proof-of-concept complexity |
+
+#### Recommendation
+
+The smallest isolated proof of concept should be a dedicated locally bundled offline reader, tested with a tiny licensed/fixture-like Quran slice and devotional snapshot, bundled Arabic/Kannada fonts, local search, reader preferences and an application restart. It should deliberately avoid production Firebase data, production routes and the existing hosted shell until the storage and startup behavior are proven.
+
+The proof of concept should answer:
+
+1. Can the Android WebView cold-start and render a fully local reader without network access?
+2. Do Arabic shaping, RTL layout, Kannada labels and bundled fonts remain correct after force-close and restart?
+3. Can an IndexedDB snapshot be validated, atomically replaced and recovered after an interrupted update?
+4. Can local Surah/Ayah search and last-recited position work without authentication?
+5. Can the same static reader approach later run in a WKWebView-compatible iOS shell?
+
+The proof of concept must not be implemented until its scope and packaging approach are approved. A service worker may be evaluated afterward for broader hosted-shell resilience, but it should not be assumed to satisfy SC-002’s first-install offline requirement.
+
+#### Proposed local content model
+
+Use an immutable Quran package and versioned devotional snapshot with separate namespaces:
+
+```text
+quran package
+  datasetVersion
+  license
+  checksum
+  surahs[]
+  ayahs[]: { surahNumber, ayahNumber, globalAyahIndex, text, juzNumbers[] }
+  juzBoundaries[]
+
+devotional snapshot
+  schemaVersion
+  libraryVersion
+  checksum
+  publishedAt
+  entries[]: {
+    id, category, headingEn, headingKn, arabicText,
+    sourceReference, displayOrder, status
+  }
+```
+
+The Firestore editorial source should remain separate from the public snapshot. A recommended source/release arrangement is editable devotional records under a stable-ID collection plus a published release manifest and immutable snapshot in Firebase Storage or a server-controlled release endpoint. Drafts are never included. The client downloads a new snapshot to a temporary generation, validates its schema and checksum, then atomically advances an active-generation pointer while retaining the last valid generation.
+
+### Reconciliation against all 22 locked SC-002 sections
+
+| Locked section | Roadmap treatment | Dependency or approval |
+| --- | --- | --- |
+| 1. Objective | Covered by the SC-002 audit and dedicated workstreams below | Owner confirms roadmap and boundaries |
+| 2. Core principles | Applied to local reading, no AI religious text generation, shared readers and account-independent content retrieval | Must remain invariant |
+| 3. Islamic content library | Devotional data model, 11 categories, stable IDs and category navigation | Category labels and initial prepared content |
+| 4. Application navigation and presentation | Homepage entry point, library, category list and reader UX | Homepage placement/design approval |
+| 5. Devotional content structure | English/Kannada headings, unchanged Arabic, source/order/status fields | Content schema approval |
+| 6. Devotional administration | Admin CRUD, publication, reorder, search/filter, Excel template/import/preview/validation | Content-manager authorization model and import rules |
+| 7. Local-first devotional architecture | Published version manifest, background sync, validation and atomic replacement | Offline shell/storage decision |
+| 8. Quran module | Verified local dataset, Surah/Juz navigation, search, bookmarks and last-recited position | Dataset/license, identifiers and translation policy |
+| 9. Quran Radio | Separate streaming workstream | Provider and background-playback decisions |
+| 10. Quran audio recitation | Separate on-demand audio workstream | Provider, reciters and lifecycle decisions |
+| 11. Shared Arabic reading experience | Shared RTL reader controls, fonts, sizes, backgrounds and colors | Arabic font and control-range approval |
+| 12. Bookmarks and saved content | Extend existing account bookmark API and saved screen for `devotional` and `quran` | Guest behavior decision; stable identifiers |
+| 13. Likes for editorial content | Unified authenticated engagement service; preserve legacy anonymous article likes | Count reconciliation and migration decision |
+| 14. Comments for editorial content | New authenticated plain-text comments with ownership, moderation and rate limits | Ordering and maximum length approval |
+| 15. Shared Firebase engagement architecture | Shared content key, summary counts, idempotency, visibility and authorization layer | Firestore rule/API design approval |
+| 16. Performance requirements | Local Quran/devotional reads; engagement loaded independently; offline limitations documented | Device performance targets and POC evidence |
+| 17. Security and content integrity | Dataset checksum, publication gating, server authorization, moderation and deletion cleanup | Security review before release |
+| 18. Implementation boundaries | No public website devotional library, no Quran editing, no AI religious generation, no religious-reader social features | Locked exclusions remain unchanged |
+| 19. Decisions to finalize | Tracked below as owner decisions | Must be resolved before dependent implementation |
+| 20. Acceptance criteria | Converted into stage-specific tests and final Android/iOS/browser verification | Test fixtures and platform access |
+| 21. Implementation sequencing | Revised roadmap below; Excel preparation intentionally decoupled | Owner approval of sequence |
+| 22. Implementation status | Not started beyond audit; this document records Stage 1 and 1B only | Authorization required before implementation |
+
+### Revised provisional roadmap
+
+#### Stage 2 — Content preparation and independent devotional schema
+
+This stage can proceed independently of the offline-shell decision.
+
+- Finalize the devotional field schema and stable IDs.
+- Produce the English/Kannada category map and Excel template.
+- Validate separate files for all categories using ExcelJS-compatible tooling.
+- Add preview-only validation for headers, categories, required fields, Arabic text, duplicates, display order and cell-size handling.
+- Prepare content-manager documentation and a content-quality checklist.
+
+No public publication, production import or application reader is required for content preparation.
+
+#### Stage 3 — Devotional administration and publication model
+
+- Implement authorized admin/content-manager CRUD and workflow.
+- Import validated Excel files as drafts.
+- Add preview, confirmation, publish/unpublish, reorder and revision history.
+- Define published release manifests and immutable snapshot generation.
+
+This stage must not expose drafts to public readers.
+
+#### Stage 4 — Offline proof of concept and shell decision
+
+- Build only the approved isolated local-reader proof of concept.
+- Compare IndexedDB persistence with any native storage requirement.
+- Test cold start, restart, interrupted replacement, local search, fonts and RTL rendering.
+- Decide between a bundled shell, dedicated reader integration and any service-worker use.
+
+No production data or production Firebase records are required.
+
+#### Stage 5 — Devotional local synchronization and reader
+
+- Implement validated version checks, background synchronization and atomic snapshot replacement.
+- Integrate library/category/reader routes with local content.
+- Add shared Arabic reader controls and offline preferences.
+- Add devotional bookmarks through the existing account bookmark infrastructure.
+
+#### Stage 6 — Quran dataset and reader
+
+- Approve and document the dataset license and provenance.
+- Package the verified Quran data and checksum.
+- Implement Surah/Juz navigation, local search, stable Ayah links, bookmarks and last-recited position.
+- Keep translations out until separately approved.
+
+#### Stage 7 — Quran Radio and audio
+
+- Select and document providers.
+- Implement streaming radio independently from local Quran reading.
+- Implement on-demand recitation selection and failure isolation.
+- Decide and test background playback separately for Android and iOS.
+
+#### Stage 8 — Unified editorial engagement
+
+- Implement authenticated likes for Q&A, Articles and DigiPaper.
+- Add current-user state and counts without blocking readers.
+- Preserve legacy anonymous article likes and execute only an explicitly approved presentation/reconciliation plan.
+- Implement authenticated comments, ownership, moderation, rate limiting and deletion cleanup.
+
+#### Stage 9 — Security, performance and regression verification
+
+- Verify Firestore rules, API authorization, publication checks, content integrity, rate limits and account deletion.
+- Test offline startup, sync failure, rollback to the last valid copy, local search and engagement failure isolation.
+- Test Android, iOS/WKWebView, hosted web and narrow responsive layouts.
+- Complete accessibility, English/Kannada, Arabic RTL and font verification.
+
+#### Stage 10 — Release readiness
+
+- Complete staging verification.
+- Complete physical Android and iOS testing.
+- Verify monitoring, provider limits, content release rollback and operational runbooks.
+- Obtain owner acceptance and production certification before deployment.
+
+### Decisions requiring project-owner approval
+
+1. Quran dataset, license, provenance and exact text presentation.
+2. Quran-compatible font and devotional Arabic font strategy.
+3. Quran Radio provider.
+4. On-demand audio provider and reciter list.
+5. Native background audio policy.
+6. Homepage placement and library presentation.
+7. Arabic font-size range, backgrounds and text colors.
+8. Guest bookmark behavior and any offline bookmark synchronization policy.
+9. Devotional content-manager role versus existing administrator roles.
+10. Published snapshot delivery location and release retention policy.
+11. IndexedDB versus native SQLite/filesystem storage after the proof of concept.
+12. Offline application-shell strategy: service worker, bundled shell or dedicated reader.
+13. Default comment ordering and maximum comment length.
+14. Comment moderation retention and administrator workflow.
+15. Legacy anonymous article-like count presentation and reconciliation policy.
+16. Quran translation sources, languages, license and religious approval.
+
+### Stage 1/1B conclusion
+
+Existing Firebase authorization, Admin SDK workflows, ExcelJS workbook utilities, publication checks, account deletion and bookmark infrastructure are suitable for reuse. The largest unresolved dependency is not content administration; it is genuine first-install offline startup and durable local content storage in the current remotely hosted Capacitor architecture.
+
+Excel template design, validation and content preparation can proceed independently as Stage 2. The offline proof of concept should be approved before committing the full mobile shell or synchronization architecture. SC-002 implementation, dependency installation, production access, deployment and commit operations remain blocked pending project-owner approval.
+
+## SC-002 Stage 2 — Category Definitions and Excel Content Preparation Template
+
+Stage 2 prepares the two content managers to work independently of application development. It does not implement the administration interface, Excel importer, Firestore content model, Quran dataset, offline architecture, audio or engagement features.
+
+### Category definitions
+
+The reusable dependency-free module is `src/lib/devotionalCategories.js`. It exports exactly eleven devotional categories, in locked display order:
+
+| Order | Stable ID | English label | Kannada label |
+| ---: | --- | --- | --- |
+| 1 | `adkar` | Adkar | ಅದ್ಕಾರ್ |
+| 2 | `dua` | Dua | ದುಆ |
+| 3 | `swalath` | Swalath | ಸ್ವಲಾತ್ |
+| 4 | `aurad` | Aurad | ಔರಾದ್ |
+| 5 | `prayer` | Prayer | ಪ್ರಾರ್ಥನೆ |
+| 6 | `moulid` | Moulid | ಮೌಲಿದ್ |
+| 7 | `qasida-baith` | Qasida / Baith | ಖಸೀದ / ಬೈತ್ |
+| 8 | `rathib-mala` | Rathib / Mala | ರಾತಿಬ್ / ಮಾಲ |
+| 9 | `jalsa` | Jalsa | ಜಲ್ಸಾ |
+| 10 | `hajj-umrah` | Hajj / Umrah | ಹಜ್ಜ್ / ಉಮ್ರಾ |
+| 11 | `ramadan` | Ramadan | ರಮದಾನ್ |
+
+The identifiers and English labels are the reusable machine-facing/category-facing contract for this stage. Kannada labels are provisional and require confirmation by the content managers before publication. Quran is intentionally excluded and remains a separate content structure.
+
+Published entry counts are not present in the module or workbook. Counts must be calculated from actual published content later.
+
+### Workbook implementation
+
+The reusable ExcelJS generator is `src/lib/devotionalWorkbook.js`. It imports the shared category definitions rather than duplicating category data. It exports the locked headers, template limits, `makeDevotionalTemplate()` and `writeDevotionalTemplate()` for future administration-module download support.
+
+The generated workbook is:
+
+`docs/templates/SC-002-devotional-content-template.xlsx`
+
+The workbook contains:
+
+- `Devotional Entries` worksheet with the exact columns, in order: `Category`, `Heading English`, `Heading Kannada`, `Dua Arabic`, `Display Order`, `Source Reference`.
+- Eleven-category dropdown validation on the Category column, backed by a hidden named category range rather than a duplicated inline list.
+- Positive whole-number validation for Display Order.
+- Wrapped English, Kannada, Arabic and source cells with practical column widths; Arabic cells are top-aligned and right-aligned for multiline content.
+- Required/optional notes on the header cells. The first five locked columns are required; Source Reference is optional.
+- Frozen header row and an autofilter on the preparation sheet.
+- No data rows or fabricated religious examples.
+- `Instructions` worksheet covering preparation, required fields, separate files, Arabic preservation, provisional Kannada labels, draft-only future import behavior and the Excel cell limit.
+- Hidden `Category Lists` worksheet used only as the workbook validation source.
+
+Excel limits one cell to 32,767 characters. The workbook documents that exceptionally long devotional passages must be handled later through the individual content editor rather than being forced into the spreadsheet.
+
+The template supports independent files from both content managers. A file may contain any subset of categories and does not need to contain all planned entries.
+
+### Stage 2 verification
+
+- Category definition test: exactly eleven categories, unique stable IDs, sequential display order and all locked English labels passed.
+- Workbook structure test: exact six-column header order, separate instructions sheet, hidden category-list sheet, frozen header, wrapping and no example rows passed.
+- Data-validation test: Category uses the named eleven-category dropdown and Display Order uses positive whole-number validation passed.
+- Artifact readback test: `docs/templates/SC-002-devotional-content-template.xlsx` opened successfully with ExcelJS and retained headers, validations and instructions.
+- Unicode round-trip test: Arabic diacritics, Arabic line breaks and Kannada text survived an ExcelJS write/read cycle. The test-only row was created in memory and is not present in the generated artifact.
+- Focused tests: `tests/devotional-workbook.test.mjs` passed.
+- Targeted ESLint for `src/lib/devotionalCategories.js`, `src/lib/devotionalWorkbook.js` and `tests/devotional-workbook.test.mjs` passed.
+- `git diff --check` passed.
+
+### Stage 2 affected files
+
+- `src/lib/devotionalCategories.js` — dependency-free category contract and provisional localized labels.
+- `src/lib/devotionalWorkbook.js` — reusable ExcelJS template generator.
+- `tests/devotional-workbook.test.mjs` — category, workbook, validation, artifact-readback and Unicode tests.
+- `docs/templates/SC-002-devotional-content-template.xlsx` — generated blank workbook for content-manager distribution.
+- `docs/REMAINING_WORK.md` — Stage 2 implementation, instructions, limitations and verification record.
+
+### Content-manager instructions
+
+1. Use a separate copy of the supplied `.xlsx` template for each preparation file.
+2. Add one devotional entry per row in `Devotional Entries`.
+3. Select the English category label from the dropdown; do not enter Quran content in this workbook.
+4. Complete the English heading, Kannada heading, original Arabic/devotional text and positive display order.
+5. Preserve Arabic spelling, diacritics, paragraph breaks, line breaks and repeated phrases supplied by the approved source.
+6. Add Source Reference when available; it is optional in the template.
+7. Do not add fabricated examples, translations or AI-generated/corrected religious text.
+8. The workbook is preparation-only. It does not publish or upload entries. A future importer will validate the file, show a preview and create drafts for review.
+9. Kannada category labels are provisional until the content managers approve them.
+10. Use the individual content editor later for passages that exceed Excel's per-cell limit.
+
+### Remaining Stage 2 limitations
+
+- The workbook does not import, deduplicate, preview, publish or write Firestore records.
+- Stable permanent devotional entry IDs are assigned by the future administration/import workflow, not by this preparation template.
+- The workbook cannot enforce religious accuracy or determine whether two entries are semantically duplicates.
+- Display-order conflicts within a category will require future importer/admin review.
+- Kannada labels remain provisional.
+- The dropdown and numeric validation were verified by ExcelJS workbook readback; a manual desktop Microsoft Excel click-through was not performed in this environment.
+- Quran remains outside this workbook and has not been downloaded or integrated.
+- Local synchronization, offline storage, reader functionality and content release versioning remain unimplemented.
+
+No Firestore records, production data, application configuration, dependencies, administration interface, importer, deployment or commit were changed in Stage 2.
+
+### Stage 2 dropdown validation correction
+
+Manual LibreOffice Calc verification found that the first generated workbook displayed one Category dropdown option, `Devotional Categories`, instead of the eleven category labels. The workbook opened and the worksheets were visually correct, but the validation source was not portable.
+
+#### Root cause
+
+`src/lib/devotionalWorkbook.js` called ExcelJS `workbook.definedNames.add()` with the arguments reversed. ExcelJS expects `(cellRange, definedName)`, while the generator supplied `(definedName, cellRange)`. Consequently, the serialized workbook did not contain a valid `DevotionalCategories` defined name even though the cell validation referred to `=DevotionalCategories`. LibreOffice treated the unresolved validation source as a single literal option.
+
+#### Correction
+
+The generator now registers the named range as:
+
+```text
+DevotionalCategories -> 'Category Lists'!$A$2:$A$12
+```
+
+The Category validation continues to use `=DevotionalCategories`, so category definitions remain sourced exclusively from `src/lib/devotionalCategories.js`. The workbook layout, instructions, hidden list sheet, display-order validation and blank import worksheet were preserved.
+
+`tests/devotional-workbook.test.mjs` now verifies both the exact defined-name range and the eleven resolved values, in addition to checking the validation formula. The workbook was regenerated at `docs/templates/SC-002-devotional-content-template.xlsx`; serialized workbook inspection confirms the defined name and validation source.
+
+Focused workbook tests, targeted ESLint and `git diff --check` passed. Manual LibreOffice Calc acceptance should be repeated for the corrected artifact before distribution. No importer, administration interface, production data, commit, push or deployment was performed.
+
+### Stage 2 final manual acceptance
+
+Stage 2 is complete. The project owner manually accepted the corrected workbook after verifying that:
+
+- It opens correctly in LibreOffice Calc.
+- Both worksheets passed visual inspection.
+- The Category dropdown displays all eleven devotional categories.
+- The workbook remains blank of religious example content and retains the approved layout and instructions.
+
+The corrected artifact is approved for distribution to the two content managers. Stage 3A begins as planning only; no proof-of-concept implementation is included in this stage.
+
+## SC-002 Stage 3A — Offline Architecture Proof-of-Concept Planning
+
+Stage 3A defines an isolated proof of concept for offline reading. It does not implement the proof of concept, change production configuration, add a service worker, add IndexedDB code, install dependencies, modify Firebase, add religious content or build the administration interface.
+
+### Current constraints
+
+The current Android application is a basic Capacitor `BridgeActivity` in `android/app/src/main/java/com/alansarweekly/app/MainActivity.java`. `capacitor.config.ts` sets `webDir: "public"` but also sets `server.url` to the hosted HTTPS application, normally `https://www.alansarweekly.com/app`. The generated Android assets contain public static files and Kannada fonts, but not a complete bundled Next.js application shell.
+
+No service worker, IndexedDB store, Cache Storage strategy, offline route or native SQLite/Preferences/Filesystem content plugin currently exists. There is no checked-in iOS project. The installed Capacitor plugins are unrelated to local content storage and no new storage dependency is currently required for a browser/Android WebView proof of concept.
+
+### Recommended smallest viable approach
+
+The first proof of concept should be a dedicated, client-only offline reader slice using synthetic data, a narrowly scoped service worker/cache experiment and IndexedDB persistence. It should be isolated from the existing homepage, authentication flows, Firebase APIs and production content routes.
+
+The proof of concept should use:
+
+- A dedicated `/app/offline-poc` route.
+- Clearly labelled synthetic records such as `Synthetic Category A` and `Synthetic Arabic Test Text — not religious content`.
+- The existing bundled `NotoSansKannada` font for a local supporting-asset check.
+- Synthetic Arabic-shaped text only to exercise RTL/font fallback behavior; no Quran, devotional or sourced religious text.
+- A versioned local snapshot with a manifest and two test generations.
+- IndexedDB for the content snapshot and local reader state.
+- A service worker only within the proof-of-concept scope, if the hosted route can be reliably controlled in Capacitor.
+
+This approach tests the smallest set of browser capabilities needed for local reading while minimizing regression risk to the hosted Next.js application. It does not assume that caching the entire App Router application is safe or sufficient.
+
+### Why the hosted service-worker approach must be proven
+
+The hosted approach can support offline restart only after the user has visited online and the service worker has cached the required document, route chunks, CSS, fonts and POC assets. It cannot guarantee a first-ever cold start without network access. Authentication, Firebase APIs, server-rendered data and account synchronization remain unavailable offline.
+
+Next.js App Router compatibility is the principal risk. The POC must verify that the exact route document and hashed JavaScript/CSS assets used by the client-only reader are cached before the service worker is activated. It must not cache arbitrary production API responses or assume that a future Next.js deployment will retain old chunk URLs.
+
+Android WebView generally supports service workers and IndexedDB, but cache quota, process termination and WebView version differences require device/emulator verification. A future iOS WKWebView implementation should use standard service-worker, IndexedDB, Cache Storage and fetch APIs only; iOS storage eviction and background execution behavior remain platform risks. No iOS project exists today, so iOS validation is a later release requirement.
+
+### Proposed proof-of-concept files
+
+These are proposed files for a future implementation only; none are being created in Stage 3A planning:
+
+- `src/app/app/offline-poc/page.jsx` — isolated route entry.
+- `src/app/app/features/offline-poc/OfflinePocReader.jsx` — synthetic reader, navigation, online/offline state and recovery controls.
+- `src/app/app/features/offline-poc/offlinePocCopy.js` — clearly labelled English/Kannada UI copy.
+- `src/lib/offlinePocDataset.js` — synthetic dataset and manifest, with no religious content.
+- `src/lib/offlinePocStore.js` — IndexedDB schema, validation, active-generation pointer and atomic replacement helpers.
+- `src/lib/offlinePocServiceWorker.js` — registration and lifecycle helper, if the hosted service-worker path is selected for the POC.
+- `public/sc002-offline-poc-sw.js` — narrowly scoped service worker for the POC route/assets, if route scope and hosting headers permit it.
+- `tests/offline-poc.test.mjs` — dataset validation, versioning, atomic replacement and recovery tests.
+- `tests/offline-poc.browser.mjs` — Chromium online/download/offline/restart/navigation/regression checks.
+- A temporary isolated native build output or staging URL — never the production application configuration.
+
+The POC must not reuse the future Quran/devotional Firestore schema or any production content path.
+
+### Required configuration changes for the eventual POC
+
+No production configuration change is approved or required for planning. If implementation is authorized, the minimum isolated configuration would be:
+
+1. A non-production hosted URL or local POC build selected through `CAPACITOR_APP_URL`; the committed production `server.url` must remain unchanged.
+2. A route- or environment-gated service-worker registration so normal users and production routes are not affected.
+3. POC-only cache names and IndexedDB database names, for example `sc002-offline-poc-shell-v1` and `sc002-offline-poc-content`.
+4. HTTPS for hosted service-worker testing. Cleartext traffic must remain disabled.
+5. If the service worker cannot be scoped safely under the hosted `/app` route, stop that branch of the POC and test the dedicated locally bundled reader fallback instead of widening the worker scope.
+
+No Firebase rule, Firestore collection, authentication configuration, production domain, Next.js API behavior or Android manifest permission is needed for the first POC.
+
+### POC data and persistence model
+
+The synthetic content store should use two generations:
+
+```text
+manifest
+  schemaVersion
+  contentVersion
+  checksum
+  generatedAt
+  entryCount
+
+entries
+  id
+  category
+  headingEn
+  headingKn
+  syntheticText
+  displayOrder
+
+local state
+  activeGeneration
+  lastOpenedEntry
+  readerPreferences
+```
+
+The update sequence must be:
+
+1. Check the online manifest after the initial online route load.
+2. Download the synthetic snapshot into a temporary generation.
+3. Validate schema, required fields, IDs, ordering and checksum.
+4. Commit the active-generation pointer only after validation succeeds.
+5. Retain the prior valid generation until the replacement is confirmed.
+6. Delete temporary or obsolete generations only after successful activation.
+
+An interrupted download, malformed response or application termination during replacement must leave the prior generation readable.
+
+### Authentication and account isolation
+
+The POC content is account-neutral and must not call Firebase or require authentication to open, browse or read offline. This proves the SC-002 principle that content retrieval is independent of auth and engagement.
+
+The POC must also verify that:
+
+- No Firebase ID token, profile, bookmark or account record is copied into the content snapshot.
+- Synthetic content is shared only as install-local public content.
+- Any local reader preference is explicitly scoped as device/application state, not silently presented as account synchronization.
+- Online authentication and existing account routes remain unchanged when the POC route is not used.
+
+Account-scoped bookmarks and synchronized user state are outside the first POC and require a later design that handles sign-out, account switching and offline conflict resolution.
+
+### Test procedure
+
+#### Browser/hosted route
+
+1. Start an isolated POC build with the synthetic route enabled.
+2. Open the application online at the POC URL.
+3. Confirm the service worker registers only within the approved POC scope.
+4. Download synthetic generation 1 and verify the reader opens and navigates between entries.
+5. Confirm the locally bundled Kannada font and synthetic RTL text render without network requests after the initial download.
+6. Update the online manifest to synthetic generation 2 and verify background replacement.
+7. Force a failed or malformed generation-2 update and confirm generation 1 remains available.
+8. Disable network access, reload the POC route and verify cold offline startup after the online visit.
+9. Navigate between entries, change local reader preferences and terminate the application completely.
+10. Restart the application offline and verify content, navigation and preferences remain available.
+11. Restore network access and verify recovery, manifest checking and successful replacement.
+12. Exercise existing homepage, article, Q&A, DigiPaper, login and saved-content routes online to confirm no regression.
+
+#### Android WebView
+
+- Install the isolated POC build on an Android emulator and at least one physical Android device when available.
+- Repeat online download, force-close, offline cold start, navigation, restart and online recovery.
+- Clear only the POC cache/database and verify the next online visit can repopulate it.
+- Record WebView version, cache behavior, startup time and any quota/eviction behavior.
+
+#### Future iOS/WKWebView compatibility
+
+- Keep the implementation to standard web APIs and avoid Android-only storage calls.
+- Repeat the same matrix in a future iOS project or approved WKWebView harness.
+- Treat iOS physical-device results as required release evidence, not as satisfied by Chromium or Android results.
+
+### Acceptance criteria
+
+The POC is successful only if all of the following pass:
+
+- Initial online application access remains functional.
+- Synthetic content downloads and persists locally.
+- The dedicated reader opens without a server request after the first successful online preparation.
+- Entry navigation works fully offline.
+- Kannada and synthetic RTL supporting assets are locally available.
+- Complete application termination followed by offline restart succeeds.
+- Downloaded content survives application restart.
+- A valid online update replaces the active generation atomically.
+- An invalid, interrupted or failed update preserves the previous valid generation.
+- Network restoration resumes version checking and synchronization.
+- The POC makes no Firebase, authentication, engagement or account-content request while reading offline.
+- Existing online application routes continue to work when the POC is enabled.
+- The service worker does not claim unrelated production routes or cache private/API responses.
+- Android WebView behavior is documented; WKWebView compatibility remains a separately identified follow-up if iOS is unavailable.
+
+### Risks and limitations
+
+- A service worker cannot provide first-install offline access and may not reliably control a remotely hosted Capacitor route if scope, headers or WebView lifecycle behavior prevent it.
+- Next.js App Router deployments can invalidate hashed chunks, so cache versioning and an atomic shell update strategy are mandatory.
+- Browser and WebView cache eviction can remove service-worker assets; IndexedDB durability is not an absolute guarantee on constrained devices.
+- iOS storage quotas, service-worker lifecycle and background execution are not currently testable because no iOS project is checked in.
+- A route-level POC does not prove the entire hosted application can be made offline. It proves only the isolated reader contract.
+- Synthetic data cannot prove Quran text integrity, religious content approval or final Arabic-font suitability.
+- Offline account synchronization, bookmarks, likes, comments and notifications are deliberately not covered.
+
+### Native fallback decision
+
+If the hosted service-worker POC fails cold offline startup or cannot safely scope its cached assets, the recommended fallback is a dedicated locally bundled offline reader. That fallback would package its client-only route, synthetic/approved local data, fonts and support assets in a native web bundle, while leaving the existing hosted application and online APIs unchanged. It would require a separate Capacitor packaging strategy and must be tested before any production `server.url` change is considered.
+
+The fallback should not introduce SQLite or another native storage dependency until IndexedDB durability has been tested and shown insufficient. If a native store becomes necessary, it requires a separate dependency and platform review.
+
+### Rollback procedure for the eventual POC
+
+1. Disable the POC feature flag or remove the isolated POC route from the non-production build.
+2. Unregister the POC service worker and delete only its versioned Cache Storage entries.
+3. Delete only the `sc002-offline-poc-content` IndexedDB database during test cleanup.
+4. Restore any temporary `CAPACITOR_APP_URL` environment override; do not edit the committed production URL.
+5. Rebuild the isolated native artifact and verify the existing hosted application routes.
+6. If the POC was implemented on a separate branch, discard that branch’s POC-only files after preserving test evidence. No production rollback or Firebase operation is required.
+
+### Dependencies and estimated effort
+
+The first POC requires no new runtime dependency. It can use standard service-worker, Cache Storage and IndexedDB APIs, the existing Capacitor Android package, the existing bundled Kannada font and the project’s existing browser-test approach. A Playwright module may be supplied through the existing test environment rather than added to `package.json`.
+
+Estimated implementation and verification effort after approval:
+
+- Hosted route, synthetic dataset, IndexedDB store and service-worker experiment: 1.5–2.5 working days.
+- Chromium and Android WebView offline/restart/recovery matrix: 0.5–1 working day.
+- Regression review, cache-scope review and documentation: 0.5 working day.
+- Total initial POC estimate: approximately 2.5–4 working days, excluding physical iOS testing and any native fallback.
+
+### Stage 3A status and approval gate
+
+Stage 3A planning is complete. The recommended first experiment is an isolated synthetic-data reader using standard web storage APIs and a narrowly scoped hosted service-worker test, with a dedicated locally bundled reader as the fallback if cold offline startup or route scoping fails.
+
+Project-owner approval is required before creating any POC files, changing any configuration, building a native test artifact or adding a dependency. No Quran or devotional dataset, Firebase data, production configuration, administration interface, audio or engagement functionality was changed.
+
+## SC-002 Stage 3B — Isolated Offline Architecture Proof-of-Concept Implementation
+
+Stage 3B implemented the approved synthetic-data proof of concept without changing the production Capacitor URL, adding dependencies, modifying Firebase or exposing the route through normal application navigation.
+
+### Implementation details
+
+- `/app/offline-poc` is a direct, isolated client-only reader route. No homepage, bottom navigation or normal production link points to it.
+- `public/sc002-offline-poc/dataset-v1.json` contains three clearly marked synthetic entries only. It contains no Quran, devotional or production content.
+- `src/lib/offlinePocDataset.js` provides dataset validation, IndexedDB availability detection, database generation storage, active-generation metadata, reader-state persistence and local-data removal.
+- The IndexedDB database is `sc002-offline-poc-content`. The atomic write transaction stores a complete generation before advancing the `activeGeneration` pointer, preserving the previous valid generation if a write fails.
+- `public/sc002-offline-poc-sw.js` is registered only with scope `/app/offline-poc`. It caches the POC navigation document, the synthetic dataset, the bundled Kannada font and static Next.js assets requested by the controlled POC client. It does not cache `/api` responses, Firebase responses, private data or unrelated application navigation.
+- The reader persists the last-read synthetic entry, English/Kannada selection and paper/dark reader background in IndexedDB.
+- The diagnostics panel reports connectivity, service-worker registration/control, cache readiness, local dataset version, IndexedDB availability, last synchronization time and content source.
+- The reader provides sequential Previous/Next navigation, online synchronization, service-worker update checking, connectivity recovery and POC IndexedDB/cache/service-worker removal.
+- `src/app/app/offline-poc/page.jsx` marks the route dynamic so the proof of concept is served through the production-mode Next.js server while remaining a client-only reader.
+
+### Exact affected files
+
+- `src/app/app/offline-poc/page.jsx`
+- `src/app/app/features/offline-poc/OfflinePocReader.jsx`
+- `src/lib/offlinePocDataset.js`
+- `public/sc002-offline-poc/dataset-v1.json`
+- `public/sc002-offline-poc-sw.js`
+- `tests/offline-poc.test.mjs`
+- `tests/offline-poc.browser.mjs`
+- `docs/REMAINING_WORK.md`
+
+No existing application route, authentication helper, Firebase API, Capacitor URL or native manifest permission was modified.
+
+### Architecture result
+
+The hosted route-level architecture is viable in a browser after an initial online visit:
+
+- The synthetic dataset downloads successfully into IndexedDB.
+- The POC route is controlled by the narrowly scoped service worker after reload.
+- The reader remains available after network loss, browser reload and persistent browser restart.
+- Navigation, reader preferences and the last-read entry survive offline restart.
+- Online synchronization resumes when connectivity returns.
+- Service-worker update checking and removal behavior are exercised.
+- The existing online calendar application remains functional.
+
+The complete installed-application requirement is not yet satisfied. The current Capacitor entry URL is `/app`, while the POC service worker scope is only `/app/offline-poc`. The actual `/app` entry is therefore not controlled or cached by this experiment and fails to load in the offline browser check. A successful offline reload of `/app/offline-poc` is intentionally not treated as proof of cold offline startup of the installed application.
+
+This is an expected architecture finding, not a POC failure. It confirms that the isolated reader/storage mechanisms work, while the current remotely hosted shell still needs a separately approved strategy if the installed app must start offline from `/app`.
+
+### Automated verification
+
+- Production-mode `npm run build` passed after the implementation and generated all 121 routes, including `/app/offline-poc`.
+- `tests/offline-poc.test.mjs` passed synthetic-data validation, ordering, local URL/database constants and IndexedDB capability checks.
+- Targeted ESLint passed for the POC library, route, reader and tests with no errors or warnings after the final hook-dependency correction.
+- `node --check public/sc002-offline-poc-sw.js` passed.
+- The external existing Playwright module was used without adding a repository dependency.
+- `tests/offline-poc.browser.mjs` passed against the production-mode local server for online preparation, dataset synchronization, service-worker control, cache readiness, update checking, offline reload, sequential navigation, Kannada/dark preference persistence, explicit `/app` offline-entry evaluation, persistent browser restart, network recovery and POC removal.
+- Existing `tests/hijri-calendar-stage9b.browser.mjs` passed at 360px and 390px against the same rebuilt production-mode server, confirming no regression in the existing online calendar flow.
+- `git diff --check` passed.
+
+The browser test is browser-level evidence. It is not Android Capacitor WebView evidence.
+
+### Manual Android testing instructions
+
+The following procedure is required before claiming installed-application offline support. It must use an approved non-production HTTPS host or an isolated native build; do not change the committed production `server.url`.
+
+1. Build or configure an isolated Android artifact with `CAPACITOR_APP_URL` pointing to the approved POC host. Keep the production Capacitor URL unchanged.
+2. Install the artifact on an Android emulator and, when available, a physical Android device. Record Android version, WebView version and device model.
+3. Launch the application normally while online. Confirm the actual entry URL is `/app` and confirm the existing homepage still loads.
+4. Open the POC directly at `/app/offline-poc` using the approved test route. Confirm the diagnostics show Online, IndexedDB Available, an active/controlling service worker, Cache Ready and `synthetic-v1`.
+5. Press Synchronize and confirm the content source reports Network download → IndexedDB and a synchronization timestamp.
+6. Reload the POC route once online so the service worker controls it. Navigate Previous/Next, switch Kannada and the dark background, and confirm the last-read entry is retained.
+7. Fully terminate the application through the Android recent-apps screen and force-stop it from system settings if required.
+8. Enable Airplane mode or disable network access, then launch the application from the Android launcher. Record whether the actual `/app` entry loads. This is the decisive installed-shell test.
+9. If `/app` loads offline, navigate to `/app/offline-poc`, verify the diagnostics, open the synthetic reader, navigate entries and confirm preferences/content survive restart.
+10. If `/app` does not load offline, record that result as the current hosted-shell limitation. Do not widen the service-worker scope or implement the native fallback without approval.
+11. Restore connectivity. Confirm the application returns online, synchronization can be requested and the local reader remains available during recovery.
+12. Test POC removal and reload online to confirm the synthetic dataset/cache can be repopulated.
+13. Repeat the relevant existing online homepage, login, article, Q&A, DigiPaper and calendar smoke checks after the POC is removed.
+
+No Android Capacitor WebView verification was performed in this stage. The repository currently has no iOS project, so the equivalent WKWebView and physical iOS procedure remains outstanding.
+
+### Known limitations
+
+- The current POC proves an isolated route, not full offline startup from the installed application’s `/app` entry.
+- The service worker is deliberately scoped to `/app/offline-poc`; widening it to `/app` would risk caching or intercepting unrelated application routes and was not attempted.
+- No service-worker cache version migration beyond the POC version was deployed. The update button verifies the browser update path, but production cache rollout policy remains for the full offline-shell design.
+- IndexedDB persistence was verified in Chromium, not Android WebView or WKWebView.
+- Synthetic Arabic text and the existing Kannada font verify asset/storage plumbing, not final Quran typography or religious-text integrity.
+- Authentication, bookmarks, likes, comments, notifications and account switching are intentionally outside the POC.
+- No native fallback architecture was implemented after the `/app` offline-entry limitation was observed.
+
+### Rollback and cleanup
+
+For the isolated POC, remove the direct route and POC files from the test build, unregister `/sc002-offline-poc-sw.js`, delete the `sc002-offline-poc-shell-v1` cache and delete the `sc002-offline-poc-content` IndexedDB database. Restore any temporary `CAPACITOR_APP_URL` environment override and rebuild the isolated artifact. The committed production Capacitor URL, Firebase configuration and existing application routes require no rollback because they were not changed.
+
+### Remaining platform verification and next decision
+
+- Manual Android Capacitor WebView verification remains required, especially cold launcher startup from `/app` after force-stop and offline restart.
+- A future iOS project and physical WKWebView testing remain required.
+- If Android `/app` cold startup fails, obtain approval for the dedicated locally bundled reader/native-shell fallback described in Stage 3A. Do not automatically broaden the service-worker scope or migrate the existing hosted application.
+- The devotional database, Quran dataset, administration interface, audio and engagement workstreams remain unopened.
+
+Stage 3B stops here for review. No commit, push, deployment, Firebase change or production configuration change was performed.
+
+## SC-002 Stage 3C — Offline Entry-Point Feasibility Assessment
+
+Stage 3C is an investigation and planning stage. It does not change application source, the proof-of-concept service worker, Capacitor configuration, Android native code, dependencies or production hosting.
+
+### Stage 3B conclusions and retained components
+
+The Stage 3B browser result should not be classified as a definitive failure of the hosted service-worker architecture. It proves that the following components are viable and can be retained for a final design:
+
+- `src/lib/offlinePocDataset.js` — IndexedDB database opening, schema validation, generation records, active-generation pointer, reader-state persistence and atomic snapshot activation.
+- `src/app/app/features/offline-poc/OfflinePocReader.jsx` — the diagnostic model, synchronization lifecycle, local reader navigation, preference persistence and recovery behavior can be adapted to the final local-content reader.
+- `src/app/app/offline-poc/page.jsx` — the isolated client-only reader route pattern.
+- `public/sc002-offline-poc-sw.js` — the allowlisted fetch/cache pattern, versioned cache name, install/activate lifecycle, status messaging and explicit removal behavior.
+- `tests/offline-poc.test.mjs` — synthetic snapshot validation and persistence-contract tests.
+- `tests/offline-poc.browser.mjs` — online preparation, service-worker control, offline reload, browser restart, recovery, removal and explicit `/app` entry evaluation.
+- `public/fonts/NotoSansKannada-Regular.ttf` — a locally available supporting font asset for the final local reader.
+
+The current proof-of-concept service worker deliberately uses scope `/app/offline-poc`. Its `fetch` handler responds only to POC navigation and allowlisted static assets. It does not cache `/api`, Firebase, authenticated HTML or private data. This boundary should remain the default for the next experiment until the `/app` entry behavior is proven.
+
+### Outstanding offline startup problem
+
+`capacitor.config.ts` continues to launch `https://www.alansarweekly.com/app` through `server.url`. The current worker is not registered from or scoped over `/app`, so the installed application’s real entry navigation is outside its control. The Stage 3B browser test explicitly demonstrated this distinction: the prepared `/app/offline-poc` route survives offline reload and persistent browser restart, while the current hosted `/app` entry does not load offline.
+
+This is a scope and registration limitation of the experiment, not proof that a hosted service worker cannot provide an offline entry fallback. The next experiment must determine whether `/app` can be controlled safely while returning a minimal offline landing response rather than cached authenticated homepage HTML.
+
+### Recommended Stage 3C implementation approach
+
+The smallest next experiment is a test-only, feature-gated service-worker registration with scope `/app` and an allowlisted offline navigation response:
+
+1. Register the worker during an approved non-production online `/app` session, behind a test-only environment flag. The committed production URL remains unchanged.
+2. Keep normal online `/app` navigation network-first. Do not write the online homepage response to Cache Storage.
+3. On an offline navigation whose exact path is `/app`, return a small static offline landing document from a versioned cache. The document must state that it is an offline entry, show that local content is available, and link to `/app/offline-poc` or the future locally available reader.
+4. Continue serving `/app/offline-poc` from the retained POC route/cache and IndexedDB snapshot.
+5. Do not intercept or cache arbitrary `/app/*` documents. Requests for profile, saved, staff, login, registration and other authenticated routes must pass through to the network and fail normally offline.
+6. Do not cache any request under `/api`, any Firebase endpoint, any request with an `Authorization` header, any non-GET request or any private response.
+7. Cache only the static offline landing document, the POC/local-reader route assets, approved local fonts and versioned local-content assets. Next.js hashed assets should be cached only when requested by a controlled POC/offline-entry client and only if they are required by the allowlisted reader.
+8. Use versioned cache names and activate a new worker only after all required offline-entry assets have been fetched successfully. Delete old POC/entry caches only after activation.
+9. On restored connectivity, allow the normal `/app` network response to load and let the reader synchronize its local snapshot independently.
+
+This approach preserves normal online application startup and avoids caching authenticated homepage HTML. It tests the real entry URL without globally converting the hosted Next.js application into an offline application shell.
+
+#### Proposed Stage 3C files
+
+These files are proposed only and must not be created until approved:
+
+- `public/sc002-offline-entry.html` — static, non-authenticated offline landing document.
+- `public/sc002-offline-entry-sw.js` — versioned worker with `/app` exact-navigation fallback and strict request allowlists; it may be evolved from `public/sc002-offline-poc-sw.js` rather than duplicated permanently.
+- `src/lib/offlineEntryServiceWorker.js` — test-only registration/status helper and feature gate.
+- `src/app/app/AppShell.jsx` or `src/app/app/layout.jsx` — narrowly gated registration point during an online `/app` session, subject to review of provider/auth initialization ordering.
+- `src/app/app/offline-poc/page.jsx` and `src/app/app/features/offline-poc/OfflinePocReader.jsx` — retained and adapted only if the entry fallback links to the existing POC reader.
+- `tests/offline-entry.browser.mjs` — `/app` online registration, exact offline fallback, authenticated/API non-caching, reader handoff, restart and recovery checks.
+- `tests/offline-entry-security.test.mjs` — static allowlist and cache-boundary checks.
+
+The proposed landing document should be static and account-neutral. It must not render the authenticated homepage, user profile, location, bookmarks, notifications or server response data.
+
+### Service-worker scope and cache-boundary assessment
+
+#### Scope
+
+The worker script is served from the origin root, so a future registration may request scope `/app`. The scope would technically include all `/app/*` routes, but the fetch handler must respond only to these explicit navigation cases:
+
+- Exact `/app` navigation: network online; static offline landing fallback offline.
+- `/app/offline-poc` or the future local-reader route: allowlisted reader navigation fallback.
+- Approved static reader/font assets: cache only when needed by the controlled reader.
+
+All other requests must fall through without `respondWith`, allowing existing online behavior and normal offline errors to remain unchanged. A scope alone must never be treated as permission to cache all application routes.
+
+#### Security boundaries
+
+- Never cache `/api/*`, Firebase Auth/Firestore/Storage requests, notification requests or any request carrying `Authorization`.
+- Never cache the normal authenticated `/app` HTML response.
+- Never store Firebase ID tokens, profile data, bookmarks, location preferences or private user data in the offline content snapshot.
+- Keep the offline landing response account-neutral and avoid exposing whether a user is signed in.
+- Keep local reader content in its separate IndexedDB database/generation namespace.
+- Test sign-in, sign-out, expired sessions and account switching online before accepting the worker.
+
+#### Update strategy
+
+Use an explicit cache version such as `sc002-offline-entry-v1`. Install a new worker only after the offline landing document and reader assets are available. The new worker should take control only after a successful activation; old caches should be removed in `activate` after the new cache is confirmed. A failed update must leave the prior worker/cache and local IndexedDB generation usable. The worker must not use stale cached authenticated HTML as an update fallback.
+
+### Native testing feasibility
+
+#### Local environment findings
+
+- Android SDK is installed at `/home/shafee-ee/Android/Sdk`.
+- Android platform tools contain ADB version `1.0.41`, platform-tools `37.0.3-16887417`.
+- The installed emulator list includes `Medium_Phone_API_37.0`.
+- Installed platforms include Android 36 and Android 37.0; build-tools include 35.0.0 and 36.0.0.
+- Android project compile and target SDK are 36, with minimum SDK 24.
+- `android/gradlew` uses Gradle `8.14.3` from `android/gradle/wrapper/gradle-wrapper.properties`.
+- Java 21 is available at `/home/shafee-ee/.jdks/jbr-21.0.11`.
+- The current native shell is `BridgeActivity`; the manifest has Internet, notification and location permissions but no app-link/deep-link intent filter.
+- ADB is not on the normal PATH. The full path is `/home/shafee-ee/Android/Sdk/platform-tools/adb`.
+- No physical device is currently connected. The ADB daemon could not start in this environment because the sandbox denied its local listener (`Operation not permitted`).
+- The Gradle wrapper was not executed for this assessment because its user-level distribution lock is outside the writable workspace and the environment reported a read-only filesystem. No dependency download or native build was attempted.
+
+#### Test-only Capacitor configuration
+
+The existing `capacitor.config.ts` already supports an environment override through `CAPACITOR_APP_URL`. A future Android test artifact should use a non-production HTTPS URL through that environment variable during Capacitor synchronization/build. It must not edit or commit the production URL and must not point a released artifact at an experimental server.
+
+Service workers require a secure context. For a physical device, use an isolated HTTPS hostname with a certificate trusted by the device. A plain HTTP LAN address is not suitable while `cleartext` is false and is not a valid service-worker deployment model. `localhost` is secure for browser development but does not refer to the development workstation from an Android WebView device.
+
+Because the current manifest has no app-link handler and the POC is intentionally absent from normal navigation, a test-only build needs one of the following approved access methods:
+
+- A temporary feature-gated link or test route visible only in the isolated build.
+- A test-only initial URL/route selection in the local native shell.
+- A debug-only WebView navigation mechanism provided by the test harness.
+
+Adding a production deep link or normal-navigation link is not part of Stage 3C planning.
+
+#### Physical Android procedure
+
+After approval and creation of the test-only `/app` entry experiment:
+
+1. Host the experiment on an isolated HTTPS environment with a valid certificate. Do not deploy it to the production website.
+2. Build/synchronize an isolated Capacitor artifact with `CAPACITOR_APP_URL=https://<approved-host>/app` and the test-only feature flag enabled. Keep the committed `capacitor.config.ts`, production URL and manifest unchanged.
+3. Build the debug APK using the approved Android SDK/JDK environment. If the Gradle distribution is unavailable, prepare it outside the repository environment; do not install it as part of this stage.
+4. Connect the physical device by USB, enable Developer Options and USB debugging, accept the RSA prompt, and run `/home/shafee-ee/Android/Sdk/platform-tools/adb devices -l` until the device is listed as `device`.
+5. Install only the isolated APK with `adb install -r <isolated-apk>`. Do not uninstall or overwrite the production application package unless the test artifact uses an explicitly approved separate application ID.
+6. Launch the application from the launcher while online. Confirm the actual hosted entry is `/app`, normal online startup works and the worker registers only under the test flag.
+7. Keep the application online long enough for the offline landing document, reader assets, local font and synthetic/local snapshot to become ready. Reload once to establish service-worker control.
+8. Verify the offline diagnostics and open the reader. Confirm no authenticated response or `/api` response was added to the offline cache.
+9. Disable network access, force-stop the app with `adb shell am force-stop com.alansarweekly.app`, then relaunch with `adb shell monkey -p com.alansarweekly.app 1`.
+10. Confirm `/app` opens to the minimal offline landing screen, the reader link works, sequential reading works and local preferences/content survive the restart.
+11. Restore network access, force-stop and relaunch. Confirm normal online `/app` startup returns and the local reader can synchronize.
+12. Test sign-in/sign-out and a second test account online. Verify no account-specific data appears in the account-neutral offline landing or local content snapshot.
+13. Clear only the test app data/cache when testing a fresh install. Record that clearing app data is expected to remove service-worker registrations and IndexedDB content.
+
+Record device model, Android version, WebView version, APK build identifier, host URL, service-worker scope, cache version, cold-start result, network transition steps and screenshots/logcat evidence.
+
+### Fallback architecture if hosted entry handling is not viable
+
+The smallest fallback is not a migration of the complete hosted Next.js application. It is a dedicated locally bundled reader/entry shell:
+
+| Option | Strength | Regression risk | Main cost |
+| --- | --- | --- | --- |
+| Scoped hosted worker with `/app` offline landing | Preserves current online app and Capacitor URL; smallest change if scope/control works | Service-worker scope/lifecycle and Next asset updates must be carefully controlled; browser/WebView behavior varies | Test-only registration, static landing asset, cache policy and device verification |
+| Dedicated local reader route plus native/local entry shell | Reliable cold startup from packaged assets; avoids caching authenticated HTML | Requires native/local shell navigation and a separate online/offline handoff; larger Android/iOS surface | Static bundle packaging, native routing and platform maintenance |
+| Full bundled Next.js application | Potentially broad offline shell | Highest regression risk; current server-rendered App Router/API model is not a local static bundle | Major build/export and API architecture work |
+
+The dedicated local reader/entry shell is the recommended fallback if the scoped `/app` worker cannot reliably return the offline landing screen after Android force-stop/restart. It should package only the local reader, its data/assets and a minimal account-neutral entry. It should leave the current hosted application and server APIs intact when online. SQLite or another native database should not be added unless Android/iOS testing proves IndexedDB cannot retain the local content.
+
+### Stage 3C acceptance criteria
+
+Stage 3C planning is complete when the owner approves the following implementation gate:
+
+- Normal online `/app` startup is unchanged.
+- The test-only worker can register under `/app` without caching authenticated homepage HTML.
+- Offline exact `/app` navigation returns only the account-neutral static landing document.
+- Offline landing navigation reaches locally available reader content.
+- `/api`, Firebase, authenticated and unrelated `/app/*` requests are not cached.
+- Online recovery returns to normal `/app` behavior and local synchronization.
+- Cache versioning, worker activation, failed update retention and removal are testable.
+- Physical Android cold-start testing is completed from the real launcher entry.
+- iOS/WKWebView testing remains separately recorded if no iOS project is available.
+- If any criterion fails, the hosted approach is documented with evidence and the owner decides whether to authorize the local fallback.
+
+### Rollback procedure
+
+For a future test-only implementation, disable the feature flag first, unregister the worker, remove only `sc002-offline-entry-*` and POC cache names, and delete only the POC IndexedDB database. Restore the test `CAPACITOR_APP_URL` environment override and reinstall the isolated APK if necessary. Do not remove or alter the production worker, production application URL, Firebase data, authenticated responses or native production package.
+
+### Stage 3C status
+
+The Stage 3B components are reusable, and the hosted service-worker architecture remains technically plausible for an account-neutral offline entry fallback. The outstanding issue is specifically controlling the real `/app` entry after Capacitor restart without caching private homepage data. Stage 3C recommends a narrowly gated `/app` exact-navigation fallback experiment before considering the dedicated local reader/native shell.
+
+No Stage 3C implementation was performed. No application source, service worker, Capacitor configuration, native code, dependency, Firebase record, deployment, commit or push was changed. Awaiting project-owner approval.
+
+## SC-002 Stage 3D — Isolated Offline Entry-Point Proof of Concept
+
+Stage 3D implemented and verified the approved, test-only hosted entry-point experiment. The experiment is opt-in because the service worker is registered only when the isolated `/app/offline-poc` route is opened. It does not alter normal application navigation, the production Capacitor URL or the production deployment.
+
+### Affected files
+
+- `public/sc002-offline-entry-sw.js` — narrowly scoped `/app` service worker.
+- `public/sc002-offline-entry.html` — self-contained account-neutral offline landing document.
+- `src/app/app/features/offline-poc/OfflinePocReader.jsx` — registers the `/app` worker, removes the legacy Stage 3B registration, reports diagnostics and reuses the IndexedDB reader state.
+- `tests/offline-poc.browser.mjs` — production-build Chromium verification, cache inspection, restart, recovery, removal and no-dataset checks.
+- `docs/REMAINING_WORK.md` — this record.
+
+The Stage 3B synthetic dataset, IndexedDB implementation and `/app/offline-poc` reader remain reusable. No Quran or devotional content was added.
+
+### Implementation and cache boundaries
+
+- The worker is scoped to `/app` but handles only exact `/app` navigation, the isolated `/app/offline-poc` navigation, and reader assets needed by the controlled proof-of-concept context.
+- Exact `/app` navigation is network-first. A successful online homepage response is returned to the browser but is never written to Cache Storage. If network navigation fails, the worker returns only `sc002-offline-entry.html`.
+- The offline landing page has inline CSS and JavaScript and requires no remotely loaded JavaScript, font, image or API response. It checks the existing synthetic IndexedDB metadata and disables the reader link when no local dataset is prepared.
+- The worker caches the account-neutral landing document, the isolated POC route, the synthetic dataset and the local Kannada font. It does not cache Firebase responses, `/api/*`, requests carrying `Authorization`, authenticated homepage HTML, arbitrary application routes or private user data.
+- The worker removes the legacy `sc002-offline-poc-shell-v1` cache and legacy `/app/offline-poc` registration when the isolated POC is initialized. Cache names are versioned and the POC exposes update-check and removal controls.
+- The existing IndexedDB snapshot remains the source of local synthetic content. Failed synchronization leaves the last valid snapshot in place; online recovery synchronizes again.
+
+### Browser verification
+
+Against a production-mode Next.js build served at `http://127.0.0.1:3110`, the isolated Chromium test passed all of the following:
+
+- Initial online `/app/offline-poc` access and synthetic dataset preparation.
+- Service-worker registration, `/app` scope and control after reload.
+- Cache Storage inspection: the expected landing and POC resources were present; exact `/app`, `/api/*`, and authenticated/private response patterns were absent.
+- Service-worker update check and removal behavior.
+- Offline reload of the reader, persisted language/background/last-read state and sequential navigation.
+- Direct offline navigation to the actual `/app` entry point and rendering of the account-neutral landing screen.
+- Opening the locally stored synthetic reader from the offline landing screen.
+- Complete persistent-browser termination and offline restart directly at `/app`.
+- Online recovery and synchronization after the offline cycle.
+- Removal of local POC data and the unprepared-state landing message.
+- Existing Stage 9B Chromium calendar regression at 360px and 390px.
+
+Verification commands/results:
+
+- `npm run build` — passed; 121 Next.js routes generated.
+- `node --test tests/offline-poc.test.mjs` — passed.
+- `npx eslint src/lib/offlinePocDataset.js tests/offline-poc.test.mjs tests/offline-poc.browser.mjs` — passed.
+- `npx eslint --ext .jsx src/app/app/offline-poc/page.jsx src/app/app/features/offline-poc/OfflinePocReader.jsx` — passed.
+- `node --check public/sc002-offline-entry-sw.js` — passed.
+- `node tests/offline-poc.browser.mjs` with the approved Playwright module and production server — passed.
+- `node tests/hijri-calendar-stage9b.browser.mjs` with the production server — passed at 360px and 390px.
+- `git diff --check` — passed.
+
+These are browser-level results only. They do not establish that an installed Capacitor Android WebView can cold-start at `/app` after force-stop and loss of network access.
+
+### Physical Android testing instructions
+
+Physical testing requires project-owner approval for an isolated HTTPS host and test-only Capacitor build. Do not use the production website or modify the committed production URL.
+
+1. Host the approved test build at an isolated HTTPS hostname with a certificate trusted by the device. Service workers require a secure context; a plain HTTP LAN URL is unsuitable.
+2. Build an isolated Capacitor artifact with `CAPACITOR_APP_URL=https://<approved-host>/app` and a test-only feature flag. Keep the production `capacitor.config.ts`, package identity and Firebase configuration unchanged unless separately approved.
+3. Use Java 21 at `/home/shafee-ee/.jdks/jbr-21.0.11`, Android SDK `/home/shafee-ee/Android/Sdk`, and the existing Android Gradle wrapper. The project targets/compiles SDK 36 and has minimum SDK 24.
+4. Connect the device with USB debugging enabled and verify `/home/shafee-ee/Android/Sdk/platform-tools/adb devices -l` reports `device`. Install only the isolated APK, preferably with a separately approved application ID.
+5. Launch while online, open the opt-in POC route, prepare the synthetic dataset, reload once for worker control and confirm the diagnostics. Inspect Cache Storage for absence of `/api/*` and private responses.
+6. Disable network access, force-stop with `/home/shafee-ee/Android/Sdk/platform-tools/adb shell am force-stop <test.package>`, and relaunch from the launcher (or `adb shell monkey -p <test.package> 1`). Confirm the actual `/app` entry renders the offline landing screen, the reader opens, navigation works and state survives restart.
+7. Restore connectivity, force-stop and relaunch. Confirm normal online `/app` startup and synchronization. Repeat offline/online transitions and test a fresh install with no local dataset.
+8. Record device model, Android version, WebView version, APK identifier, host URL, worker scope/cache version, cold-start result, screenshots and logcat evidence.
+
+The current restricted environment has no physical device connected; ADB could not start its local daemon here. No Android build or device test was claimed by Stage 3D.
+
+### Limitations, rollback and remaining acceptance
+
+The proof of concept still uses synthetic content and is not a production offline Quran/devotional reader. The browser demonstrated the hosted fallback after service-worker preparation, but Android WebView cold-start behavior and future iOS WKWebView behavior remain unverified. The dedicated locally bundled fallback architecture was not implemented.
+
+To roll back the isolated experiment, stop exposing the POC route in the test artifact, unregister the `/app` service worker, delete only `sc002-offline-entry-shell-*` and `sc002-offline-poc-shell-*` caches, and delete only the `sc002-offline-poc-content` IndexedDB database. Remove the isolated test APK or restore its test-only URL. Do not alter the production Capacitor URL, production worker, Firebase data or authenticated application behavior.
+
+Outstanding Stage 3D acceptance requirements are physical Android cold-start testing and separate iOS/WKWebView feasibility testing. Offline architecture must not be declared complete until those platform checks succeed and the project owner accepts the evidence.
+
+## SC-002 Stage 3E and Stage 3F — Deferred platform verification
+
+Stage 3A, Stage 3B, Stage 3C and Stage 3D are complete as planning, implementation and browser-level verification stages. Their browser evidence covers the synthetic POC dataset, IndexedDB persistence, service-worker scope and cache boundaries, offline reader restart, exact `/app` fallback, recovery and removal behavior. It does not constitute full acceptance of the offline architecture.
+
+Stage 3E.1 environment verification was completed partially on 14 December 2026:
+
+- Android SDK is available at `/home/shafee-ee/Android/Sdk`.
+- Java 21 is available at `/home/shafee-ee/.jdks/jbr-21.0.11`.
+- ADB 1.0.41 / platform-tools 37.0.3 is available and its daemon started successfully with elevated execution permission.
+- `adb devices -l` returned no connected device, so device model, Android version and WebView version could not be retrieved.
+- The Android Gradle wrapper is present and pinned to Gradle 8.14.3, but the distribution is not cached and the restricted environment cannot create its user-level wrapper lock file. No download, dependency installation or build was attempted.
+
+Physical Android testing is deferred because the project owner's USB-connected device is currently unavailable. Stage 3F is deferred with it. The isolated HTTPS test environment, test-only Capacitor artifact, Android cold-start/restart evidence and iOS/WKWebView offline startup evidence remain outstanding. Android and iOS offline startup are therefore unverified, and the offline architecture must not be described as fully accepted.
+
+All existing Stage 3 POC implementation and tests are retained unchanged. No POC file, production configuration, Firebase data, security rule or application source was removed or altered as part of this deferral.
+
+## SC-002 Stage 4A — Devotional database architecture planning
+
+Stage 4A is a planning stage only. No Firestore data, security rule, application source, production configuration or dependency was changed. The architecture below is proposed for owner approval before implementation.
+
+### 4A.1 Design constraints and reused infrastructure
+
+The design follows the locked SC-002 requirements:
+
+- Firestore remains the authoritative editable source for devotional content.
+- All devotional administration and Excel upload actions remain inside the website administration panel. There is no public devotional CMS, direct spreadsheet-to-Firestore path, or mobile content editor.
+- The eleven category IDs in `src/lib/devotionalCategories.js` are the stable machine identifiers. Quran remains a separate module and is never imported through this schema.
+- The blank workbook generated by `src/lib/devotionalWorkbook.js` and `docs/templates/SC-002-devotional-content-template.xlsx` remains the preparation contract. Its columns are `Category`, `Heading English`, `Heading Kannada`, `Dua Arabic`, `Display Order` and `Source Reference`.
+- Server routes use the existing Admin SDK export in `src/lib/firebaseAdmin.js` and the existing authorization path in `src/lib/authorization.js`. The client should not receive draft data or write Firestore directly.
+- Existing roles remain the starting permission model: `admin` and `superadmin` may administer content; `superadmin` retains the higher-risk account/audit authority already established by the workflow system. A separate content-manager role is an unresolved decision, not an implicit new role.
+- The schema is independent of IndexedDB, SQLite, Capacitor Preferences or any other final mobile storage mechanism. A future synchronizer may consume a validated published snapshot through an API or another approved transport.
+
+### 4A.2 Proposed Firestore collections
+
+The proposed top-level collections are:
+
+| Collection | Purpose | Client access in proposed first implementation |
+|---|---|---|
+| `devotional_categories` | Approved category labels, Kannada labels, order and active state | Server only |
+| `devotionals` | Current editable record for each devotional entry, including drafts | Server only |
+| `devotionals/{contentId}/revisions` | Immutable version history for content and publication changes | Server only |
+| `devotional_imports` | Upload metadata, validation result, preview and confirmation state | Server only |
+| `devotional_imports/{importId}/rows` | Per-row normalized values, errors, duplicate candidates and created/matched IDs | Server only |
+| `devotional_publication_releases` | Immutable published snapshot metadata and release status | Server only |
+| `devotional_publication_releases/{releaseId}/items` | Published snapshot items keyed by stable content ID | Server/API only |
+| `devotional_audit` | Append-only administrative actions and actor metadata | Server only |
+
+The `devotional_categories` documents should use the existing IDs exactly: `adkar`, `dua`, `swalath`, `aurad`, `prayer`, `moulid`, `qasida-baith`, `rathib-mala`, `jalsa`, `hajj-umrah` and `ramadan`. Their initial labels and order are sourced from `DEVOTIONAL_CATEGORIES`, but Kannada labels remain subject to content-manager confirmation before publication. Categories should not be deleted; an `active` flag and an administrative deprecation record preserve historical relationships.
+
+### 4A.3 Editable devotional document schema
+
+Document path: `devotionals/{contentId}`.
+
+```js
+{
+  contentId: "dv_01J...",             // immutable, same as document ID
+  schemaVersion: 1,
+  categoryId: "jalsa",                // FK-like relationship to devotional_categories
+  headingEn: "...",
+  headingKn: "...",
+  textArabic: "...",                  // exact supplied text; no generated translation
+  sourceReference: "...",             // nullable
+  displayOrder: 12,                    // positive integer within category
+  status: "draft",                    // draft | published | unpublished | archived
+  contentRevision: 3,
+  sourceFingerprint: "sha256:...",    // duplicate-detection aid, not identity
+  createdAt: Timestamp,
+  createdBy: "uid",
+  updatedAt: Timestamp,
+  updatedBy: "uid",
+  publishedAt: Timestamp | null,
+  publishedBy: "uid | null",
+  unpublishedAt: Timestamp | null,
+  unpublishedBy: "uid | null",
+  lastImportId: "import-id | null"
+}
+```
+
+`contentId` is generated once by the server, preferably as a prefixed random UUID such as `dv_<UUID>`, and is never derived from a heading, category or display order. It must not change when content is renamed, reordered or moved. This is the identifier used by future bookmarks, snapshot items and local records. The document ID and `contentId` must agree.
+
+`sourceFingerprint` is a normalized, server-computed hash used to identify exact or likely repeated imports. It is not a replacement for the stable ID and must not silently cause an existing document to be overwritten. A duplicate candidate must be displayed in preview and require an explicit administrator decision.
+
+### 4A.4 Revision, audit and publication model
+
+Every confirmed create, edit, reorder, category move, publish, unpublish, archive and import decision should create an immutable revision under `devotionals/{contentId}/revisions/{revisionId}`. A revision stores the complete content payload, the prior status, the resulting status, `contentRevision`, actor UID/role, action, source import ID, reason and server timestamps. Storing a complete snapshot rather than only a field diff makes religious-text recovery and publication reconstruction auditable.
+
+`devotional_audit/{eventId}` should record the operational event needed for administration history: actor, role, action, target content ID or import ID, before/after status, affected category/order, revision ID, import ID and `createdAt`. This follows the existing `workflow_audit` pattern without mixing devotional records into Q&A workflow history. Audit records are append-only and server-created.
+
+Publishing is a release operation, not merely a status update. The proposed sequence is:
+
+1. Validate all records selected for publication and re-read them in a server transaction or equivalent guarded operation.
+2. Create a new immutable `devotional_publication_releases/{releaseId}` metadata document containing `releaseNumber`, `schemaVersion`, `contentCount`, `categoryCounts`, `createdAt`, `createdBy`, `state: "building"` and a deterministic content digest.
+3. Write one normalized published item under `.../{releaseId}/items/{contentId}` for every published entry, including stable ID, category ID, bilingual headings, original Arabic text, source reference, display order and content revision.
+4. Validate item count, category membership, unique IDs, positive ordering, required fields, Unicode preservation and digest.
+5. Mark the release `ready` and atomically update `devotional_catalog/current` with `releaseId`, release number, digest, item count and published timestamp.
+6. Mark the previous release superseded only after the new pointer is valid. Never expose a partially built release as current.
+
+The proposed current pointer is a small document at `devotional_catalog/current` (with a corresponding top-level collection if required by Firestore path conventions). It lets a future client or API check one revision identifier before downloading the snapshot. The snapshot is split into items rather than stored in one large document, avoiding Firestore document-size limits for long Arabic passages and allowing future transport chunking. The local storage implementation may later store the same release as one validated local generation, multiple records or a packaged asset; that choice is deliberately deferred.
+
+Unpublishing or removing an entry creates a new release that omits it. Existing local clients continue using their last valid release until a complete newer release is validated; after successful synchronization the removed entry disappears. Historical revisions remain server-side for audit and recovery.
+
+### 4A.5 Validation rules and content integrity
+
+Validation must run both on individual form submissions and every Excel import/release operation. It should enforce:
+
+- exact supported category ID/name mapping to the eleven approved categories;
+- non-empty English and Kannada headings;
+- non-empty `textArabic` with original Unicode, diacritics, punctuation, paragraph and line breaks preserved;
+- positive integer `displayOrder`, with duplicate order values reported as warnings or conflicts according to the final ordering policy;
+- optional source reference length and control-character limits;
+- bounded heading, source and Arabic-text sizes, including the Excel cell limit of 32,767 characters;
+- immutable `contentId` and server-managed timestamps/status transitions;
+- no Quran category or unrelated content type;
+- exact duplicate and likely duplicate detection without automatic overwrite;
+- release validation that excludes drafts, unpublished and archived records and rejects missing category references;
+- safe serialization that does not interpret Arabic text as HTML or executable markup.
+
+The system must not translate, normalize, spell-correct or AI-rewrite `textArabic`. Preview should display the supplied value and clearly distinguish validation warnings from blocking errors.
+
+### 4A.6 Bulk import compatibility
+
+Proposed paths:
+
+- `src/app/admin/devotionals/page.jsx` — management list, filters and import entry point.
+- `src/app/admin/devotionals/import/page.jsx` — upload, validation results, preview and confirmation.
+- `src/app/admin/devotionals/[id]/page.jsx` — create/edit/preview/publish form.
+- `src/app/api/devotionals/route.js` — authenticated list/create/update operations.
+- `src/app/api/devotionals/import/route.js` — upload and validation session creation.
+- `src/app/api/devotionals/import/[importId]/route.js` — preview, row corrections, duplicate decisions and explicit confirmation.
+- `src/app/api/devotionals/[id]/publish/route.js` — guarded individual publication transition.
+- `src/app/api/devotionals/releases/route.js` — release build, validation and current-pointer publication.
+- `src/lib/devotionalValidation.js` — shared field/category/order/text validation.
+- `src/lib/devotionalImport.js` — Excel parsing, row normalization, fingerprints and preview preparation.
+- `src/lib/devotionalPublication.js` — release construction, digest, atomic pointer activation and rollback-safe behavior.
+- `src/lib/devotionalReads.js` — server-side editable and published snapshot readers.
+- `tests/devotional-validation.test.mjs`, `tests/devotional-import.test.mjs`, `tests/devotional-publication.test.mjs` and `tests/devotional-security.test.mjs` — proposed test coverage.
+
+The importer should reuse the existing ExcelJS dependency and workbook headers rather than introduce a second spreadsheet format. It must accept separate files and partial category coverage. Each upload creates a `devotional_imports/{importId}` session with uploader, filename, size, checksum, row count, parser/schema version, status and timestamps. Rows are stored as normalized preview data with errors and duplicate candidates. Confirmation creates drafts only; publishing remains a separate explicit action in the administration panel. Existing IDs are matched only through an explicit administrator decision, never by row position or mutable heading.
+
+### 4A.7 Administration permissions and security
+
+All proposed devotional routes must use `authorizeRequest`/`withRequiredRole` and re-check the actor's active session. Until a dedicated content-manager role is approved, `ROLE.ADMIN` and `ROLE.SUPERADMIN` are the permitted roles for list, create, edit, import, preview and publish operations, with superadmin-only access to destructive bulk actions, release rollback and audit export if that separation is retained.
+
+The existing `firestore.rules` default deny posture should remain unchanged during architecture planning and initial server-mediated implementation. No browser or mobile client should write `devotionals`, imports, revisions, releases or audit records directly. A future public snapshot API should return only the current published release, use `Cache-Control` appropriate to the product, exclude actor/audit fields and never expose drafts or unpublished records. If direct client reads are later considered, rules must allow only published snapshot documents and must be reviewed separately; they must never allow client writes.
+
+Input limits, request-body limits, MIME/extension checks, upload checksums, rate limits and private no-store responses should be applied to import APIs. Logs and audit records must not include Firebase credentials or unnecessary account data. The design must preserve existing account deletion, session revocation and admin authorization behavior.
+
+### 4A.8 Reads, costs and indexes
+
+The default application read path should be a server endpoint that reads the current pointer and a published release in bounded pages/chunks, or serves a prevalidated response. Category lists should use the release item data and local state rather than querying Firestore on every reader open. Draft management queries are separate from public snapshot reads.
+
+Expected Firestore cost controls:
+
+- one small current-pointer read for a version check;
+- bounded release metadata/item reads only when the local release is stale or absent;
+- no per-entry read when opening an already synchronized local entry;
+- no realtime listeners for devotional content in the first implementation;
+- paginated admin lists, with server-side category/status/search filters where supported;
+- batch writes for revisions/import rows/release items within Firestore operation limits, with chunking for larger imports;
+- avoid storing the complete library in a single document and avoid unbounded `get()` calls in public routes.
+
+The initial index proposal, subject to emulator/query verification, is:
+
+- `devotionals`: `status ASC, categoryId ASC, displayOrder ASC, contentId ASC` for published/admin category ordering;
+- `devotionals`: `status ASC, updatedAt DESC` for admin recent changes;
+- `devotionals`: `status ASC, categoryId ASC, updatedAt DESC` for filtered administration;
+- `devotional_imports`: `createdBy ASC, createdAt DESC` if uploader history is exposed;
+- `devotional_imports/{importId}/rows`: `validationStatus ASC, rowNumber ASC` if row pagination is needed;
+- `devotional_audit`: `targetContentId ASC, createdAt DESC` and `createdAt DESC` for history screens;
+- `devotional_publication_releases`: `state ASC, createdAt DESC` for release management.
+
+Exact composite indexes should be added only after the implementation query shapes are fixed and emulator tests demonstrate they are required. Single-field indexes should be disabled for large unqueried text fields such as `textArabic`, `headingEn`, `headingKn`, `sourceReference` and full revision payload fields where Firestore index exemptions are appropriate. Local heading search belongs to the downloaded snapshot; Firestore full-text search is not proposed.
+
+### 4A.9 Proposed implementation stages after approval
+
+1. Confirm category Kannada labels, content-manager roles and ordering-conflict policy.
+2. Add shared schema/validation constants and emulator fixtures without touching production data.
+3. Add server-only CRUD and audit helpers, with draft-only creation/edit tests.
+4. Add the administration list/editor and explicit draft/publish/unpublish workflow.
+5. Add Excel upload sessions, row validation, preview, duplicate decisions and draft confirmation.
+6. Add immutable revisions and publication release generation with atomic current-pointer activation.
+7. Add the published snapshot API contract and security/query/index tests.
+8. Connect the eventual local synchronization implementation only after the offline platform decision is accepted; do not couple this database work to IndexedDB, SQLite or a native shell.
+
+No stage above is authorized by this record. Implementation begins only after project-owner approval.
+
+### 4A.10 Unresolved decisions
+
+- Whether the current `admin` role is sufficient or a separate `content_manager` role is required.
+- Final Kannada category labels and whether category metadata is editable after initialization.
+- Whether duplicate display orders are blocking errors or review warnings, and the tie-break rule if allowed.
+- Whether “remove” means `unpublished`, `archived` or a separately recoverable soft-delete state in the admin UI.
+- Whether a single release contains all categories or release generation can be scoped by content version.
+- Public snapshot transport shape, chunk size and cache headers.
+- Whether admin search needs an external indexing service later; no such dependency is proposed now.
+- Final retention period for import files, row data, revisions and audit events.
+- Whether content managers may publish directly or publication requires a second reviewer.
+
+### 4A.11 Stage 4A acceptance criteria
+
+- [ ] The proposed schema preserves all locked devotional fields and stable IDs.
+- [ ] Category IDs and relationships match the completed definitions without including Quran.
+- [ ] Arabic text preservation and no-AI/no-automatic-translation boundaries are explicit.
+- [ ] Draft, published, unpublished and archival behavior is defined.
+- [ ] Excel imports remain panel-only, partial, previewed, validated and draft-first.
+- [ ] Duplicate handling cannot silently overwrite existing religious content.
+- [ ] Revisions, audit metadata and publication releases are reconstructable.
+- [ ] A complete published snapshot can be version-checked and generated without coupling to mobile storage.
+- [ ] Administration authorization reuses existing active-session role checks.
+- [ ] Firestore client access remains denied unless a separately approved public-read rule is designed.
+- [ ] Cost controls and required indexes are documented and testable.
+- [ ] Proposed paths and implementation stages are reviewed by the project owner.
+
+### Stage 4A status
+
+Architecture planning recorded. No database implementation, Firestore data change, security-rule change, application-source change, dependency installation, production configuration change, commit, push or deployment was performed. Awaiting project-owner approval.
+
+## SC-002 Stage 4C — Devotional database models and validation
+
+Stage 4C implements the approved shared model and validation layer only. It does not implement Firestore CRUD, publication release generation, administration pages, Excel import processing, mobile synchronization, security-rule deployment or indexes.
+
+### 4C.1 Approved architectural corrections
+
+- `contentRevision` and `publishedRevision` are explicit revision-document references, not a single mutable publication version. `contentRevision` identifies the current editable revision; `publishedRevision` is either `null` or the explicitly approved revision currently represented in published releases.
+- Editing an already published entry may change `contentRevision` while retaining the previous `publishedRevision`. This makes unapproved edits detectable through `contentRevision !== publishedRevision` without a redundant dirty flag. Editing does not implicitly approve or publish the new revision.
+- Publishing a new revision must later set `publishedRevision` to the explicitly approved revision before a release can include it.
+- Content IDs are server-generated as `dv_` plus a canonical `crypto.randomUUID()` value and never depend on mutable content fields.
+- Duplicate category-local display orders are warnings, not validation errors. Deterministic ordering uses category definition order, `displayOrder`, then `contentId`.
+- Stored Arabic text is never normalized. Duplicate fingerprints use a separate derived value that may collapse whitespace and apply NFC normalization; the source `textArabic` value remains byte-for-byte unchanged.
+- The initial model stores Arabic content in one `textArabic` string. A conservative 900,000 UTF-8-byte document budget is enforced to remain below Firestore's approximately 1 MiB document limit with room for metadata. Chunked storage is not implemented unless real content requires it.
+- Lifecycle transitions require explicit publication approval. An edit from `published` to `published` is allowed while retaining the prior `publishedRevision`; a later publication operation must approve the new editable revision.
+
+### 4C.2 Implemented paths
+
+Implemented:
+
+- `src/lib/devotionalValidation.js` — shared schema constants, supported statuses, content/revision ID generation and validation, revision-reference validation, unpublished-change derivation, lifecycle transition validation, conservative UTF-8 document-size validation, duplicate fingerprints and deterministic ordering.
+- `tests/devotional-validation.test.mjs` — focused Stage 4C tests.
+
+Reused without duplication:
+
+- `src/lib/devotionalCategories.js` — authoritative eleven category IDs and provisional Kannada labels.
+- `src/lib/devotionalWorkbook.js` — existing ExcelJS workbook contract; no importer was added.
+- `tests/devotional-workbook.test.mjs` — existing workbook regression coverage.
+
+### 4C.3 Implemented model contract
+
+The shared validator recognizes the following editable document fields:
+
+```js
+{
+  contentId: "dv_018f1a2b-3c4d-5e6f-8a9b-0c1d2e3f4a5b",
+  schemaVersion: 1,
+  categoryId: "jalsa",
+  headingEn: "Opening Jalsa Dua",
+  headingKn: "ಆರಂಭಿಕ ಜಲ್ಸಾ ದುಆ",
+  textArabic: "اللَّهُمَّ\\nرَبِّ اغْفِرْ لِي",
+  sourceReference: "Approved manuscript",
+  displayOrder: 12,
+  status: "draft",
+  contentRevision: "rev_018f1a2b-3c4d-5e6f-8a9b-0c1d2e3f4a5b",
+  publishedRevision: null,
+  sourceFingerprint: "sha256:...",
+  createdAt: Timestamp,
+  createdBy: "firebase-uid",
+  updatedAt: Timestamp,
+  updatedBy: "firebase-uid",
+  publishedAt: null,
+  publishedBy: null,
+  unpublishedAt: null,
+  unpublishedBy: null,
+  lastImportId: null
+}
+```
+
+`contentRevision` and `publishedRevision` use the `rev_<canonical UUID>` format. The Stage 4C validator checks the reference format and relationship rules but does not query Firestore to confirm that the referenced revision document exists; that belongs to a future server transaction.
+
+### 4C.4 Validation behavior
+
+Implemented validation covers:
+
+- all eleven category IDs from `DEVOTIONAL_CATEGORY_IDS`;
+- invalid category rejection;
+- required non-empty English and Kannada headings;
+- exact non-empty Arabic content, including Unicode, diacritics, whitespace and multiline values;
+- invalid or non-positive display orders;
+- valid `dv_` content ID format;
+- valid `rev_` revision reference format;
+- draft/published/unpublished/archived revision-reference relationships;
+- explicit publication approval requirements;
+- invalid lifecycle transitions;
+- deterministic category/order/content ID sorting;
+- deterministic duplicate fingerprints;
+- conservative UTF-8 document-size boundaries.
+
+The validator returns errors and warnings separately. Duplicate display-order warnings are intentionally not produced by a single-entry validator because they require a category collection; the ordering helper provides the deterministic tie-break behavior for the future list/release validator.
+
+### 4C.5 Verification
+
+Passed:
+
+- `node --test tests/devotional-validation.test.mjs tests/devotional-workbook.test.mjs`
+- `npx eslint src/lib/devotionalValidation.js tests/devotional-validation.test.mjs tests/devotional-workbook.test.mjs`
+- `git diff --check`
+
+The focused test suite covers all eleven categories, invalid categories, bilingual headings, exact Arabic preservation, empty content, invalid ordering, stable ID formats, fingerprint determinism, ordering, byte limits, lifecycle transitions, editable/published revision separation and invalid revision references.
+
+### 4C.6 Limitations and remaining work
+
+- Revision-reference validation is structural only; Firestore existence and optimistic concurrency checks require the later server implementation.
+- No Firestore reads or writes were performed.
+- No CRUD routes, revision persistence, audit writes, release generation, current-pointer activation or rollback were implemented.
+- No Excel parser/import session, duplicate review UI or explicit target-content update flow was implemented.
+- No administration interface was added.
+- No Firestore rules or indexes were modified or deployed.
+- No chunked text storage was implemented; entries exceeding the 900,000-byte conservative budget are rejected until actual content justifies an approved chunking design.
+- No mobile synchronization or offline storage decision was made.
+
+### Stage 4C status
+
+Shared devotional models and validation are implemented and verified. Awaiting project-owner review before Stage 4D/server persistence work. No production Firebase data, security rules, indexes, application administration workflow, import processing, offline POC, dependency installation, commit, push or deployment was changed.
+
+## SC-002 Stage 4D.1 — Devotional database operations and revision history
+
+Stage 4D.1 implements server-side Firestore operations for category initialization, draft creation, entry retrieval, filtered pagination, content editing and revision-history retrieval. It does not implement publication release generation, public snapshot APIs, administration interfaces, Excel import processing or mobile synchronization.
+
+### 4D.1.1 Affected files
+
+Implemented:
+
+- `src/lib/devotionalDatabase.js` — server-only Admin SDK operations and database error types.
+- `tests/devotional-database.test.mjs` — isolated Firestore emulator coverage for Stage 4D.1.
+- `docs/REMAINING_WORK.md` — this record.
+
+Reused without modification:
+
+- `src/lib/firebaseAdmin.js` — existing Admin SDK application and Firestore instance.
+- `src/lib/authorization.js` and `src/lib/roles.js` — existing active-session and admin-role infrastructure; route handlers must authorize before calling these helpers.
+- `src/lib/devotionalValidation.js` — all content, ID, revision-reference, lifecycle, fingerprint, ordering and size validation.
+- `src/lib/devotionalCategories.js` — authoritative eleven category definitions and provisional Kannada labels.
+- Existing `workflow_audit` conventions — the devotional audit shape follows the established actor/event/details/timestamp pattern but uses the separate `devotional_audit` collection.
+
+### 4D.1.2 Implemented Firestore structures
+
+Category documents:
+
+```text
+devotional_categories/{categoryId}
+```
+
+Missing category documents are created idempotently with:
+
+```js
+{
+  categoryId: "jalsa",
+  labelEn: "Jalsa",
+  labelKn: "ಜಲ್ಸಾ",
+  displayOrder: 9,
+  active: true,
+  schemaVersion: 1,
+  createdAt: FieldValue.serverTimestamp(),
+  updatedAt: FieldValue.serverTimestamp()
+}
+```
+
+Existing category documents are not updated during repeated initialization. No duplicate category IDs are created. The eleven approved IDs are the only initialization targets; Quran is excluded.
+
+Editable entry documents:
+
+```text
+devotionals/{contentId}
+```
+
+Creation writes the Stage 4C model with `status: "draft"`, a server-generated `dv_<UUID>` ID, a server-generated `rev_<UUID>` `contentRevision`, `publishedRevision: null`, a derived `sourceFingerprint`, actor UID/role and server timestamps. Arabic text is copied exactly from the input.
+
+Revision documents:
+
+```text
+devotionals/{contentId}/revisions/{revisionId}
+```
+
+Each revision stores the complete content snapshot, status, `contentRevision`, `publishedRevision`, fingerprint, action, actor UID/role, optional import ID and a server timestamp. Revision records are created, never updated by these operations.
+
+Audit documents:
+
+```text
+devotional_audit/{eventId}
+```
+
+Each successful creation/edit records `actorUid`, `actorRole`, event name, target content ID, revision ID, structured details and a server timestamp. Actor data comes only from the authorized server-side actor argument; content input cannot override it.
+
+### 4D.1.3 Implemented operations
+
+`initializeDevotionalCategories(db)`:
+
+- Reads all eleven known category references in a transaction.
+- Creates only missing documents.
+- Preserves existing labels, including later client-confirmed Kannada labels, and any existing fields.
+
+`createDevotionalDraft(db, input, actor)`:
+
+- Requires an `admin` or `superadmin` actor object.
+- Generates a permanent content ID and initial revision ID.
+- Validates content using `validateDevotionalEntry`.
+- Creates the draft, immutable initial revision and audit event atomically.
+- Never accepts a requested published status.
+
+`getDevotionalEntry(db, contentId)`:
+
+- Validates the permanent ID format.
+- Returns one server-read entry or a not-found error.
+
+`listDevotionalEntries(db, options)`:
+
+- Supports `categoryId`, `status`, `pageSize` and a deterministic cursor.
+- Orders by `categoryId`, `displayOrder` and `contentId`.
+- Returns `entries` and a `nextCursor`.
+- Limits pages to 1–100 entries.
+
+`updateDevotionalEntry(db, contentId, changes, options)`:
+
+- Allows only category, bilingual headings, exact Arabic text, source reference and display order changes.
+- Requires an expected `contentRevision`.
+- Preserves the permanent content ID.
+- Preserves `publishedRevision` when editing published content.
+- Never accepts direct status, revision, timestamp, actor or ID changes.
+- Creates no revision or audit event when editable content is unchanged.
+- Creates a new immutable revision and audit event for a successful content edit.
+
+`listDevotionalRevisions(db, contentId, options)`:
+
+- Returns immutable revision history ordered newest first.
+- Supports bounded pagination and revision cursors.
+- Remains a server-side helper; no public route exposes it in this stage.
+
+### 4D.1.4 Transaction and concurrency behavior
+
+Creation uses one Firestore transaction containing three creates: the entry, its initial revision and its audit event. An error aborts the transaction and leaves no partial documents.
+
+Editing reads the entry inside the transaction and compares its stored `contentRevision` with the caller's expected revision. A mismatch raises `STALE_REVISION` with HTTP-oriented status 409. If two edits use the same expected revision, Firestore transaction retry/concurrency behavior permits one winner; the other observes the new revision and fails as stale.
+
+For a published entry, editing changes only the editable content, `contentRevision`, fingerprint and update metadata. The previous `publishedRevision` remains unchanged. Consequently, the entry can have unapproved edits without implicitly changing its approved published content. Publication release generation must later select and explicitly approve a revision; that work is not part of Stage 4D.1.
+
+The operations do not implement permanent deletion. Entries remain recoverable through later lifecycle/release operations.
+
+### 4D.1.5 Security boundaries
+
+- The module imports the existing Admin SDK and is intended for server routes only.
+- No direct client-side Firestore access was added.
+- Future route handlers must call `authorizeRequest`/`withRequiredRole` before invoking the operations.
+- The helper rejects missing or non-admin actors, but trusted actor identity must still be obtained from the verified authorization result rather than request body fields.
+- Drafts, revisions and audit events are not exposed through public APIs.
+- No Firestore rule or index was changed or deployed.
+- No production Firebase project was used.
+
+### 4D.1.6 Required future indexes
+
+The current implementation uses these query shapes and will require emulator/query verification before index deployment:
+
+- `devotionals`: `status ASC, categoryId ASC, displayOrder ASC, contentId ASC` for status-filtered deterministic listing.
+- `devotionals`: `categoryId ASC, displayOrder ASC, contentId ASC` for category-filtered deterministic listing if Firestore requires a separate equality-query composite.
+- `devotionals/{contentId}/revisions`: `createdAt DESC, revisionId DESC` for revision history pagination.
+- `devotional_audit`: `targetContentId ASC, createdAt DESC` for future entry audit history.
+
+No index deployment was performed in Stage 4D.1. The current test emulator accepted the implemented queries.
+
+## SC-002 Stage 4D.3 — Published devotional manifest and snapshot APIs
+
+Stage 4D.3 is implemented. It adds a server-mediated, read-only public layer over activated immutable publication releases. It does not change Firestore rules, the offline POC, administration UI, import processing or mobile storage.
+
+### 4D.3.1 Affected files
+
+- `src/lib/devotionalReads.js` — reusable manifest and snapshot readers. Public responses are allowlisted and read release metadata/items only; editable `devotionals`, revisions, imports, audits, actors and operation records are never used to construct responses.
+- `src/app/api/devotionals/manifest/route.js` — `GET /api/devotionals/manifest`.
+- `src/app/api/devotionals/snapshot/route.js` — `GET /api/devotionals/snapshot`, with `releaseId` or numeric `version` selection.
+- `tests/devotional-reads.test.mjs` — isolated emulator coverage for manifest/snapshot behavior.
+- `docs/REMAINING_WORK.md` — this record.
+
+### 4D.3.2 Public contracts
+
+An active manifest is lightweight and does not read release items:
+
+```json
+{
+  "schemaVersion": 1,
+  "activeRelease": true,
+  "release": {
+    "releaseId": "release_<uuid>",
+    "releaseNumber": 3,
+    "schemaVersion": 1,
+    "publishedAt": "2026-12-14T10:00:00.000Z",
+    "contentCount": 42,
+    "categoryCounts": { "adkar": 4, "dua": 8 },
+    "contentDigest": "sha256:<hex>"
+  },
+  "snapshot": { "path": "/api/devotionals/snapshot", "releaseIdParam": "releaseId", "versionParam": "version" }
+}
+```
+
+With no active pointer, the response remains structured: `activeRelease: false`, `release: null`, and the same snapshot information. A snapshot contains the public release metadata, approved category metadata, and deterministically ordered entries with `contentId`, `approvedRevision`, category/order fields, English/Kannada headings, exact `textArabic`, and optional `sourceReference`. No internal metadata is present.
+
+Errors use `{ "error": { "code": "...", "message": "..." } }`. Invalid IDs/versions return 400; unavailable or absent releases return 404; inconsistent release data returns 409; unexpected public-read failures return a generic 503. Explicit requests never fall back to another release.
+
+### 4D.3.3 Eligibility and consistency
+
+The current pointer is the sole source for the active manifest and default snapshot. The pointer's release must be a successfully activated `active` release. An explicitly selected release may be `active` or `superseded`, provided it has publication metadata; this keeps an already-issued manifest usable after a newer activation. `building`, `built`, `failed` and other unactivated states are rejected. Version lookup is exact and does not substitute the current release.
+
+The snapshot reads only the selected release document and its immutable `items` subcollection. It validates item count, category counts, category metadata shape, deterministic ordering and `devotionalReleaseDigest(items, categories)` before returning. This ensures activation cannot mix versions: one release ID is selected for all reads, and old activated releases remain addressable after pointer movement. Arabic text is copied without normalization.
+
+### 4D.3.4 Cache behavior and costs
+
+Manifest responses use `Cache-Control: public, max-age=0, must-revalidate` and a release-number/digest ETag, with 304 support. Snapshots use a version-specific ETag and `public, max-age=31536000, immutable`, with 304 support. Rollback is a new monotonically numbered release, so clients detect it as a newer version even when its content matches an older release. No external cache or persistent-process assumption is made.
+
+Manifest cold-start cost is one current-pointer read plus one release-metadata read and no item reads. A snapshot cold start is one release read plus one collection read of all immutable items; response size grows with Arabic text, headings and source references, so transport chunking remains deferred until actual platform limits justify it. Firestore reads are not avoided through an unsafe process-local cache.
+
+### 4D.3.5 Verification and acceptance coverage
+
+The focused Stage 4D.3 suite passed 5/5 tests in isolated demo project `demo-stage4d3`: active manifest, absent manifest, manifest item-read isolation, snapshot retrieval with exact Arabic and allowlisting, explicit old-release selection after newer activation, and built/unavailable/invalid release exclusion. The implementation also validates item count, category counts, approved revision references, category metadata and the reused release digest; the HTTP verification exercised digest/count-bearing manifest and snapshot responses.
+
+The existing publication/validation/workbook regression run passed 26 tests and skipped 9 database tests because those tests select their own `demo-stage4d1` project while that emulator was not available during the combined run. Stage 4D.1's recorded isolated verification remains 23/23 database tests passed under `demo-stage4d1` (documented above). A subsequent bounded attempt to restart that emulator failed in firebase-tools before test execution, with no test assertion failure. No production Firebase was accessed.
+
+Actual local production-server HTTP checks passed: active manifest and snapshot returned 200; manifest returned `public, max-age=0, must-revalidate`; snapshot returned `public, max-age=31536000, immutable`; both returned version/digest ETags and returned 304 for matching `If-None-Match`; invalid snapshot IDs returned structured 400 JSON; absent/unavailable manifest returned generic structured 503 JSON. The active manifest release ID, number, count and digest matched the snapshot, and the snapshot preserved Arabic content and deterministic entries.
+
+Acceptance criteria coverage: (1) current-pointer-only active resolution — covered by helper and manifest/read tests; (2) immutable release-only reads — covered; (3) no drafts/unapproved revisions — covered through release construction and approved-item tests; (4) failed/incomplete/unactivated exclusion — covered; (5) exact Arabic — covered; (6) deterministic ordering — covered; (7) reused digest — covered; (8) lightweight no-item manifest — covered; (9) structured no-release response — covered; (10) exact release ID/version selection — covered; (11) old manifest remains usable — covered; (12) public allowlist — covered; (13) counts/digest validation — implemented and exercised by live response; (14) empty library — covered by publication regression; (15) rollback forward versioning — covered by publication regression; (16) versioned cache identifiers — covered; (17) ETag/304 — covered live; (18) server-mediated/default-deny security boundary — covered by route/helper design; (19) no mixed-version substitution — covered by exact release reads and selection; (20) bounded Firestore cost/no external cache/chunking — documented and implemented.
+
+Production build verification passed with `npm run build`; both routes compiled as dynamic Node.js handlers. Targeted ESLint passed for all Stage 4D.3 source and tests. `git diff --check` passed after restoring emulator log artifacts.
+
+Run the Stage 4D suites with an isolated loopback emulator project (never production Firebase):
+
+```text
+FIRESTORE_EMULATOR_HOST=127.0.0.1:<port> GCLOUD_PROJECT=demo-stage4d3 \
+  node --test tests/devotional-reads.test.mjs tests/devotional-publication.test.mjs \
+  tests/devotional-database.test.mjs tests/devotional-validation.test.mjs tests/devotional-workbook.test.mjs
+npx eslint src/lib/devotionalReads.js src/app/api/devotionals/manifest/route.js \
+  src/app/api/devotionals/snapshot/route.js tests/devotional-reads.test.mjs
+git diff --check
+```
+
+Known limitations: deployed-platform response-size and multi-instance propagation measurement remain; category metadata is bounded to the eleven approved categories; no chunking or external cache is implemented. The route-level HTTP checks were run against the local production server, not a deployment. Future mobile synchronization must persist and validate the manifest release number/digest, download an exact release, verify its digest before activation, retain the last known-good snapshot, and handle rollback as a forward version. Stage 4E remains for the approved next-stage work. The website administration panel must eventually expose pending publication recovery and the superadmin post-rollback rebase workflow.
+
+### 4D.1.7 Verification
+
+The isolated Firestore emulator ran under demo project `demo-stage4d1` at `127.0.0.1:8080`. The test suite passed all 23 tests:
+
+- category initialization and repeated initialization;
+- valid draft creation;
+- invalid-content rejection before writes;
+- stable ID preservation;
+- exact Arabic Unicode, whitespace and multiline round trip;
+- entry retrieval;
+- category/status filtering;
+- deterministic pagination;
+- content editing;
+- immutable revision history;
+- audit creation;
+- stale revision conflict rejection;
+- concurrent edit handling with one winner;
+- preservation of approved `publishedRevision`;
+- atomic transaction-failure rollback;
+- unchanged-content handling;
+- all Stage 4C validation tests;
+- existing devotional workbook regression tests.
+
+Passed commands:
+
+```text
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=demo-stage4d1 \
+  node --test tests/devotional-database.test.mjs \
+  tests/devotional-validation.test.mjs tests/devotional-workbook.test.mjs
+
+npx eslint src/lib/devotionalDatabase.js tests/devotional-database.test.mjs \
+  src/lib/devotionalValidation.js tests/devotional-validation.test.mjs \
+  tests/devotional-workbook.test.mjs
+
+git diff --check
+```
+
+The sandbox initially denied emulator loopback listeners; the emulator was run with elevated execution against the isolated demo project only. Its process was stopped after testing. The pre-existing `firestore-debug.log` was restored after emulator execution.
+
+### 4D.1.8 Known limitations and remaining Stage 4D work
+
+- Firestore revision-reference existence is structurally validated but is not yet checked against a referenced revision document during a future release approval transaction.
+- Category initialization has no separate audit event because it only fills missing canonical metadata; future administrative category changes require explicit design.
+- The list query requires the future composite indexes documented above when deployed to Firestore.
+- No status transition endpoint exists yet; publication approval is intentionally deferred.
+- No publication release, atomic current-pointer activation or rollback exists yet.
+- No public snapshot API exists yet.
+- No administration pages or authenticated routes exist yet.
+- No Excel import, duplicate review or explicit content-ID update mapping exists yet.
+- No mobile synchronization or local-storage implementation exists yet.
+
+Remaining Stage 4D work is publication release generation and snapshot preparation, followed separately by the website administration and Excel import workstreams. Mobile synchronization remains dependent on the later offline architecture decision.
+
+### Stage 4D.1 status
+
+Server-side devotional database operations and revision history are implemented and verified in the isolated Firestore emulator. No production Firebase data, security rules, indexes, administration interface, publication release, import processing, offline POC, dependency installation, commit, push or deployment was changed.
+
+## SC-002 Stage 4D.2 — Devotional publication lifecycle and immutable releases
+
+Stage 4D.2 implements server-only publication lifecycle operations and complete immutable library release generation. It does not implement public snapshot APIs, website administration interfaces, Excel import processing or mobile synchronization.
+
+### 4D.2.1 Affected files
+
+Implemented:
+
+- `src/lib/devotionalPublication.js` — publication lifecycle, release generation, activation, idempotency and superadmin rollback operations.
+- `tests/devotional-publication.test.mjs` — isolated Firestore emulator coverage for publication and rollback behavior.
+- `docs/REMAINING_WORK.md` — this record.
+
+Reused without modification:
+
+- `src/lib/devotionalValidation.js` — lifecycle, revision-reference, content, ordering and digest-input validation.
+- `src/lib/devotionalDatabase.js` — Admin SDK database paths, actor/error conventions and server-only collection constants.
+- `src/lib/devotionalCategories.js` — eleven stable category IDs and provisional Kannada labels.
+- `src/lib/firebaseAdmin.js`, `src/lib/roles.js` and existing authorization conventions — server Admin SDK and `admin`/`superadmin` boundaries.
+
+### 4D.2.2 Revision approval semantics
+
+An editable entry has two separate references:
+
+- `contentRevision` — the current editable revision.
+- `publishedRevision` — the explicitly approved revision eligible for future releases.
+
+Publishing a draft approves its current `contentRevision` by assigning that revision to `publishedRevision`. Publishing an edited published entry requires the caller to provide the current expected `contentRevision`; the operation explicitly moves `publishedRevision` to that selected revision. Editing alone never changes `publishedRevision`.
+
+An entry can therefore have an unapproved edit while remaining publicly represented by its earlier approved revision:
+
+```js
+{
+  status: "published",
+  contentRevision: "rev_new-edit",
+  publishedRevision: "rev_previous-approved"
+}
+```
+
+Release generation reads the revision document referenced by `publishedRevision`; it never uses the latest editable fields from `devotionals/{contentId}`. A successful approval changes the server catalog `approvalEpoch`, but does not make the content publicly available until a release containing that revision is activated.
+
+Lifecycle operations implemented:
+
+- `publishDevotionalRevision(db, contentId, { actor, expectedContentRevision })` — draft, unpublished or edited published content approval.
+- `unpublishDevotionalEntry(db, contentId, { actor, expectedContentRevision })` — removes the entry from future releases while retaining its approved revision/history.
+- `archiveDevotionalEntry(db, contentId, { actor, expectedContentRevision })` — recoverable archive state; no deletion.
+- `restoreArchivedDevotionalEntry(db, contentId, { actor, expectedContentRevision })` — restores to draft and clears `publishedRevision`.
+
+Lifecycle changes create audit events and update the approval epoch. They do not create a duplicate content revision when the Arabic/content payload is unchanged. Repeated requests with the same current reference and already-achieved state return an unchanged result. Stale expected references produce a 409-style `STALE_REVISION` error.
+
+### 4D.2.3 Release documents and catalog state
+
+Release metadata:
+
+```text
+devotional_publication_releases/{releaseId}
+```
+
+Example:
+
+```js
+{
+  releaseId: "release_018f1a2b-3c4d-5e6f-8a9b-0c1d2e3f4a5b",
+  releaseNumber: 4,
+  schemaVersion: 1,
+  state: "active",                    // building | built | active | superseded | failed
+  sourceApprovalEpoch: 7,
+  sourceReleaseId: null,
+  operationId: "release-operation-4",
+  acknowledgeRollback: false,
+  contentCount: 331,
+  categoryCounts: { jalsa: 70, ramadan: 33 },
+  categoryMetadata: [
+    { categoryId: "jalsa", labelEn: "Jalsa", labelKn: "ಜಲ್ಸಾ", displayOrder: 9, active: true }
+  ],
+  contentDigest: "sha256:...",
+  createdAt: Timestamp,
+  createdBy: "firebase-uid",
+  createdByRole: "admin",
+  builtAt: Timestamp,
+  publishedAt: Timestamp,
+  publishedBy: "firebase-uid",
+  previousReleaseId: "release_previous"
+}
+```
+
+Immutable release item:
+
+```text
+devotional_publication_releases/{releaseId}/items/{contentId}
+```
+
+```js
+{
+  contentId: "dv_018f1a2b-3c4d-5e6f-8a9b-0c1d2e3f4a5b",
+  approvedRevision: "rev_018f1a2b-3c4d-5e6f-8a9b-0c1d2e3f4a5b",
+  categoryId: "jalsa",
+  headingEn: "Opening Jalsa Dua",
+  headingKn: "ಆರಂಭಿಕ ಜಲ್ಸಾ ದುಆ",
+  textArabic: "اللَّهُمَّ\\nرَبِّ اغْفِرْ لِي",
+  sourceReference: "Approved manuscript",
+  displayOrder: 12,
+  category: {
+    categoryId: "jalsa",
+    labelEn: "Jalsa",
+    labelKn: "ಜಲ್ಸಾ",
+    displayOrder: 9,
+    active: true
+  }
+}
+```
+
+The current public pointer is:
+
+```text
+devotional_catalog/current
+```
+
+It is written only during successful activation and contains the active release ID, monotonically increasing release number, schema version, counts, digest, publication timestamp/actor and source approval epoch. There is no pointer to a `building` or `failed` release.
+
+Server-only operation idempotency and release allocation state are stored in:
+
+```text
+devotional_publication_operations/{operationId}
+devotional_catalog/state
+```
+
+`devotional_catalog/state` contains `approvalEpoch`, `nextReleaseNumber` and an optional rollback lock. Its transaction-protected counter prevents concurrent release operations from receiving the same release number. Failed builds consume a number rather than reusing it; release numbers remain monotonically increasing, with possible gaps.
+
+### 4D.2.4 Release generation, validation and activation
+
+`generateDevotionalPublicationRelease(db, { actor, operationId, acknowledgeRollback })` performs these steps:
+
+1. Transactionally reserve an operation and release number. Reusing an existing operation ID returns its prior result instead of creating a duplicate release.
+2. Capture the current `approvalEpoch`, all eleven category documents and all entries currently in `published` state.
+3. Resolve every entry's `publishedRevision` document. The editable document's current content is not used for the snapshot.
+4. Copy approved items with exact Arabic content and category metadata.
+5. Sort deterministically by category definition order, display order and stable content ID.
+6. Calculate category counts and a SHA-256 digest over canonical schema version, category metadata and ordered item content.
+7. Write items in bounded batches of at most 400 writes. The release remains `building` and inaccessible while this happens.
+8. Reread the written items and verify item count and digest before marking the release `built`.
+9. Activate in a transaction only if the release is complete, the approval epoch is unchanged and no newer release is already active.
+10. Atomically mark the release `active`, update `devotional_catalog/current`, complete the operation record and write the release audit event.
+
+If another approval/unpublish/archive/restore operation changes the approval epoch during generation, activation rejects the release as stale. If a newer release activates first, the older release is marked `superseded` and cannot overwrite the pointer. If a candidate has the same digest as the active release, it is also marked `superseded` rather than becoming a duplicate active release.
+
+The current pointer remains unchanged throughout generation. Therefore the previous active release remains available while a new release is being built, and failed generation or activation cannot expose a partial release.
+
+### 4D.2.5 Failure recovery and retry behavior
+
+Generation failures mark the release and operation `failed` when possible. Partial item batches may remain under the failed release, but no public pointer references them. The approved `publishedRevision` references remain in the editable documents, so a later operation with a new operation ID can regenerate the pending publication.
+
+Activation failures leave the previous current pointer unchanged and mark the candidate failed when the failure-marking transaction succeeds. A transient failure before that mark can leave a recoverable `building` release; retrying the same operation ID resumes the same release rather than creating another one. A completed operation ID never creates a second active release.
+
+An approved content revision and an active public release are deliberately different states: approval is recorded on the entry, while public availability exists only when a release containing that approved revision is the current pointer.
+
+### 4D.2.6 Rollback semantics
+
+`rollbackDevotionalRelease(db, sourceReleaseId, { actor, operationId, reason })` is superadmin-only. It:
+
+- accepts only a previously completed `active` or `superseded` release;
+- creates a new release with a higher release number;
+- copies the source release's immutable items and category metadata;
+- validates the source digest and copied item digest;
+- never mutates the source release;
+- does not update editable devotional documents or drafts;
+- activates the new release atomically;
+- records `sourceReleaseId`, rollback reason and a rollback audit event.
+
+Activation sets a rollback lock in `devotional_catalog/state`. Subsequent normal release generation is rejected with `ROLLBACK_REBASE_REQUIRED`, even if a new content approval occurs. An administrator must explicitly set `acknowledgeRollback: true` on a later full release generation to rebase the current approved content after rollback. This prevents rolled-back content from being silently republished. Editable drafts remain untouched during rollback.
+
+### 4D.2.7 Verification
+
+The isolated Firestore emulator was run with demo project `demo-stage4d2` at `127.0.0.1:8080`. Stage 4D.2 publication tests passed all 12 tests, covering:
+
+- draft publication;
+- explicit edited-revision approval;
+- unpublishing, archiving and restoration;
+- invalid transitions;
+- unauthorized and stale operations;
+- complete release generation;
+- approved-revision isolation;
+- exact Arabic preservation;
+- deterministic ordering, digest, category metadata and counts;
+- empty releases;
+- failed generation;
+- failed activation;
+- concurrent release operations;
+- idempotent retries;
+- monotonic release numbers;
+- historical release preservation;
+- superadmin rollback;
+- subsequent explicit rebase after rollback;
+- editable-draft preservation.
+
+The existing Stage 4D.1 database suite passed 9 tests, and the Stage 4C validation plus workbook regression suite passed 14 tests. Total verified tests across the Stage 4D.2 run: 35 passed, 0 failed.
+
+Targeted ESLint passed for all affected modules/tests. `git diff --check` passed after the emulator log was restored. No production Firebase project was accessed.
+
+### 4D.2.8 Known limitations and remaining Stage 4D.3 work
+
+- No public API exposes `devotional_catalog/current`; public snapshot transport remains deferred.
+- No website administration controls call the publication lifecycle operations yet.
+- No Excel import session or bulk duplicate-review workflow exists yet.
+- The server assumes publication lifecycle mutations use these helpers; direct Admin SDK writes outside the helper cannot update the approval epoch safely.
+- The release item query and revision-history query require the future composite indexes documented in Stage 4D.1; no indexes were deployed.
+- Release generation currently reads the complete published set and revision documents server-side; further scaling/chunking work may be required beyond the initial approximately 331-entry volume.
+- Rollback rebases all currently approved content only after explicit operator acknowledgement; per-entry selective rebase remains undecided.
+- Mobile synchronization, local storage and offline startup remain deferred.
+
+Remaining Stage 4D.3 work is the public published-snapshot API contract and security/query verification, followed by the separate website administration and Excel import workstreams.
+
+### Stage 4D.2 status
+
+Publication lifecycle, immutable release generation, atomic activation, failure recovery, idempotency and superadmin rollback are implemented and verified in an isolated emulator. No production Firebase data, security rules, indexes, administration interface, Excel import processing, mobile synchronization, offline POC, dependency installation, commit, push or deployment was changed.
+
+## SC-002 Stage 4E — Devotional database security and final acceptance
+
+Stage 4E closes the approved Stage 4 database integration scope. It adds focused rules coverage, records the implemented query/index contract, verifies the complete lifecycle against isolated demo-project emulators and does not deploy rules or indexes. Stage 5 website administration remains separate.
+
+### 4E.1 Complete Stage 4 inventory
+
+- `src/lib/devotionalCategories.js` — eleven stable categories and localized labels.
+- `src/lib/devotionalValidation.js` — schema, ID, lifecycle, revision, size, fingerprint and ordering validation with exact Arabic preservation.
+- `src/lib/devotionalDatabase.js` — server-only initialization, draft creation, optimistic-concurrency edits, immutable revisions, audit records and bounded reads.
+- `src/lib/devotionalPublication.js` — explicit approval, lifecycle transitions, immutable releases, digest/count validation, activation, failure recovery, idempotency and superadmin rollback.
+- `src/lib/devotionalReads.js` — current-manifest and exact-release snapshot readers with consistency checks and public allowlisting.
+- `src/app/api/devotionals/manifest/route.js` and `src/app/api/devotionals/snapshot/route.js` — public manifest/snapshot APIs with ETags and safe errors.
+- `tests/devotional-validation.test.mjs`, `tests/devotional-workbook.test.mjs`, `tests/devotional-database.test.mjs`, `tests/devotional-publication.test.mjs` and `tests/devotional-reads.test.mjs` — Stage 4 model, database, lifecycle, release and public-read regressions.
+- `tests/devotional-security.test.mjs` — direct client read/write denial for every implemented devotional path.
+- `firestore.rules` — reviewed and retained with server-only/default-deny access; not deployed.
+- `firestore.indexes.json` — existing indexes preserved; implemented devotional composites and text exemptions added.
+- `docs/REMAINING_WORK.md` — implementation, security, index, verification and closure record.
+
+The implementation reuses `src/lib/firebaseAdmin.js`, `src/lib/authorization.js` and `src/lib/roles.js`; these shared files were reviewed but not changed in Stage 4E. No administration UI, Excel importer, mobile synchronization, Quran functionality, reader interface or native offline testing was added.
+
+### 4E.2 Security audit findings
+
+- Devotional Firestore access is through server-side Firebase Admin modules. Public routes call server readers and expose no client Firestore path.
+- Helpers accept only trusted server-provided `{ uid, role }` metadata and reject missing, user, or malformed actors. Future administrative routes must still construct actors from verified active-session authorization.
+- `admin` and `superadmin` may perform lifecycle operations; rollback additionally requires `superadmin` and a non-empty reason. Stale revision checks and operation IDs protect against unsafe overwrite/replay.
+- Drafts, unpublished/archived entries, editable revisions, audits, operations and catalog state are excluded from public responses. Releases contain only explicitly approved revisions, and only activated `active`/`superseded` releases are readable by exact ID/version.
+- Revisions and release items are server-written immutable records. Existing rules deny all direct client access to devotional top-level collections and nested `revisions`, `rows` and `items`; the catch-all deny protects catalog paths and future devotional paths.
+- Public responses use explicit field allowlists. Actor/audit/operation/failure metadata is excluded; unexpected route errors are generic 503 responses.
+- Arabic text is copied and returned exactly, including Unicode, diacritics, whitespace and line breaks; no translation or normalization is performed.
+
+The focused rules test passed all 11 implemented path cases for both read and write attempts under the local rules emulator. Permission-denied diagnostics were expected. No production Firebase project was accessed.
+
+### 4E.3 Firestore index contract
+
+Required before production use, after owner review and deployment through the normal Firebase release process:
+
+- `devotionals`: `categoryId ASC, displayOrder ASC, contentId ASC` for the unfiltered deterministic list.
+- `devotionals`: `status ASC, categoryId ASC, displayOrder ASC, contentId ASC` for status-filtered deterministic lists.
+- `devotionals/{contentId}/revisions`: `createdAt DESC, revisionId DESC` for bounded revision-history pagination.
+
+No composite index is required by implemented release reads: release metadata is read by document ID, release items by subcollection read, and version lookup filters only on `releaseNumber`. No import, audit-history or release-management query is implemented in Stage 4, so those Stage 4A proposals remain intentionally unadded.
+
+Field-index exemptions were added for unqueried `textArabic`, `headingEn`, `headingKn` and `sourceReference` in the implemented `devotionals`, `revisions` and release `items` collection groups. Neither rules nor indexes were deployed in Stage 4E.
+
+### 4E.4 Final verification
+
+| Suite | Isolated project | Passed | Failed | Skipped |
+|---|---|---:|---:|---:|
+| Database + validation + workbook | `demo-stage4d1` | 23 | 0 | 0 |
+| Publication lifecycle and rollback | `demo-stage4d2` | 12 | 0 | 0 |
+| Manifest, snapshot and complete acceptance workflow | `demo-stage4d3` | 6 | 0 | 0 |
+| Firestore direct-client security rules | `demo-stage4e` | 1 | 0 | 0 |
+| **Stage 4E total** | — | **42** | **0** | **0** |
+
+The previously blocked fresh `demo-stage4d1` database regression completed successfully after storage verification. The complete acceptance test covered category initialization, draft creation/editing, explicit approval/publication, manifest and snapshot retrieval, unapproved-edit isolation, higher-version republishing, unpublish exclusion, superadmin rollback as a newer release, draft preservation and unauthorized rollback rejection. Targeted ESLint passed for all affected devotional source, routes and tests. `git diff --check` passed. The production build was not repeated because no application change invalidated the previously recorded successful build; this stage changed database metadata, tests and documentation only.
+
+### 4E.5 Remaining production requirements and known limitations
+
+- Deploy the reviewed `firestore.rules` and `firestore.indexes.json` through an approved production release process; this stage deliberately did not deploy either.
+- Add website administration routes/UI with `authorizeRequest`/`withRequiredRole`, active-session checks and trusted actor construction before exposing helpers to staff.
+- Stage 5 must decide the content-manager role, final Kannada labels, duplicate-order policy, reviewer policy, import retention and pending-release recovery/rebase UX.
+- Excel import processing, duplicate review, content-ID mapping and administration screens remain unimplemented.
+- Mobile synchronization, local snapshot storage, offline startup, Quran data, reader interfaces and native offline testing remain outside Stage 4.
+- The public snapshot reads all items in the selected immutable release; chunking and deployed-platform response-size measurement remain future scaling work.
+- Direct Admin SDK writes outside the helpers could bypass approval-epoch protections; future administration must use the centralized helpers.
+- Category Kannada labels remain provisional until content-manager confirmation.
+
+### 4E.6 Acceptance and Stage 5 dependencies
+
+**Stage 4 acceptance: ACCEPTED for the implemented server-side devotional database, immutable publication, public manifest/snapshot and security-test scope.** Acceptance is local/emulator-based and conditional on production deployment of the reviewed rules/indexes and completion of the Stage 5 administration surface.
+
+Stage 5 depends on the stable category IDs; validated document and immutable revision format; trusted active-session admin/superadmin authorization; draft-first editing; explicit revision approval; immutable release/digest validation; superadmin rollback with reason; server-only Firestore access; public manifest/snapshot allowlists; and the indexes/exemptions listed above. Stage 5 must not add Excel processing, mobile synchronization, Quran functionality or reader interfaces implicitly to this acceptance.
+
+Proposed checkpoint commit message (not created):
+
+`SC-002 Stage 4E: secure devotional database and record acceptance`

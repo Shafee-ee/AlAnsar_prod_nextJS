@@ -217,6 +217,33 @@
         { "fieldPath": "read", "order": "ASCENDING" },
         { "fieldPath": "createdAt", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "devotionals",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "categoryId", "order": "ASCENDING" },
+        { "fieldPath": "displayOrder", "order": "ASCENDING" },
+        { "fieldPath": "contentId", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "devotionals",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "categoryId", "order": "ASCENDING" },
+        { "fieldPath": "displayOrder", "order": "ASCENDING" },
+        { "fieldPath": "contentId", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "revisions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "createdAt", "order": "DESCENDING" },
+        { "fieldPath": "revisionId", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": [
@@ -225,6 +252,18 @@
       "fieldPath": "recipientUid",
       "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }]
     },
-    { "collectionGroup": "regional_prayer_cache", "fieldPath": "days", "indexes": [] }
+    { "collectionGroup": "regional_prayer_cache", "fieldPath": "days", "indexes": [] },
+    { "collectionGroup": "devotionals", "fieldPath": "textArabic", "indexes": [] },
+    { "collectionGroup": "devotionals", "fieldPath": "headingEn", "indexes": [] },
+    { "collectionGroup": "devotionals", "fieldPath": "headingKn", "indexes": [] },
+    { "collectionGroup": "devotionals", "fieldPath": "sourceReference", "indexes": [] },
+    { "collectionGroup": "revisions", "fieldPath": "textArabic", "indexes": [] },
+    { "collectionGroup": "revisions", "fieldPath": "headingEn", "indexes": [] },
+    { "collectionGroup": "revisions", "fieldPath": "headingKn", "indexes": [] },
+    { "collectionGroup": "revisions", "fieldPath": "sourceReference", "indexes": [] },
+    { "collectionGroup": "items", "fieldPath": "textArabic", "indexes": [] },
+    { "collectionGroup": "items", "fieldPath": "headingEn", "indexes": [] },
+    { "collectionGroup": "items", "fieldPath": "headingKn", "indexes": [] },
+    { "collectionGroup": "items", "fieldPath": "sourceReference", "indexes": [] }
   ]
 }

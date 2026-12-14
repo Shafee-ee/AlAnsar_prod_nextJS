@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Al Ansar Weekly — Offline</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, Helvetica, sans-serif; }
+    body { margin: 0; min-height: 100vh; background: #f8f3e8; color: #16324f; }
+    main { box-sizing: border-box; max-width: 42rem; margin: 0 auto; padding: 2rem 1rem; }
+    section { background: #fff; border: 1px solid #d8e1eb; border-radius: 1rem; padding: 1.25rem; box-shadow: 0 8px 24px #16324f14; }
+    h1 { margin: .5rem 0; font-size: 1.6rem; }
+    p { line-height: 1.55; }
+    .eyebrow { color: #0c5598; font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .status { border-radius: .6rem; background: #fff4d6; color: #664b00; padding: .75rem; font-weight: 700; }
+    dl { display: grid; gap: .6rem; margin: 1rem 0; }
+    dl div { background: #f5f8fb; border-radius: .5rem; padding: .7rem; }
+    dt { color: #52677d; font-size: .8rem; font-weight: 700; }
+    dd { margin: .2rem 0 0; }
+    a, button { box-sizing: border-box; display: inline-block; min-height: 2.75rem; border-radius: .6rem; border: 1px solid #0c5598; padding: .7rem 1rem; font: inherit; font-weight: 700; text-decoration: none; }
+    a { background: #0c5598; color: #fff; }
+    a[aria-disabled="true"] { background: #9aaabd; border-color: #9aaabd; pointer-events: none; }
+    button { background: #fff; color: #0c5598; cursor: pointer; }
+    .actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .small { color: #52677d; font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <section>
+      <p class="eyebrow">Al Ansar Weekly</p>
+      <h1>Offline mode</h1>
+      <p class="status" role="status">The hosted application is temporarily unreachable. Your account and private data are not shown in this offline screen.</p>
+      <dl>
+        <div><dt>Connection</dt><dd id="connection">Offline</dd></div>
+        <div><dt>Local reading content</dt><dd id="content-status">Checking local preparation…</dd></div>
+        <div><dt>Content source</dt><dd>Install-local synthetic reader snapshot</dd></div>
+      </dl>
+      <div class="actions">
+        <a id="reader-link" href="/app/offline-poc" aria-disabled="true">Open local reader</a>
+        <button type="button" id="retry">Retry connection</button>
+      </div>
+      <p class="small" id="details">No remote JavaScript, font, image or API response is required to render this landing screen.</p>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const contentStatus = document.getElementById("content-status");
+      const readerLink = document.getElementById("reader-link");
+      const connection = document.getElementById("connection");
+      const updateConnection = () => { connection.textContent = navigator.onLine ? "Online — retrying normal application" : "Offline"; };
+      const enableReader = (enabled) => { readerLink.setAttribute("aria-disabled", enabled ? "false" : "true"); };
+      const checkLocalContent = () => {
+        if (!("indexedDB" in window)) { contentStatus.textContent = "Unavailable — IndexedDB is not supported"; enableReader(false); return; }
+        const request = indexedDB.open("sc002-offline-poc-content", 1);
+        request.onsuccess = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains("metadata")) { contentStatus.textContent = "Not prepared — open the reader online first"; enableReader(false); return; }
+          const read = db.transaction("metadata", "readonly").objectStore("metadata").get("activeGeneration");
+          read.onsuccess = () => {
+            const ready = Boolean(read.result?.version);
+            contentStatus.textContent = ready ? `Prepared locally (${read.result.version})` : "Not prepared — open the reader online first";
+            enableReader(ready);
+          };
+          read.onerror = () => { contentStatus.textContent = "Unable to inspect local preparation"; enableReader(false); };
+        };
+        request.onerror = () => { contentStatus.textContent = "Not prepared — open the reader online first"; enableReader(false); };
+      };
+      updateConnection();
+      checkLocalContent();
+      window.addEventListener("online", updateConnection);
+      window.addEventListener("offline", updateConnection);
+      document.getElementById("retry").addEventListener("click", () => window.location.reload());
+    })();
+  </script>
+</body>
+</html>

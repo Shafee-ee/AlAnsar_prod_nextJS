@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "contentVersion": "synthetic-v1",
+  "source": "SC-002 offline proof of concept — synthetic data only",
+  "entries": [
+    {
+      "id": "synthetic-entry-1",
+      "category": "Synthetic Category A",
+      "headingEn": "Synthetic Entry One",
+      "headingKn": "ಕೃತಕ ನಮೂದು ಒಂದು",
+      "syntheticText": "SYNTHETIC TEST CONTENT — Entry one. This text is not religious content.",
+      "rtlText": "نص تجريبي غير ديني ١",
+      "displayOrder": 1
+    },
+    {
+      "id": "synthetic-entry-2",
+      "category": "Synthetic Category A",
+      "headingEn": "Synthetic Entry Two",
+      "headingKn": "ಕೃತಕ ನಮೂದು ಎರಡು",
+      "syntheticText": "SYNTHETIC TEST CONTENT — Entry two. This text exists only for offline navigation.",
+      "rtlText": "نص تجريبي غير ديني ٢",
+      "displayOrder": 2
+    },
+    {
+      "id": "synthetic-entry-3",
+      "category": "Synthetic Category B",
+      "headingEn": "Synthetic Entry Three",
+      "headingKn": "ಕೃತಕ ನಮೂದು ಮೂರು",
+      "syntheticText": "SYNTHETIC TEST CONTENT — Entry three. No Quran or devotional source is used.",
+      "rtlText": "نص تجريبي غير ديني ٣",
+      "displayOrder": 3
+    }
+  ]
+}

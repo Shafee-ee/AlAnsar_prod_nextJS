@@ -1,0 +1,64 @@
+import DevotionalStatusBadge from "./DevotionalStatusBadge";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+function formatDate(value) {
+  if (!value) return "—";
+  const date = value?._seconds ? new Date(value._seconds * 1000) : new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+}
+
+export default function DevotionalList({ entries, categoryLabel }) {
+  const router = useRouter();
+
+  function openEntry(event, contentId) {
+    if (event.target.closest("a,button,input,select,textarea")) return;
+    router.push(`/admin/devotionals/${contentId}`);
+  }
+
+  function openEntryWithKeyboard(event, contentId) {
+    if (event.target !== event.currentTarget) return;
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    router.push(`/admin/devotionals/${contentId}`);
+  }
+
+  return (
+    <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
+      <table className="min-w-full text-left text-sm">
+        <thead className="border-b bg-gray-50 text-xs uppercase tracking-wide text-gray-600">
+          <tr>
+            <th className="px-4 py-3">Headings</th>
+            <th className="px-4 py-3">Category</th>
+            <th className="px-4 py-3">Order</th>
+            <th className="px-4 py-3">Status</th>
+            <th className="px-4 py-3">Last updated</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {entries.map((entry) => (
+            <tr
+              key={entry.contentId}
+              className="align-top cursor-pointer transition-colors hover:bg-slate-50 focus:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-slate-500"
+              role="link"
+              tabIndex={0}
+              aria-label={`Open devotional ${entry.headingEn || entry.contentId}`}
+              onClick={(event) => openEntry(event, entry.contentId)}
+              onKeyDown={(event) => openEntryWithKeyboard(event, entry.contentId)}
+            >
+              <td className="max-w-md px-4 py-4">
+                <Link className="font-semibold text-gray-900 hover:underline" href={`/admin/devotionals/${entry.contentId}`}>{entry.headingEn || "Untitled English heading"}</Link>
+                <div className="mt-1 text-gray-700" lang="kn">{entry.headingKn || "—"}</div>
+                <div className="mt-2 text-xs text-gray-500">ID: {entry.contentId}</div>
+              </td>
+              <td className="whitespace-nowrap px-4 py-4">{categoryLabel(entry.categoryId)}</td>
+              <td className="px-4 py-4">{entry.displayOrder ?? "—"}</td>
+              <td className="px-4 py-4"><DevotionalStatusBadge state={entry.publicationState} /></td>
+              <td className="whitespace-nowrap px-4 py-4 text-gray-600">{formatDate(entry.updatedAt)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

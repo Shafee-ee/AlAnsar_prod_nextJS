@@ -81,6 +81,9 @@ export default function AdminLayout({ children }) {
           <Link href="/admin/articles" className="block text-gray-700 hover:text-black">
             Articles
           </Link>
+          <Link href="/admin/devotionals" className="block text-gray-700 hover:text-black">
+            Devotionals
+          </Link>
           <a
             href="/admin/qna/qna-submissions"
             className="flex items-center justify-between text-gray-700 hover:text-black"

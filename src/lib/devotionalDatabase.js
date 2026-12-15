@@ -28,6 +28,7 @@ const EDITABLE_FIELDS = Object.freeze([
 
 const PAGE_SIZE_MIN = 1;
 const PAGE_SIZE_MAX = 100;
+export const DEVOTIONAL_SEARCH_SCOPE_MAX = 1000;
 
 export class DevotionalDatabaseError extends Error {
   constructor(message, status = 400, code = "DEVOTIONAL_DATABASE_ERROR", details = undefined) {
@@ -284,6 +285,7 @@ export async function getDevotionalEntry(dbValue, contentId) {
 export async function listDevotionalEntries(dbValue, {
   categoryId,
   status,
+  search,
   pageSize = 25,
   startAfter,
 } = {}) {
@@ -292,9 +294,62 @@ export async function listDevotionalEntries(dbValue, {
   assertStatus(status);
   const limit = pageSizeValue(pageSize);
   const cursor = cursorValues(startAfter);
+  const searchTerm = typeof search === "string" ? search.trim() : "";
+  if (search !== undefined && typeof search !== "string") {
+    throw new DevotionalDatabaseError("Search must be a string", 400, "INVALID_SEARCH");
+  }
+  if (searchTerm.length > 80) {
+    throw new DevotionalDatabaseError("Search must be 80 characters or fewer", 400, "INVALID_SEARCH");
+  }
   let query = db.collection(DEVOTIONAL_COLLECTION);
   if (categoryId) query = query.where("categoryId", "==", categoryId);
   if (status) query = query.where("status", "==", status);
+
+  if (searchTerm) {
+    const scoped = await query.limit(DEVOTIONAL_SEARCH_SCOPE_MAX + 1).get();
+    if (scoped.docs.length > DEVOTIONAL_SEARCH_SCOPE_MAX) {
+      throw new DevotionalDatabaseError(
+        "The selected devotional search scope is too large; narrow the category or status filter",
+        413,
+        "SEARCH_SCOPE_TOO_LARGE",
+        { scopeLimit: DEVOTIONAL_SEARCH_SCOPE_MAX },
+      );
+    }
+    const normalizedSearch = searchTerm.toLocaleLowerCase("en-US").replace(/\s+/gu, " ");
+    const matches = scoped.docs
+      .map(readEntry)
+      .filter((entry) => [entry.headingEn, entry.headingKn]
+        .some((heading) => typeof heading === "string"
+          && heading.toLocaleLowerCase("en-US").replace(/\s+/gu, " ").includes(normalizedSearch)))
+      .sort((left, right) => {
+        const order = sortDevotionalEntries([left, right]);
+        return order[0] === left ? -1 : 1;
+      });
+    const cursorIndex = cursor
+      ? matches.findIndex((entry) => entry.categoryId === startAfter.categoryId
+        && entry.displayOrder === startAfter.displayOrder
+        && entry.contentId === startAfter.contentId)
+      : -1;
+    if (cursor && cursorIndex < 0) {
+      throw new DevotionalDatabaseError("Search page cursor is not in the selected result set", 400, "INVALID_CURSOR");
+    }
+    const startIndex = cursor ? cursorIndex + 1 : 0;
+    const page = matches.slice(startIndex, startIndex + limit);
+    const last = page.at(-1);
+    return {
+      entries: page,
+      nextCursor: startIndex + limit < matches.length && last ? {
+        categoryId: last.categoryId,
+        displayOrder: last.displayOrder,
+        contentId: last.contentId,
+      } : null,
+      search: {
+        scopeReadLimit: DEVOTIONAL_SEARCH_SCOPE_MAX,
+        scopeCount: scoped.docs.length,
+      },
+    };
+  }
+
   query = query.orderBy("categoryId", "asc")
     .orderBy("displayOrder", "asc")
     .orderBy("contentId", "asc")
@@ -313,6 +368,7 @@ export async function listDevotionalEntries(dbValue, {
       displayOrder: last.displayOrder,
       contentId: last.contentId,
     } : null,
+    search: null,
   };
 }
 

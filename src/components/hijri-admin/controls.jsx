@@ -31,13 +31,18 @@ export function SearchSelect({ label, options, value, onChange, required = false
   );
 }
 
-export function ConfirmationDialog({ question, onCancel, onConfirm, cancelLabel = "Cancel", mobile = false }) {
+export function ConfirmationDialog({ question, onCancel, onConfirm, children, cancelLabel = "Cancel", mobile = false, confirmClassName = primary, confirmDisabled = false, cancelDisabled = false, busyLabel = "Processing…" }) {
   const dialog = useRef(null);
+  const previousFocus = useRef(null);
   const id = useId();
   useEffect(() => {
     const element = dialog.current;
+    previousFocus.current = document.activeElement;
     element.showModal();
-    return () => element.close();
+    return () => {
+      element.close();
+      previousFocus.current?.focus?.();
+    };
   }, []);
 
   return (
@@ -49,9 +54,10 @@ export function ConfirmationDialog({ question, onCancel, onConfirm, cancelLabel 
       : "fixed inset-0 m-auto w-[calc(100%_-_2rem)] max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-slate-950 shadow-xl backdrop:bg-slate-950/60"}`}>
       <h3 id={id} className={`text-lg font-semibold ${mobile ? "text-[#104B84]" : ""}`}>{question.title}</h3>
       <p className={`mt-2 break-words text-sm leading-relaxed ${mobile ? "text-[#42566E]" : "text-slate-700"}`}>{question.message}</p>
+      {children}
       <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <button type="button" className={secondary} onClick={onCancel} autoFocus>{cancelLabel}</button>
-        <button type="button" className={primary} onClick={onConfirm}>{question.confirmLabel}</button>
+        <button type="button" className={secondary} onClick={onCancel} autoFocus disabled={cancelDisabled}>{cancelLabel}</button>
+        <button type="button" className={confirmClassName} onClick={onConfirm} disabled={confirmDisabled}>{confirmDisabled ? busyLabel : question.confirmLabel}</button>
       </div>
     </dialog>
   );

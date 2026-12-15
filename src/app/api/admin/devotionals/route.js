@@ -1,0 +1,34 @@
+import { ROLE } from "@/lib/roles";
+import {
+  decodeCursor,
+  encodeCursor,
+  parsePageSize,
+  readJson,
+  listAdminDevotionals,
+  withDevotionalAdmin,
+} from "@/lib/devotionalAdmin";
+import { createDevotionalDraft } from "@/lib/devotionalDatabase";
+
+export const GET = withDevotionalAdmin([ROLE.ADMIN, ROLE.SUPERADMIN], async (request) => {
+  const params = new URL(request.url).searchParams;
+  const result = await listAdminDevotionals(undefined, {
+    categoryId: params.get("categoryId") || undefined,
+    status: params.get("status") || undefined,
+    search: params.has("search") ? params.get("search") : undefined,
+    pageSize: parsePageSize(params.get("pageSize")),
+    startAfter: decodeCursor(params.get("cursor")),
+  });
+  return Response.json({ ...result, nextCursor: encodeCursor(result.nextCursor) }, {
+    headers: { "Cache-Control": "private, no-store" },
+  });
+});
+
+export const POST = withDevotionalAdmin([ROLE.ADMIN, ROLE.SUPERADMIN], async (request, { actor }) => {
+  const body = await readJson(request);
+  const allowed = ["categoryId", "headingEn", "headingKn", "textArabic", "sourceReference", "displayOrder"];
+  const input = Object.fromEntries(allowed
+    .filter((field) => Object.prototype.hasOwnProperty.call(body, field))
+    .map((field) => [field, body[field]]));
+  const result = await createDevotionalDraft(undefined, input, actor);
+  return Response.json(result, { status: 201, headers: { "Cache-Control": "private, no-store" } });
+});

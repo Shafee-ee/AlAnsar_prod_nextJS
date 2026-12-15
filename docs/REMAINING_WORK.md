@@ -3561,3 +3561,1128 @@ Stage 5 depends on the stable category IDs; validated document and immutable rev
 Proposed checkpoint commit message (not created):
 
 `SC-002 Stage 4E: secure devotional database and record acceptance`
+
+## SC-002 Stage 5A — Website administration architecture and existing UI audit
+
+Stage 5A is inspection and planning only. No application code, devotional database logic, Firestore rule/index file, offline POC, dependency, production configuration or deployment was changed.
+
+### 5A.1 Existing website administration audit
+
+#### Administration shell, authentication and authorization
+
+- `src/app/admin/layout.js` is the existing administration layout and sidebar. It uses `useAuth()` from `src/components/AuthProvider.js`, waits for `authReady`, checks `isAdmin`, redirects unauthorized users to `/`, and renders the navigation shared by all `/admin/*` pages. The sidebar currently links Dashboard, Q&A Manager, Q&A Workflow, Articles, Submitted Questions, Digipaper, Calendar and Ads.
+- `src/components/AuthProvider.js` obtains the Firebase client session, posts the Firebase ID token to `/api/auth/profile`, checks the active profile/session state, exposes `user`, `profile`, `role`, `isAdmin`, loading and retry state, and revalidates on focus, visibility and session-denial events.
+- `src/lib/authenticatedFetch.js` is the client request helper. It obtains a current ID token, adds `Authorization: Bearer <token>`, disables caching, and triggers session revalidation after 401/403 responses.
+- `src/lib/authorization.js` is the server boundary. `authorizeRequest()` verifies the ID token, checks revocation and active account session, reads the server profile and resolves the role. `withRequiredRole()` and `authorizationErrorResponse()` provide the established protected-route wrapper and structured 401/403 responses.
+- `src/lib/roles.js` defines the existing roles: `user`, `ustaad`, `admin` and `superadmin`. `admin` and `superadmin` are the only current devotional administration roles; no `content_manager` role is assumed.
+- `src/app/admin/layout.js` is useful for navigation and a first visual gate, but it is not a security boundary. Every proposed devotional API must independently call `authorizeRequest()` with the required role and must derive the actor from its returned identity, never from the request body.
+
+#### Existing administrative API conventions
+
+- `src/app/api/admin/hijri-calendars/route.js` is the clearest role-specific server route: it calls `authorizeRequest()` with `ROLE.ADMIN`, separates normal admin confirmation from superadmin configuration, delegates to a server library, returns `no-store` responses and maps domain/authorization errors.
+- `src/app/api/admin/namaz-timetables/route.js` uses a small protected route wrapper, bounded upload validation, preview/publish actions, structured 400/404/413 responses and server-side metadata resolution.
+- `src/app/api/workflow/route.js` demonstrates a larger protected API with role-dependent actions, active-session rechecks, optimistic conflict handling, idempotent operation IDs, audit records, pagination and structured authorization errors.
+- Existing article routes under `src/app/api/articles/` commonly use `withRequiredRole(ROLE.ADMIN, handler)` and return JSON errors. They are useful conventions but have inconsistent validation and should not be copied as the devotional security model.
+- Existing Q&A routes under `src/app/api/qna/` use `authorizeRequest()` and role checks, with `src/app/api/workflow/route.js` as the preferred newer pattern.
+- The public devotional routes `src/app/api/devotionals/manifest/route.js` and `src/app/api/devotionals/snapshot/route.js` are intentionally separate and unauthenticated. Stage 5 administrative routes must not alter or reuse their public response contracts.
+
+#### Existing management interfaces
+
+- Q&A: `src/app/admin/qna/page.jsx`, `src/components/SingleUpload.jsx`, `src/components/BulkUpload.jsx`, `src/components/ManageQnA.js`, `src/app/admin/qna/qna-submissions/page.jsx` and `src/components/WorkflowDashboard.jsx`. These provide tabs, queue/status views, modal detail editing, paginated history, role-aware actions, loading/empty states and notifications.
+- Articles: `src/app/admin/articles/page.jsx`, `src/app/admin/articles/new/page.jsx`, `src/app/admin/articles/[id]/page.jsx` and the article API routes. These provide create/edit pages, bilingual language switching, textareas, image upload, save state and `react-hot-toast` feedback.
+- DigiPaper: `src/app/admin/digipaper/page.jsx`, `src/components/DigiUpload.jsx`, `src/components/DigiManage.jsx`, `src/app/admin/digipaper/upload/page.jsx` and `src/components/DigiFilters.jsx`. These provide upload/manage tabs, type filters, title search, inline editing, loading states and toast feedback. `DigiManage` and the upload page also use direct client Firestore/Storage access; that pattern is explicitly unsuitable for devotional records, revisions, audit data and publication releases.
+- Calendar: `src/app/admin/calendar/page.jsx`, `src/components/HijriCalendarAdmin.jsx`, `src/components/hijri-admin/`, `src/components/CalendarManage.jsx`, `src/components/CalendarUpload.jsx` and `src/components/NamazTimetableAdmin.jsx`. These provide responsive tabs, setup-required states, searchable selectors, confirmation dialogs, preview/upload flows, compact mobile navigation and role-dependent configuration.
+- Dashboard/workflow: `src/app/admin/page.js`, `src/app/admin/workflow/page.jsx` and `src/components/WorkflowDashboard.jsx` provide the strongest existing status-card, queue, notification, modal and history patterns.
+
+#### Reusable UI patterns and limitations
+
+- Reuse the existing `/admin` sidebar and visual language; add one `Devotionals` navigation entry without creating a second admin shell.
+- Reuse `authenticatedFetch`, `useAuth`, `react-hot-toast`, the existing `Toaster` placement convention, `WorkflowDashboard`-style status badges/cards, `QuestionModal`-style focused detail/history modal behavior, `DigiFilters`-style URL-preserved filters and the Calendar tab/compact navigation pattern.
+- Reuse native `input`, `select` and `textarea` controls with existing Tailwind classes. No generic table/form library or rich-text editor is currently present.
+- Existing confirmation behavior is a mixture of `window.confirm()` and explicit modal/action controls. Devotional destructive or publication actions should use a deliberate confirmation dialog that displays the target, expected revision/release and required reason; `window.confirm()` alone is insufficient for rollback and archive decisions.
+- Existing loading and error handling includes inline “Loading…” text, empty states, disabled buttons, `alert()` and `react-hot-toast`. The devotional panel should standardize on visible loading skeleton/label, inline retryable errors and toast success, while keeping conflict errors visible beside the stale form.
+- Existing Arabic/multilingual editing is limited to ordinary textareas: article language tabs and Q&A English/Kannada textareas. No existing component provides RTL Arabic preview, exact-text warnings or long-passage handling. A small devotional Arabic textarea/preview component is required; a rich-text dependency is not justified.
+
+### 5A.2 Proposed devotional administration architecture
+
+The interface remains inside the existing website administration panel and delegates all writes to the accepted Stage 4 server helpers. The UI never imports Firebase Admin SDK, never writes Firestore directly and never sends actor UID/role fields.
+
+#### Navigation and pages
+
+Add one sidebar link in `src/app/admin/layout.js`:
+
+```text
+/admin/devotionals
+```
+
+Proposed pages and components:
+
+- `src/app/admin/devotionals/page.jsx` — overview, eleven-category summary, status counts, filters, search state and paginated category-wise list.
+- `src/app/admin/devotionals/new/page.jsx` — individual draft creation form.
+- `src/app/admin/devotionals/[id]/page.jsx` — individual editor, status/revision comparison and lifecycle actions.
+- `src/app/admin/devotionals/[id]/history/page.jsx` — paginated immutable revision and audit-facing history view, or a detail-page history tab if the final layout is simpler.
+- `src/app/admin/devotionals/releases/page.jsx` — release history, pending builds, failed operations, current release and recovery/rebase controls.
+- `src/components/devotionals/DevotionalStatusBadge.jsx` — consistent lifecycle and derived-publication-state labels.
+- `src/components/devotionals/DevotionalFilters.jsx` — category, status and approved/publication-state filters synchronized to the URL.
+- `src/components/devotionals/DevotionalList.jsx` — bounded table/card list with cursor pagination, empty/loading/error states and row actions.
+- `src/components/devotionals/DevotionalEditor.jsx` — create/edit form using controlled fields and expected revision tracking.
+- `src/components/devotionals/DevotionalArabicEditor.jsx` — multiline RTL textarea, exact-value preservation and readable preview.
+- `src/components/devotionals/DevotionalRevisionHistory.jsx` — revision list, selected revision comparison and immutable snapshot display.
+- `src/components/devotionals/DevotionalReleasePanel.jsx` — release status, recovery, rollback and rebase controls with role-aware actions.
+- `src/lib/devotionalAdmin.js` — server-only administration read/projection adapter and release-history/pending-operation readers. It must call `devotionalDatabase.js` and `devotionalPublication.js`, not duplicate lifecycle or release business rules.
+
+#### Overview, categories, filters and status model
+
+The overview displays all eleven categories from `DEVOTIONAL_CATEGORIES`/`DEVOTIONAL_CATEGORY_IDS`, including zero-count categories, active state, category order and counts by lifecycle/publication state. Category labels are read from server category documents after initialization; the stable IDs remain the source for URL/query values.
+
+The list supports:
+
+- category filter, including “All categories”;
+- lifecycle status filter: `draft`, `published`, `unpublished`, `archived`;
+- derived publication-state filter: current, unapproved changes, approved-awaiting-release, unpublished, archived;
+- bounded page size and cursor pagination, preserving category/status/search parameters in the URL;
+- deterministic order matching Stage 4: category order, `displayOrder`, then `contentId`;
+- row actions constrained by the current role and lifecycle state.
+
+The UI must distinguish these states without inventing database statuses:
+
+| UI state | Derivation | Meaning |
+|---|---|---|
+| Draft | `status === "draft"` | Editable content has not been approved for publication. |
+| Currently published | `status === "published"`, `contentRevision === publishedRevision`, and the active release item matches `publishedRevision` | Public release represents the approved content. |
+| Published with unapproved changes | `status === "published"` and `contentRevision !== publishedRevision` | Public content remains the earlier approved revision. |
+| Approved awaiting release | `publishedRevision` is newer/different from the active release item revision, while status is publishable | Approval exists but no active release yet contains it. |
+| Unpublished | `status === "unpublished"` | Excluded from newly generated releases; history and approved revision remain. |
+| Archived | `status === "archived"` | Recoverable administrative archive; excluded from releases. |
+
+“Approved awaiting release” is a projection against the active release, not a new Firestore status. The administration read adapter must return this projection consistently so the UI does not infer it from incomplete client data.
+
+#### Heading search and database implications
+
+Firestore has no full-text search in the accepted Stage 4 implementation. `headingEn`, `headingKn` and `sourceReference` are intentionally exempted from indexing, and the current list helper supports category/status filters plus deterministic pagination only. A client-side `contains` filter over one loaded page must not be presented as complete administration search, and an unbounded server scan must not be introduced.
+
+Before Stage 5B, the owner must choose one of:
+
+1. bounded exact/prefix search using server-maintained normalized heading fields and approved composite indexes;
+2. a separately approved search/index service; or
+3. no heading search in the first administration release, with category/status/cursor filters only.
+
+The recommended initial decision is exact/prefix search only, separately indexed and clearly labeled, with no fuzzy/full-text search or automatic normalization of stored religious text. Any derived search field must never replace or mutate the original headings and must be added only after the index/cost decision is approved.
+
+#### Creation and editing
+
+Creation uses `src/lib/devotionalDatabase.js:createDevotionalDraft()` and always begins as a draft. The form contains category, English heading, Kannada heading, multiline Arabic text, positive display order and optional source reference. IDs, revision IDs, fingerprints, actor metadata, timestamps and status are server-generated.
+
+Editing loads the current entry and stores its `contentRevision` as the expected revision. Only Stage 4 editable fields are submitted. A successful edit refreshes the entry and revision history; a `STALE_REVISION` conflict preserves the user’s text locally, reloads the server version and asks the editor to compare before retrying. Status, IDs, revision references, actor fields, timestamps and publication fields are never accepted from the form.
+
+#### Arabic editor and preview
+
+`DevotionalArabicEditor` should use a plain controlled `<textarea dir="rtl" lang="ar">` with multiline support, `whitespace-pre-wrap`, readable line height, a character/UTF-8-size indicator based on the Stage 4 limit, and a separate escaped preview panel with the same RTL direction. The editor must preserve exact JavaScript string content, including whitespace, punctuation, diacritics and line breaks. It must not trim before submission, normalize Unicode, translate, spell-correct, autoformat or rewrite text.
+
+Long passages should remain in a scrollable textarea/preview with a visible size warning near the 900,000-byte server document budget. The Excel cell limit is not imposed on individual editing. No rich-text editor dependency is proposed: devotional text is plain source text, and introducing HTML/markup would increase preservation and safety risk without a locked requirement.
+
+#### Revisions and comparison
+
+The detail page shows current editable content alongside the approved/published revision when they differ. Revision history is read-only, newest first, cursor-paginated and displays revision ID, created time, actor role/UID as permitted to admins, action, status transition and complete bilingual/Arabic snapshot. A selected revision can be compared field-by-field against the current editable and approved revisions; no history record is edited or deleted.
+
+#### Lifecycle and release controls
+
+- Publish/approve calls `publishDevotionalRevision()` with the current expected `contentRevision`; it does not itself claim that a public release is active.
+- Unpublish calls `unpublishDevotionalEntry()` and requires the expected revision; the next generated release excludes the entry.
+- Archive calls `archiveDevotionalEntry()` with a required confirmation and expected revision.
+- Restore calls `restoreArchivedDevotionalEntry()` and returns the entry to draft; it does not publish automatically.
+- Release generation calls `generateDevotionalPublicationRelease()` with a client-generated stable `operationId`; retries reuse that operation ID and show the existing result.
+- Pending publication recovery lists `building`, `built` and failed operations/releases and lets an admin retry a recoverable operation by its original operation ID. Recovery must preserve the previous active pointer and surface stale-approval/conflict results.
+- Release history displays release number, state, content count, digest, creator, publication time, source release and failure/recovery state without exposing internal failure text to non-superadmins.
+- Rollback is visible only to superadmins, requires selecting a completed release and entering a non-empty reason, and calls `rollbackDevotionalRelease()` to create a newer release. It never edits devotional drafts or historical releases.
+- After rollback, the normal release action remains blocked until an explicit post-rollback rebase acknowledgment. The rebase action calls `generateDevotionalPublicationRelease(..., { acknowledgeRollback: true })`, shows the approved-content delta and requires an explicit confirmation. This is a release rebase, not a per-entry silent restore.
+
+### 5A.3 Protected administrative API plan
+
+All routes below are proposed under `/api/admin/devotionals/*`, use `authorizeRequest()` and return `Cache-Control: private, no-store`. They are separate from `/api/devotionals/manifest` and `/api/devotionals/snapshot`.
+
+| Route | Roles | Contract and server behavior |
+|---|---|---|
+| `GET /api/admin/devotionals/categories` | admin, superadmin | Return all eleven categories, counts/projections and initialization state. No client writes. |
+| `POST /api/admin/devotionals/categories/initialize` | admin, superadmin | Idempotently call `initializeDevotionalCategories()`. Return created/existing summary; never accept category labels as an arbitrary write. |
+| `GET /api/admin/devotionals` | admin, superadmin | Query `categoryId`, lifecycle `status`, derived `publicationState`, approved search option, `pageSize` and opaque cursor. Return bounded entries, projections and `nextCursor`. |
+| `POST /api/admin/devotionals` | admin, superadmin | Validate the payload and call `createDevotionalDraft()`. Ignore/reject actor, status, IDs, timestamps and revision fields supplied by clients. Return entry and initial revision reference. |
+| `GET /api/admin/devotionals/{contentId}` | admin, superadmin | Validate `dv_` ID and return the editable entry plus approved/current-release projection. Never return unrelated audit or operation data. |
+| `PATCH /api/admin/devotionals/{contentId}` | admin, superadmin | Accept only editable fields plus required `expectedContentRevision`. Call `updateDevotionalEntry()`. Return 409 `STALE_REVISION` with expected/actual revision references and a safe current-entry summary. |
+| `GET /api/admin/devotionals/{contentId}/revisions` | admin, superadmin | Accept bounded `pageSize` and opaque cursor; call `listDevotionalRevisions()`. Return immutable snapshots and pagination metadata. |
+| `POST /api/admin/devotionals/{contentId}/lifecycle` | admin, superadmin | Body `{ action, expectedContentRevision, reason? }`, where action is `publish`, `unpublish`, `archive` or `restore`. Call the matching Stage 4 helper. Return 409 for stale/invalid transitions and 403 for unauthorized roles. |
+| `GET /api/admin/devotionals/releases` | admin, superadmin | Return bounded release history, current pointer, pending operations and safe recovery status. This requires a server read adapter; no client Firestore access. |
+| `POST /api/admin/devotionals/releases` | admin, superadmin | Body `{ operationId, acknowledgeRollback? }`; call `generateDevotionalPublicationRelease()`. `operationId` is required, validated and reused for retries. Return active/superseded/failed/building conflict state. |
+| `POST /api/admin/devotionals/releases/recover` | admin, superadmin | Body `{ operationId }`; resume a recoverable operation through the existing idempotent release helper. Do not create a second operation for the same pending build. |
+| `GET /api/admin/devotionals/releases/{releaseId}` | admin, superadmin | Return release metadata, state, item count, digest, source release and safe failure/recovery status. Validate release ID. |
+| `POST /api/admin/devotionals/releases/{releaseId}/rollback` | superadmin | Body `{ operationId, reason }`; call `rollbackDevotionalRelease()` with server actor identity. Require a completed source release and non-empty reason. |
+| `POST /api/admin/devotionals/releases/rebase` | admin, superadmin | Body `{ operationId, acknowledgeRollback: true }`; explicitly regenerate current approved content after rollback lock. Return a structured `ROLLBACK_REBASE_REQUIRED`/stale conflict if acknowledgment is absent or content changed. |
+
+Every protected handler must follow the existing pattern: authorize first, construct `{ uid, role }` from the verified identity, pass that actor to the Stage 4 helper, and map domain errors to stable codes without returning stack traces, credentials, raw Firestore errors or arbitrary actor fields. Expected revision references are mandatory for edits/lifecycle actions. Release and recovery calls require stable operation IDs. Lifecycle retries rely on the Stage 4 unchanged-result behavior; ambiguous failures must be resolved by refetching the entry/release rather than blindly generating a new revision.
+
+Suggested conflict response shape:
+
+```json
+{
+  "error": {
+    "code": "STALE_REVISION",
+    "message": "The devotional entry changed. Refresh and compare before retrying.",
+    "expectedContentRevision": "rev_...",
+    "actualContentRevision": "rev_..."
+  }
+}
+```
+
+### 5A.4 Controlled Stage 5 roadmap
+
+| Substage | Scope and proposed paths | Dependencies | Acceptance criteria |
+|---|---|---|---|
+| **5A — Architecture and audit** | This record; audit existing admin shell, auth, routes and reusable components. | Stage 4 acceptance; owner decisions below. | Architecture approved; no application behavior changed; public/admin boundary documented. |
+| **5B — Protected administrative APIs** | Proposed `/api/admin/devotionals/*` routes and `src/lib/devotionalAdmin.js`; route/auth/security tests under `tests/devotional-admin-api.test.mjs`. | Approved role model, search decision, route contracts. | Unauthenticated/user requests rejected; trusted actor only; all CRUD/lifecycle/release actions delegate to Stage 4 helpers; conflict/idempotency/error contracts tested. |
+| **5C — Management page, filters and pagination** | `src/app/admin/devotionals/page.jsx`, `DevotionalFilters.jsx`, `DevotionalList.jsx`, `DevotionalStatusBadge.jsx`. | 5B list/category APIs; approved search behavior. | Eleven categories visible; all required derived states distinct; URL filters, bounded cursors, loading/error/empty states and role-aware actions work without direct Firestore access. |
+| **5D — Individual creation and editing** | `src/app/admin/devotionals/new/page.jsx`, `[id]/page.jsx`, `DevotionalEditor.jsx`. | 5B create/get/edit APIs. | Draft-first create; bilingual headings, Arabic, order/source validation; stale-edit conflict preserves local work; no client-controlled IDs/status/actor fields. |
+| **5E — Arabic preview and revision history** | `DevotionalArabicEditor.jsx`, `DevotionalRevisionHistory.jsx`, history route/page or detail tab. | 5B revisions API; Stage 4 exact-text rules. | Multiline RTL editing/preview preserves exact content; long text is readable; history is immutable, paginated and compares editable versus approved revisions. |
+| **5F — Publication and lifecycle controls** | Detail actions and lifecycle controls; `DevotionalReleasePanel.jsx`. | 5B lifecycle/release APIs; confirmation UX. | Publish/unpublish/archive/restore use expected revisions; public release semantics are explained; no action silently activates a release. |
+| **5G — Recovery and rollback management** | Releases page, recovery/rebase/rollback routes and superadmin-only confirmation flows. | 5B release read/recovery APIs; owner rollback/rebase policy. | Pending/failed release recovery is safe and idempotent; rollback creates a newer release; drafts/history remain unchanged; post-rollback rebase requires explicit acknowledgment and correct role. |
+| **5H — Integration testing and acceptance** | `tests/devotional-admin-api.test.mjs`, focused browser test for admin UI, targeted lint and emulator regression. | 5B–5G complete; isolated auth/Firestore emulator fixtures. | Complete workflow, role matrix, stale conflicts, Arabic preservation, safe errors, release recovery/rollback, no direct client Firestore access and no regression to public APIs all pass. |
+
+Excel import remains deferred to Stage 6. The management page should reserve an import action slot and route link, but it must remain disabled or clearly marked “Stage 6” until the approved preview/duplicate/confirmation workflow exists. No spreadsheet upload should be wired directly into Stage 5 APIs.
+
+### 5A.5 Security, data and operational considerations
+
+- Keep the existing Firestore default-deny posture. The browser communicates only with protected server routes; no devotional collection is added to client SDK code.
+- Recheck active session and role on every request. Superadmin is required for rollback; admin may not elevate itself by sending a role field.
+- Treat every revision, release, audit and operation record as server-owned. The UI may display safe projections but cannot patch historical records or publication pointers.
+- Use `no-store` for all administrative responses. Do not put Arabic drafts, actor metadata or audit details into public caches, URLs, logs or toast messages.
+- Escape Arabic preview as text, set `dir="rtl"`/`lang="ar"`, preserve line breaks, and do not render user text as HTML.
+- Enforce request body, field-length and page-size bounds in the server adapter/routes. Keep the Stage 4 900,000 UTF-8-byte document limit and never silently truncate text.
+- Use stable operation IDs for release generation/recovery and expected revision IDs for edits/lifecycle transitions. Return structured 409 conflicts instead of overwriting.
+- Keep public manifest/snapshot contracts unchanged. Administration can show internal projections, but public reads remain allowlisted release data only.
+- Do not expose raw Firebase errors, private credentials, full internal operation failure messages or unnecessary personal profile data in administration responses.
+
+### 5A.6 Decisions requiring project-owner approval
+
+1. Confirm `admin`/`superadmin` as the Stage 5 role model, or approve a separate `content_manager` role and its exact permissions.
+2. Choose exact/prefix heading search with derived indexed fields, an approved external search service, or defer heading search until after the first administration release.
+3. Confirm whether duplicate category-local `displayOrder` values remain warnings with deterministic `contentId` tie-breaking, or become blocking UI errors.
+4. Confirm whether publication requires a second reviewer or whether an authorized admin may approve and release independently.
+5. Confirm whether category labels/Kannada labels are editable in administration or remain initialized, server-controlled metadata.
+6. Confirm the release recovery policy for `building`, `built` and failed operations, including who may retry and how long pending operations are retained.
+7. Confirm whether rollback is whole-release only as implemented, or whether selective per-entry rollback is required later.
+8. Confirm the retention period and visibility of revision, audit, operation, release and failed-build metadata.
+9. Confirm whether the release page should permit an admin to generate a release directly or only prepare it for a superadmin/reviewer activation.
+10. Confirm the Stage 6 Excel import handoff and whether import-created drafts require an explicit duplicate decision before entry creation.
+
+### 5A.7 Stage 5A acceptance criteria
+
+- [x] Complete SC-002 requirements and Stage 4 contracts reviewed for administration dependencies.
+- [x] Existing admin layout/navigation, authentication, authorization, API conventions and management surfaces identified by exact path.
+- [x] Reusable forms, lists, filters, pagination, dialogs, loading/errors, notifications and multilingual text patterns recorded.
+- [x] Direct-client Firestore patterns identified and explicitly excluded from devotional reuse.
+- [x] Complete devotional page structure, status projection, Arabic editor behavior, revision comparison, lifecycle, recovery, rollback and rebase architecture proposed.
+- [x] Protected API paths, role boundaries, actor derivation, expected revisions, operation IDs and structured conflicts proposed.
+- [x] Controlled 5A–5H roadmap, exact proposed paths, dependencies and acceptance criteria recorded.
+- [x] Excel import remains deferred to Stage 6 while the interface accommodates a future entry point.
+- [x] Android/iOS offline verification remains deferred and untouched.
+- [ ] Project owner approves the unresolved decisions in section 5A.6.
+
+**Stage 5A status: READY FOR PROJECT-OWNER REVIEW.** No Stage 5 application implementation has begun.
+
+## SC-002 Stage 5B — Protected devotional administration APIs
+
+Stage 5B implements the protected server API layer described by Stage 5A. It does not implement administration pages, forms, editors, navigation, Excel import, mobile synchronization, Quran functionality, reader interfaces or native offline testing. Public manifest and snapshot routes, Firestore rules and indexes remain unchanged.
+
+### 5B.1 Implemented files and smallest capability extension
+
+Implemented:
+
+- `src/lib/devotionalAdmin.js` — protected-route wrapper/error mapping, verified-identity actor construction, cursor encoding, category/count reads, administrative entry projections, bounded search projection, release history, pending-operation reads and safe release metadata reads.
+- `src/lib/devotionalDatabase.js` — minimal `listDevotionalEntries()` extension for bounded English/Kannada heading search and search result pagination; stored fields and Arabic text are not changed.
+- `src/app/api/admin/devotionals/categories/route.js` — protected category retrieval.
+- `src/app/api/admin/devotionals/categories/initialize/route.js` — protected idempotent category initialization.
+- `src/app/api/admin/devotionals/route.js` — protected entry listing and draft creation.
+- `src/app/api/admin/devotionals/[contentId]/route.js` — protected entry retrieval and revision-aware editing.
+- `src/app/api/admin/devotionals/[contentId]/revisions/route.js` — protected read-only revision history.
+- `src/app/api/admin/devotionals/[contentId]/lifecycle/route.js` — explicit publish/approval, unpublish, archive and restore actions.
+- `src/app/api/admin/devotionals/releases/route.js` — protected release history/current pointer and release generation.
+- `src/app/api/admin/devotionals/releases/recover/route.js` — protected pending/failed-operation recovery contract.
+- `src/app/api/admin/devotionals/releases/[releaseId]/route.js` — protected release detail.
+- `src/app/api/admin/devotionals/releases/[releaseId]/rollback/route.js` — superadmin-only rollback.
+- `src/app/api/admin/devotionals/releases/rebase/route.js` — explicit post-rollback rebase.
+- `tests/devotional-admin-api.test.mjs` — focused protected API, authorization, search, pagination, lifecycle, release and error tests.
+- `docs/REMAINING_WORK.md` — Stage 5B contracts, verification, limitations and Stage 5C dependencies.
+
+No Stage 5 page, component, admin navigation entry, Firestore rule/index, public API or offline POC file was changed.
+
+Stage 4 has no separate failed-operation resume primitive: a `building` or `built` operation can be resumed with its original operation ID, while a `failed` operation is terminal and Stage 4 generation intentionally returns that failed result for the same ID. The smallest safe Stage 5B extension is therefore route-level recovery behavior: `building`/`built` recovery reuses the original ID; failed recovery requires a distinct client-supplied `retryOperationId` and starts a new idempotent generation while preserving the failed record. Reusing the failed ID is rejected with `RECOVERY_OPERATION_REUSE`; no publication business logic was duplicated in the route.
+
+### 5B.2 Protected route contracts
+
+All administrative routes use `withDevotionalAdmin()` from `src/lib/devotionalAdmin.js`, which calls the existing `authorizeRequest()` helper, derives `{ uid, role }` from the verified identity, and returns `Cache-Control: private, no-store`. No request body actor fields are accepted. All routes are separate from `/api/devotionals/manifest` and `/api/devotionals/snapshot`.
+
+#### Categories
+
+- `GET /api/admin/devotionals/categories` — requires `admin` or `superadmin`; returns all eleven category documents in stable ID order, `initialized`, lifecycle counts and read-cost metadata. It performs one category collection read and one devotional entry collection read.
+- `POST /api/admin/devotionals/categories/initialize` — requires `admin` or `superadmin`; accepts `{}` and calls `initializeDevotionalCategories()` idempotently. Category labels and IDs are not client-controlled.
+
+#### Entries and revisions
+
+- `GET /api/admin/devotionals?categoryId=&status=&search=&pageSize=&cursor=` — requires `admin` or `superadmin`; returns `{ entries, nextCursor, currentRelease, search }`. `entries` contain the server entry projection plus `publicationState`; cursors are opaque base64url values. Supported lifecycle statuses are `draft`, `published`, `unpublished` and `archived`.
+- `POST /api/admin/devotionals` — requires `admin` or `superadmin`; accepts only `categoryId`, `headingEn`, `headingKn`, `textArabic`, `sourceReference` and `displayOrder`. The server calls `createDevotionalDraft()` and returns HTTP 201 with `{ contentId, revisionId }`. Client IDs, status, revision references, timestamps and actor fields are ignored by the route’s allowlist.
+- `GET /api/admin/devotionals/{contentId}` — requires `admin` or `superadmin`; validates the `dv_` ID and returns the editable server entry.
+- `PATCH /api/admin/devotionals/{contentId}` — requires `admin` or `superadmin`; accepts `{ expectedContentRevision, categoryId?, headingEn?, headingKn?, textArabic?, sourceReference?, displayOrder? }` and delegates to `updateDevotionalEntry()`. Lifecycle, identity, timestamp and publication fields are rejected by the existing helper. Stale edits return HTTP 409 with `error.code: "STALE_REVISION"` and safe expected/actual revision references.
+- `GET /api/admin/devotionals/{contentId}/revisions?pageSize=&cursor=` — requires `admin` or `superadmin`; delegates to `listDevotionalRevisions()` and returns immutable snapshots with an opaque revision cursor. No revision mutation route exists.
+
+#### Lifecycle and publication
+
+- `POST /api/admin/devotionals/{contentId}/lifecycle` — requires `admin` or `superadmin`; accepts `{ action, expectedContentRevision, reason? }`, where `action` is `publish`, `unpublish`, `archive` or `restore`. It delegates to the corresponding Stage 4 publication helper. Publish is explicit revision approval; it does not activate a public release.
+- `GET /api/admin/devotionals/releases` — requires `admin` or `superadmin`; returns a bounded release list, current pointer and bounded operation list. Only safe release/operation projections are returned; raw failure messages and internal metadata are excluded.
+- `POST /api/admin/devotionals/releases` — requires `admin` or `superadmin`; accepts `{ operationId, acknowledgeRollback? }` and delegates to `generateDevotionalPublicationRelease()`. Reusing an operation ID preserves Stage 4 idempotency.
+- `POST /api/admin/devotionals/releases/recover` — requires `admin` or `superadmin`; accepts `{ operationId, retryOperationId?, acknowledgeRollback? }`. `building`/`built` operations resume with `operationId`; failed operations require a distinct `retryOperationId`. Missing, terminal, malformed or ambiguous operations return structured errors.
+- `GET /api/admin/devotionals/releases/{releaseId}` — requires `admin` or `superadmin`; returns safe release metadata, state, digest, source release and failure code.
+- `POST /api/admin/devotionals/releases/{releaseId}/rollback` — requires `superadmin`; accepts `{ operationId, reason }`, requires a completed source release and non-empty reason, and delegates to `rollbackDevotionalRelease()`.
+- `POST /api/admin/devotionals/releases/rebase` — requires `admin` or `superadmin`; accepts `{ operationId, acknowledgeRollback: true }`. Missing acknowledgment returns HTTP 409 `ROLLBACK_REBASE_REQUIRED`; successful calls delegate to Stage 4 generation with rollback acknowledgment.
+
+Structured errors use this shape for both authorization and domain failures:
+
+```json
+{
+  "error": {
+    "code": "STALE_REVISION",
+    "message": "The devotional entry changed; refresh before editing.",
+    "details": {
+      "expectedContentRevision": "rev_...",
+      "actualContentRevision": "rev_..."
+    }
+  }
+}
+```
+
+Validation errors include safe field errors/warnings. Internal exceptions return a generic HTTP 500 response and are logged server-side only. Credentials, stack traces, raw Firestore exceptions and client-supplied actor metadata are never returned.
+
+### 5B.3 Search and pagination implementation
+
+The accepted Stage 5A decision is implemented without an external search service or stored-field mutation:
+
+- `search` is applied after the selected `categoryId` and `status` Firestore filters, so the search scope is the selected category/status set rather than only the displayed page.
+- The server reads at most `DEVOTIONAL_SEARCH_SCOPE_MAX = 1000` candidate entries. It uses a bounded `limit(1001)` probe; if the selected scope exceeds 1,000 documents, the request fails with HTTP 413 `SEARCH_SCOPE_TOO_LARGE` and `{ details: { scopeLimit: 1000 } }` rather than silently returning incomplete results.
+- English and Kannada headings are compared in memory using case-insensitive/whitespace-collapsed query matching. Stored headings, Arabic text, fingerprints and database fields are not normalized or changed.
+- Matching entries are sorted deterministically using the existing category definition order, display order and stable content ID. Search cursors are opaque base64url encodings of the deterministic tuple.
+- `pageSize` is bounded from 1 to 100. Non-search listing retains the Stage 4 Firestore cursor query and deterministic cursor contract.
+- Search read cost is one bounded filtered devotional query, up to 1,000 candidate document reads, plus the current-release pointer/release/item reads needed to derive `publicationState`. Category retrieval costs one category collection read plus one entry collection read for exact counts.
+- Search is intentionally bounded and not full-text/fuzzy search. The 1,000-document limit, 413 response and read-cost metadata are exposed/documented so incomplete results cannot be mistaken for complete search.
+
+### 5B.4 Authorization and security behavior
+
+- Missing or invalid authentication returns HTTP 401.
+- `user` and `ustaad` roles return HTTP 403 for every administrative route.
+- `admin` and `superadmin` can retrieve/init categories, create/edit/read entries and revisions, run lifecycle actions, generate/recover releases and rebase after rollback.
+- Only `superadmin` can call rollback.
+- Actor UID/role is obtained from verified server authorization and passed to Stage 4 helpers. Spoofed `actorUid`, `actorRole`, IDs, timestamps, status or revision fields in request bodies cannot override it.
+- Expected `contentRevision` is required for edits and lifecycle actions. Stage 4 stale checks return safe 409 conflicts; repeated achieved lifecycle actions return the existing unchanged result.
+- Release generation/recovery/rollback/rebase require validated operation IDs. Failed-operation retries require a distinct retry ID.
+- All administrative responses are private and non-cacheable. Public manifest/snapshot behavior remains unchanged.
+- No client Firestore SDK access was added and no Firestore rule/index change was made.
+
+### 5B.5 Verification
+
+Storage was checked before emulator/build work: 25 GB available and 12% inode use on both the workspace and `/tmp` filesystem.
+
+Passed:
+
+- `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=demo-stage5b node --test tests/devotional-admin-api.test.mjs` — 6 passed, 0 failed, using the deterministic route authorization fixture because the cached Firebase CLI did not include the Auth emulator. The repository’s existing real authorization/backend security suite remains unchanged and was not bypassed in production code.
+- `demo-stage4d1` database + validation + workbook regression — 23 passed, 0 failed.
+- `demo-stage4d2` publication lifecycle + rollback regression — 12 passed, 0 failed.
+- `demo-stage4d3` manifest + snapshot + acceptance regression — 6 passed, 0 failed.
+- Targeted ESLint for the Stage 5B library, routes and API tests — passed.
+- `git diff --check` — passed.
+- `npm run build` — passed. The build compiled all new protected routes, including dynamic content/release routes. No dependencies were installed.
+
+The test emulator processes were stopped after each bounded run. No production Firebase project, rules deployment, index deployment, push or commit was performed.
+
+### 5B.6 Remaining limitations and Stage 5C dependencies
+
+- The Stage 5B route tests use a deterministic authorization fixture because the local Firebase CLI cache lacks the Auth emulator. Stage 5H should run the same route matrix with an isolated Auth emulator or the repository’s established backend-security fixture when available.
+- The administration list currently derives publication state by reading the active release items for each list request. This is correct but adds a release pointer, release metadata and item-collection read cost; a later bounded projection/cache decision must not expose drafts publicly.
+- Search is bounded at 1,000 entries per selected category/status scope. Larger libraries require a separately approved indexed prefix strategy or search service; no incomplete search result is returned today.
+- Failed publication recovery requires a new retry operation ID because Stage 4 treats failed operation IDs as terminal. Recovery does not resume partial failed items; it regenerates safely while retaining the failed record.
+- Category initialization remains idempotent and does not create a category audit event. Category label editing is not exposed.
+- No administrative UI or navigation exists yet. Stage 5C depends on these routes, the approved URL/filter contracts, the derived `publicationState` projection, cursor encoding, private response behavior and the search-limit error contract.
+- The existing Firestore index file was not changed. Search currently uses equality filters plus a bounded read and in-memory heading comparison; no speculative search index was added.
+
+### 5B.7 Stage 5B status
+
+**Stage 5B implementation and verification complete, awaiting project-owner review.** Stage 5C may begin only after approval of the bounded search limitation, route contracts and the Auth-emulator verification follow-up.
+
+## 5C — Devotional management page, categories, filters and pagination
+
+### 5C.1 Implemented paths and reused infrastructure
+
+Stage 5C adds the first read-only devotional administration surface without creating a new administration framework:
+
+- `src/app/admin/layout.js` — adds the existing-shell `Devotionals` navigation entry at `/admin/devotionals`; existing admin/superadmin gating remains unchanged.
+- `src/app/admin/devotionals/page.jsx` — protected management page using `useAuth()` and `authenticatedFetch()`.
+- `src/components/devotionals/DevotionalFilters.jsx` — category, lifecycle-status and English/Kannada heading filters.
+- `src/components/devotionals/DevotionalList.jsx` — responsive server-result table for headings, category, display order, authoritative state and last update.
+- `src/components/devotionals/DevotionalStatusBadge.jsx` — labels and visual treatment for the server-projected publication states.
+
+The page reuses the existing `AdminLayout`, `AuthProvider`, `authenticatedFetch`, Tailwind admin styling and Stage 5B protected APIs. It does not use client Firestore access, alter mobile navigation, or add editor/lifecycle controls. Stable content IDs are shown for the Stage 5D individual editor route; row editing/navigation is intentionally deferred so Stage 5C does not expose a dead action.
+
+### 5C.2 Page and API behavior
+
+- The page presents all eleven approved categories, plus an all-categories view. It uses API category data when present and the locked category definition only for stable labels while the API is uninitialized.
+- If categories are absent, an authenticated administrator can invoke the existing idempotent `POST /api/admin/devotionals/categories/initialize` endpoint. No category counts or dashboard statistics are displayed, avoiding extra collection-wide reads for presentation.
+- Entry data comes only from `GET /api/admin/devotionals`. Category, lifecycle status and English/Kannada heading search are sent to the server. Search is debounced by 350 ms, and changing any filter/search resets the opaque cursor history.
+- Previous/next navigation stores only the server-issued opaque cursors needed for the current page path. Requests use `AbortController` plus a monotonically increasing request ID so stale or out-of-order responses cannot replace current results.
+- HTTP 413 `SEARCH_SCOPE_TOO_LARGE` is presented as an actionable request to narrow category, status or heading search. 401, 403, network failures and empty library/category/search states have separate safe messages and retry behavior.
+- The status filter uses the Stage 4 lifecycle values (`draft`, `published`, `unpublished`, `archived`). For every returned entry, the badge uses the Stage 5B `publicationState` projection, distinguishing `draft`, `current` (Published), `unapproved_changes`, `approved_awaiting_release`, `unpublished` and `archived`. The UI never treats editable `published` status alone as public availability.
+- Search remains the bounded Stage 5B implementation: selected category/status scope, up to 1,000 candidate reads, deterministic server pagination, and no heading/Arabic text mutation. No Firestore rules or indexes changed.
+
+### 5C.3 Verification
+
+Storage was checked before emulator/build work: 25 GB available and 12% inode use on the workspace and `/tmp` filesystem.
+
+Passed:
+
+- Corrected Stage 5B focused API suite after both requested fixes — 6 passed, 0 failed, 0 skipped (`demo-stage5b`). This confirms search cursor handling and failed-operation retry-ID enforcement.
+- `npm run build` — passed; `/admin/devotionals` compiled and all protected Stage 5B routes remained in the build.
+- `git diff --check` — passed after restoring `firestore-debug.log` to its tracked baseline and removing the generated untracked `firebase-debug.log`.
+- Targeted ESLint invocation completed without errors for the existing configured files. The repository ESLint configuration does not provide matching direct configuration for the newly added page/component paths; Next production build lint/type validation passed for them.
+
+The Firebase Auth emulator limitation remains documented in Stage 5B: the cached Firebase CLI does not include the required Auth emulator package, so focused API tests use the existing deterministic authorization fixture. No production Firebase project was accessed and no dependencies were installed. Browser role/visual verification remains a manual follow-up because the available local auth path cannot establish a real emulator-auth session.
+
+### 5C.4 Manual verification instructions
+
+With an isolated authenticated admin or superadmin session, open `/admin/devotionals` and verify the navigation entry, eleven category controls, initialization-required state, empty states, category/status/search filtering, 413 narrowing guidance, cursor pagination, responsive table layout and the six publication-state labels. Confirm a `user`/`ustaad` session is redirected by the existing admin shell and that expired authentication receives the existing session handling. Confirm no row offers edit/publish/archive/rollback actions until Stage 5D–5G implement those workflows.
+
+### 5C.5 Limitations and Stage 5D dependencies
+
+- Individual entry creation/editing, Arabic multiline RTL editing, revision history, publication controls, recovery, rollback and rebase UI are not part of Stage 5C. Stage 5D must add the editor route and safe row navigation using the existing protected entry contracts.
+- The page does not display category counts. The current categories endpoint still returns exact counts for API consumers and has the Stage 5B collection-read cost; a future dashboard must not add unbounded statistics reads.
+- Search remains bounded at 1,000 documents per selected category/status scope and is not fuzzy/full-text search.
+- Real Auth-emulator browser verification is still required when the repository has a supported isolated Auth emulator path.
+
+**Stage 5C implementation complete, awaiting project-owner approval.** Stage 5D depends on the protected entry retrieval/edit contracts, authoritative publication-state projection, cursor/filter behavior and the existing authentication/administration shell established here.
+
+### 5C.6 Runtime correction — uninitialized category response
+
+Manual browser verification confirmed a runtime error in `src/app/admin/devotionals/page.jsx`: the category API response contains one slot per approved category, but each slot is `null` before category initialization because `readAdminCategories()` maps missing Firestore category documents to `null`. This is expected and is how the API communicates `initialized: false`; it is not a contract violation. The Stage 5B contract specifies stable eleven-category ordering and the initialization state, while uninitialized category documents have no authoritative metadata yet.
+
+The smallest correction filters null API slots before constructing the authoritative metadata map. `DEVOTIONAL_CATEGORIES` still supplies all eleven stable fallback labels and IDs, while initialized API documents override those fallback values. The page continues to render the explicit “Categories require initialization” state and does not initialize categories automatically. No API, database, Firestore rule/index or production data behavior changed.
+
+Added focused regression coverage in `tests/devotional-admin-api.test.mjs`: an uninitialized categories response must be `initialized: false` with eleven null slots; after the explicit initialization request, all eleven slots must contain authoritative category IDs.
+
+### 5C.7 Production Firestore index deployment
+
+On 2026-12-15, the deployed Firestore index configuration for project `alansarweekly-a8d84` was re-read before deployment. An isolated temporary Firebase configuration was assembled from all 22 existing production composite indexes plus only the two SC-002 devotional composites and twelve SC-002 long-text field exemptions:
+
+- `devotionals`: `categoryId ASC, displayOrder ASC, contentId ASC`.
+- `devotionals`: `status ASC, categoryId ASC, displayOrder ASC, contentId ASC`.
+- Field exemptions for `textArabic`, `headingEn`, `headingKn` and `sourceReference` on `devotionals`, nested `revisions` and release `items` collections.
+
+The temporary deployment configuration contained 24 composite indexes and 12 field overrides. Validation confirmed zero missing pre-existing production indexes, zero pre-existing field overrides removed, and no unrelated local-only indexes or overrides included. The command used was:
+
+```bash
+firebase deploy --only firestore:indexes --project alansarweekly-a8d84 --config /tmp/alansar-sc002-index-deploy/firebase.json --non-interactive
+```
+
+Deployment completed successfully and deployed only Firestore indexes. Post-deployment read-only verification reported 24 composite indexes and 12 field overrides: all original 22 remained, two `devotionals` indexes were newly present, and the twelve approved `devotionals`/`revisions`/`items` exemptions were present. The Firebase CLI configuration output does not expose per-index build state; the deployment was accepted successfully, with normal Firestore index propagation/readiness potentially still pending. No production content documents were read or modified, and no rules, functions or application code were deployed. The temporary configuration was removed after verification.
+
+### 5C.8 Manual acceptance
+
+Stage 5C was manually accepted on 2026-12-15 for the current empty-library state. Verification confirmed that administration navigation works, all eleven categories render, category switching works, category buttons and the dropdown remain synchronized, category-specific empty states render correctly, and the production Firestore composites allow the devotional listing endpoint to work. This acceptance covers the read-only management surface; individual creation/editing begins in Stage 5D.
+
+## SC-002 Stage 5D — Individual devotional content creation and editing
+
+### 5D.1 Implemented paths
+
+- `src/components/devotionals/DevotionalEditor.jsx` — shared authenticated create/edit form, category loading/initialization state, client validation, exact Arabic textarea handling, stale-revision recovery and unsaved-change protection.
+- `src/app/admin/devotionals/new/page.jsx` — creation route using the existing `/api/admin/devotionals` POST contract; accepts an optional `categoryId` query value for preselection.
+- `src/app/admin/devotionals/[contentId]/page.jsx` — stable-content-ID editing route using the existing GET/PATCH contracts.
+- `src/app/admin/devotionals/page.jsx` — functional `Add entry` navigation, including the selected category, and saved-entry list navigation.
+- `src/components/devotionals/DevotionalList.jsx` — headings now link to the stable individual editor route.
+- `eslint.config.mjs` — narrowly scoped JSX matching for the devotional administration paths so the new files receive actual ESLint coverage.
+- `docs/REMAINING_WORK.md` — Stage 5C acceptance and Stage 5D implementation/verification record.
+
+No Stage 5E preview/history UI, publication controls, rollback UI, Excel import, mobile/offline or reader functionality was added.
+
+### 5D.2 Creation workflow
+
+`/admin/devotionals/new` loads categories through the protected categories endpoint. If the library is uninitialized, the form is withheld and an administrator must explicitly invoke the existing initialization endpoint; the page never initializes categories on load. Once initialized, the form exposes all eleven categories, English and Kannada headings, a multiline RTL Arabic textarea, positive display order and optional source reference. Client validation provides immediate required-field feedback, while the server remains authoritative for category, document-size and all other validation. POST is sent only through `authenticatedFetch` and the Stage 5B protected route; the Stage 4 helper creates a permanent `dv_` ID and draft revision/status. Duplicate submissions are prevented while saving.
+
+### 5D.3 Editing workflow and conflicts
+
+`/admin/devotionals/{contentId}` loads the current editable entry through the protected GET route, preserves the permanent content ID, and submits the server-provided `contentRevision` as `expectedContentRevision` on PATCH. The Stage 4 update helper creates a new editable revision while preserving `publishedRevision`; the UI never calls publication operations and never auto-publishes. A 409 `STALE_REVISION` response leaves local edits untouched, explains that another session changed the entry and offers an explicit reload that discards local changes only after the administrator chooses it. Saving changes and publishing are visibly separate operations; publication controls remain deferred.
+
+### 5D.4 Arabic and form behavior
+
+Arabic content uses a plain `<textarea dir="rtl" lang="ar" spellCheck="false">` with multiline/long-form sizing. The submitted value is the textarea value as entered: no translation, normalization, rewriting, HTML interpretation or automatic correction occurs. Existing server validation and the 900,000 UTF-8-byte document budget remain authoritative. Dedicated readable preview and immutable revision history remain Stage 5E work.
+
+The form has loading/saving states, duplicate-submit prevention, required-field validation, structured server-error display, 401/403 handling, cancel/return navigation and `beforeunload` protection. Cancel uses an explicit discard confirmation when changes are unsaved. Category labels use the locked fallback definitions until authoritative category metadata is available, while initialized API metadata takes precedence.
+
+### 5D.5 Verification
+
+Passed:
+
+- Isolated protected Stage 5B API/write regression (`demo-stage5b` emulator fixture) — 7 passed, 0 failed, 0 skipped. This covers authentication/roles, category initialization, draft creation, retrieval, actor spoofing rejection, exact Arabic preservation, revision-aware editing, stale conflicts, lifecycle separation and structured errors.
+- Targeted ESLint now actually matched `src/app/admin/devotionals/**/*.jsx` and `src/components/devotionals/**/*.jsx` through the scoped `eslint.config.mjs` entry — all new Stage 5D and existing devotional management JSX passed with 0 errors.
+- `npm run build` — passed; `/admin/devotionals/new` and `/admin/devotionals/[contentId]` compiled along with existing protected APIs.
+- `git diff --check` — passed.
+
+The repository’s local Firebase CLI setup still lacks the Auth emulator package. API verification therefore uses the established deterministic authorization fixture; real authenticated browser write verification remains a manual follow-up when an isolated Auth emulator path is available. No production content was written.
+
+### 5D.6 Manual testing instructions and Stage 5E dependencies
+
+With an isolated authenticated admin or superadmin session, initialize categories explicitly if needed, select a category, choose `Add entry`, confirm the category is prefilled, submit required-field omissions, then save a draft containing multiline Arabic with diacritics, punctuation, whitespace and line breaks. Confirm the new draft appears in the selected list, open it by heading, verify the permanent ID and exact field values, edit and save, and confirm the entry remains draft/unpublished. Open the same entry in a second session or alter its revision through the API to verify the stale conflict and reload choice. Confirm browser cancellation prompts for unsaved changes and that unauthorized roles cannot load or save through the protected routes.
+
+Stage 5E depends on these stable editor routes, exact-text behavior, revision references and conflict handling. It will add the dedicated Arabic preview and read-only revision-history UI only; it must continue to keep publication actions separate.
+
+### 5D.7 Production smoke-test planning note
+
+The expected production devotional library size is approximately 300–350 entries. This estimate should inform future bounded heading-search/read-cost decisions and offline synchronization sizing. It is an estimate pending read-only production inspection and does not authorize category initialization or content writes.
+
+### 5D.8 Controlled production smoke test
+
+Production smoke-test writes were explicitly approved on 2026-12-15. The pre-write read-only inspection found all eleven category documents present and zero devotional entries, despite the expected future library estimate of approximately 300–350 entries.
+
+The existing `initializeDevotionalCategories()` helper was called once. It reported all eleven categories initialized and created no category documents; a before/after metadata comparison confirmed that every existing category ID, English/Kannada label, display order, active flag and schema version was preserved. No category metadata was modified.
+
+Exactly one clearly marked draft was created through `createDevotionalDraft()` using the trusted server-side admin actor, then edited through `updateDevotionalEntry()` with its expected revision:
+
+- Content ID: `dv_f9fa9066-acc2-44dd-ae1f-47e9792578cb`
+- Direct editor URL: `http://localhost:3000/admin/devotionals/dv_f9fa9066-acc2-44dd-ae1f-47e9792578cb`
+- Category: `jalsa`
+- Final English heading: `SC-002 Stage 5D production smoke test — edited`
+- Kannada heading: `SC-002 ಹಂತ 5D ಉತ್ಪಾದನಾ ಸ್ಮೋಕ್ ಪರೀಕ್ಷೆ`
+- Display order: `9999`
+- Source reference: `SC-002 Stage 5D production smoke test — archive after verification`
+- Final status: `draft`
+- `publishedRevision`: `null`
+- Exact multiline Arabic content, including CRLF/LF line breaks, diacritics, punctuation and surrounding whitespace: preserved.
+
+Verification passed for category filtering, English heading search, Kannada heading search, edited-heading search, stable content ID, two revision records, exact Arabic preservation and exclusion from public devotional content. No release was generated or activated; the public manifest had no active release and the draft was not present in any public snapshot path.
+
+Exact production documents created or modified:
+
+- `devotionals/dv_f9fa9066-acc2-44dd-ae1f-47e9792578cb` — created as draft, then modified for the heading edit.
+- `devotionals/dv_f9fa9066-acc2-44dd-ae1f-47e9792578cb/revisions/rev_369034b0-d884-410e-9d0e-87f692493d91` — creation revision.
+- `devotionals/dv_f9fa9066-acc2-44dd-ae1f-47e9792578cb/revisions/rev_55221ca1-a354-4aa7-ba8c-d9386c425010` — editing revision.
+- `devotional_audit/HjsXiCQaiV2vzL0qyJ8S` — creation audit.
+- `devotional_audit/FeWBL0z30vBx2rOWeFHF` — editing audit.
+
+The ordered revision-history helper could not be used in production because the narrowly scoped index deployment intentionally excluded the `revisions` composite index (`createdAt DESC, revisionId DESC`). Revision records were verified by a read-only direct subcollection read instead. This index must be deployed through a separately approved index change before Stage 5E revision-history UI acceptance. The initial duplicate-marker check also confirmed that querying the exempted `sourceReference` field is unsupported; the smoke test safely used the existing collection listing and in-memory marker check instead.
+
+The test draft is intentionally left unpublished for browser verification. It must be archived after testing through the protected lifecycle operation; it must not be published or included in a release.
+
+### 5D.9 Dashboard row navigation usability
+
+The devotional management table now makes each entry row a keyboard-accessible navigation target for `/admin/devotionals/{contentId}`, while preserving the existing heading link. Rows have a subtle hover/focus treatment and pointer cursor. Clicks and keyboard activation originating from links, buttons or future form controls are excluded from row navigation so those controls can operate independently.
+
+### 5D.10 Stage 5D acceptance
+
+Stage 5D is accepted after manual browser verification. The verified manual behaviors were: all eleven categories available; populated management dashboard rendered correctly; English heading search worked; clicking an entry row opened the editor; existing devotional fields loaded; Arabic content rendered RTL with multiline formatting; browser editing and saving worked; and required-field validation displayed `English heading is required`.
+
+Evidence is intentionally separated:
+
+- Manual browser verification: the behaviors listed above were confirmed by the user in the authenticated administration interface.
+- Automated verification: the protected API/write regression passed 7/7; targeted ESLint covered the devotional JSX paths; the production build passed; and `git diff --check` passed.
+- Production backend verification: the approved smoke test created and edited exactly one unpublished draft, preserved its Arabic text and stable ID, recorded two revisions/audits, verified category/search filtering and public exclusion. The draft remains available for Stage 5E verification and must not be archived until Stage 5F.
+
+**Stage 5D accepted. Stage 5E preparation may proceed; Stage 5E implementation remains pending approval.**
+
+## SC-002 Stage 5E — Arabic preview and revision history preparation
+
+### 5E.1 Stage 5D acceptance and preserved verification fixture
+
+Stage 5D manual browser acceptance is recorded in section 5D.10. The production smoke-test draft `dv_f9fa9066-acc2-44dd-ae1f-47e9792578cb` remained unpublished through Stage 5E verification; it was later approved unintentionally during Stage 5F.2 browser testing, with no release activation. Its archival remains separately pending authorization and it must not be changed in this implementation pass.
+
+### 5E.2 Revision index audit
+
+`listDevotionalRevisions()` in `src/lib/devotionalDatabase.js` queries the nested `devotionals/{contentId}/revisions` collection with:
+
+```text
+createdAt DESCENDING
+revisionId DESCENDING
+```
+
+The exact required Firestore definition is:
+
+```json
+{
+  "collectionGroup": "revisions",
+  "queryScope": "COLLECTION",
+  "fields": [
+    { "fieldPath": "createdAt", "order": "DESCENDING" },
+    { "fieldPath": "revisionId", "order": "DESCENDING" }
+  ]
+}
+```
+
+This composite is present in the repository `firestore.indexes.json` but is absent from the deployed production configuration. The read-only production audit reported 24 deployed composite indexes and 12 deployed SC-002 field overrides. The deployed set contains both devotional listing indexes and all existing unrelated production indexes, but no `revisions` composite.
+
+The deployed field exemptions for `devotionals`, `revisions` and `items` are already present and must be preserved. No additional Stage 5E field exemption is required.
+
+### 5E.3 Narrow deployment plan — pending approval
+
+Prepare a fresh temporary configuration from the current 24 production composite indexes and 12 production field overrides, then add only the single `revisions` composite above. Validate that all 24 pre-existing indexes and all 12 field overrides remain present, that the only addition is the `revisions` definition, and that no deletion or unrelated change is proposed. Deploy only with the existing authenticated Firebase CLI using:
+
+```bash
+firebase deploy --only firestore:indexes \
+  --project alansarweekly-a8d84 \
+  --config /tmp/alansar-sc002-stage5e-index-deploy/firebase.json \
+  --non-interactive
+```
+
+The command must be aborted if Firebase reports a deletion or any unexpected index/override change. No deployment has been performed during Stage 5E preparation.
+
+### 5E.4 Existing API and editor dependencies
+
+- `src/app/api/admin/devotionals/[contentId]/revisions/route.js` already provides protected, private, read-only revision history with bounded `pageSize` and opaque revision cursors.
+- `src/lib/devotionalDatabase.js` already validates the content ID, revision cursor and delegates deterministic ordered history reads.
+- `src/components/devotionals/DevotionalEditor.jsx` already loads the current editable revision, preserves exact Arabic input and handles stale edit conflicts. Stage 5E should add preview/history presentation without changing save or publication behavior.
+- The existing protected authorization wrapper and `authenticatedFetch` must remain the only administrative data path.
+
+### 5E.5 Proposed implementation plan and acceptance criteria
+
+Proposed paths:
+
+- `src/components/devotionals/DevotionalArabicPreview.jsx` — read-only `dir="rtl"`, `lang="ar"`, preformatted preview using exact text and preserved line breaks; no HTML interpretation, translation or normalization.
+- `src/components/devotionals/DevotionalRevisionHistory.jsx` — read-only paginated history using the existing revisions API, showing revision ID, timestamp/actor metadata where available, headings, Arabic text and whether a revision is current/editable or approved/published.
+- `src/components/devotionals/DevotionalEditor.jsx` — compose the preview and history sections without changing the existing draft-save or stale-conflict workflow.
+
+Acceptance criteria:
+
+- Arabic preview preserves exact characters, diacritics, punctuation, whitespace and line breaks in a readable RTL layout.
+- No rich-text dependency or HTML rendering is introduced.
+- Revision history is private, read-only, paginated and deterministic.
+- Current editable revision and approved/published revision are clearly distinguished.
+- Revision history cannot mutate content, publish entries or activate releases.
+- The preserved production smoke-test draft shows both creation and edit revisions.
+- Unauthorized access is rejected; public manifest/snapshot routes remain unchanged.
+- The deployed `revisions` composite is ready before browser acceptance.
+
+Stage 5E implementation and index deployment require explicit project-owner approval.
+
+### 5E.6 Approved Firestore index deployment result
+
+On 2026-12-15, the approved Stage 5E production index change was completed for `alansarweekly-a8d84`.
+
+- Fresh read-only inspection confirmed the recorded baseline: 24 composite indexes, all `READY`, and 12 field exemptions for the `devotionals`, `revisions` and `items` long-text fields.
+- A temporary deployment configuration was generated from every live production index and exemption, then appended with only `revisions: createdAt DESCENDING, revisionId DESCENDING` at `COLLECTION` scope.
+- Firebase deployed exclusively `firestore:indexes`. No deletion, replacement or unrelated configuration change was proposed or performed.
+- Final read-only verification reports 25 composite indexes, all `READY`, and 12 field exemptions. The new index is `READY` with Firestore’s implicit `__name__ DESCENDING` suffix.
+- The existing ordered revision-history query now succeeds against `dv_f9fa9066-acc2-44dd-ae1f-47e9792578cb`, returning four revisions in descending `createdAt`, then descending `revisionId` order. The smoke-test entry remains `draft` with `publishedRevision: null`.
+
+No production content was modified, the smoke-test draft was not published, and no Stage 5E UI or unrelated deployment was performed. Temporary deployment and audit files were removed after verification.
+
+### 5E.2 Arabic content preview implementation — manually accepted
+
+SC-002 Stage 5E.2 adds Arabic content preview only. No revision-history UI, publication control, mobile reader functionality, production data change, Firestore deployment or new dependency was added.
+
+Affected files:
+
+- `src/components/devotionals/DevotionalArabicPreview.jsx` — reusable preview component accepting English heading, Kannada heading and Arabic content props. It displays a clearly marked live, not-published preview, an Arabic empty state, responsive bounded content, RTL direction, readable line spacing and a system Arabic font stack based on the locally available `Noto Naskh Arabic`/`Noto Sans Arabic` fonts with graceful fallbacks.
+- `src/components/devotionals/DevotionalEditor.jsx` — renders the preview from the existing live `form` state immediately below the Arabic editor. No API, save, revision, publication, navigation or conflict behavior was changed.
+
+The preview renders values as React plain-text children, never HTML. `whitespace-pre-wrap` preserves Arabic whitespace and line breaks, while `break-words`/`overflow-wrap:anywhere` keeps long content within the responsive editor layout. Headings and Arabic content update with unsaved edits and the component performs no side effects or additional requests.
+
+Verification passed:
+
+- Targeted ESLint for `DevotionalEditor.jsx` and `DevotionalArabicPreview.jsx` — passed.
+- Existing devotional validation, database and protected admin API regression tests — 3 test files passed, 0 failed.
+- Production build — passed; devotional editor routes compiled successfully.
+- `git diff --check` — passed.
+- Source review confirms multiline/diacritic preservation, safe HTML-like text handling through plain React text rendering, long-content wrapping, responsive classes, empty-state behavior and no preview-triggered writes/requests.
+
+Manual browser verification accepted Stage 5E.2: English and Kannada headings render correctly; Arabic RTL alignment, diacritics and multiline formatting are preserved; unsaved edits update the preview immediately; clearing Arabic shows the appropriate empty state; and the preview clearly indicates unpublished content. The remaining Stage 5E.2 checks are limited to the previously recorded edge-case smoke checks (HTML-like literal text, long content and responsive layout) if needed during the combined editor/history pass.
+
+### 5E.3 Read-only revision history implementation
+
+Stage 5E.3 adds read-only historical inspection to the existing edit route. It reuses the protected `GET /api/admin/devotionals/{contentId}/revisions` endpoint, `authenticatedFetch`, the existing admin authorization wrapper and the existing ordered/paginated database helper. No revision, content, lifecycle, publication or release write path was added or changed.
+
+Affected files:
+
+- `src/components/devotionals/DevotionalRevisionHistory.jsx` — collapsible history section that fetches only after first expansion, renders API pages in the server-provided descending order, supports “Load older revisions”, and handles loading, empty, error and retry states. Revision IDs, timestamps, actions, masked actor identifiers/roles, category, display order and source reference are shown. Current saved and approved revisions are labeled when applicable. Selecting a revision renders its immutable English, Kannada and Arabic snapshot through `DevotionalArabicPreview` with explicit historical/read-only labeling.
+- `src/components/devotionals/DevotionalArabicPreview.jsx` — accepts optional labels/title/status props so the same safe plain-text RTL preview is used for both live draft content and historical snapshots. Existing live-preview defaults are unchanged.
+- `src/components/devotionals/DevotionalEditor.jsx` — passes the loaded current and approved revision references into the history section. History selection never writes to or replaces the editable `form`, so unsaved changes and existing save/conflict behavior remain intact.
+
+Verification passed:
+
+- Targeted ESLint for `DevotionalEditor.jsx`, `DevotionalRevisionHistory.jsx` and `DevotionalArabicPreview.jsx` — passed.
+- Existing devotional database, security and protected admin API regression tests — 3 test files passed, 0 failed.
+- Production build — passed; editor and revision API routes compiled successfully.
+- `git diff --check` — passed.
+- Source review confirms the history component is read-only, uses the protected authenticated API only, does not expose full actor UIDs, preserves exact Arabic text through the shared preview, and does not mutate editor state while inspecting history.
+
+Remaining manual acceptance checks: with an authenticated admin session, open the preserved unpublished smoke-test draft `dv_f9fa9066-acc2-44dd-ae1f-47e9792578cb`; verify the section makes no request while collapsed and fetches once when opened; confirm descending ordering, revision metadata, current/approved labels, historical category/order/source, exact Arabic diacritics and line breaks, pagination, empty/error/retry states, and narrow/desktop layout. Type unsaved editor changes, inspect multiple revisions, and confirm the draft remains unchanged. Verify an unauthorized session is rejected by the protected route, browser network inspection shows no POST/PATCH/write request during inspection, and existing editor save/stale-conflict regression behavior remains unchanged. Do not restore, roll back, publish, unpublish, archive, deploy, modify production content, commit, push or begin Stage 5F.
+
+### 5E.4 Integration and final acceptance
+
+Manual browser acceptance completed for the preserved editor flow:
+
+- Live Arabic preview and empty-state behavior passed.
+- All four saved revisions rendered in descending chronological order.
+- The current saved revision indicator was correct.
+- Historical revision selection rendered accurate immutable snapshots.
+- Historical category/source metadata, action and masked actor information were correct.
+- Historical preview was clearly read-only.
+- Unsaved editor changes remained intact while switching between historical revisions.
+
+Automated isolated verification completed with the Firestore emulator fixture in `tests/devotional-admin-api.test.mjs`:
+
+- Created an approved baseline and twelve subsequent edits, then walked all revision pages with `pageSize=5`; concatenated pages matched the complete deterministic descending history, with unique revisions and correct opaque cursor continuation.
+- Admin and superadmin revision reads returned successfully; missing authentication returned 401 and an authenticated non-admin returned 403. Invalid cursors returned 400.
+- The approved baseline and latest current revision were both identifiable from the fixture and history; Arabic content remained exact.
+- Entry content, current/published revision references, publication status, revision count and audit count were snapshotted before and after history inspection and remained identical. No write request or database mutation occurred during history reads.
+- Existing devotional database, protected admin API and Firestore security suites passed: 3 files, 0 failed, 0 skipped.
+- Targeted ESLint for devotional editor/history/preview code and the focused admin API test passed.
+- Production build passed, including devotional editor and revision API routes.
+- `git diff --check` passed.
+
+The loading, empty, error and retry branches, and on-demand fetch guard, were also source-reviewed against the isolated component implementation: the collapsed section does not call the API, first expansion fetches once, empty results render an explicit state, failures render retry, and pagination exposes a separate loading state. No component-test harness exists in the repository, so those UI state branches were not separately mounted in an automated browser test; the supplied manual acceptance covered the rendered history interaction and snapshot behavior.
+
+SC-002 Stage 5E is accepted. The unpublished production smoke-test draft `dv_f9fa9066-acc2-44dd-ae1f-47e9792578cb` was preserved unchanged for Stage 5F. No production revisions, deployments, commits, pushes, restoration/rollback/publication controls or Stage 5F work were performed. Remaining limitation: runtime automation for transient loading/error/retry UI states would require adding a component-test harness; the implementation is covered by source-path review and the protected emulator/API tests above.
+
+## SC-002 Stage 5F.1 — Publication and lifecycle workflow audit
+
+Stage 5F.1 was an audit and planning stage only. No application functionality, index, rule, deployment, commit or push was changed. The production smoke-test draft was not modified during the audit; its later unintended approval during Stage 5F.2 browser testing is recorded below, and no release was activated.
+
+### Audit findings
+
+#### Approval and release are separate authoritative steps
+
+The existing backend has two distinct publication gates:
+
+1. `POST /api/admin/devotionals/{contentId}/lifecycle` with `action: "publish"` delegates to `publishDevotionalRevision()`. It requires the exact saved `expectedContentRevision`, changes the entry status to `published`, and sets `publishedRevision` to that revision. This is explicit approval of one immutable revision; it does not change the public catalog or release pointer.
+2. `POST /api/admin/devotionals/releases` delegates to `generateDevotionalPublicationRelease()`. It captures only entries whose status is `published`, dereferences each entry's `publishedRevision`, validates the approved snapshot and category metadata, writes immutable release items, verifies the digest, and atomically activates the release by updating `devotional_catalog/current`. This is public release activation.
+
+The public manifest and snapshot readers use only the active catalog pointer and active release items. They do not read editable devotional documents directly. A draft, an unapproved revision or a `built`/`failed` release therefore cannot become public through a partial or accidental path.
+
+#### Revision separation and editing published content
+
+- `contentRevision` identifies the latest saved editable revision.
+- `publishedRevision` identifies the separately approved revision, or `null` for never-approved content.
+- Editing a published entry creates a new revision and changes `contentRevision` while retaining the previous `publishedRevision`. The current entry remains `published`, but the administration projection becomes `unapproved_changes` until the new revision is explicitly approved.
+- The active release continues serving the previously released approved snapshot. A release cannot capture the unapproved edit because generation reads the immutable `publishedRevision`.
+- Approving the new revision updates `publishedRevision`; public availability still does not change until a new release is generated and activated.
+- Unpublication removes the entry from the next generated release but does not retroactively mutate the currently active immutable release. A new release must be generated to make the removal public. Archival/restoration follow the same release-boundary rule.
+
+#### Lifecycle operations and permissions
+
+| Operation | Existing helper/route | Allowed roles | Required reference and result |
+|---|---|---|---|
+| Approve/publish revision | `publishDevotionalRevision()` through `/lifecycle` | `admin`, `superadmin` | Exact current `expectedContentRevision`; sets status `published` and `publishedRevision` to that revision. |
+| Unpublish | `unpublishDevotionalEntry()` through `/lifecycle` | `admin`, `superadmin` | Exact current `expectedContentRevision`; sets status `unpublished`, retains the approved reference until a later restore clears it. |
+| Archive | `archiveDevotionalEntry()` through `/lifecycle` | `admin`, `superadmin` | Exact current `expectedContentRevision`; sets status `archived`. |
+| Restore | `restoreArchivedDevotionalEntry()` through `/lifecycle` | `admin`, `superadmin` | Exact current `expectedContentRevision`; transitions archived content to `draft` and clears `publishedRevision`, requiring new approval before future release. |
+| Generate and activate release | `generateDevotionalPublicationRelease()` through `/releases` | `admin`, `superadmin` | Client-supplied validated `operationId`; captures approved published entries and atomically updates the current release pointer. |
+
+Every lifecycle mutation is transactionally checked against the current entry. A stale expected revision returns `409 STALE_REVISION` with safe expected/actual references. Invalid transitions are rejected; repeated achieved lifecycle operations return an unchanged result. Lifecycle operations audit the actor, revision and status transition, and increment the approval epoch used by release activation.
+
+#### Release operations, concurrency and failures
+
+Release generation uses a validated `operationId` as an idempotency key. Reusing an existing operation returns the existing operation/release rather than creating another release. Concurrent generation allocates unique monotonic release numbers; activation compares the captured `sourceApprovalEpoch` and supersedes an obsolete or duplicate digest instead of replacing a newer/different active release.
+
+The sequence is: create `building` release and operation records transactionally; capture approved source; write release `items` in bounded batches; validate item count and digest; mark the release `built`; then activate in a transaction. A generation or activation error marks the candidate release and operation `failed` while leaving the prior active pointer intact. The existing recovery route can resume `building`/`built` operations or retry failed operations with a new ID, but recovery is deliberately reserved for Stage 5G UI. Rollback and rebase are also Stage 5G concerns and must not appear in the Stage 5F controls.
+
+#### Existing authoritative status labels and interface gap
+
+`src/lib/devotionalAdmin.js` derives the authoritative `publicationState` from the entry, approved revision and active release item. `DevotionalStatusBadge` renders:
+
+- `Draft`
+- `Published`
+- `Published with unapproved changes`
+- `Approved, awaiting release`
+- `Unpublished`
+- `Archived`
+
+The list already explains that labels come from the server projection. `DevotionalEditor` currently edits only content and intentionally has no lifecycle controls. No separate publication/release interface exists yet. Stage 5F must therefore present approval and release generation as separate explicit administrator actions; a single “Publish” button must not combine them.
+
+### Production index audit
+
+The repository contains the required devotional composites for the current workflows: deterministic devotional listing (`categoryId`, `displayOrder`, `contentId`), filtered listing (`status`, `categoryId`, `displayOrder`, `contentId`) and revision history (`createdAt DESC`, `revisionId DESC`). The 5E production audit recorded the revision composite as `READY`, bringing the deployed total to 25 composites, with the approved 12 long-text field exemptions preserved.
+
+Current publication queries do not identify a missing production composite: release generation uses an equality filter on `devotionals.status`, reads known release item documents, and lists releases/operations with single-field `createdAt` ordering. No additional index deployment is proposed for Stage 5F. Any future query/filter change must be audited separately before deployment.
+
+### Affected files and dependencies for implementation
+
+The audit found these existing contracts to reuse:
+
+- `src/lib/devotionalPublication.js` — lifecycle transitions, approval epoch, approved-revision capture, release digest, bounded item batches, idempotent operation records, atomic activation and failure marking.
+- `src/lib/devotionalDatabase.js` — saved revision creation, exact `contentRevision` concurrency checks and immutable entry projections.
+- `src/lib/devotionalAdmin.js` — verified admin actor, safe release/operation projections, authoritative `publicationState` derivation and private error responses.
+- `src/app/api/admin/devotionals/[contentId]/lifecycle/route.js` — protected publish/unpublish/archive/restore endpoint.
+- `src/app/api/admin/devotionals/releases/route.js` and `[releaseId]/route.js` — protected release generation and read-only status endpoints.
+- `src/components/devotionals/DevotionalEditor.jsx` — dirty-state, saved revision and stale-conflict behavior to preserve while adding controls.
+- `src/components/devotionals/DevotionalList.jsx` and `DevotionalStatusBadge.jsx` — list navigation and authoritative status presentation to extend without client-side status inference.
+
+Planned Stage 5F UI additions/changes are limited to the admin devotional surface: a lifecycle/approval control component, a release status/confirmation component, and composition changes in the editor/list. They must continue using `authenticatedFetch` and the existing routes; no client Firestore access, public reader change or Stage 5G recovery/rollback/rebase route is required.
+
+### Proposed administrator workflow
+
+The proposed UI reuses the existing protected routes, authenticated fetch path, server projection and optimistic concurrency references.
+
+#### 5F.2 Publication controls
+
+Add a read-only “Approval and publication” panel to the existing editor/list context.
+
+- Show saved revision, approved revision, current status and public release state separately.
+- If the editor is dirty, disable approval actions and explain that changes must be saved first; never submit unsaved form values for approval.
+- For a draft or published entry with unapproved changes, provide “Approve saved revision”. The confirmation names the exact revision ID, states that approval changes editorial status but does not activate a public release, and requires an explicit confirmation.
+- Submit the server-loaded `contentRevision` as `expectedContentRevision`; disable the action while pending, preserve stale edits on failure, and offer an explicit reload/review path after `STALE_REVISION`.
+- Generate a stable client operation ID only for an explicit release-generation intent, disable duplicate submission, and do not reuse lifecycle controls to create releases.
+
+#### 5F.3 Unpublication, archival and restoration
+
+Use a separate lifecycle menu with status-appropriate actions and confirmation dialogs.
+
+- “Unpublish” explains that the entry will be excluded from the next release, while the currently active public release remains unchanged until that release is replaced.
+- “Archive” explains that the entry leaves future approved content management and is not included in later releases.
+- “Restore to draft” explains that archival is cleared, the approved revision reference is cleared by the existing backend, and fresh approval is required.
+- Show the exact current revision in each confirmation, require a second confirmation for destructive/visibility-changing actions, disable while pending, and surface stale/invalid-transition errors without changing local draft state.
+- Do not add restore-to-published, rollback, release recovery or rebase actions; those remain explicit Stage 5G scope.
+
+#### 5F.4 Publication status and release feedback
+
+Extend the existing authoritative badge/list context with a release panel, not a merged lifecycle state.
+
+- Display current active release number/ID, content count, digest/status and last activation metadata from safe `GET /releases` projections.
+- Show a release readiness summary: approved entries included, entries with unapproved changes, drafts/unpublished/archived entries excluded, and the approval epoch/revision snapshot used for generation where safe.
+- Offer “Generate and activate release” only as an explicit action after a confirmation summary. The summary must state that only approved revisions are included and that unsaved/unapproved changes remain out of the release.
+- Show `building`, `built`, `active`, `superseded` and `failed` operation states with bounded failure codes and a clear “previous active release remains live” message on failure.
+- Keep recovery, retry-failed-operation, rollback and rebase controls hidden/reserved for Stage 5G. Stage 5F may link to the operation detail/read-only status but must not expose mutation controls for those flows.
+
+#### 5F.5 Integration and acceptance
+
+Integrate the controls with the existing editor/list without adding client Firestore access or changing public readers. The acceptance fixture must contain a draft, an approved-but-not-released entry, a released entry with an unapproved edit, an unpublished entry and an archived/restored entry.
+
+Acceptance must prove, using isolated Auth/Firestore emulator fixtures first:
+
+- approval and release generation are separate actions;
+- dirty/unsaved content cannot be approved or released;
+- only the explicitly approved revision is captured in a release;
+- drafts and unapproved edits never appear in public snapshots;
+- unpublish/archive take effect publicly only after a subsequent release activation;
+- restore clears approval and requires re-approval;
+- stale revision conflicts preserve local edits;
+- duplicate lifecycle/release submissions are idempotent or blocked;
+- failed generation/activation leaves the previous public pointer intact;
+- admin and superadmin permissions match the existing contracts, while ordinary users are rejected;
+- status labels match the authoritative server projection;
+- no rollback, recovery or rebase controls are exposed in Stage 5F;
+- existing editor, list, public manifest/snapshot, publication, security, ESLint, build and diff checks remain green.
+
+### 5F.1 audit status and approval gate
+
+The publication and lifecycle audit is complete. The backend contracts are sufficient for the planned controls; the principal UI safety requirement is to keep saved-revision approval and public release activation visibly and operationally separate. No missing production index is known for the audited workflows. Stage 5F.2 implementation requires project-owner approval of the proposed confirmation language, role matrix, release failure presentation and the boundary that recovery/rollback/rebase remain in Stage 5G.
+
+## SC-002 Stage 5F.2 — Individual publication approval control
+
+Stage 5F.1 was approved for implementation. Stage 5F.2 adds only the individual saved-revision approval control; release generation/activation remains deferred to Stage 5F.4. No unpublication, archival, restoration, recovery, rollback or rebase control was added.
+
+Implementation:
+
+- `src/components/devotionals/DevotionalEditor.jsx` now renders a “Publication approval” panel on existing-entry editors with the administrator terminology `Save draft`, `Approve for publication`, `Approved — awaiting release`, and `Published`.
+- Approval calls the existing protected `POST /api/admin/devotionals/{contentId}/lifecycle` route with `{ action: "publish", expectedContentRevision: contentRevision }`. It never sends form values and never creates a release.
+- The approval button is disabled for new entries, while saving/approving, when the editor is dirty, when no saved revision is available, and when `contentRevision === publishedRevision` (already approved). The existing live preview, save flow, conflict handling and read-only revision history remain unchanged.
+- Approval requires the exact suggested confirmation: “Approve this saved revision for publication? It will become publicly available only after a new library release is activated.”
+- Successful lifecycle responses refresh the editor’s authoritative `contentRevision`, `publishedRevision` and status fields and show `Approved — awaiting release`. Previously published entries with a newer unapproved edit explain that the existing approved public version remains unchanged until approval and a separate release activation.
+- Stale, unauthorized, expired-session, duplicate and general server failures are handled without replacing local form data. A duplicate approval is also idempotently handled by the existing backend unchanged response.
+
+Focused isolated emulator verification:
+
+- Draft approval succeeded and returned `status: published` with `publishedRevision` equal to the exact requested saved revision.
+- Repeating approval for the same already-approved revision returned the existing unchanged result; no redundant approval mutation occurred.
+- Editing a previously approved/published entry, approving with the old revision was rejected with `409 STALE_REVISION`, and approving the new saved revision succeeded.
+- Admin and superadmin approval access succeeded; missing authentication returned 401 and an ordinary user returned 403.
+- The active catalog pointer and release item remained unchanged before and after approving a newer revision. Public content therefore remains on the prior release until a later release activation.
+- `tests/devotional-admin-api.test.mjs` adds the focused protected approval/public-release isolation test.
+
+Verification passed:
+
+- Targeted ESLint for devotional editor components and the focused admin API test — passed.
+- Devotional admin API, database, publication, public reads, security and validation suites — 6 files passed, 0 failed.
+- Production build — passed; devotional editor and lifecycle routes compiled successfully.
+- `git diff --check` — passed.
+- During manual browser testing, the production smoke-test revision was approved outside the intended read-only test. It displayed the expected `Approved — awaiting release` state and no library release was activated. This was an unintended production approval and is recorded explicitly here; no deployment, commit or push was performed.
+
+Manual Stage 5F.2 browser verification recorded: the approval control rendered correctly; the production smoke-test revision was approved during manual testing; `Approved — awaiting release` displayed correctly; saved and approved revision IDs matched; redundant approval was disabled; and no library release was activated. The production approval occurred outside the intended read-only test and must not be repeated. Remaining isolated/manual checks are limited to confirmation cancellation, dirty-form blocking, stale approval preservation, list refresh and unauthorized UI access; do not activate a release or perform further lifecycle mutation on the production smoke-test draft.
+
+## SC-002 Stage 5F.3 — Unpublication, archival and restoration controls
+
+Stage 5F.3 adds only individual lifecycle controls to the existing editor. It reuses the protected lifecycle endpoint and Stage 4 transition rules; release activation remains deferred to Stage 5F.4, and recovery, rollback and rebase remain Stage 5G scope.
+
+Implementation:
+
+- `src/components/devotionals/DevotionalEditor.jsx` now shows `Unpublish` only for published entries, `Archive` for published or unpublished entries, and `Restore to draft` only for archived entries.
+- Each action requires explicit confirmation. Confirmations explain that an already active public release remains unchanged until a new release is activated; archival is recoverable and preserves content/revision history; and restoration clears approval without automatically approving or publishing.
+- Actions are disabled while the form is dirty, saving, approving or another lifecycle request is pending. Requests contain only the action and the exact saved `expectedContentRevision`; no form values are sent.
+- Successful responses refresh `contentRevision`, `publishedRevision` and entry status from the authoritative server response. The editor preserves the existing Arabic preview, editing behavior and revision history.
+- Stale revision, unauthorized, expired-session, invalid-transition and general server failures are surfaced without replacing local editor content. Repeated backend lifecycle operations remain idempotent through the existing helper.
+
+Isolated Firestore emulator verification:
+
+- Invalid draft unpublish was rejected with `INVALID_TRANSITION`.
+- Published content was unpublished, retaining its approved revision; it was then archived and restored to `draft`, with `publishedRevision` cleared on restore.
+- Revision history count remained unchanged across unpublish, archive and restore; no revision documents were created or deleted.
+- The active catalog pointer and existing release item remained unchanged after unpublish, proving that removing approval does not immediately alter an already active public release.
+- Admin and superadmin lifecycle access succeeded, while existing protected route authorization coverage rejects missing and ordinary-user access.
+- Existing valid/invalid lifecycle, stale-revision, publication, public-read, database, security and validation fixtures passed.
+
+Verification passed:
+
+- Targeted ESLint for devotional components and the focused protected admin API test — passed.
+- Relevant devotional regression suites — 6 files passed, 0 failed.
+- Development-server check completed before build; no Next dev/start process was running, so the production build used the available `.next` directory without concurrent build use.
+- Production build — passed.
+- `git diff --check` — passed.
+- No production smoke-test lifecycle action was performed in this implementation pass. No release activation, deployment, commit or push occurred.
+
+Remaining manual acceptance checks for Stage 5F.3: in an isolated authenticated admin session, verify each confirmation can be cancelled without a request; dirty editor changes disable all lifecycle buttons; published/unpublished/archived entries expose only the appropriate actions; unpublish and archive warnings distinguish the active release from future releases; archive/restore preserve revision history; restore shows `Draft` with no approved revision; stale and unauthorized errors preserve local edits; and preview/history remain intact. Do not archive or otherwise modify the production smoke-test entry until separately authorized during browser verification. Stage 5F.4 release activation controls remain deferred.
+
+### Stage 5F.3 focused usability improvement — confirmation modals and unpublished reapproval
+
+Manual browser verification had already confirmed that unpublication succeeds and the entry displays `Unpublished`. This follow-up replaces native lifecycle confirmations and corrects the approval eligibility edge case without changing the backend contract.
+
+Implementation:
+
+- Reused and extended the existing admin `ConfirmationDialog` in `src/components/hijri-admin/controls.jsx`. It now restores focus to the triggering control after dismissal, preserves native modal Escape handling, supports action-specific confirm styles/labels, disables both buttons while processing and displays a loading label.
+- `src/components/devotionals/DevotionalEditor.jsx` now uses the styled modal for approval, unpublication, archival and restoration. Each action retains its existing title/description wording, exact revision safeguard and lifecycle request. Cancel/Escape only closes the modal and never calls a mutation.
+- Approval eligibility now allows `Approve for publication` when an entry is `unpublished` even if `contentRevision === publishedRevision`. This matches the existing backend transition from `unpublished` to `published`; already approved `published` and archived entries remain protected from redundant approval.
+- Duplicate submissions are blocked while the modal action is processing. Existing dirty-form protection, stale errors, preview, revision history and authoritative status refresh remain intact.
+
+Focused isolated verification:
+
+- The protected emulator lifecycle test now unpublishes an approved entry, reapproves it successfully with matching saved/approved revision references, then archives and restores it.
+- Invalid draft unpublication, authorization, public-release isolation and revision-history preservation continue to pass.
+- Relevant devotional suites: 6 files passed, 0 failed.
+- Targeted ESLint for devotional components, the shared confirmation control and focused admin API coverage passed for configured paths; the shared controls file is outside the repository’s normal ESLint target and reports only the existing ignore warning when invoked directly.
+- Production build passed with no development server running; `git diff --check` passed.
+- No production data, release pointer or active release was modified; Stage 5F.4 remains deferred.
+
+Remaining manual checks: open each approval/unpublish/archive/restore modal in an isolated admin session; verify title, description, action-specific styling, focus placement/return, Escape and Cancel dismissal, and no network mutation on cancellation. Verify the loading state blocks duplicate confirmation, dirty editor changes disable lifecycle actions, an unpublished entry with matching revision IDs can be reapproved, and Arabic preview/history remain unchanged. Do not modify the production smoke-test entry, activate a release, deploy, commit or push.
+
+### Stage 5F.3 draft archival workflow adjustment
+
+Manual browser verification confirmed custom confirmation modals, successful unpublication, reapproval availability after unpublication, successful archival, and restoration to `Draft` with the approved revision cleared. It also exposed that draft entries could not be archived directly, which is needed for Stage 6 Excel bulk-import cleanup of unwanted or duplicate drafts.
+
+Audit and implementation:
+
+- The existing transition validator allowed `draft -> published` but not `draft -> archived`, and it required every archived entry to have a `publishedRevision`. Those rules were narrowed so archived entries may have `publishedRevision: null`, while unpublish and publish requirements remain unchanged.
+- `draft -> archived` is now an allowed transition. The existing transactional lifecycle helper still checks the exact `expectedContentRevision`, writes the lifecycle audit event, preserves the content and revisions, and never creates an approval reference.
+- `archived -> draft` remains the existing restoration path and leaves `publishedRevision: null`, requiring fresh approval before publication.
+- The editor now offers `Archive` for draft, published and unpublished entries, reusing the existing styled confirmation modal. Modal descriptions no longer repeat their titles, and the archive loading label is `Archiving…`.
+- Release generation continues to capture only `status: published` entries, so archived drafts are excluded without any release or public-reader changes.
+
+Focused emulator verification:
+
+- A draft archived successfully with its exact current revision, `publishedRevision: null`, unchanged revision-history count and preserved content.
+- A release generated after archival contained zero items and did not include the archived draft.
+- The archived draft restored successfully to `draft` with no approved revision and unchanged revision history.
+- Existing invalid-transition, authorization, stale-revision, publication, public-read, lifecycle and regression suites passed: 6 files, 0 failures.
+- Targeted ESLint passed for configured touched paths; the shared reusable confirmation file remains outside the repository’s ESLint target and reports only its existing ignore warning when invoked directly.
+- `git diff --check` passed.
+
+Remaining manual checks: in an isolated admin session, confirm draft entries expose Archive, cancellation/Escape causes no mutation, the modal has no duplicated title text, and draft archival/restoration preserves Arabic preview and revision history. Confirm dirty drafts cannot be archived and ordinary users remain rejected. No production data, release activation or Stage 5F.4 work was performed.
+
+### Stage 5F.3 final acceptance
+
+Manual browser verification completed:
+
+- Unpublication succeeded.
+- Reapproval became available after unpublication.
+- Archival succeeded.
+- Restoration returned the entry to `Draft` and cleared its approved revision.
+- Direct draft archival succeeded.
+- Custom confirmation modals rendered correctly with corrected non-duplicated descriptions.
+
+Read-only production inspection completed for `dv_f9fa9066-acc2-44dd-ae1f-47e9792578cb`:
+
+- Current status is `archived`.
+- `publishedRevision` is `null`.
+- The original content and revision history remain retained. Four revision documents are present, including the original creation revision, the original edited revision, and two later manual-test edits; no revision documents were deleted. Arabic content remains present with the original multiline/diacritic text.
+- Eleven audit records are present, including creation, edits, publication, unpublication, restoration and archival lifecycle events.
+- The archived entry is ineligible for future release generation because release capture selects only entries with `status: published`; its approved reference is also null.
+- `devotional_catalog/current` is absent, zero active publication releases were found, and no active release item references this entry.
+- No production release was generated or activated during inspection.
+
+The original creation and first edited snapshots retain the documented original English/Kannada/source metadata. The current entry’s English/Kannada/source fields reflect later manual browser edits and are retained as later revision snapshots; this was observed read-only and was not corrected or overwritten.
+
+Acceptance review separation:
+
+- Automated: six isolated devotional emulator suites passed with 0 failures, including draft archive → restore, release exclusion, lifecycle authorization/transition rules, revision preservation and public-release isolation. Targeted ESLint passed for configured touched paths, the production build passed, and `git diff --check` passed.
+- Manual: the lifecycle and modal behaviors listed above were confirmed in the browser. The archived production test entry is retained for audit purposes.
+- Source-reviewed: modal Cancel/Escape handlers only clear confirmation state; mutations occur only from the explicit confirm handler. Dirty-form guards disable approval and lifecycle actions, while loading guards prevent duplicate submissions. No release activation, recovery, rollback or rebase control is present.
+
+SC-002 Stage 5F.3 is accepted. The archived production smoke-test entry must remain retained for audit purposes. No production data was modified, no release was activated, and Stage 5F.4 has not begun.
+
+### SC-002 Stage 5F.4 — Library release controls and feedback
+
+Implementation completed for the library release dashboard controls. The existing two-step lifecycle remains intact: individual entries are approved first, then an administrator explicitly generates and activates a whole-library release through the existing protected release API.
+
+Affected files:
+
+- `src/app/admin/devotionals/page.jsx` adds a server-backed Library publication section, active-release summary, no-active-release state, authoritative readiness counts, styled confirmation, processing/success/failure feedback, retry handling and dashboard refresh.
+- `src/lib/devotionalAdmin.js` extends the protected release summary with active release category counts, activation time and authoritative entry readiness counts. Draft, unpublished, archived and unapproved states are projected from the same active-release data used by the entry dashboard.
+- `tests/devotional-admin-api.test.mjs` adds coverage for active release metadata, category counts, readiness and admin-only release-status access.
+
+Workflow details:
+
+- The confirmation explicitly states that `Publish library update` affects the entire devotional library, not the selected category, and only approved eligible revisions are included.
+- The browser supplies one operation ID per submission and disables the control while an operation is building or built. Existing server-side idempotency, approval-epoch checks, rollback/rebase lock checks and transaction concurrency safeguards remain authoritative.
+- A lost response triggers a status refresh against the operation ID. The UI reports the known operation state or an uncertain outcome and does not silently start a second release. Recovery, rollback and rebase controls remain absent and reserved for Stage 5G.
+- Successful activation refreshes release metadata and the devotional entry list, causing authoritative entry publication labels to update. Failed generation or activation continues to preserve the previous active catalog pointer under the existing backend contract.
+
+Verification:
+
+- Source review: the release route remains protected for `admin` and `superadmin`; no release activation, recovery, rollback or rebase controls were added outside the existing contract. The UI has no category-scoped publication path and does not publish drafts, unsaved edits, unapproved revisions, unpublished entries or archived entries.
+- Targeted ESLint passed for `src/app/admin/devotionals/page.jsx`, `src/lib/devotionalAdmin.js` and `tests/devotional-admin-api.test.mjs`.
+- The production build passed after confirming no Next development or start server was running.
+- `git diff --check` passed.
+- The existing six-file devotional test command completed without assertion failures when run without emulator configuration; those tests are skipped in that mode and therefore are not counted as emulator verification.
+- Isolated Firestore emulator verification was attempted with project `demo-stage5b`, but the emulator could not start because Java is unavailable in this environment (`Could not spawn java -version`). Consequently, first/subsequent release, multi-entry inclusion, exclusion, authorization, duplicate-operation, failure-preservation and authoritative-refresh fixture checks remain pending and are not claimed as passed.
+
+Remaining acceptance checks:
+
+- Run the full release/admin suites against an isolated Firestore emulator after Java is available, including first and subsequent releases, multiple approved entries, approved-edit exclusion, unpublished/archive exclusion, authorization, duplicate/concurrent operations and failed-release preservation.
+- Complete manual admin browser verification of the empty state, active release metadata/category counts, awaiting-release indicator, confirmation cancellation/Escape, processing feedback and post-activation status refresh using non-production fixtures.
+- Do not generate or activate a production release. The archived production smoke-test entry remains untouched and retained for audit purposes.
+
+Stage 5F.4 implementation is not yet accepted because the required emulator and browser acceptance checks could not be completed in this environment. Stage 5F.5 has not begun.
+
+### Stage 5F.4 emulator verification update — 2026-12-15
+
+The previously identified Java installation is present and functional:
+
+- `/home/shafee-ee/.jdks/jbr-21.0.11/bin/java` reports OpenJDK/JBR `21.0.11`.
+- `JAVA_HOME` was initially unset and system `java` was not on `PATH`.
+- The emulator session used `JAVA_HOME=/home/shafee-ee/.jdks/jbr-21.0.11` and prepended its `bin` directory to `PATH`; no permanent system configuration was changed.
+- Firestore ran on `127.0.0.1:8080` with the demo project `demo-stage5b`. The Firebase CLI confirmed that demo-project traffic uses emulated services and cannot access non-emulated services. The emulator was stopped cleanly after verification.
+
+Automated isolated-emulator results:
+
+- `tests/devotional-admin-api.test.mjs`: 11 passed, 0 failed, 0 skipped. This includes protected admin/superadmin access, release metadata, category counts, readiness counts, lifecycle/public-release isolation, duplicate/idempotent operation behavior and deterministic revision pagination.
+- `tests/devotional-database.test.mjs`: 9 passed, 0 failed, 0 skipped.
+- `tests/devotional-publication.test.mjs`: 12 passed, 0 failed, 0 skipped. This covers first and subsequent releases, multiple approved entries, approved-revision selection with newer unapproved edits, lifecycle exclusions, concurrent operations, duplicate operation IDs and failed generation/activation preserving the prior active release.
+- `tests/devotional-reads.test.mjs`: 6 passed, 0 failed, 0 skipped, including authoritative public release isolation and status behavior.
+- `tests/devotional-security.test.mjs`: 1 passed, 0 failed, 0 skipped.
+- `tests/devotional-validation.test.mjs`: 10 passed, 0 failed, 0 skipped.
+
+Combined result: 49 passed, 0 failed, 0 skipped. The suites were run serially (`--test-concurrency=1`) because their emulator fixtures intentionally share a database and reset it between tests. The admin test fixtures were completed with category initialization where release generation is required, and its timestamp assertion now includes nanosecond precision so the deterministic server ordering is checked accurately.
+
+The first concurrent run produced four fixture-interference failures; those were not implementation failures and were eliminated by the serial rerun. No test operation used production Firebase, and no production release or content was modified. `git diff --check` passed after cleanup.
+
+Remaining manual acceptance checks: browser verification of the dashboard empty state, active release metadata/category display, confirmation cancellation/Escape, processing feedback and post-activation status refresh using isolated fixtures. Stage 5F.5 remains not started.
+
+## SC-002 consolidated publication milestone — Stage 5F.5 and Stage 5G
+
+Implementation completed on 2026-12-15 using the existing protected release infrastructure. No production Firebase project was accessed, no production release was generated, and no deployment, commit or push was performed.
+
+Implementation details:
+
+- Added `src/components/devotionals/DevotionalReleasePanel.jsx` and integrated it into the existing devotional dashboard. The panel now presents bounded release history, current release metadata, pending operations, safe failure codes, recovery/resume actions, rollback-lock feedback and explicit rebase controls.
+- Release recovery uses `/api/admin/devotionals/releases/recover`. `building`/`built` operations reuse their original operation ID; failed operations require a distinct retry operation ID. The previous active release remains the fallback on failure.
+- Rollback uses the existing `/releases/{releaseId}/rollback` route, is rendered only for superadmins and requires a non-empty reason inside the styled confirmation dialog. It creates a newer whole-library release and does not edit drafts or revision history.
+- Rebase uses the existing `/releases/rebase` route, requires an explicit acknowledgment dialog and is available only while the authoritative catalog state reports a rollback lock. It does not restore individual entries or approve unsaved content.
+- Extended `listAdminReleases()` with a safe rollback-lock projection while keeping actor data and internal failure messages out of the response.
+- Extended the shared `ConfirmationDialog` with optional action content and included `src/components/hijri-admin/controls.jsx` in the scoped ESLint configuration. Existing focus management, Escape cancellation, disabled processing state and cancellation-without-mutation behavior remain in place.
+- No client Firestore access or new publication mechanism was introduced. Existing role authorization, operation IDs, approval epochs, stale/conflict handling and atomic release activation remain authoritative.
+
+Automated verification:
+
+- Isolated Firestore emulator started with `/home/shafee-ee/.jdks/jbr-21.0.11` and `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`; the emulator was stopped cleanly afterward.
+- `tests/devotional-admin-api.test.mjs`: 11 passed, 0 failed, 0 skipped.
+- `tests/devotional-database.test.mjs`: 9 passed, 0 failed, 0 skipped.
+- `tests/devotional-publication.test.mjs`: 12 passed, 0 failed, 0 skipped, including recovery/idempotency, concurrent release operations, failed generation/activation preservation, rollback and rollback-lock behavior.
+- `tests/devotional-reads.test.mjs`: 6 passed, 0 failed, 0 skipped.
+- `tests/devotional-security.test.mjs`: 1 passed, 0 failed, 0 skipped.
+- `tests/devotional-validation.test.mjs`: 10 passed, 0 failed, 0 skipped.
+- Combined isolated regression result: 49 passed, 0 failed, 0 skipped. Suites ran serially with `--test-concurrency=1` to prevent shared fixture resets from racing.
+- Targeted ESLint passed for the dashboard, release panel, shared confirmation dialog, admin adapter and API tests; the shared confirmation component is now covered by the repository configuration.
+- `npm run build` passed with no Next development or start server running.
+- `git diff --check` passed.
+
+Isolated browser acceptance setup:
+
+- Start Firestore with the session-local JBR command documented above and use only a demo project such as `demo-stage5b` with `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`.
+- Run the application locally with the same emulator environment and an isolated authenticated admin/superadmin fixture. Do not load `.env.local` credentials against the production project for this check; the cached Firebase CLI still lacks the Auth emulator, so a deterministic authenticated browser fixture or an already-approved local auth harness is required.
+- Open `/admin/devotionals` and verify the empty state, release history, pending operation status, `Publish library update`, recovery/resume, superadmin-only rollback, required rollback reason, rollback lock and rebase acknowledgment. Verify Cancel and Escape never issue POST requests, duplicate clicks remain disabled, failed operations preserve the previous release, and entry status labels refresh after activation.
+- Use separate admin and superadmin sessions to verify the role matrix. Confirm ordinary users cannot access the dashboard or protected release routes. Keep all fixtures disposable and do not use the archived production smoke-test entry.
+
+Remaining manual acceptance checks are limited to the isolated browser flow above, including visual confirmation of release history/recovery/rollback/rebase feedback and network inspection that all requests remain protected and emulator-bound. Stage 5F.5/5G implementation and automated acceptance are complete; no Stage 5H or Stage 6 work has begun.
+
+### SC-002 Stage 5H browser environment attempt — blocked by isolated Auth
+
+The Firestore emulator was started successfully with JBR 21.0.11 and demo project `demo-stage5b`, but the browser environment was not started because isolated authentication is unavailable:
+
+- `firebase emulators:start --only firestore,auth --project demo-stage5b` reported `auth: Not starting the auth emulator, make sure you have run firebase init` and started Firestore only.
+- `firebase.json` has no Auth emulator configuration, and the cached Firebase CLI does not contain a usable Auth emulator package.
+- The client Firebase setup does not call `connectAuthEmulator`; its current `.env.local` points to the production Firebase project. Using it would violate the isolated-testing requirement, so no development server was started and no production credential was used.
+- No test fixtures were seeded and no browser URL is provided because there is no safe authenticated admin/superadmin session.
+
+Stage 5H is blocked pending an approved isolated Auth emulator or other local authenticated fixture. Do not resolve this by using production credentials. The Firestore emulator was stopped cleanly and the tracked emulator log was restored to its pre-test state.
+
+### Stage 5H isolated browser environment resolved
+
+The local Auth blocker was resolved without changing production authentication behavior:
+
+- `firebase.json` now declares loopback Auth (`9099`), Firestore (`8080`), Storage (`9199`) and Emulator UI services.
+- `src/lib/firebaseClient.js` connects Auth, Firestore and Storage emulators only when `NEXT_PUBLIC_FIREBASE_EMULATOR_MODE=true`, and rejects emulator mode unless the project is `demo-stage5b` and the host is loopback. The default path remains unchanged.
+- `src/lib/firebaseAdmin.js` binds Admin Auth/Firestore/Storage to emulator environment variables only when `FIREBASE_EMULATOR_MODE=true`, requiring `demo-stage5b` and loopback Auth/Firestore hosts. Emulator mode uses no production credential and a demo storage bucket; production mode still requires the existing service credential and production bucket.
+- `.stage5h-seed.mjs` creates the isolated accounts and representative devotional/release fixtures through existing database/publication helpers. It is reusable and does not add application behavior or authorization exceptions.
+
+Current isolated services:
+
+- App: `http://127.0.0.1:3000`
+- Auth emulator: `http://127.0.0.1:9099`
+- Firestore emulator: `127.0.0.1:8080`
+- Storage emulator: `127.0.0.1:9199`
+- Emulator UI: `http://127.0.0.1:4000`
+- Project: `demo-stage5b`
+
+Local-only browser credentials:
+
+- Admin: `stage5h-admin@example.test` / `Stage5H-local-only-2026!`
+- Superadmin: `stage5h-superadmin@example.test` / `Stage5H-local-only-2026!`
+
+Seeded fixtures include approved released entries, an unapproved edit, approved-awaiting-release content, unpublished and archived entries, two active-release generations, a failed operation (`stage5h-failed-release`), release history and an active rollback lock with a rollback release. No production credentials, project, data or release were used.
+
+The local app was smoke-verified with an emulator-issued admin token: Auth sign-in returned 200 and `/api/admin/devotionals/releases` returned 200 with the seeded release data. The development server is running with explicit emulator environment overrides; do not remove them or substitute `.env.local` production values during Stage 5H browser testing.
+
+### Stage 5F.3 status inconsistency investigation and correction
+
+Manual browser verification exposed a regression after the Stage 5F.3 controls were added: reopening the production smoke-test editor showed `Published` even though no library release had been activated. The cause was confirmed as a mismatch between two existing status paths, not a lifecycle mutation:
+
+- The dashboard calls `listAdminDevotionals()` and renders the derived `publicationState`, which compares the entry's approved revision with the active release item.
+- The individual editor GET route previously returned only raw entry data from `getDevotionalEntry()`, and the editor mapped raw `status: "published"` directly to `Published` after a reload. Its transient post-approval state was lost on reopening.
+
+Read-only production inspection on 2026-12-15 confirmed the raw entry and catalog state without invoking any write or lifecycle operation:
+
+- Smoke-test entry `dv_f9fa9066-acc2-44dd-ae1f-47e9792578cb`: `status: published`, `contentRevision: rev_9608b3a8-b16e-4ca5-a3b8-4fb52665c1c7`, `publishedRevision: rev_9608b3a8-b16e-4ca5-a3b8-4fb52665c1c7`.
+- `devotional_catalog/current`: absent; no current release pointer, active release or release item exists for this entry.
+- Therefore the authoritative state is `approved_awaiting_release`, not public `current`/`Published`.
+
+Correction:
+
+- `src/lib/devotionalAdmin.js` now exposes `readAdminDevotional()`, using the same active-release projection as the dashboard for an individual entry.
+- `src/app/api/admin/devotionals/[contentId]/route.js` now returns that authoritative `publicationState` and safe current-release summary.
+- `src/components/devotionals/DevotionalEditor.jsx` maps `approved_awaiting_release`, `current`, `unapproved_changes`, `unpublished` and `archived` consistently after initial load while retaining raw lifecycle status for action availability.
+- `tests/devotional-admin-api.test.mjs` now reopens an approved entry with no active release and asserts `publicationState: "approved_awaiting_release"`.
+
+No production data was changed and no release was activated. The remaining browser check is to reopen the smoke-test editor read-only and confirm it now displays `Approved — awaiting release`, matching the dashboard; no further production lifecycle action is authorized in this pass.
+
+### Stage 5H workflow restoration — 2026-12-16
+
+Stage 5H isolated browser testing is stopped and the normal local development workflow is restored. The outstanding manual publication acceptance checks are deferred:
+
+- Verify the devotional dashboard empty state, release history, active-release metadata and category counts with isolated fixtures.
+- Verify confirmation cancellation/Escape, duplicate-click protection, processing feedback and post-activation status refresh.
+- Verify recovery/resume, superadmin-only rollback, required rollback reason, rollback lock and rebase acknowledgment.
+- Verify admin/superadmin authorization boundaries and that all browser requests remain emulator-bound during the isolated flow.
+- Reopen the smoke-test editor read-only and confirm it displays `Approved — awaiting release` consistently with the dashboard.
+
+No additional tests or builds were run during workflow restoration. No application features were reverted and no production data or release was modified.
+
+### SC-002 Stage 5 checkpoint — automated verification and deferred acceptance
+
+The completed Stage 5 devotional administration implementation and its isolated emulator verification are included in the SC-002 checkpoint. Automated verification passed 49 tests with 0 failures and 0 skips. The remaining manual publication acceptance checks are deferred until final integration; they must use isolated fixtures and must not use production credentials or activate a release during this checkpoint.

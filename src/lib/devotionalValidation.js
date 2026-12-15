@@ -38,6 +38,7 @@ const ALLOWED_TRANSITIONS = Object.freeze({
   [DEVOTIONAL_STATUS.DRAFT]: new Set([
     DEVOTIONAL_STATUS.DRAFT,
     DEVOTIONAL_STATUS.PUBLISHED,
+    DEVOTIONAL_STATUS.ARCHIVED,
   ]),
   [DEVOTIONAL_STATUS.PUBLISHED]: new Set([
     DEVOTIONAL_STATUS.PUBLISHED,
@@ -127,7 +128,7 @@ export function validateRevisionReferences(entry) {
     errors.push("draft entries cannot reference a published revision");
   }
 
-  if ([DEVOTIONAL_STATUS.PUBLISHED, DEVOTIONAL_STATUS.UNPUBLISHED, DEVOTIONAL_STATUS.ARCHIVED].includes(entry?.status)
+  if ([DEVOTIONAL_STATUS.PUBLISHED, DEVOTIONAL_STATUS.UNPUBLISHED].includes(entry?.status)
     && publishedRevision === null) {
     errors.push(`${entry.status} entries must reference an approved published revision`);
   }
@@ -252,7 +253,7 @@ export function validateLifecycleTransition({ fromStatus = null, toStatus, curre
     }
   }
 
-  if ([DEVOTIONAL_STATUS.UNPUBLISHED, DEVOTIONAL_STATUS.ARCHIVED].includes(toStatus)
+  if ([DEVOTIONAL_STATUS.UNPUBLISHED].includes(toStatus)
     && !isValidRevisionId(currentEntry?.publishedRevision)) {
     errors.push(`${toStatus} requires an existing publishedRevision`);
   }

@@ -1,6 +1,5 @@
 import { getAuth } from "firebase-admin/auth";
 import { getApp } from "firebase-admin/app";
-import { notificationSchedulerRoute } from "@/lib/notificationSchedulerRoute";
 
 export const maxDuration = 30;
 
@@ -21,10 +20,11 @@ async function check(label, action) {
   }
 }
 
-export const POST = notificationSchedulerRoute({
-  secret: "NOTIFICATION_PROCESSOR_SECRET",
-  label: "Notification diagnostic",
-  async run() {
+export async function POST(request) {
+  if (process.env.VERCEL_ENV !== "preview" || !request.headers.get("x-vercel-protection-bypass")) {
+    return Response.json({ error: "Preview diagnostic unavailable." }, { status: 404 });
+  }
+  try {
     const checks = [];
     let adminDB;
     let auth;
@@ -72,6 +72,10 @@ export const POST = notificationSchedulerRoute({
       checks.push({ label: "firebase-auth-read", ok: false, error: { name: "Skipped", code: "firebase-init-failed", message: "Firebase initialization failed" } });
     }
 
-    return { checked: true, readOnly: true, fcmSendAttempted: false, failures: checks.filter((checkResult) => !checkResult.ok), checks };
-  },
-});
+    return Response.json({ checked: true, readOnly: true, fcmSendAttempted: false,
+      failures: checks.filter((checkResult) => !checkResult.ok), checks });
+  } catch (error) {
+    return Response.json({ checked: true, readOnly: true, fcmSendAttempted: false,
+      failures: [{ label: "diagnostic-runtime", ok: false, error: safeError(error) }] }, { status: 503 });
+  }
+}

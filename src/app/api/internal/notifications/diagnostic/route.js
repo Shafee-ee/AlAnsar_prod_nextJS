@@ -1,0 +1,77 @@
+import { getAuth } from "firebase-admin/auth";
+import { getApp } from "firebase-admin/app";
+import { notificationSchedulerRoute } from "@/lib/notificationSchedulerRoute";
+
+export const maxDuration = 30;
+
+function safeError(error) {
+  const clean = (value) => String(value || "unknown")
+    .replace(/(private[_ -]?key|access[_ -]?token|authorization|bearer|secret|credential|token)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .replace(/\s+/g, " ")
+    .slice(0, 240);
+  return { name: clean(error?.name), code: clean(error?.code), message: clean(error?.message) };
+}
+
+async function check(label, action) {
+  try {
+    await action();
+    return { label, ok: true };
+  } catch (error) {
+    return { label, ok: false, error: safeError(error) };
+  }
+}
+
+export const POST = notificationSchedulerRoute({
+  secret: "NOTIFICATION_PROCESSOR_SECRET",
+  label: "Notification diagnostic",
+  async run() {
+    const checks = [];
+    let adminDB;
+    let auth;
+    try {
+      const admin = await import("@/lib/firebaseAdmin");
+      adminDB = admin.adminDB;
+      auth = getAuth();
+      const app = getApp();
+      checks.push({
+        label: "firebase-initialization",
+        ok: true,
+        projectId: app.options.projectId || null,
+        storageBucket: app.options.storageBucket || null,
+      });
+    } catch (error) {
+      checks.push({ label: "firebase-initialization", ok: false, error: safeError(error) });
+    }
+
+    checks.push({
+      label: "notification-configuration",
+      ok: true,
+      processorEnabled: process.env.NOTIFICATION_PROCESSOR_ENABLED === "true",
+      processorFrom: process.env.NOTIFICATION_PROCESSOR_FROM || null,
+      processorFromValid: Number.isFinite(Date.parse(process.env.NOTIFICATION_PROCESSOR_FROM || "")),
+      pushDeliveryEnabled: process.env.NATIVE_PUSH_DELIVERY_ENABLED === "true",
+      credentialsJsonPresent: Boolean(process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON),
+    });
+
+    if (adminDB) {
+      checks.push(await check("firestore-notification-events-read", async () => {
+        await adminDB.collection("notification_events").limit(1).get();
+      }));
+      checks.push(await check("firestore-users-read", async () => {
+        await adminDB.collection("users").limit(1).get();
+      }));
+    } else {
+      checks.push({ label: "firestore-notification-events-read", ok: false, error: { name: "Skipped", code: "firebase-init-failed", message: "Firebase initialization failed" } });
+      checks.push({ label: "firestore-users-read", ok: false, error: { name: "Skipped", code: "firebase-init-failed", message: "Firebase initialization failed" } });
+    }
+    if (auth) {
+      checks.push(await check("firebase-auth-read", async () => {
+        await auth.listUsers(1);
+      }));
+    } else {
+      checks.push({ label: "firebase-auth-read", ok: false, error: { name: "Skipped", code: "firebase-init-failed", message: "Firebase initialization failed" } });
+    }
+
+    return { checked: true, readOnly: true, fcmSendAttempted: false, failures: checks.filter((checkResult) => !checkResult.ok), checks };
+  },
+});

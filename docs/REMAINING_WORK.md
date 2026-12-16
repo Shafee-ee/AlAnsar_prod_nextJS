@@ -4686,3 +4686,66 @@ No additional tests or builds were run during workflow restoration. No applicati
 ### SC-002 Stage 5 checkpoint — automated verification and deferred acceptance
 
 The completed Stage 5 devotional administration implementation and its isolated emulator verification are included in the SC-002 checkpoint. Automated verification passed 49 tests with 0 failures and 0 skips. The remaining manual publication acceptance checks are deferred until final integration; they must use isolated fixtures and must not use production credentials or activate a release during this checkpoint.
+
+## SC-002 Stage 6 — Excel bulk importer — accepted and closed
+
+Stage 6 adds the consolidated devotional content-entry workflow for the expected initial library of approximately 331 entries. It reuses the existing workbook template, category definitions, validation, server-only database helpers, protected admin authorization and immutable revision/audit infrastructure. Imported content is always created as a `draft`; the importer never approves, publishes, activates a release or writes to unrelated collections.
+
+### Implementation
+
+- `src/lib/devotionalWorkbook.js` now reads the existing `Devotional Entries` worksheet, requires the six locked headers, enforces the `.xlsx`/10 MB/1,000-row limits, preserves supplied text values including leading/trailing whitespace, Unicode, diacritics and line breaks, and reports row-numbered validation errors for required fields, categories, Arabic cell size and positive display order.
+- `src/lib/devotionalImporter.js` builds a read-only preview against existing devotional entries, identifies exact normalized-content duplicates and potential category/heading/source matches, and requires explicit row selection for the final import. Exact duplicates are blocked; potential duplicates may be imported only as explicitly acknowledged new drafts. Existing entries are never overwritten or updated by bulk import.
+- `src/app/api/admin/devotionals/import/route.js` provides protected `preview` and `commit` multipart actions. The commit revalidates the workbook and selection server-side, uses a client-generated `imp_…` idempotency key, records import row results, and safely returns the prior result for a repeated completed submission.
+- `src/app/api/admin/devotionals/import/template/route.js` provides the protected downloadable copy of the standard template.
+- `src/components/devotionals/DevotionalBulkImport.jsx` adds the dashboard Bulk upload action, template download, validation preview, invalid-row error display, Arabic preview, duplicate acknowledgment, explicit confirmation, progress/status feedback and post-import dashboard refresh.
+- `src/lib/devotionalDatabase.js` records import IDs on created entries/revisions/audit events and stores per-import row claims so retries cannot silently create duplicate drafts.
+
+### Verification
+
+- Focused importer and workbook verification against the isolated `demo-stage5b` Firestore emulator: 9 passed, 0 failed.
+- Existing protected devotional admin API regression against the isolated emulator: 11 passed, 0 failed.
+- Targeted ESLint for the importer, workbook, admin adapter/database, routes, component and focused test: passed.
+- `npm run build`: passed; the dashboard and both protected import routes compiled successfully.
+- `git diff --check`: passed.
+
+### Manual acceptance — completed 2026-12-16
+
+Manual acceptance confirmed the following in the restored local administration workflow:
+
+- The protected template download works and exposes all eleven category dropdown options.
+- The generated workbook opens and remains usable in LibreOffice.
+- Workbook validation and row-level preview work, including invalid-row reporting and duplicate review.
+- English, Kannada and Arabic values are preserved, including the accepted multiline/diacritic content.
+- A selected workbook row was imported successfully as a draft only.
+- Exact duplicate detection blocks the duplicate row.
+- The imported entry was archived successfully and remains retained with its history.
+- No active public release exists; the imported entry is not publicly represented.
+
+The following read-only production verification was then performed against project `alansarweekly-a8d84`:
+
+- Import `imp_bd046a2c-5c5f-4d05-a91b-45a859a69658` is `completed`, with one selected row and one created entry.
+- The import row claim for workbook row 2 points to `dv_fa0efb89-dce3-4a0f-8cc8-3596594dc5ef` and revision `rev_17596133-f92e-453d-a99e-651ea4cb4d5b`.
+- That entry is `archived`, has `publishedRevision: null`, and retains one creation revision.
+- The entry has two audit records: `devotional_created` and `devotional_archived`.
+- `devotional_catalog/current` does not exist and `devotional_catalog/state.rollbackLock` is null, so no active public release or rollback lock is present.
+
+An externally generated test workbook still has an unresolved `.xlsx` compatibility issue with the importer. Its producing application/format difference and the precise failing workbook feature were not isolated during acceptance. The generated template and LibreOffice round-trip are accepted; compatibility hardening for that external workbook is deferred as noncritical to final integration.
+
+The following noncritical manual checks are also deferred to final integration: repeated browser submission/idempotency feedback, ordinary-user rejection in the browser, and confirmation that Q&A, Articles, DigiPaper and other unrelated collections remain untouched during the browser flow. No production content should be used for those checks.
+
+### Closed scope and final-integration follow-up
+
+Stage 6 is closed for the accepted implementation and manual scope. Imported content remains draft-first, exact duplicates remain blocked, potential duplicates require explicit acknowledgment, and the importer never approves, publishes or activates a release. Final integration may address the external workbook compatibility issue and the deferred noncritical browser checks; Stage 7 must not be started as part of those checks.
+
+### Historical manual acceptance instructions
+
+Using an isolated authenticated admin/superadmin fixture, open `/admin/devotionals` and verify:
+
+1. `Download Excel template` returns `SC-002-devotional-content-template.xlsx`; the workbook has the six expected columns and eleven-category dropdown.
+2. Upload a workbook containing valid rows, an invalid row, an exact duplicate and a potential duplicate. Confirm row numbers, actionable errors, Arabic whitespace/line breaks, blocked exact duplicate status and the explicit potential-duplicate acknowledgment.
+3. Uncheck an invalid/problematic row, acknowledge one intentional potential duplicate, confirm the import, and verify the selected rows appear as drafts with revision history and audit records.
+4. Confirm no imported entry is approved/published and no public release is activated. Refresh the dashboard and verify the new drafts appear.
+5. Submit the same import action twice or repeat the browser confirmation during processing; verify only one set of drafts is created and progress/success/failure feedback remains clear.
+6. Verify ordinary users are rejected by both import endpoints and that existing Q&A, Articles, DigiPaper and unrelated collections remain untouched.
+
+Do not use production credentials, upload real religious content during acceptance, approve/publish imported rows, activate a release, deploy, push, commit or begin Stage 7 as part of these checks.

@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { DEVOTIONAL_CATEGORIES } from "./devotionalCategories.js";
+import { validateDevotionalEntry } from "./devotionalValidation.js";
 
 export const DEVOTIONAL_HEADERS = Object.freeze([
   "Category",
@@ -12,6 +13,7 @@ export const DEVOTIONAL_HEADERS = Object.freeze([
 
 export const DEVOTIONAL_TEMPLATE_MAX_ROWS = 1000;
 export const DEVOTIONAL_EXCEL_CELL_LIMIT = 32_767;
+export const DEVOTIONAL_IMPORT_MAX_BYTES = 10 * 1024 * 1024;
 
 const requiredHeaders = new Set(DEVOTIONAL_HEADERS.slice(0, 5));
 
@@ -135,4 +137,105 @@ export function makeDevotionalTemplate({ maxRows = DEVOTIONAL_TEMPLATE_MAX_ROWS 
 export async function writeDevotionalTemplate(filePath, options) {
   const workbook = makeDevotionalTemplate(options);
   await workbook.xlsx.writeFile(filePath);
+}
+
+export async function writeDevotionalTemplateBuffer(options) {
+  return makeDevotionalTemplate(options).xlsx.writeBuffer();
+}
+
+function cellValue(cell) {
+  const value = cell?.value;
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
+  if (value?.richText) return value.richText.map((part) => part.text || "").join("");
+  if (value?.formula || value?.sharedFormula) return { formula: true };
+  return String(value);
+}
+
+function textValue(value) {
+  if (value && typeof value === "object" && value.formula) return null;
+  if (value === null || value === undefined) return "";
+  return String(value);
+}
+
+function rowValues(sheet, rowNumber) {
+  const row = sheet.getRow(rowNumber);
+  return DEVOTIONAL_HEADERS.map((_, index) => cellValue(row.getCell(index + 1)));
+}
+
+function rowError(rowNumber, field, message) {
+  return { row: rowNumber, field, message };
+}
+
+export async function readDevotionalWorkbook(buffer, { maxBytes = DEVOTIONAL_IMPORT_MAX_BYTES } = {}) {
+  if (!buffer || typeof buffer.length !== "number" || buffer.length === 0) {
+    return { valid: false, errors: [{ row: null, field: "file", message: "Upload a non-empty .xlsx workbook." }], rows: [] };
+  }
+  if (buffer.length > maxBytes) {
+    return { valid: false, errors: [{ row: null, field: "file", message: `The workbook must be ${Math.floor(maxBytes / (1024 * 1024))} MB or smaller.` }], rows: [] };
+  }
+
+  const workbook = new ExcelJS.Workbook();
+  try {
+    await workbook.xlsx.load(buffer);
+  } catch {
+    return { valid: false, errors: [{ row: null, field: "file", message: "The file could not be read as an Excel .xlsx workbook." }], rows: [] };
+  }
+
+  const sheet = workbook.getWorksheet("Devotional Entries");
+  if (!sheet) {
+    return { valid: false, errors: [{ row: null, field: "sheet", message: "The workbook must contain a worksheet named Devotional Entries." }], rows: [] };
+  }
+
+  const errors = [];
+  const headers = rowValues(sheet, 1).map((value) => textValue(value));
+  DEVOTIONAL_HEADERS.forEach((header, index) => {
+    if (headers[index] !== header) errors.push(rowError(1, "headers", `Column ${index + 1} must be “${header}”.`));
+  });
+  const extraHeader = sheet.getRow(1).cellCount > DEVOTIONAL_HEADERS.length
+    && sheet.getRow(1).values.slice(DEVOTIONAL_HEADERS.length + 1).some((value) => value !== null && value !== undefined && value !== "");
+  if (extraHeader) errors.push(rowError(1, "headers", "The workbook contains unsupported columns."));
+  if (errors.length) return { valid: false, errors, rows: [] };
+
+  const rows = [];
+  const lastRow = Math.min(sheet.rowCount, DEVOTIONAL_TEMPLATE_MAX_ROWS + 1);
+  for (let rowNumber = 2; rowNumber <= lastRow; rowNumber += 1) {
+    const values = rowValues(sheet, rowNumber);
+    if (values.every((value) => value === "" || value === null || value === undefined)) continue;
+    const [category, headingEn, headingKn, textArabic, displayOrder, sourceReference] = values;
+    const rowErrors = [];
+    const addRequired = (field, value, label) => {
+      if (value === null || (typeof value === "string" && value.trim() === "")) rowErrors.push(rowError(rowNumber, field, `${label} is required.`));
+      if (value && typeof value === "object" && value.formula) rowErrors.push(rowError(rowNumber, field, `${label} must be plain text, not a formula.`));
+    };
+    addRequired("category", category, "Category");
+    addRequired("headingEn", headingEn, "Heading English");
+    addRequired("headingKn", headingKn, "Heading Kannada");
+    addRequired("textArabic", textArabic, "Dua Arabic");
+    addRequired("displayOrder", displayOrder, "Display Order");
+
+    const categoryLabel = textValue(category);
+    const categoryDefinition = DEVOTIONAL_CATEGORIES.find((item) => item.labelEn === categoryLabel);
+    if (categoryLabel && !categoryDefinition) rowErrors.push(rowError(rowNumber, "category", `Unsupported category “${categoryLabel}”.`));
+    const order = typeof displayOrder === "number" ? displayOrder : Number(textValue(displayOrder));
+    if (!Number.isInteger(order) || order <= 0) rowErrors.push(rowError(rowNumber, "displayOrder", "Display Order must be a positive whole number."));
+    const normalized = {
+      categoryId: categoryDefinition?.id || "",
+      headingEn: textValue(headingEn),
+      headingKn: textValue(headingKn),
+      textArabic: textValue(textArabic),
+      displayOrder: order,
+      sourceReference: textValue(sourceReference) || null,
+    };
+    if (normalized.textArabic && normalized.textArabic.length > DEVOTIONAL_EXCEL_CELL_LIMIT) {
+      rowErrors.push(rowError(rowNumber, "textArabic", `Dua Arabic exceeds Excel’s ${DEVOTIONAL_EXCEL_CELL_LIMIT.toLocaleString("en-US")} character cell limit.`));
+    }
+    const validation = validateDevotionalEntry(normalized);
+    validation.errors.forEach((message) => rowErrors.push(rowError(rowNumber, "entry", message)));
+    rows.push({ rowNumber, values: normalized, errors: rowErrors, warnings: validation.warnings });
+  }
+  if (sheet.rowCount > DEVOTIONAL_TEMPLATE_MAX_ROWS + 1) {
+    errors.push(rowError(null, "rows", `The workbook may contain at most ${DEVOTIONAL_TEMPLATE_MAX_ROWS} data rows.`));
+  }
+  return { valid: errors.length === 0 && rows.every((row) => row.errors.length === 0), errors, rows };
 }

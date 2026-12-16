@@ -64,6 +64,9 @@ function safeDetails(error) {
   if (["INVALID_CONTENT"].includes(error.code)) {
     return { errors: error.details.errors, warnings: error.details.warnings };
   }
+  if (["IMPORT_INVALID_ROWS", "IMPORT_EXACT_DUPLICATE", "IMPORT_DUPLICATE_CONFIRMATION_REQUIRED"].includes(error.code)) {
+    return { rows: error.details.rows };
+  }
   if (error.code === "SEARCH_SCOPE_TOO_LARGE") return { scopeLimit: error.details.scopeLimit };
   return undefined;
 }

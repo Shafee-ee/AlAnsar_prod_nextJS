@@ -16,6 +16,7 @@ import { DEVOTIONAL_CATEGORY_IDS, devotionalCategoryById } from "./devotionalCat
 export const DEVOTIONAL_COLLECTION = "devotionals";
 export const DEVOTIONAL_CATEGORY_COLLECTION = "devotional_categories";
 export const DEVOTIONAL_AUDIT_COLLECTION = "devotional_audit";
+export const DEVOTIONAL_IMPORT_COLLECTION = "devotional_imports";
 
 const EDITABLE_FIELDS = Object.freeze([
   "categoryId",
@@ -225,9 +226,15 @@ export async function initializeDevotionalCategories(dbValue = undefined) {
   return { initialized: DEVOTIONAL_CATEGORY_IDS.length };
 }
 
-export async function createDevotionalDraft(dbValue, input, actorValue) {
+export async function createDevotionalDraft(dbValue, input, actorValue, { importId = null, importRow = null } = {}) {
   const db = database(dbValue);
   const actor = assertActor(actorValue);
+  if (importId !== null && (typeof importId !== "string" || !/^imp_[A-Za-z0-9_-]{8,127}$/.test(importId))) {
+    throw new DevotionalDatabaseError("Invalid import ID", 400, "INVALID_IMPORT_ID");
+  }
+  if (importRow !== null && (!Number.isSafeInteger(importRow) || importRow < 2 || !importId)) {
+    throw new DevotionalDatabaseError("Invalid import row", 400, "INVALID_IMPORT_ROW");
+  }
   const contentId = createDevotionalContentId();
   const revisionId = createDevotionalRevisionId();
   const base = entryContent(input);
@@ -246,9 +253,18 @@ export async function createDevotionalDraft(dbValue, input, actorValue) {
   const entryRef = db.collection(DEVOTIONAL_COLLECTION).doc(contentId);
   const revisionRef = entryRef.collection("revisions").doc(revisionId);
   const auditRef = db.collection(DEVOTIONAL_AUDIT_COLLECTION).doc();
+  const importRowRef = importId && importRow ? db.collection(DEVOTIONAL_IMPORT_COLLECTION).doc(importId).collection("rows").doc(String(importRow)) : null;
   const revision = revisionData({ revisionId, contentId, entry: candidate, actor, action: "created" });
 
+  let result = null;
   await db.runTransaction(async (transaction) => {
+    if (importRowRef) {
+      const previous = await transaction.get(importRowRef);
+      if (previous.exists) {
+        result = { alreadyImported: true, contentId: previous.data().contentId, revisionId: previous.data().revisionId };
+        return;
+      }
+    }
     transaction.create(entryRef, {
       ...candidate,
       createdAt: FieldValue.serverTimestamp(),
@@ -259,7 +275,7 @@ export async function createDevotionalDraft(dbValue, input, actorValue) {
       publishedBy: null,
       unpublishedAt: null,
       unpublishedBy: null,
-      lastImportId: null,
+      lastImportId: importId,
     });
     transaction.create(revisionRef, revision);
     transaction.create(auditRef, auditData({
@@ -267,11 +283,18 @@ export async function createDevotionalDraft(dbValue, input, actorValue) {
       revisionId,
       actor,
       event: "devotional_created",
-      details: { status: DEVOTIONAL_STATUS.DRAFT },
+      details: { status: DEVOTIONAL_STATUS.DRAFT, ...(importRow ? { importId, importRow } : {}) },
     }));
+    if (importRowRef) transaction.create(importRowRef, {
+      importId,
+      rowNumber: importRow,
+      contentId,
+      revisionId,
+      createdAt: FieldValue.serverTimestamp(),
+    });
   });
 
-  return { contentId, revisionId };
+  return result || { contentId, revisionId };
 }
 
 export async function getDevotionalEntry(dbValue, contentId) {

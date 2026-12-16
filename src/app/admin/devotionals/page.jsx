@@ -6,6 +6,7 @@ import { DEVOTIONAL_CATEGORIES } from "@/lib/devotionalCategories";
 import DevotionalFilters from "@/components/devotionals/DevotionalFilters";
 import DevotionalList from "@/components/devotionals/DevotionalList";
 import DevotionalReleasePanel from "@/components/devotionals/DevotionalReleasePanel";
+import DevotionalBulkImport from "@/components/devotionals/DevotionalBulkImport";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -165,7 +166,7 @@ export default function DevotionalsAdminPage() {
       <div>
         <h1 className="text-3xl font-bold text-gray-900">Devotionals</h1>
         <p className="mt-2 max-w-3xl text-gray-600">Manage devotional content across the eleven approved categories. Publication labels reflect the authoritative revision and release state returned by the server.</p>
-        <Link className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-gray-900 px-4 font-semibold text-white" href={`/admin/devotionals/new${categoryId ? `?categoryId=${encodeURIComponent(categoryId)}` : ""}`}>Add entry</Link>
+        <div className="mt-4 flex flex-wrap gap-3"><Link className="inline-flex min-h-11 items-center rounded-lg bg-gray-900 px-4 font-semibold text-white" href={`/admin/devotionals/new${categoryId ? `?categoryId=${encodeURIComponent(categoryId)}` : ""}`}>Add entry</Link><a className="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-4 font-semibold text-gray-800" href="#bulk-import-heading">Bulk upload</a></div>
       </div>
 
       {searchParams.get("saved") && <div className="rounded-xl border border-green-200 bg-green-50 p-4 text-green-800" role="status">Draft saved successfully.</div>}
@@ -182,6 +183,7 @@ export default function DevotionalsAdminPage() {
       )}
 
       {!loadingCategories && !categoryError && initialized === true && <>
+        <DevotionalBulkImport user={user} onImported={() => { setRetryKey((value) => value + 1); loadReleases().catch(() => {}); }} />
         <DevotionalReleasePanel releaseData={releaseData} releaseLoading={releaseLoading} releaseError={releaseError} allCategories={allCategories} role={role} user={user} onRefresh={loadReleases} onEntriesRefresh={() => { setRetryKey((value) => value + 1); return Promise.resolve(); }} />
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6" aria-label="Devotional categories">
           <button type="button" className={`min-h-11 rounded-lg border px-3 text-left text-sm font-semibold ${!categoryId ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 bg-white text-gray-700"}`} onClick={() => setCategoryId("")}>All categories</button>

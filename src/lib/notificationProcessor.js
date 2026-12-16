@@ -13,6 +13,14 @@ const MAX_EVENTS_PER_RUN = 5;
 const MAX_DELIVERIES_PER_CLAIM = 10;
 const delayUntil = (clock, attempts) => clock() + Math.min(60_000 * 2 ** (attempts - 1), 15 * 60_000);
 
+function sanitizedFailure(error) {
+  const clean = (value) => String(value || "unknown")
+    .replace(/(private[_ -]?key|access[_ -]?token|authorization|bearer|secret|credential|token)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .replace(/\s+/g, " ")
+    .slice(0, 240);
+  return { name: clean(error?.name), code: clean(error?.code), message: clean(error?.message) };
+}
+
 function deliveryKey(eventId, uid, channel) {
   return createHash("sha256").update(JSON.stringify([eventId, uid, channel])).digest("hex");
 }
@@ -240,6 +248,14 @@ export async function processNotificationEvents(db, auth, {
   const results = await Promise.allSettled(docs.map(({ ref }) => processEvent(db, auth, ref, {
     clock, eventTypes, from, adapters, allowedChannels, fcmInstallations, defaultChannels,
   })));
+  results.forEach((result, index) => {
+    if (result.status === "rejected") {
+      console.error("Notification event processing failure", {
+        eventId: docs[index].ref.id,
+        error: sanitizedFailure(result.reason),
+      });
+    }
+  });
   return {
     processed: results.filter((result) => result.status === "fulfilled" && result.value).length,
     failures: results.filter((result) => result.status === "rejected").map(() => ({ code: "event-processing-retry" })),

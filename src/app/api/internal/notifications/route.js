@@ -8,6 +8,18 @@ import { fcmNotificationAdapter } from "@/lib/fcmNotificationAdapter";
 
 export const maxDuration = 60;
 
+function sanitizedRuntimeError(error) {
+  const redact = (value) => String(value || "unknown")
+    .replace(/(private[_ -]?key|access[_ -]?token|authorization|bearer|secret|credential|token)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .replace(/\s+/g, " ")
+    .slice(0, 240);
+  return {
+    name: redact(error?.name),
+    code: redact(error?.code),
+    message: redact(error?.message),
+  };
+}
+
 export const POST = notificationSchedulerRoute({
   secret: "NOTIFICATION_PROCESSOR_SECRET",
   label: "Notification processor",
@@ -25,7 +37,8 @@ export const POST = notificationSchedulerRoute({
         fcmInstallations: true,
         adapters: { "in-app": inAppNotificationAdapter(adminDB), ...(push && { fcm: fcmNotificationAdapter(adminDB, getMessaging()) }) },
       });
-    } catch {
+    } catch (error) {
+      console.error("Notification processor runtime failure", sanitizedRuntimeError(error));
       throw new Error("Notification processing unavailable");
     }
   },

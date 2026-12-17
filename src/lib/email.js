@@ -196,3 +196,18 @@ export async function sendPasswordRecoveryEmail({ email, link, language }) {
   });
   if (result?.error) throw new Error("Password recovery email was not accepted");
 }
+
+export async function sendVerificationEmail({ email, link, language }) {
+  const t = language === "kn"
+    ? { subject: "ನಿಮ್ಮ ಅಲ್ ಅನ್ಸಾರ್ ವಾರಪತ್ರಿಕೆ ಇಮೇಲ್ ಪರಿಶೀಲಿಸಿ", action: "ಇಮೇಲ್ ಪರಿಶೀಲಿಸಿ", ignore: "ಈ ಕೋರಿಕೆಯನ್ನು ನೀವು ಮಾಡದಿದ್ದರೆ, ಈ ಇಮೇಲ್ ಅನ್ನು ಕಡೆಗಣಿಸಬಹುದು." }
+    : { subject: "Verify your Al Ansar Weekly email", action: "Verify email address", ignore: "If you did not request this, you can ignore this email." };
+  const href = escapeHtml(link);
+  const result = await getResend().emails.send({
+    from: "Al Ansar Weekly <editor@alansarweekly.com>",
+    to: email,
+    subject: t.subject,
+    html: `<p>${t.action}</p><p><a href="${href}">${t.action}</a></p><p>${t.ignore}</p>`,
+  });
+  if (result?.error) throw new Error("Verification email was not accepted");
+  return result;
+}

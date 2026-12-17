@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
-import { EmailAuthProvider, GoogleAuthProvider, createUserWithEmailAndPassword, linkWithCredential, onIdTokenChanged, sendEmailVerification, signInWithCredential, signInWithEmailAndPassword, signInWithPopup, signOut } from "firebase/auth";
+import { EmailAuthProvider, GoogleAuthProvider, createUserWithEmailAndPassword, linkWithCredential, onIdTokenChanged, reload as reloadUser, signInWithCredential, signInWithEmailAndPassword, signInWithPopup, signOut } from "firebase/auth";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { Capacitor } from "@capacitor/core";
 import { auth } from "@/lib/firebaseClient";
@@ -15,6 +15,24 @@ const REVALIDATE_INTERVAL = 60_000;
 async function persistFreshToken(result) {
   if (result?.user) await result.user.getIdToken(true);
   return result;
+}
+
+async function requestVerificationEmail(user, language = "en") {
+  const response = await authenticatedFetch("/api/auth/verification-email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ language }),
+  }, user);
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(data?.code === "verification-rate-limited"
+      ? `Try again in ${data.retryAfterSeconds || 60}s.`
+      : "We could not send the verification email. Try again later.");
+    error.code = data?.code || "verification-email-failed";
+    error.retryAfterSeconds = data?.retryAfterSeconds;
+    throw error;
+  }
+  return data;
 }
 
 async function loadProfile(user, signal, forceRefresh = false) {
@@ -42,6 +60,7 @@ async function loadProfile(user, signal, forceRefresh = false) {
 export default function AuthProviderWrapper({ children }) {
   const [session, setSession] = useState({ user: null, profile: null, loading: true });
   const [failure, setFailure] = useState(null);
+  const [verificationNotice, setVerificationNotice] = useState(null);
   const profileRevision = useRef(0);
 
   useEffect(() => {
@@ -132,24 +151,44 @@ export default function AuthProviderWrapper({ children }) {
   const register = useCallback(async (email, password) => {
     setFailure(null);
     const result = await createUserWithEmailAndPassword(auth, email, password);
-    // Verification is deliberately non-blocking. The account is authenticated
-    // immediately; privileged APIs continue to enforce their own requirements.
-    await sendEmailVerification(result.user).catch(() => {});
-    return persistFreshToken(result);
+    const fresh = await persistFreshToken(result);
+    try {
+      await requestVerificationEmail(fresh.user);
+      setVerificationNotice({ sent: true });
+    } catch (error) {
+      // Registration remains successful; the Account & Security screen exposes
+      // the same retry path and shows this delivery failure to the user.
+      setVerificationNotice({ sent: false, code: error.code });
+    }
+    return fresh;
   }, []);
 
   const googleSignIn = useCallback(async () => {
     setFailure(null);
     const provider = new GoogleAuthProvider();
-    if (!Capacitor.isNativePlatform()) return signInWithPopup(auth, provider);
-    const result = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
-    const idToken = result?.credential?.idToken;
-    if (!idToken) {
-      const error = new Error("Google Sign-In did not return an identity token.");
-      error.code = "auth/invalid-credential";
-      throw error;
+    let signedIn;
+    if (!Capacitor.isNativePlatform()) {
+      signedIn = await persistFreshToken(await signInWithPopup(auth, provider));
+    } else {
+      const result = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+      const idToken = result?.credential?.idToken;
+      if (!idToken) {
+        const error = new Error("Google Sign-In did not return an identity token.");
+        error.code = "auth/invalid-credential";
+        throw error;
+      }
+      signedIn = await persistFreshToken(await signInWithCredential(auth, GoogleAuthProvider.credential(idToken)));
     }
-    return persistFreshToken(await signInWithCredential(auth, GoogleAuthProvider.credential(idToken)));
+    if (signedIn.user.emailVerified) setVerificationNotice(null);
+    else {
+      try {
+        await requestVerificationEmail(signedIn.user);
+        setVerificationNotice({ sent: true });
+      } catch (error) {
+        setVerificationNotice({ sent: false, code: error.code });
+      }
+    }
+    return signedIn;
   }, []);
 
   const logout = useCallback(async () => {
@@ -164,6 +203,20 @@ export default function AuthProviderWrapper({ children }) {
     setFailure(null);
     setSession((previous) => previous.user === user && !previous.profile
       ? { ...previous, loading: true } : previous);
+    window.dispatchEvent(new CustomEvent(SESSION_CHECK_EVENT, { detail: user }));
+  }, []);
+
+  const sendVerificationEmail = useCallback(async (user = auth.currentUser) => {
+    if (!user || auth.currentUser !== user) throw new Error("Sign in to continue.");
+    const data = await requestVerificationEmail(user);
+    setVerificationNotice(data?.alreadyVerified ? null : { sent: true });
+    return data;
+  }, []);
+
+  const refreshSession = useCallback(async (user = auth.currentUser) => {
+    if (!user || auth.currentUser !== user) throw new Error("Sign in to continue.");
+    await reloadUser(user);
+    await user.getIdToken(true);
     window.dispatchEvent(new CustomEvent(SESSION_CHECK_EVENT, { detail: user }));
   }, []);
 
@@ -220,7 +273,7 @@ export default function AuthProviderWrapper({ children }) {
   const { user, profile, loading } = session;
   const role = profile?.role ?? null;
   return <AuthContext.Provider value={{
-    user, profile, role, loading, authReady: !loading, isAdmin: isAdminRole(role), needsProfileSetup: Boolean(profile?.profileSetupComplete === false && user?.providerData?.some((provider) => provider.providerId === "google.com")), login, register, googleSignIn, logout, retryProfile, saveDisplayName, saveProfileSetup, setPassword,
+    user, profile, role, loading, authReady: !loading, isAdmin: isAdminRole(role), needsProfileSetup: Boolean(profile?.profileSetupComplete === false && user?.providerData?.some((provider) => provider.providerId === "google.com")), login, register, googleSignIn, logout, retryProfile, sendVerificationEmail, refreshSession, saveDisplayName, saveProfileSetup, setPassword, verificationNotice,
     authError: failure?.message ?? null, authErrorCode: failure?.code ?? null,
   }}>{children}</AuthContext.Provider>;
 }

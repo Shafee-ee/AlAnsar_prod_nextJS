@@ -17,6 +17,7 @@ export const accountSecurityCopy = {
     currentPassword: "Current password", deleteConfirmation: "Type DELETE to confirm", deleting: "Deleting…",
     deleteError: "Could not start deletion. Check your current password and confirmation, then try again.",
     deleted: "Your account has been deleted.", deletionPending: "Your account is blocked while deletion finishes.",
+    verification: "Email verification", verified: "Verified", unverified: "Not verified", verificationIntro: "Verify your email to unlock staff features. Ordinary account access remains available.", sendVerification: "Send verification email", refreshVerification: "I verified my email — refresh status", verificationSent: "Verification email sent. Check your inbox.", verificationRefreshed: "Verification status refreshed.", verificationFailed: "We could not complete that request. Try again later.",
   },
   kn: {
     account: "ಖಾತೆ", forgot: "ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿರಾ?", manage: "ಪಾಸ್‌ವರ್ಡ್ ನಿರ್ವಹಿಸಿ", request: "ಮರುಹೊಂದಿಸುವ ಲಿಂಕ್ ಕಳುಹಿಸಿ",
@@ -36,5 +37,6 @@ export const accountSecurityCopy = {
     currentPassword: "ಪ್ರಸ್ತುತ ಪಾಸ್‌ವರ್ಡ್", deleteConfirmation: "ದೃಢಪಡಿಸಲು DELETE ಎಂದು ನಮೂದಿಸಿ", deleting: "ಅಳಿಸಲಾಗುತ್ತಿದೆ…",
     deleteError: "ಖಾತೆ ಅಳಿಸುವುದನ್ನು ಆರಂಭಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಮತ್ತು ದೃಢೀಕರಣ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
     deleted: "ನಿಮ್ಮ ಖಾತೆಯನ್ನು ಅಳಿಸಲಾಗಿದೆ.", deletionPending: "ಖಾತೆ ಅಳಿಸುವ ಪ್ರಕ್ರಿಯೆ ಮುಗಿಯುವವರೆಗೆ ಪ್ರವೇಶವನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ.",
+    verification: "ಇಮೇಲ್ ಪರಿಶೀಲನೆ", verified: "ಪರಿಶೀಲಿಸಲಾಗಿದೆ", unverified: "ಪರಿಶೀಲಿಸಲಾಗಿಲ್ಲ", verificationIntro: "ಸಿಬ್ಬಂದಿ ವೈಶಿಷ್ಟ್ಯಗಳನ್ನು ಬಳಸಲು ನಿಮ್ಮ ಇಮೇಲ್ ಪರಿಶೀಲಿಸಿ. ಸಾಮಾನ್ಯ ಖಾತೆ ಪ್ರವೇಶ ಲಭ್ಯವಿರುತ್ತದೆ.", sendVerification: "ಪರಿಶೀಲನೆ ಇಮೇಲ್ ಕಳುಹಿಸಿ", refreshVerification: "ನಾನು ಇಮೇಲ್ ಪರಿಶೀಲಿಸಿದ್ದೇನೆ — ಸ್ಥಿತಿಯನ್ನು ನವೀಕರಿಸಿ", verificationSent: "ಪರಿಶೀಲನೆ ಇಮೇಲ್ ಕಳುಹಿಸಲಾಗಿದೆ. ಇನ್‌ಬಾಕ್ಸ್ ಪರಿಶೀಲಿಸಿ.", verificationRefreshed: "ಪರಿಶೀಲನೆ ಸ್ಥಿತಿಯನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ.", verificationFailed: "ವಿನಂತಿಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   },
 };

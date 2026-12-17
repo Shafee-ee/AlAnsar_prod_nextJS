@@ -20,7 +20,7 @@ export default function WorkflowDashboard({ audience = "user" }) {
 }
 
 function WorkflowDashboardSession({ audience, session }) {
-  const { user, role, loading, authReady } = session;
+  const { user, role, loading, authReady, sendVerificationEmail, refreshSession } = session;
   const router = useRouter();
   const searchParams = useSearchParams();
   const [data, setData] = useState({ questions: [], notifications: [], accounts: [], unreadCount: 0, summary: { questions: 0, awaitingReview: 0 } });
@@ -64,7 +64,7 @@ function WorkflowDashboardSession({ audience, session }) {
     setData({ ...workflow, notifications: notices.notifications || [], unreadCount: notices.unreadCount || 0 });
     setPagination(workflow.pagination || { page: requestedPage, pageSize: 25, totalCount: 0, totalPages: 0 });
   }, [page, queueAnswerStatus, queueStatus, request, user]);
-  useEffect(() => { if (authReady && user && rootRole) refresh().catch((e) => setMessage(e.message)); }, [authReady, user, rootRole, refresh]);
+  useEffect(() => { if (authReady && user && rootRole && (!elevated || user.emailVerified === true)) refresh().catch((e) => setMessage(e.message)); }, [authReady, user, rootRole, refresh, elevated]);
   useEffect(() => { if (section === "Audit history" && role === ROLE.SUPERADMIN) request(`/api/workflow?audit=true&page=${auditPage}&pageSize=25`).then((result) => { setAudit(result.audit || []); setAuditPagination(result.pagination || { page: auditPage, totalPages: 0, totalCount: 0 }); }).catch((e) => setMessage(e.message)); }, [section, role, request, auditPage]);
   useEffect(() => { if (authReady && (!user || !rootRole)) router.replace("/login"); }, [authReady, user, rootRole, router]);
 
@@ -144,6 +144,9 @@ function WorkflowDashboardSession({ audience, session }) {
   }
 
   if (loading || !authReady || !rootRole) return <main className="p-10 text-center">Loading dashboard…</main>;
+  if (elevated && user.emailVerified !== true) {
+    return <EmailVerificationPanel sendVerificationEmail={sendVerificationEmail} refreshSession={refreshSession} />;
+  }
   return <main className="min-h-screen bg-slate-50 px-4 py-8 md:px-8">
     <div className="mx-auto max-w-7xl">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm font-semibold uppercase tracking-wide text-blue-700">Al Ansar Weekly</p><h1 className="mt-1 text-3xl font-bold text-slate-900">{audience === "admin" ? (role === ROLE.SUPERADMIN ? "Superadmin dashboard" : "Admin dashboard") : audience === "ustaad" ? "Ustaad dashboard" : "My questions"}</h1><p className="mt-2 text-slate-600">Manage questions, answers, and workflow updates.</p></div><button className="rounded-lg border bg-white px-4 py-2" onClick={() => refresh()}>Refresh</button></div>
@@ -164,6 +167,23 @@ function WorkflowDashboardSession({ audience, session }) {
       {selected && <QuestionModal key={selected.id} q={selected} role={role} currentUserUid={user?.uid} accounts={data.accounts} busy={busy} close={() => setSelected(null)} act={act} request={request} setMessage={setMessage} />}
     </div>
   </main>;
+}
+
+function EmailVerificationPanel({ sendVerificationEmail, refreshSession }) {
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function run(action, success) {
+    setBusy(true);
+    try { await action(); setMessage(success); }
+    catch { setMessage("Unable to complete email verification. Try again."); }
+    finally { setBusy(false); }
+  }
+  return <main className="min-h-screen bg-slate-50 px-4 py-8 md:px-8"><div className="mx-auto max-w-xl rounded-xl bg-white p-6 shadow-sm">
+    <h1 className="text-2xl font-bold text-slate-900">Verify your email for staff access</h1>
+    <p className="mt-3 text-slate-600">Admin and Superadmin tools require a verified email address. Verify the email, then refresh this page.</p>
+    {message && <p role="status" className="mt-4 rounded-lg bg-blue-50 p-3 text-blue-900">{message}</p>}
+    <div className="mt-5 flex flex-wrap gap-3"><button type="button" disabled={busy} onClick={() => void run(sendVerificationEmail, "Verification email sent.")} className="rounded-lg border border-blue-700 px-4 py-2 font-semibold text-blue-800 disabled:opacity-50">Send verification email</button><button type="button" disabled={busy} onClick={() => void run(refreshSession, "Verification status refreshed.")} className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-50">Refresh verification status</button></div>
+  </div></main>;
 }
 
 function Empty({ text }) { return <div className="rounded-xl bg-white p-8 text-center text-slate-500">{text}</div>; }

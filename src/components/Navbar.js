@@ -94,6 +94,7 @@ const Navbar = () => {
       digipaper: "Digital Paper",
       articles: "Articles",
       calendar: "Calendar",
+      security: "Account & security",
     },
     kn: {
       home: "ಮುಖಪುಟ",
@@ -101,6 +102,7 @@ const Navbar = () => {
       digipaper: "ಡಿಜಿಟಲ್ ಪತ್ರಿಕೆ",
       articles: "ಲೇಖನಗಳು",
       calendar: "ಕ್ಯಾಲೆಂಡರ್",
+      security: "ಖಾತೆ ಮತ್ತು ಭದ್ರತೆ",
     },
   };
 
@@ -252,6 +254,9 @@ const Navbar = () => {
                     <div className="break-all px-2 py-1.5 text-xs text-gray-600" title={accountEmail}>
                       {accountEmail}
                     </div>
+                    <Link href={`/account-security?lang=${lang}`} onClick={() => setIsAccountMenuOpen(false)} role="menuitem" className="block rounded px-2 py-1.5 text-left text-sm font-medium hover:bg-gray-100">
+                      {t.security}
+                    </Link>
                     <button
                       type="button"
                       role="menuitem"
@@ -336,6 +341,9 @@ const Navbar = () => {
                   <div className="break-all px-2 py-1.5 text-xs text-gray-600" title={accountEmail}>
                     {accountEmail}
                   </div>
+                  <Link href={`/account-security?lang=${lang}`} onClick={() => { setIsAccountMenuOpen(false); setIsMenuOpen(false); }} role="menuitem" className="block rounded px-2 py-1.5 text-left text-sm font-medium hover:bg-gray-100">
+                    {t.security}
+                  </Link>
                   <button
                     type="button"
                     role="menuitem"

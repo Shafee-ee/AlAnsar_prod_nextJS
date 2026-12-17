@@ -16,7 +16,7 @@ const registrationErrors = {
 };
 
 export default function MobileRegistrationScreen() {
-  const { register, googleSignIn, authErrorCode } = useAuth();
+  const { register, googleSignIn, authErrorCode, verificationNotice } = useAuth();
   const t = useMobileAuthCopy();
   const { busy, run } = useAuthAction();
   const [email, setEmail] = useState("");
@@ -65,6 +65,7 @@ export default function MobileRegistrationScreen() {
         </button>
       </form>
       <p className="mt-4 text-xs text-[#42566E]">{t.verificationOptional}</p>
+      {verificationNotice?.sent === false && <p role="status" className="mt-3 text-sm text-amber-800">{t.verificationFailed}</p>}
       <div className="mt-5 border-t border-[#DCE4ED] pt-4 text-sm text-[#344B63]">
         <p className="mb-2">{t.haveAccount}</p>
         <Link href={mobileAuthHref("login", destination)} className={secondaryButton + " w-full"}>{t.signIn}</Link>

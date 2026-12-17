@@ -13,14 +13,14 @@ const copy = {
     eyebrow: "Al Ansar Weekly", title: "Create your account", intro: "Use your email and password. We’ll send a verification email afterward.",
     email: "Email address", password: "Password", show: "Show", hide: "Hide", google: "Continue with Google", emailContinue: "or continue with email", create: "Create account", creating: "Creating account…",
     hint: "At least 8 characters, including a letter and a number.", optional: "Email verification is optional for ordinary access and can be completed later.",
-    signIn: "Already registered? Sign in", invalidEmail: "Enter a valid email address.", invalidPassword: "Password must be at least 8 characters and include a letter and a number.", mismatch: "The passwords do not match.",
+    signIn: "Already registered? Sign in", invalidEmail: "Enter a valid email address.", invalidPassword: "Password must be at least 8 characters and include a letter and a number.", mismatch: "The passwords do not match.", verificationFailed: "Your account was created, but we could not send the verification email. Open Account & security to try again.",
     exists: "An account with this email already exists. Sign in instead.", failed: "Unable to create your account. Try again.", network: "Check your internet connection and try again.",
   },
   kn: {
     eyebrow: "ಅಲ್ ಅನ್ಸಾರ್ ವಾರಪತ್ರಿಕೆ", title: "ಖಾತೆ ತೆರೆಯಿರಿ", intro: "ನಿಮ್ಮ ಇಮೇಲ್ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ. ನಂತರ ಪರಿಶೀಲನಾ ಇಮೇಲ್ ಕಳುಹಿಸಲಾಗುತ್ತದೆ.",
     email: "ಇಮೇಲ್ ವಿಳಾಸ", password: "ಪಾಸ್‌ವರ್ಡ್", show: "ತೋರಿಸಿ", hide: "ಮರೆಮಾಡಿ", google: "Google ಮೂಲಕ ಮುಂದುವರಿಯಿರಿ", emailContinue: "ಅಥವಾ ಇಮೇಲ್ ಮೂಲಕ ಮುಂದುವರಿಯಿರಿ", create: "ಖಾತೆ ತೆರೆಯಿರಿ", creating: "ಖಾತೆ ತೆರೆಯಲಾಗುತ್ತಿದೆ…",
     hint: "ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳು, ಒಂದು ಅಕ್ಷರ ಮತ್ತು ಒಂದು ಅಂಕಿ ಇರಲಿ.", optional: "ಸಾಮಾನ್ಯ ಬಳಕೆಗೆ ಇಮೇಲ್ ಪರಿಶೀಲನೆ ಕಡ್ಡಾಯವಲ್ಲ; ನಂತರ ಪೂರ್ಣಗೊಳಿಸಬಹುದು.",
-    signIn: "ಈಗಾಗಲೇ ಖಾತೆ ಇದೆಯೇ? ಸೈನ್ ಇನ್ ಮಾಡಿ", invalidEmail: "ಸರಿಯಾದ ಇಮೇಲ್ ವಿಳಾಸ ನಮೂದಿಸಿ.", invalidPassword: "ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳು, ಒಂದು ಅಕ್ಷರ ಮತ್ತು ಒಂದು ಅಂಕಿ ಇರುವ ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ.", mismatch: "ಪಾಸ್‌ವರ್ಡ್‌ಗಳು ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ.",
+    signIn: "ಈಗಾಗಲೇ ಖಾತೆ ಇದೆಯೇ? ಸೈನ್ ಇನ್ ಮಾಡಿ", invalidEmail: "ಸರಿಯಾದ ಇಮೇಲ್ ವಿಳಾಸ ನಮೂದಿಸಿ.", invalidPassword: "ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳು, ಒಂದು ಅಕ್ಷರ ಮತ್ತು ಒಂದು ಅಂಕಿ ಇರುವ ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ.", mismatch: "ಪಾಸ್‌ವರ್ಡ್‌ಗಳು ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ.", verificationFailed: "ನಿಮ್ಮ ಖಾತೆ ತೆರೆಯಲಾಗಿದೆ, ಆದರೆ ಪರಿಶೀಲನಾ ಇಮೇಲ್ ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಲು ಖಾತೆ ಮತ್ತು ಭದ್ರತೆ ತೆರೆಯಿರಿ.",
     exists: "ಈ ಇಮೇಲ್‌ಗೆ ಈಗಾಗಲೇ ಖಾತೆ ಇದೆ. ಸೈನ್ ಇನ್ ಮಾಡಿ.", failed: "ಖಾತೆ ತೆರೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", network: "ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   },
 };
@@ -34,7 +34,7 @@ const errorKey = { "auth/email-already-in-use": "exists", "auth/invalid-email": 
 
 export default function SignupPage() {
   const router = useRouter();
-  const { register, googleSignIn } = useAuth();
+  const { register, googleSignIn, verificationNotice } = useAuth();
   const { lang } = useLanguage();
   const t = copy[lang] || copy.en;
   const [destination, setDestination] = useState("/");
@@ -100,6 +100,7 @@ export default function SignupPage() {
         <button type="submit" disabled={busy} className="w-full rounded-lg bg-blue-700 px-4 py-3 font-semibold text-white disabled:opacity-60">{busy ? t.creating : t.create}</button>
       </form>
       <p className="mt-4 text-xs text-gray-500">{t.optional}</p>
+      {verificationNotice?.sent === false && <p role="status" className="mt-3 text-sm text-amber-800">{t.verificationFailed}</p>}
       <Link href={`/login?returnTo=${encodeURIComponent(destination)}`} className="mt-5 block text-center font-semibold text-blue-700 hover:underline">{t.signIn}</Link>
     </section>
   </main>;

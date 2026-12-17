@@ -11,6 +11,7 @@ import ArticleBody from "./ArticleBody";
 import BookmarkButton from "../account/BookmarkButton";
 import { ArticleCover, ArticleDate, ArticleFrame, ArticleHeader, ArticleStatus } from "./ArticleUI";
 import { useArticles } from "./useArticles";
+import EditorialEngagement from "../engagement/EditorialEngagement";
 
 export default function MobileArticleReader({ slug }) {
   const { language } = useAppLanguage();
@@ -36,6 +37,7 @@ export default function MobileArticleReader({ slug }) {
             </div>
             <div className="mb-5"><BookmarkButton type="article" id={article.id} /></div>
             <ArticleBody content={article.content} language={article.language} />
+            <EditorialEngagement type="article" id={article.id} />
           </div>
         </article>
       ) : <ArticleStatus loading={loading} error={error} empty={copy.missing} copy={copy} retry={retry} />}

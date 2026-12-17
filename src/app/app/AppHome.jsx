@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import BookmarkButton from "./features/account/BookmarkButton";
 import QnaShareButton from "@/components/QnaShareButton";
+import EditorialEngagement from "./features/engagement/EditorialEngagement";
 import { useAppLanguage } from "./AppLanguageContext";
 
 const EXPLORE_TOPICS = [
@@ -703,6 +704,7 @@ export default function AppHome() {
               />
               <QnaShareButton id={selectedResult.id} lang={language} />
             </div>
+            <EditorialEngagement type="qna" id={selectedResult.id} />
           </article>
           {selectedResult.relatedQuestions?.length > 0 && (
             <section className="mt-6" aria-label={t.relatedQuestions}>
@@ -945,6 +947,7 @@ export default function AppHome() {
                       />
                       <QnaShareButton id={bestResult.id} lang={language} />
                     </div>
+                    <EditorialEngagement type="qna" id={bestResult.id} />
                   </article>
                 )}
                 {status === "done" && results.length > 0 && (

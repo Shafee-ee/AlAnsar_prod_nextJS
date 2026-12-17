@@ -98,11 +98,13 @@ export default function AppNavigation({ children }) {
     mobileAccountPaths.notificationPreferences,
   ].includes(pathname);
   const inbox = pathname === mobileAccountPaths.notifications;
+  const library = pathname === "/app/library" || pathname.startsWith("/app/library/") || pathname === "/app/quran";
   if (
     !(
       pathname === home.href ||
       article ||
       qna ||
+      library ||
       submitted ||
       saved ||
       account ||
@@ -126,7 +128,7 @@ export default function AppNavigation({ children }) {
   else if (submitted && role === ROLE.USER)
     active = mobileAccountPaths.submitted;
   else if (saved && role === ROLE.USER) active = mobileAccountPaths.saved;
-  else if (account || submitted || saved || qna || staff) active = profile.href;
+  else if (account || submitted || saved || qna || staff || library) active = home.href;
 
   return (
     <div className="app-with-bottom-nav">

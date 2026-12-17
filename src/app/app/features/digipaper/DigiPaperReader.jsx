@@ -5,6 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { useAppLanguage } from "../../AppLanguageContext";
 import BookmarkButton from "../account/BookmarkButton";
 import { archivePath, archiveQuery, digiPaperCopy } from "./digiPaperCopy";
+import EditorialEngagement from "../engagement/EditorialEngagement";
 
 export default function DigiPaperReader({ slug, title, filters }) {
   const { language } = useAppLanguage();
@@ -32,6 +33,7 @@ export default function DigiPaperReader({ slug, title, filters }) {
       ) : (
         <p role="status" className="p-4 text-[#142C54]">{t.missing}</p>
       )}
+      {slug && <div className="shrink-0 px-4 pb-4"><EditorialEngagement type="digipaper" id={slug} /></div>}
     </main>
   );
 }

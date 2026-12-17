@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ChevronRight,
+  BookOpen,
   Globe,
   MessageCircleQuestion,
   Send,
@@ -34,6 +35,8 @@ const copy = {
     questionOfDay: "Question of the Day",
     dailyQuestionLoading: "Loading today’s question…",
     featured: "TODAY’S FEATURE",
+    library: "Islamic Library",
+    libraryIntro: "Read published devotional content offline.",
   },
   kn: {
     brand: "ಅಲ್ ಅನ್ಸಾರ್ ವಾರಪತ್ರಿಕೆ",
@@ -49,6 +52,8 @@ const copy = {
     questionOfDay: "ದಿನದ ಪ್ರಶ್ನೆ",
     dailyQuestionLoading: "ಇಂದಿನ ಪ್ರಶ್ನೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ…",
     featured: "ಇಂದಿನ ವಿಶೇಷ",
+    library: "ಇಸ್ಲಾಮಿಕ್ ಗ್ರಂಥಾಲಯ",
+    libraryIntro: "ಪ್ರಕಟಿತ ಭಕ್ತಿ ಬರಹಗಳನ್ನು ಆಫ್‌ಲೈನ್ ಓದಿ.",
   },
 };
 
@@ -255,6 +260,12 @@ export function AppHomeScreen() {
             />
           </Link>
         </section>
+
+        <Link href="/app/library" className="flex min-h-[68px] items-center gap-3 rounded-[23px] border border-[#E8C77D] bg-[#FCFCFD] px-4 shadow-[0_9px_24px_rgba(20,44,84,0.12)] active:bg-[#F0F4F8]">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full border-[3px] border-[#15558C] text-[#15558C]"><BookOpen size={25} aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1"><span className="block font-serif text-xl font-bold text-[#104B84]">{t.library}</span><span className="block text-xs text-[#42566E]">{t.libraryIntro}</span></span>
+          <ChevronRight size={21} className="shrink-0 text-[#104B84]" aria-hidden="true" />
+        </Link>
 
         <div className="grid grid-cols-2 gap-[10px]">
           <FeaturedCarousel language={language} hadees />

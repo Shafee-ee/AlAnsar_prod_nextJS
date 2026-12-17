@@ -1,0 +1,12 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { authenticatedFetch } from "@/lib/authenticatedFetch";
+
+export default function EditorialModeration({ user }) {
+  const [comments, setComments] = useState([]); const [loading, setLoading] = useState(true); const [error, setError] = useState("");
+  const load = useCallback(async () => { setLoading(true); setError(""); try { const response = await authenticatedFetch("/api/admin/engagement", {}, user); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.error || "Unable to load comments."); setComments(body.comments || []); } catch (caught) { setError(caught.message); } finally { setLoading(false); } }, [user]);
+  useEffect(() => { void load(); }, [load]);
+  async function remove(comment) { if (!window.confirm("Remove this comment from public view?")) return; const response = await authenticatedFetch("/api/engagement", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: comment.type, id: comment.contentId, commentId: comment.id }) }, user); if (response.ok) setComments((current) => current.filter((item) => item.id !== comment.id)); else setError("The comment could not be removed."); }
+  return <details id="editorial-moderation" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><summary className="cursor-pointer font-semibold text-slate-900">Editorial comment moderation</summary><p className="mt-2 text-sm text-slate-600">Review and remove public comments from Q&amp;A, Articles and DigiPaper. Religious readers have no comments.</p>{loading && <p className="mt-4 text-sm text-slate-600">Loading comments…</p>}{error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}{!loading && !comments.length && <p className="mt-4 text-sm text-slate-600">No visible comments.</p>}{comments.length > 0 && <ul className="mt-4 space-y-3">{comments.map((comment) => <li key={`${comment.type}:${comment.id}`} className="rounded-lg border border-slate-200 p-3"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{comment.type} · {comment.contentId || "legacy comment"}</p><p className="mt-1 text-sm text-slate-800"><strong>{comment.author}</strong>: {comment.body}</p><button type="button" onClick={() => void remove(comment)} className="mt-2 min-h-10 rounded-lg border border-red-300 px-3 text-sm font-semibold text-red-800">Remove</button></li>)}</ul>}</details>;
+}

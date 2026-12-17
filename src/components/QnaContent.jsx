@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import QnaShareButton from "@/components/QnaShareButton";
+import EditorialEngagement from "@/app/app/features/engagement/EditorialEngagement";
 
 export default function QnaContent({ id, data, lang }) {
   const [relatedQuestions, setRelatedQuestions] = useState([]);
@@ -198,6 +199,7 @@ export default function QnaContent({ id, data, lang }) {
           <div className="mt-8 flex justify-center">
             <QnaShareButton id={id} lang={lang} />
           </div>
+          <EditorialEngagement type="qna" id={id} />
 
           {/* RELATED */}
           {(relatedLoading || relatedQuestions.length > 0) && (

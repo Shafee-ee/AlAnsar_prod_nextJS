@@ -4869,3 +4869,93 @@ Using an isolated authenticated admin/superadmin fixture, open `/admin/devotiona
 6. Verify ordinary users are rejected by both import endpoints and that existing Q&A, Articles, DigiPaper and unrelated collections remain untouched.
 
 Do not use production credentials, upload real religious content during acceptance, approve/publish imported rows, activate a release, deploy, push, commit or begin Stage 7 as part of these checks.
+
+## SC-002 Stages 7–9 — Offline devotional library and shared Arabic reader implementation
+
+Stages 7–9 were implemented locally as one integration batch without changing the administration, importer, publication, Qibla, authentication or Android navigation paths.
+
+### Implementation
+
+- `src/lib/devotionalLocalStore.js` provides a separate IndexedDB database for published devotional generations, reader state and the active-generation pointer. Snapshot validation happens before the read/write transaction that advances the pointer, so a failed or interrupted replacement leaves the last valid generation active.
+- `src/app/app/features/devotionals/useDevotionalLibrary.js` reads the last local snapshot first, checks the public manifest in the background, downloads the exact advertised release, validates its identity/count/digest metadata and activates it atomically. Offline use, failed synchronization and application restarts retain local content.
+- `/app/library` provides the mobile devotional library with the Quran entry point, all eleven localized categories, published counts, global/category search, ordered entries and last-valid-snapshot/offline messaging.
+- `src/components/ArabicReader.jsx` is the shared RTL reader surface with exact Arabic whitespace/text preservation, previous/next navigation, bounded font-size controls, white/sepia/dark backgrounds, readable color presets and local preference persistence. It contains no likes or comments and exposes devotional bookmarks through the existing bookmark API.
+- `/app/library/[contentId]` uses only the active local published snapshot. `BOOKMARK_TYPES` and `resolveBookmarkContent` now support published devotional bookmarks without exposing drafts.
+- `/app/quran` is now the Stage 10 Quran reader, backed by the preserved Tanzil Uthmani source and generated read-only index described below.
+- The existing mobile homepage now has a compact Islamic Library entry card; no homepage structure was rebuilt.
+
+### Focused verification
+
+- `npm run build` passed; 138 routes generated, including `/app/library`, `/app/library/[contentId]` and `/app/quran`.
+- `node --test tests/devotional-local-store.test.mjs tests/devotional-reads.test.mjs tests/devotional-publication.test.mjs tests/devotional-workbook.test.mjs tests/offline-poc.test.mjs tests/account-access.test.mjs tests/mobile-auth-navigation.test.mjs` passed: 7 files, 0 failures.
+- Targeted ESLint passed for the new local store, bookmark integration, reader/library modules and focused test; existing app-path configuration emitted only ignored-file warnings for several pre-existing app JSX paths.
+
+### Remaining limitations and approval decisions
+
+- The devotional local store still requires final browser/device release testing with an active published release; no production release was activated.
+- IndexedDB atomic validation and local-store lifecycle were covered by deterministic validation tests and the existing browser-level offline POC regression. A new real published devotional snapshot was not activated; production releases remain untouched. Full browser/device offline testing with an active release and Android force-stop restart remains required before release certification.
+- No production devotional release, record or test data was created or activated. The existing production smoke-test records remain unchanged.
+
+## SC-002 Stages 10–11 — Quran reader, bookmarks and reading progress
+
+Stages 10–11 were implemented locally without changing the administration, importer, publication, authentication, Qibla or Android navigation paths.
+
+### Dataset provenance and preservation
+
+- The selected source is the official Tanzil Project Quran Text Uthmani Version 1.1, published through the [Tanzil download page](https://tanzil.net/download/), with the [Tanzil text license](https://tanzil.net/docs/Text_License) and [official update log](https://tanzil.net/updates/) retained in `public/quran/SOURCES.md`.
+- `public/quran/source/tanzil-quran-uthmani-v1.1.txt` is the complete verbatim source, including its copyright/license/update block. SHA-256: `ac0724796cbbda0f4801470fbbd11d0f3c5802067bae0493466d0128b0c667af`.
+- Official metadata is retained as `tanzil-quran-data.xml` and `tanzil-quran-data.js`; their SHA-256 values are recorded in `public/quran/SOURCES.md`. The generated `public/quran/quran.json` is a read-only index and preserves every source Ayah string without normalization or translation.
+- The build validator confirms 114 Surahs, 6,236 numbered Ayahs, 30 Juz boundaries, sequential global Ayah IDs and exact source-line preservation, including Tanzil’s Bismillah placement.
+- `public/fonts/NotoNaskhArabic[wght].ttf` and its SIL OFL notice provide a locally available Arabic font suitable for the RTL reader.
+
+### Implementation
+
+- `scripts/buildQuranDataset.mjs` creates the checked-in derived index only from the preserved Tanzil text and metadata files.
+- `src/lib/quranLocalStore.js` validates and atomically stores the bundled Quran snapshot in IndexedDB, retains the last valid snapshot across failed fetches/restarts, and keeps search normalization separate from displayed text.
+- `src/app/app/features/quran/useQuranReader.js` loads local content immediately, refreshes the bundled package in the background, persists reading position and reader preferences, and exposes stable `quran:SSS:AAA` identifiers.
+- `/app/quran` supports Surah/Juz navigation, Surah name/number and Arabic search, direct Ayah navigation, sequential reading, English/Kannada labels and Tanzil attribution/source linking. The shared `ArabicReader` now uses quran bookmarks as well as devotional bookmarks.
+- Existing bookmark APIs and Saved Content integration are reused; bookmark identifiers remain account-scoped, while reading position and reader preferences remain local to the device and work without authentication.
+
+### Focused verification and remaining limitations
+
+- `tests/quran-dataset.test.mjs` verifies source hashes, 114/6,236/30 completeness, verse ordering, Juz metadata, exact displayed text and independent search normalization.
+- Existing devotional publication/local-store/reader/auth/navigation regressions remain in the focused suite. No production Firebase data or devotional release was created or activated.
+- The browser IndexedDB/offline data path is implemented and validated locally. A physical Android cold-start/offline route-and-font cache check was not run, and the user explicitly prohibited an APK rebuild; this remains the release certification limitation.
+
+## SC-002 Stages 12–13 — Islamic audio and editorial engagement
+
+Stages 12–13 were implemented locally without changing devotional administration, bulk import, Quran text/storage, authentication, Qibla or Android navigation.
+
+### Audio provenance and implementation
+
+- Quran.com Radio was reviewed through its official [Radio page](https://quran.com/radio) and [terms](https://quran.com/terms-and-conditions). Its service content is available for personal, non-commercial use but the terms prohibit copying, redistribution or derivative use without permission, so the app does not scrape, proxy or re-host Quran.com audio.
+- MP3Quran’s official [v4 API documentation](https://docs.mp3quran.net/quickstart) and [audio endpoint documentation](https://docs.mp3quran.net/play-audio) provide read-only catalogue data, stable recitation codes and direct streaming URLs. The API health endpoint, Mishary Alafasy `mishary-alafasy/r1` catalogue, complete Surah coverage and radio catalogue were verified during implementation. MP3Quran’s published contact statement also grants reuse permission; the app preserves MP3Quran attribution and source links.
+- `src/app/api/audio/recitation/route.js` validates Surah numbers and only returns HTTPS MP3Quran-hosted audio URLs for Mishary Alafasy’s complete Hafs recitation. `src/app/api/audio/radio/route.js` resolves the selected MP3Quran Quran-radio stream without downloading or storing audio.
+- `src/app/app/features/audio/AudioPlayerContext.jsx` provides one shared HTML audio element, radio/recitation exclusivity, play/pause/stop, loading/error states, progress seeking for Surahs, navigation persistence and Media Session metadata/action handlers. `/app/radio` and the Quran reader are the user entry points.
+- No audio files, custom broadcasting infrastructure, paid service or new native dependency was added. The browser Media Session path is Capacitor-compatible; Android foreground-service/lock-screen behavior still requires physical-device verification in the existing hosted WebView shell.
+
+### Editorial engagement
+
+- `src/lib/editorialEngagement.js` and `/api/engagement` implement a single server-mediated service for published Q&A, Article and DigiPaper content only. Every read/write rechecks live publication visibility and account authorization.
+- Authenticated likes are UID-keyed and idempotent. Comments are plain text, capped at 2,000 characters, idempotent, display-safe, removable by their owner or authorized staff, and stored with moderation status/audit fields. Engagement reads are independent of text readers and failures do not block reading.
+- `EditorialEngagement` is integrated into the article, Q&A and DigiPaper readers. Quran and devotional readers remain free of likes, comments and reaction counts. Legacy anonymous article likes remain unchanged and are not silently migrated.
+- Account deletion now removes user-owned likes/comments and adjusts aggregate counts while preserving unrelated anonymous legacy likes.
+
+### Focused verification and remaining limitations
+
+- Quran, devotional local-store/publication, account-access and mobile-auth navigation tests passed: 6 files, 0 failures.
+- Final `npm run build` passed with 142 routes, including `/app/radio` and `/api/engagement`.
+- Official MP3Quran API availability and catalogue responses were verified; a live audio playback session, Android background continuation, lock-screen controls, audio focus/interruption behavior and connectivity recovery require physical-device testing. No APK rebuild or deployment was performed.
+
+## SC-002 Stage 14 — Final integration review
+
+Stage 14 reviewed the locked Stages 1–13 requirements against the implementation and added only integration corrections and operator documentation.
+
+- The administrator-to-reader path is documented in `docs/SC-002_ADMIN_GUIDE.md`: add/edit, workbook validation/import as drafts, revision review, approval, whole-library publication, correction release and separate recovery controls.
+- The publication panel keeps versioned release/recovery safeguards but places release history, rollback and rebase controls under an advanced disclosure. Ordinary administrators see the straightforward publish workflow first.
+- Editorial comment moderation is now reachable from the admin navigation and the Devotionals administration page. It lists visible Q&A/Article/DigiPaper comments and uses the existing protected removal path.
+- New engagement comments record their approved editorial content type and stable content ID. The moderation endpoint uses a collection-group read filtered by status; no composite index or Firestore client-rule change is required. Existing Firestore default-deny rules remain appropriate because all engagement access is server-mediated.
+- Legacy anonymous article likes remain in the existing article subcollection/counter and are not merged into authenticated `content_engagement` counts. There is no identifier collision or silent migration; any future combined presentation requires a separate reconciliation decision.
+- The actual Capacitor architecture remains a hosted WebView (`server.url`). The current opt-in service worker only proves the isolated offline-entry experiment; it does not make `/app/library` or `/app/quran` cold-start offline after Android force-stop. This remains a production prerequisite requiring a packaged local reader/shell or a separately approved real `/app` offline rollout.
+- HTML audio and Media Session provide web/hosted playback controls and are implemented without a new dependency. Reliable Android background playback and lock-screen behavior cannot be certified from the hosted WebView alone; native foreground-service/media-session integration and a new APK remain physical-device/release prerequisites if testing shows WebView suspension stops playback.
+- Focused Quran, devotional, publication, account and mobile-auth regression tests passed; the final production build passed with 142 routes. No production data, release, deployment, Git state or APK was modified.

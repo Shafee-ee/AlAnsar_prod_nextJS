@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Noto Naskh Arabic";
+  src: url("/fonts/NotoNaskhArabic[wght].ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+.quran-arabic {
+  font-family: "Noto Naskh Arabic", serif;
+}
+
 @keyframes progressAnim {
   0% {
     transform: translateX(-100%);

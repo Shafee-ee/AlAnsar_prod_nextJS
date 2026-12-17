@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { validateDevotionalSnapshot, DEVOTIONAL_LOCAL_DB } from "../src/lib/devotionalLocalStore.js";
+
+function snapshot(overrides = {}) {
+  const categories = Array.from({ length: 11 }, (_, index) => ({ categoryId: `category-${index}`, labelEn: `Category ${index}`, labelKn: `ವರ್ಗ ${index}`, displayOrder: index + 1, active: true }));
+  const entries = [{ contentId: "dv_one", approvedRevision: "rev_one", categoryId: "category-0", headingEn: "Heading", headingKn: "ಶೀರ್ಷಿಕೆ", textArabic: "اَلْحَمْدُ لِلَّهِ", displayOrder: 1 }];
+  return { schemaVersion: 1, releaseId: "release_one", releaseNumber: 1, contentCount: 1, contentDigest: "sha256:fixture", categories, entries, ...overrides };
+}
+
+test("published devotional snapshots validate their categories, IDs, ordering and counts", () => {
+  assert.equal(validateDevotionalSnapshot(snapshot()).releaseId, "release_one");
+  assert.equal(DEVOTIONAL_LOCAL_DB, "alansar-devotional-library");
+});
+
+test("invalid snapshots are rejected before local activation", () => {
+  assert.throws(() => validateDevotionalSnapshot(snapshot({ contentCount: 2 })), /metadata/);
+  assert.throws(() => validateDevotionalSnapshot(snapshot({ entries: [{ ...snapshot().entries[0], categoryId: "unknown" }] })), /entries/);
+  assert.throws(() => validateDevotionalSnapshot(snapshot({ categories: snapshot().categories.slice(0, 10) })), /invalid/);
+});

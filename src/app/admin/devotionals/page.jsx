@@ -10,6 +10,7 @@ import DevotionalBulkImport from "@/components/devotionals/DevotionalBulkImport"
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import EditorialModeration from "@/components/devotionals/EditorialModeration";
 
 function errorMessage(body, fallback) {
   return body?.error?.message || body?.message || fallback;
@@ -184,6 +185,7 @@ export default function DevotionalsAdminPage() {
 
       {!loadingCategories && !categoryError && initialized === true && <>
         <DevotionalBulkImport user={user} onImported={() => { setRetryKey((value) => value + 1); loadReleases().catch(() => {}); }} />
+        <EditorialModeration user={user} />
         <DevotionalReleasePanel releaseData={releaseData} releaseLoading={releaseLoading} releaseError={releaseError} allCategories={allCategories} role={role} user={user} onRefresh={loadReleases} onEntriesRefresh={() => { setRetryKey((value) => value + 1); return Promise.resolve(); }} />
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6" aria-label="Devotional categories">
           <button type="button" className={`min-h-11 rounded-lg border px-3 text-left text-sm font-semibold ${!categoryId ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 bg-white text-gray-700"}`} onClick={() => setCategoryId("")}>All categories</button>

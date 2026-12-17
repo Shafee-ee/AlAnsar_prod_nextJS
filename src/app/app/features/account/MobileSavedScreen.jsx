@@ -16,7 +16,7 @@ function SavedLibrary({ user, language, t }) {
   if (filter !== "all") params.set("type", filter);
 
   return <>
-    <div role="group" aria-label={t.filterLabel} className="mt-4 grid grid-cols-4 gap-1.5">
+    <div role="group" aria-label={t.filterLabel} className="mt-4 grid grid-cols-3 gap-1.5">
       {Object.entries(t.filters).map(([type, label]) => (
         <button key={type} type="button" onClick={() => setFilter(type)} aria-pressed={filter === type}
           className={`min-h-11 min-w-0 rounded-lg border px-1 text-xs font-semibold leading-4 [overflow-wrap:anywhere] ${filter === type

@@ -69,6 +69,23 @@ async function clearNotificationRecords(collection, uid) {
   }
 }
 
+async function clearUserEngagement(uid) {
+  for (const [subcollection, counter] of [["likes", "likeCount"], ["comments", "commentCount"]]) {
+    const query = adminDB.collectionGroup(subcollection).where("uid", "==", uid).limit(200);
+    for (;;) {
+      const snapshot = await query.get();
+      if (!snapshot.docs.length) break;
+      const batch = adminDB.batch();
+      snapshot.docs.forEach((doc) => {
+        const parent = doc.ref.parent.parent;
+        batch.delete(doc.ref);
+        if (parent) batch.update(parent, { [counter]: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp() });
+      });
+      await batch.commit();
+    }
+  }
+}
+
 async function releaseRegistration(uid) {
   const usernames = adminDB.collection("usernames").where("uid", "==", uid);
   const challenge = adminDB.collection("registration_challenges").doc(uid);
@@ -99,6 +116,7 @@ export async function runPendingAccountDeletion(uid) {
     await ignoreMissingAuthUser(() => auth.updateUser(uid, { disabled: true }));
     await ignoreMissingAuthUser(() => auth.revokeRefreshTokens(uid));
     await adminDB.recursiveDelete(profile.collection("bookmarks"));
+    await clearUserEngagement(uid);
     await adminDB.recursiveDelete(profile.collection("notification_devices"));
     await removeAccountPushDevices(adminDB, uid);
     await clearNotificationRecords(adminDB.collection(NOTIFICATION_INBOX), uid);

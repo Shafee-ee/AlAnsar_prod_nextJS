@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
 import { Loader } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import ChatbotSection from "@/components/ChatbotSection";
@@ -12,11 +12,10 @@ import HomeQuickAccess from "@/components/HomeQuickAccess";
 import FeaturedArticles from "@/components/FeaturedArticles";
 import LatestArticles from "@/components/LatestArticles";
 import ExploreTopics from "@/components/ExploreTopics";
-import QuestionOfDayCard from "@/components/QuestionOfDayCard";
 
 //banner QnA count
 export default function Home() {
-  const { user, isAdmin, loading } = useAuth();
+  const { loading } = useAuth();
   const [showAskBox, setShowAskBox] = useState(false);
   const [prefillQuestion, setPrefillQuestion] = useState("");
 
@@ -75,7 +74,6 @@ export default function Home() {
           </div>
         </section>
         <HomeQuickAccess />
-        <QuestionOfDayCard />
         <Suspense fallback={null}>
           <ChatbotSection />
         </Suspense>

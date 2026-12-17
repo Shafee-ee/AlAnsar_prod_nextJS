@@ -9,6 +9,7 @@ import ProfileSetupPrompt from "@/components/ProfileSetupPrompt";
 import { useEffect } from "react";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
+import { AudioProvider } from "./features/audio/AudioPlayerContext";
 
 function NativeBackHandler() {
   useEffect(() => {
@@ -45,11 +46,11 @@ export default function AppLanguageContent({ children }) {
   return <AppLocationProvider>
     <NativeBackHandler />
     <NativePushProvider>
-      <div className="app-container min-h-screen bg-[#0B477F]">
+      <AudioProvider><div className="app-container min-h-screen bg-[#0B477F]">
         <ProfileSetupPrompt language={language} />
         <AppHeader />
         <AppNavigation>{children}</AppNavigation>
-      </div>
+      </div></AudioProvider>
     </NativePushProvider>
   </AppLocationProvider>;
 }

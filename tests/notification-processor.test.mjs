@@ -144,6 +144,38 @@ const run = (types, adapters, extra = {}) => processNotificationEvents(db, auth,
 const currentState = async (ref) => (await ref.get()).get("status");
 const authTime = (uid) => JSON.parse(Buffer.from(tokens[uid].split(".")[1], "base64url")).auth_time;
 
+test("mixed in-app and FCM events keep in-app delivery when FCM is disabled", options, async () => {
+  const ref = eventDoc("mixed-channel-fcm-disabled");
+  await ref.create(accountEvent("owner", clock.now, { channels: ["in-app", "fcm"] }));
+  const delivered = [];
+  await run(["account.update"], {
+    "in-app": async (request) => { delivered.push(request.recipientUid); return inAppNotificationAdapter(db)(request); },
+  }, { allowedChannels: ["in-app"], suppressedChannels: ["fcm"] });
+  assert.deepEqual(delivered, ["owner"]);
+  assert.equal(await currentState(ref), "completed");
+  assert.deepEqual((await deliveryDocs(ref)).map(({ channel, status }) => ({ channel, status })), [{ channel: "in-app", status: "delivered" }]);
+});
+
+test("mixed in-app and FCM events deliver both channels only when FCM is enabled", options, async () => {
+  const token = "fixture-mixed-channel-device-token";
+  const identity = { uid: "owner", roles: ["user"], authTime: authTime("owner") };
+  assert.equal(await updatePushDevice(db, "f".repeat(64), {
+    action: "register", token, serial: 1, language: "en", publicOptIn: false,
+  }, identity, clock.now), true);
+  const ref = eventDoc("mixed-channel-fcm-enabled");
+  await ref.create(accountEvent("owner", clock.now, { channels: ["in-app", "fcm"] }));
+  const sent = [];
+  await run(["account.update"], {
+    "in-app": inAppNotificationAdapter(db),
+    fcm: fcmNotificationAdapter(db, { async send(message) { sent.push(message); return "message-id"; } }),
+  }, { allowedChannels: ["in-app", "fcm"], suppressedChannels: [], fcmInstallations: true });
+  assert.deepEqual(sent.map(({ token: sentToken }) => sentToken), [token]);
+  assert.equal(await currentState(ref), "completed");
+  assert.deepEqual((await deliveryDocs(ref)).map(({ channel, status }) => ({ channel, status })).sort((a, b) => a.channel.localeCompare(b.channel)), [
+    { channel: "fcm", status: "delivered" }, { channel: "in-app", status: "delivered" },
+  ]);
+});
+
 test("destinations use an allowlist and sensitive messages ignore stored content and URLs", () => {
   for (const id of ["/app/profile", "//evil.invalid", "%2f", "..", "abc\\other"]) {
     assert.equal(notificationDestination({ kind: "owner-question", id }), null);

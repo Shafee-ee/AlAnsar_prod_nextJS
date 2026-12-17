@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 export const QUESTION_OF_DAY_TIME_ZONE = "Asia/Kolkata";
 export const QUESTION_OF_DAY_ROLLING_DAYS = 90;
+const PUBLIC_QNA_STATUSES = [undefined, null, "active", "published"];
 const hasPublicContentVisibility = (data) =>
   data &&
   [undefined, null, true, "public"].includes(data.visibility) &&
@@ -41,7 +42,7 @@ export function normalizeDateKey(value, fallback = istDateKey()) {
 }
 
 export function eligibleQuestion(data) {
-  if (!data || data.status !== "published" || !hasPublicContentVisibility(data))
+  if (!data || !PUBLIC_QNA_STATUSES.includes(data.status) || !hasPublicContentVisibility(data))
     return false;
   return ["en", "kn"].some(
     (language) =>

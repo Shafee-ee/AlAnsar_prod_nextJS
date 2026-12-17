@@ -33,6 +33,7 @@ export const POST = notificationSchedulerRoute({
         eventTypes: [...STAFF_HIJRI_EVENTS, ...PUBLIC_HIJRI_EVENTS, ...QNA_NOTIFICATION_EVENTS],
         from: Date.parse(process.env.NOTIFICATION_PROCESSOR_FROM),
         allowedChannels: push ? ["in-app", "fcm"] : ["in-app"],
+        suppressedChannels: push ? [] : ["fcm"],
         defaultChannels: push ? ["in-app", "fcm"] : ["in-app"],
         fcmInstallations: push,
         adapters: { "in-app": inAppNotificationAdapter(adminDB), ...(push && { fcm: fcmNotificationAdapter(adminDB, getMessaging()) }) },

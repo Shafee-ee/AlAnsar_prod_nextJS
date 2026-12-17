@@ -19,6 +19,7 @@ import FeaturedCarousel from "./features/articles/FeaturedCarousel";
 import LatestDigiPaperCard from "./features/digipaper/LatestDigiPaperCard";
 import HijriDatesCard from "./features/HijriDatesCard";
 import MobileSelect from "./components/MobileSelect";
+import { QUESTION_OF_DAY_INITIAL_STATE, questionOfDayFailure, questionOfDaySuccess } from "@/lib/questionOfDayClientState";
 
 const copy = {
   en: {
@@ -34,6 +35,9 @@ const copy = {
     askButton: "Search",
     questionOfDay: "Question of the Day",
     dailyQuestionLoading: "Loading today’s question…",
+    dailyQuestionUnavailable: "Today’s question is unavailable.",
+    dailyQuestionError: "Could not load today’s question.",
+    dailyQuestionRetry: "Retry",
     featured: "TODAY’S FEATURE",
     library: "Islamic Library",
     libraryIntro: "Quran, duas, adkar and more",
@@ -51,6 +55,9 @@ const copy = {
     askButton: "ಹುಡುಕಿ",
     questionOfDay: "ದಿನದ ಪ್ರಶ್ನೆ",
     dailyQuestionLoading: "ಇಂದಿನ ಪ್ರಶ್ನೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ…",
+    dailyQuestionUnavailable: "ಇಂದಿನ ಪ್ರಶ್ನೆ ಲಭ್ಯವಿಲ್ಲ.",
+    dailyQuestionError: "ಇಂದಿನ ಪ್ರಶ್ನೆಯನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+    dailyQuestionRetry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
     featured: "ಇಂದಿನ ವಿಶೇಷ",
     library: "ಇಸ್ಲಾಮಿಕ್ ಗ್ರಂಥಾಲಯ",
     libraryIntro: "ಕುರ್‌ಆನ್, ದುಆ, ಅದ್ಕಾರ್ ಮತ್ತು ಇನ್ನಷ್ಟು",
@@ -163,16 +170,20 @@ export function AppHomeScreen() {
   const t = copy[language];
   const router = useRouter();
   const [question, setQuestion] = useState("");
-  const [questionOfDay, setQuestionOfDay] = useState(null);
+  const [questionOfDayState, setQuestionOfDayState] = useState(QUESTION_OF_DAY_INITIAL_STATE);
+  const [questionRetry, setQuestionRetry] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    setQuestionOfDayState(QUESTION_OF_DAY_INITIAL_STATE);
     fetch(`/api/question-of-day?lang=${language}`, { signal: controller.signal, cache: "no-store" })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error("Question of the Day unavailable")))
-      .then((data) => { if (!controller.signal.aborted) setQuestionOfDay(data.question || null); })
-      .catch(() => { if (!controller.signal.aborted) setQuestionOfDay(null); });
+      .then((data) => { if (!controller.signal.aborted) setQuestionOfDayState(questionOfDaySuccess(data)); })
+      .catch(() => { if (!controller.signal.aborted) setQuestionOfDayState(questionOfDayFailure()); });
     return () => controller.abort();
-  }, [language]);
+  }, [language, questionRetry]);
+
+  const questionOfDay = questionOfDayState.question;
 
   function openQuestion(event) {
     event.preventDefault();
@@ -237,10 +248,7 @@ export function AppHomeScreen() {
               </button>
             </form>
           </div>
-          <Link
-            href={questionOfDay?.id ? `/app/qna?answer=${encodeURIComponent(questionOfDay.id)}` : "/app/qna"}
-            className="flex min-h-[54px] items-center gap-3 border-t border-[#C9CED4] bg-transparent px-[12px] py-1.5 transition active:bg-[#F0F4F8]"
-          >
+          <div className="flex min-h-[54px] items-center gap-3 border-t border-[#C9CED4] bg-transparent px-[12px] py-1.5">
             <Star
               size={22}
               className="shrink-0 text-[#15558C]"
@@ -250,16 +258,14 @@ export function AppHomeScreen() {
               <span className="block font-serif text-[15px] font-bold text-[#104B84]">
                 {t.questionOfDay}
               </span>
-              <span className="mt-0.5 block font-serif text-[14px] font-semibold leading-[18px] text-[#142C54]">
-                {questionOfDay?.question || t.dailyQuestionLoading}
-              </span>
+              {questionOfDayState.status === "error" ? <span className="mt-0.5 flex items-center gap-2 font-serif text-[14px] font-semibold leading-[18px] text-[#142C54]"><span>{t.dailyQuestionError}</span><button type="button" onClick={() => setQuestionRetry((value) => value + 1)} className="shrink-0 rounded-full bg-[#15558C] px-2.5 py-1 text-[11px] font-sans text-white">{t.dailyQuestionRetry}</button></span> : <Link href={questionOfDay?.id ? `/app/qna?answer=${encodeURIComponent(questionOfDay.id)}` : "/app/qna"} className="mt-0.5 block font-serif text-[14px] font-semibold leading-[18px] text-[#142C54]">{questionOfDayState.status === "loading" ? t.dailyQuestionLoading : questionOfDayState.status === "unavailable" ? t.dailyQuestionUnavailable : questionOfDay.question}</Link>}
             </span>
-            <ChevronRight
+            {questionOfDayState.status !== "error" && <ChevronRight
               size={22}
               className="shrink-0 text-[#104B84]"
               aria-hidden="true"
-            />
-          </Link>
+            />}
+          </div>
         </section>
 
         <Link href="/app/library" className="flex min-h-[68px] items-center gap-3 rounded-[23px] border border-[#E8C77D] bg-[#FCFCFD] px-4 shadow-[0_9px_24px_rgba(20,44,84,0.12)] active:bg-[#F0F4F8]">

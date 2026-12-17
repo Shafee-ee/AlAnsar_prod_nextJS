@@ -13,6 +13,16 @@ const MAX_EVENTS_PER_RUN = 5;
 const MAX_DELIVERIES_PER_CLAIM = 10;
 const delayUntil = (clock, attempts) => clock() + Math.min(60_000 * 2 ** (attempts - 1), 15 * 60_000);
 
+export function resolveNotificationChannels(requestedChannels, allowedChannels, suppressedChannels = []) {
+  const requested = [...new Set(requestedChannels)];
+  return {
+    channels: requested.filter((channel) => allowedChannels.includes(channel)),
+    unsupportedChannels: requested.filter((channel) => !NOTIFICATION_CHANNELS.includes(channel)),
+    disallowedChannels: requested.filter((channel) => !allowedChannels.includes(channel)
+      && !suppressedChannels.includes(channel)),
+  };
+}
+
 function sanitizedFailure(error) {
   const clean = (value) => String(value || "unknown")
     .replace(/(private[_ -]?key|access[_ -]?token|authorization|bearer|secret|credential|token)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
@@ -183,18 +193,21 @@ async function finishEvent(db, ref, claim, clock, update) {
 }
 
 async function processEvent(db, auth, ref, options) {
-  const { clock, adapters, allowedChannels, fcmInstallations, defaultChannels } = options;
+  const { clock, adapters, allowedChannels, suppressedChannels, fcmInstallations, defaultChannels } = options;
   const claim = await claimEvent(db, ref, options);
   if (!claim) return false;
   const { event } = claim;
   try {
     const audience = notificationAudience(event);
     const message = notificationMessage(event);
-    const channels = Array.isArray(event.channels) ? [...new Set(event.channels)]
+    const requestedChannels = Array.isArray(event.channels) ? event.channels
       : event.channels === undefined ? defaultChannels : [];
+    const { channels, unsupportedChannels, disallowedChannels } = resolveNotificationChannels(
+      requestedChannels, allowedChannels, suppressedChannels,
+    );
     if (event.schemaVersion !== 1 || !Number.isSafeInteger(event.recordedAt) || !Number.isSafeInteger(event.scheduledAt)
       || (event.expiresAt != null && !Number.isSafeInteger(event.expiresAt)) || !audience || !message || !channels.length
-      || !channels.every((channel) => allowedChannels.includes(channel) && NOTIFICATION_CHANNELS.includes(channel))) {
+      || unsupportedChannels.length || disallowedChannels.length) {
       await finishEvent(db, ref, claim, clock, statusOnly("failed", "unsupported-event"));
       return true;
     }
@@ -235,7 +248,7 @@ async function processEvent(db, auth, ref, options) {
 
 export async function processNotificationEvents(db, auth, {
   clock = Date.now, eventTypes, from = 0, adapters = {}, allowedChannels = NOTIFICATION_CHANNELS,
-  fcmInstallations = false, defaultChannels = ["in-app"],
+  fcmInstallations = false, defaultChannels = ["in-app"], suppressedChannels = [],
 }) {
   const queue = db.collection(NOTIFICATION_EVENTS).where("type", "in", eventTypes);
   const now = clock();
@@ -246,7 +259,7 @@ export async function processNotificationEvents(db, auth, {
   const dueAt = (doc) => doc.get(doc.get("status") === "pending" ? "scheduledAt" : "nextAttemptAt");
   const docs = [...processing.docs, ...pending.docs].sort((a, b) => dueAt(a) - dueAt(b)).slice(0, MAX_EVENTS_PER_RUN);
   const results = await Promise.allSettled(docs.map(({ ref }) => processEvent(db, auth, ref, {
-    clock, eventTypes, from, adapters, allowedChannels, fcmInstallations, defaultChannels,
+    clock, eventTypes, from, adapters, allowedChannels, suppressedChannels, fcmInstallations, defaultChannels,
   })));
   results.forEach((result, index) => {
     if (result.status === "rejected") {

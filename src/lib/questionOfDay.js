@@ -9,9 +9,10 @@ import {
   selectQuestionOfDay,
   QUESTION_OF_DAY_ROLLING_DAYS,
 } from "@/lib/questionOfDayCore";
+import { isPublicQna, isReleased } from "@/lib/releasedQna";
 
 export const QUESTION_OF_DAY_COLLECTION = "question_of_day";
-export const QUESTION_OF_DAY_CONFIG = "config/current";
+export const QUESTION_OF_DAY_CONFIG = `${QUESTION_OF_DAY_COLLECTION}/config`;
 export {
   eligibleQuestion,
   istDateKey,
@@ -66,7 +67,6 @@ async function readCandidates(transaction) {
   const snapshot = await transaction.get(
     adminDB
       .collection("qna_items")
-      .where("status", "==", "published")
       .select(
         "status",
         "visibility",
@@ -79,9 +79,15 @@ async function readCandidates(transaction) {
         "createdAt",
       ),
   );
-  return snapshot.docs
-    .map((doc) => ({ id: doc.id, data: doc.data() }))
-    .filter(({ data }) => eligibleQuestion(data));
+  const candidates = snapshot.docs.map((doc) => ({ id: doc.id, data: doc.data() }))
+    .filter(({ data }) => eligibleQuestion(data) && isPublicQna(data));
+  const submissionIds = [...new Set(candidates.map(({ data }) => data.submissionId).filter(Boolean))];
+  const sources = new Map();
+  for (const submissionId of submissionIds) {
+    const source = await transaction.get(adminDB.collection("qna_submissions").doc(submissionId));
+    sources.set(submissionId, source.exists ? source.data() : null);
+  }
+  return candidates.filter(({ id, data }) => isReleased(id, data, data.submissionId ? sources.get(data.submissionId) : undefined));
 }
 
 export async function getQuestionOfDay({

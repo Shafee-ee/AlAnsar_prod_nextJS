@@ -69,28 +69,9 @@
 .al-library-shell .library-muted { color: var(--library-muted); }
 .al-library-shell[data-theme="dark"] .library-surface { background: #153447; color: #F5F1E8; }
 .al-library-shell[data-theme="dark"] .library-muted { color: #B8C4C8; }
-.al-library-shell[data-theme="system"] .library-category-tile {
+.al-library-shell[data-theme="light"] .library-category-tile {
   background: #F0EDE7;
   color: #103D64;
-}
-.al-library-shell[data-theme="system"] .library-muted { color: #66727A; }
-
-@media (prefers-color-scheme: dark) {
-  .al-library-shell[data-theme="system"] {
-    --library-background: #071F30;
-    --library-surface: #153447;
-    --library-primary: #F5F1E8;
-    --library-accent: #E8C77F;
-    --library-muted: #B8C4C8;
-    --library-rule: #315165;
-    --library-on-primary: #071F30;
-    --library-strong-surface: #153447;
-    --library-on-strong: #F5F1E8;
-  }
-  .al-library-shell[data-theme="system"] .library-category-tile {
-    background: #153447;
-    color: #F5F1E8;
-  }
 }
 
 @keyframes langSlide {

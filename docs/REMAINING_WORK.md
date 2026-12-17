@@ -4959,3 +4959,7 @@ Stage 14 reviewed the locked Stages 1–13 requirements against the implementati
 - The actual Capacitor architecture remains a hosted WebView (`server.url`). The current opt-in service worker only proves the isolated offline-entry experiment; it does not make `/app/library` or `/app/quran` cold-start offline after Android force-stop. This remains a production prerequisite requiring a packaged local reader/shell or a separately approved real `/app` offline rollout.
 - HTML audio and Media Session provide web/hosted playback controls and are implemented without a new dependency. Reliable Android background playback and lock-screen behavior cannot be certified from the hosted WebView alone; native foreground-service/media-session integration and a new APK remain physical-device/release prerequisites if testing shows WebView suspension stops playback.
 - Focused Quran, devotional, publication, account and mobile-auth regression tests passed; the final production build passed with 142 routes. No production data, release, deployment, Git state or APK was modified.
+
+### Islamic Library appearance note
+
+- The Islamic Library and dedicated devotional category screens are intentionally pinned to the light theme for now. The dark-theme tokens and explicit styles remain preserved for future SC-004 integration; automatic system dark-mode activation is deferred until application-wide appearance settings are implemented.

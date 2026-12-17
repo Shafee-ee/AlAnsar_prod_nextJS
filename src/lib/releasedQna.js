@@ -3,11 +3,11 @@ import { hasPublicContentVisibility } from "./contentVisibility.js";
 import { isContentId } from "./contentIdentifiers.js";
 import { isAccountWorkflowSubmission } from "./qnaWorkflow.js";
 
-function isPublicQna(data) {
+export function isPublicQna(data) {
   return hasPublicContentVisibility(data) && [null, undefined, "active", "published"].includes(data.status);
 }
 
-function isReleased(id, data, source) {
+export function isReleased(id, data, source) {
   if (!source) return !id.startsWith("wq_");
   if (id.startsWith("wq_") || isAccountWorkflowSubmission(source)) {
     return source.status === "published" && source.promoted_qna_id === id;

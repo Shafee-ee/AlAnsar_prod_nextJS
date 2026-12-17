@@ -1,35 +1,52 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, BookOpen, ChevronRight, CircleDot, Heart, LoaderCircle, MoonStar, Search, Sparkles, Sun, RefreshCw } from "lucide-react";
+import { ArrowLeft, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAppLanguage } from "../../AppLanguageContext";
+import { useAudioPlayer } from "../audio/AudioPlayerContext";
+import { DEVOTIONAL_CATEGORIES } from "../../../../lib/devotionalCategories";
 import { useDevotionalLibrary } from "./useDevotionalLibrary";
 import { devotionalCopy } from "./devotionalCopy";
+import LibraryIcon, { libraryIconById } from "./LibraryIcons";
 
 const groups = [
-  { key: "daily", icon: Sun, ids: ["adkar", "dua"] },
-  { key: "worship", icon: Heart, ids: ["swalath", "aurad", "prayer"] },
-  { key: "traditional", icon: Sparkles, ids: ["moulid", "qasida-baith", "rathib-mala", "jalsa"] },
-  { key: "occasions", icon: MoonStar, ids: ["hajj-umrah", "ramadan"] },
+  { key: "daily", ids: ["adkar", "dua", "swalath"] },
+  { key: "worship", ids: ["aurad", "prayer", "moulid", "qasida-baith", "rathib-mala", "jalsa"] },
+  { key: "occasions", ids: ["hajj-umrah", "ramadan"] },
 ];
+
+function AudioIsland({ language }) {
+  const router = useRouter();
+  const player = useAudioPlayer();
+  const track = player.track;
+  const active = track?.kind === "recitation";
+  const percent = player.progress.duration ? Math.min(100, (player.progress.current / player.progress.duration) * 100) : 0;
+  return <section onClick={() => router.push("/app/quran")} className="mx-4 mt-4 cursor-pointer rounded-[18px] bg-[var(--library-strong-surface)] px-4 py-3 text-[var(--library-on-strong)]" aria-label={language === "kn" ? "ಕುರ್‌ಆನ್ ಪ್ಲೇಯರ್" : "Quran player"}>
+    <div className="flex items-center gap-3"><LibraryIcon file="quran.svg" label={language === "kn" ? "ಕುರ್‌ಆನ್" : "Quran"} /><div className="min-w-0 flex-1"><p className="truncate font-serif text-[17px] font-semibold">{active ? track.title : (language === "kn" ? "ಓದಿ ಮತ್ತು ಆಲಿಸಿ" : "Read & listen")}</p><p className="truncate text-xs opacity-80">{active ? track.artist : (language === "kn" ? "ಮಿಶಾರಿ ಅಲ್ ಅಫಾಸಿ" : "Mishary Rashid Alafasy")}</p><div className="mt-2 h-1 overflow-hidden rounded-full bg-white/25"><div className="h-full bg-[var(--library-accent)]" style={{ width: `${active ? percent : 0}%` }} /></div></div><button type="button" onClick={(event) => { event.stopPropagation(); if (active) void player.toggle(); else router.push("/app/quran"); }} aria-label={active && player.status === "playing" ? (language === "kn" ? "ವಿರಾಮ" : "Pause") : (language === "kn" ? "ಪ್ಲೇ" : "Play")} className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--library-accent)] text-[var(--library-on-primary)]">{active && player.status === "playing" ? "Ⅱ" : "▶"}</button></div>
+  </section>;
+}
+
+function formatTime(value) { const seconds = Math.max(0, Math.floor(value || 0)); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`; }
+
+function CategoryTile({ category, language }) {
+  return <Link href={`/app/library/category/${category.id}`} className="library-category-tile flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-[16px] px-2 py-3 text-center transition active:scale-[.98]"><LibraryIcon file={libraryIconById[category.id]} label={language === "kn" ? category.labelKn : category.labelEn} /><span className="font-sans text-[13px] font-medium leading-4">{language === "kn" ? category.labelKn : category.labelEn}</span></Link>;
+}
 
 export default function DevotionalLibrary() {
   const { language } = useAppLanguage();
   const t = devotionalCopy[language];
-  const { categories, entries, counts, state, status, synchronize } = useDevotionalLibrary();
+  const { entries, status } = useDevotionalLibrary();
+  const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("all");
-  const categoryFor = (id) => categories.find((item) => item.categoryId === id);
-  const filtered = useMemo(() => entries.filter((entry) => (category === "all" || entry.categoryId === category) && (!search.trim() || `${entry.headingEn} ${entry.headingKn} ${entry.textArabic}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))), [category, entries, search]);
-  const entriesFor = (id) => filtered.filter((entry) => entry.categoryId === id);
-  const labelFor = (id) => { const item = categoryFor(id); return language === "kn" ? item?.labelKn : item?.labelEn; };
-  return <main className="min-h-[calc(100dvh-190px)] bg-[#FAF8F3] px-4 pb-10 text-[#26384F]">
-    <header className="-mx-4 bg-[#103D64] px-4 pb-6 pt-3 text-white"><Link href="/app" aria-label={t.back} className="mb-5 inline-flex min-h-10 items-center gap-2 text-sm text-[#F5EBD8]"><ArrowLeft size={17} />{t.back}</Link><p className="text-[11px] font-semibold uppercase tracking-[.18em] text-[#D9BB7D]">{t.eyebrow}</p><h1 className="mt-1 font-serif text-[30px] font-semibold">{t.title}</h1><p className="mt-2 max-w-md text-sm leading-6 text-[#E8EEF4]">{t.intro}</p></header>
-    <section className="border-b border-[#E5E0D7] py-4"><div className="flex items-center gap-2"><BookOpen size={18} className="text-[#B89B62]" /><h2 className="font-serif text-xl font-semibold text-[#103D64]">{t.devotional}</h2></div><div className="mt-3 grid grid-cols-2 gap-2"><Link href="/app/quran" className="flex min-h-11 items-center gap-2 border border-[#B89B62] bg-[#103D64] px-3 text-sm font-semibold text-white"><BookOpen size={16} /><span className="flex-1">{t.quran}</span><ChevronRight size={16} /></Link><Link href="/app/radio" className="flex min-h-11 items-center gap-2 border border-[#E5E0D7] bg-white px-3 text-sm font-semibold text-[#103D64]"><CircleDot size={16} /><span className="flex-1">{t.radio}</span><ChevronRight size={16} /></Link></div></section>
-    <section className="border-b border-[#E5E0D7] py-4"><label className="flex min-h-11 items-center gap-2 border border-[#CFC8BC] bg-white px-3"><Search size={17} aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t.search} aria-label={t.search} className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none" /></label><div className="mt-3 flex gap-2 overflow-x-auto pb-1"><button type="button" onClick={() => setCategory("all")} className={`min-h-9 shrink-0 border px-3 text-xs font-semibold ${category === "all" ? "border-[#103D64] bg-[#103D64] text-white" : "border-[#D7D0C5] bg-white text-[#103D64]"}`}>{t.all} {entries.length}</button>{categories.map((item) => <button type="button" key={item.categoryId} onClick={() => setCategory(item.categoryId)} className={`min-h-9 shrink-0 border px-3 text-xs font-semibold ${category === item.categoryId ? "border-[#103D64] bg-[#103D64] text-white" : "border-[#D7D0C5] bg-white text-[#103D64]"}`}>{language === "kn" ? item.labelKn : item.labelEn} {counts[item.categoryId] || 0}</button>)}</div></section>
-    {state.entryId && <Link href={`/app/library/${encodeURIComponent(state.entryId)}`} className="mt-4 flex min-h-12 items-center justify-between border border-[#B89B62] bg-[#F1E9D9] px-4 text-sm font-semibold text-[#103D64]">{t.continue}<ChevronRight size={17} /></Link>}
-    {status.loading && !entries.length ? <p role="status" className="flex items-center gap-2 py-6 text-sm"><LoaderCircle size={18} className="animate-spin" />{t.loading}</p> : !filtered.length ? <div className="py-8 text-sm text-[#516477]"><p>{entries.length ? t.noResults : t.empty}</p>{status.error && <button type="button" onClick={() => void synchronize()} className="mt-3 inline-flex items-center gap-2 font-semibold text-[#15558C]"><RefreshCw size={16} />{t.retry}</button>}</div> : <>{groups.map(({ key, icon: Icon, ids }) => { const groupEntries = ids.flatMap(entriesFor); if (category !== "all" && !ids.includes(category)) return null; return <section key={key} className="border-b border-[#E5E0D7] py-5"><div className="mb-3 flex items-center gap-2 text-[#103D64]"><Icon size={17} className="text-[#B89B62]" /><h2 className="font-serif text-lg font-semibold">{t.groups[key]}</h2></div>{key === "daily" && <div className="mb-3 grid grid-cols-2 gap-2">{ids.map((id) => <button type="button" key={id} onClick={() => setCategory(id)} className="min-h-[76px] border border-[#B89B62] bg-[#103D64] px-3 text-left text-white"><span className="block text-sm font-semibold">{labelFor(id)}</span><span className="mt-1 block text-xs text-[#E7D7B2]">{counts[id] || 0} {t.entries}</span></button>)}</div>}<ul className="divide-y divide-[#E5E0D7] border-y border-[#E5E0D7] bg-white">{ids.map((id) => { const itemEntries = entriesFor(id); return <li key={id}><button type="button" onClick={() => setCategory(id)} className="flex w-full items-center gap-3 px-3 py-3 text-left"><span className="grid size-8 place-items-center border border-[#E5E0D7] text-[#15558C]"><BookOpen size={15} /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#103D64]">{labelFor(id)}</span><span className="block text-xs text-[#708092]">{counts[id] || 0} {t.entries}</span></span><ChevronRight size={16} className="text-[#B89B62]" /></button>{itemEntries.slice(0, category === id ? itemEntries.length : 2).map((entry) => <Link key={entry.contentId} href={`/app/library/${encodeURIComponent(entry.contentId)}`} className="flex items-center gap-3 border-t border-[#F0ECE5] px-3 py-3 pl-14 text-sm"><span className="min-w-0 flex-1 break-words font-serif text-base text-[#26384F]">{language === "kn" ? entry.headingKn : entry.headingEn}</span><ChevronRight size={15} className="shrink-0 text-[#15558C]" /></Link>)}</li>; })}</ul>{!groupEntries.length && <p className="mt-2 text-xs text-[#708092]">{t.noPublishedInGroup}</p>}</section>; })}</>}
-    {status.syncing && <p role="status" className="border-t border-[#E5E0D7] py-3 text-xs text-[#516477]">{t.syncing}</p>}{status.offline && <p className="mt-3 text-center text-xs text-[#516477]">{t.offline}</p>}
+  const results = useMemo(() => search.trim() ? entries.filter((entry) => `${entry.headingEn} ${entry.headingKn} ${entry.textArabic}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).slice(0, 8) : [], [entries, search]);
+  const categoryFor = (id) => DEVOTIONAL_CATEGORIES.find((category) => category.id === id);
+  return <main className="al-library-shell min-h-[100dvh] pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]" data-theme="system">
+    <header className="flex items-center gap-3 px-4 pb-4 pt-3"><Link href="/app" aria-label={t.back} className="grid size-10 place-items-center rounded-full border border-[var(--library-rule)] text-[var(--library-primary)]"><ArrowLeft size={18} /></Link><div className="min-w-0 flex-1"><h1 className="font-serif text-[27px] font-semibold leading-8">{language === "kn" ? "ಇಸ್ಲಾಮಿಕ್ ಗ್ರಂಥಾಲಯ" : "Islamic Library"}</h1><p className="mt-0.5 text-xs library-muted">{language === "kn" ? "ಓದಲು ಮತ್ತು ಸ್ಮರಿಸಲು" : "For reading and remembrance"}</p></div><button type="button" onClick={() => setSearchOpen((value) => !value)} aria-label={searchOpen ? (language === "kn" ? "ಹುಡುಕಾಟ ಮುಚ್ಚಿ" : "Close search") : (language === "kn" ? "ಹುಡುಕಿ" : "Search")} className="grid size-10 place-items-center rounded-full border border-[var(--library-rule)] text-[var(--library-primary)]">{searchOpen ? <X size={18} /> : <Search size={18} />}</button></header>
+    {searchOpen && <section className="relative mx-4 mb-2"><label className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--library-rule)] bg-[var(--library-surface)] px-3"><Search size={16} /><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t.search} className="min-w-0 flex-1 bg-transparent text-sm outline-none" /></label>{results.length > 0 && <div className="absolute inset-x-0 top-12 z-10 rounded-xl border border-[var(--library-rule)] bg-[var(--library-background)] p-2 shadow-lg">{results.map((entry) => <Link key={entry.contentId} href={`/app/library/${encodeURIComponent(entry.contentId)}`} className="flex gap-2 border-b border-[var(--library-rule)] px-2 py-2 text-sm last:border-0"><span className="min-w-0 flex-1">{language === "kn" ? entry.headingKn : entry.headingEn}</span><span className="text-xs text-[var(--library-accent)]">{categoryFor(entry.categoryId)?.labelEn}</span></Link>)}</div>}</section>}
+    <AudioIsland language={language} />
+    {groups.map(({ key, ids }) => <section key={key} className="px-4 pt-7"><div className="mb-3 flex items-center gap-3"><h2 className="shrink-0 font-serif text-[21px] font-semibold">{t.groups[key]}</h2><span className="h-px flex-1 bg-[var(--library-accent)]" /></div><div className={`grid gap-3 ${key === "occasions" ? "grid-cols-2" : "grid-cols-3"}`}>{ids.map((id) => <CategoryTile key={id} category={categoryFor(id)} language={language} />)}</div></section>)}
+    {status.offline && <p className="px-4 pt-5 text-center text-xs library-muted">{t.offline}</p>}
   </main>;
 }

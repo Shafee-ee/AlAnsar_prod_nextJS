@@ -29,6 +29,68 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --library-background: #FAF8F3;
+  --library-surface: #F0EDE7;
+  --library-primary: #103D64;
+  --library-accent: #B89B62;
+  --library-muted: #66727A;
+  --library-rule: #DED8CE;
+  --library-on-primary: #F5F1E8;
+  --library-strong-surface: #103D64;
+  --library-on-strong: #F5F1E8;
+}
+
+.al-library-shell {
+  --library-background: #FAF8F3;
+  --library-surface: #F0EDE7;
+  --library-primary: #103D64;
+  --library-accent: #B89B62;
+  --library-muted: #66727A;
+  --library-rule: #DED8CE;
+  --library-on-primary: #F5F1E8;
+  background: var(--library-background);
+  color: var(--library-primary);
+}
+
+.al-library-shell[data-theme="dark"] {
+  --library-background: #071F30;
+  --library-surface: #153447;
+  --library-primary: #F5F1E8;
+  --library-accent: #E8C77F;
+  --library-muted: #B8C4C8;
+  --library-rule: #315165;
+  --library-on-primary: #071F30;
+  --library-strong-surface: #153447;
+  --library-on-strong: #F5F1E8;
+}
+
+.al-library-shell .library-surface { background: var(--library-surface); }
+.al-library-shell .library-rule { border-color: var(--library-rule); }
+.al-library-shell .library-muted { color: var(--library-muted); }
+.al-library-shell[data-theme="dark"] .library-surface { background: #153447; color: #F5F1E8; }
+.al-library-shell[data-theme="dark"] .library-muted { color: #B8C4C8; }
+.al-library-shell[data-theme="system"] .library-category-tile {
+  background: #F0EDE7;
+  color: #103D64;
+}
+.al-library-shell[data-theme="system"] .library-muted { color: #66727A; }
+
+@media (prefers-color-scheme: dark) {
+  .al-library-shell[data-theme="system"] {
+    --library-background: #071F30;
+    --library-surface: #153447;
+    --library-primary: #F5F1E8;
+    --library-accent: #E8C77F;
+    --library-muted: #B8C4C8;
+    --library-rule: #315165;
+    --library-on-primary: #071F30;
+    --library-strong-surface: #153447;
+    --library-on-strong: #F5F1E8;
+  }
+  .al-library-shell[data-theme="system"] .library-category-tile {
+    background: #153447;
+    color: #F5F1E8;
+  }
 }
 
 @keyframes langSlide {

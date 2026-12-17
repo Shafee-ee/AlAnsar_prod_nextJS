@@ -99,6 +99,7 @@ export default function AppNavigation({ children }) {
   ].includes(pathname);
   const inbox = pathname === mobileAccountPaths.notifications;
   const library = pathname === "/app/library" || pathname.startsWith("/app/library/") || pathname === "/app/quran";
+  if (library) return children;
   if (
     !(
       pathname === home.href ||

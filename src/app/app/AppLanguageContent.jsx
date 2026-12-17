@@ -26,7 +26,8 @@ function NativeBackHandler() {
         dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
         return;
       }
-      if (window.location.pathname === "/app") {
+      const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
+      if (currentPath === "/app") {
         void App.minimizeApp().catch(() => App.exitApp());
       } else if (canGoBack && window.history.length > 1) {
         window.history.back();

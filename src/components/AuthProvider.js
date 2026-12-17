@@ -12,6 +12,11 @@ import { clearNativePushTray, detachNativePush } from "@/app/app/features/notifi
 const AuthContext = createContext();
 const REVALIDATE_INTERVAL = 60_000;
 
+async function persistFreshToken(result) {
+  if (result?.user) await result.user.getIdToken(true);
+  return result;
+}
+
 async function loadProfile(user, signal, forceRefresh = false) {
   const token = await user.getIdToken(forceRefresh);
   const response = await fetch("/api/auth/profile", {
@@ -121,7 +126,7 @@ export default function AuthProviderWrapper({ children }) {
 
   const login = useCallback(async (email, password) => {
     setFailure(null);
-    return signInWithEmailAndPassword(auth, email, password);
+    return persistFreshToken(await signInWithEmailAndPassword(auth, email, password));
   }, []);
 
   const register = useCallback(async (email, password) => {
@@ -130,7 +135,7 @@ export default function AuthProviderWrapper({ children }) {
     // Verification is deliberately non-blocking. The account is authenticated
     // immediately; privileged APIs continue to enforce their own requirements.
     await sendEmailVerification(result.user).catch(() => {});
-    return result;
+    return persistFreshToken(result);
   }, []);
 
   const googleSignIn = useCallback(async () => {
@@ -144,7 +149,7 @@ export default function AuthProviderWrapper({ children }) {
       error.code = "auth/invalid-credential";
       throw error;
     }
-    return signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+    return persistFreshToken(await signInWithCredential(auth, GoogleAuthProvider.credential(idToken)));
   }, []);
 
   const logout = useCallback(async () => {

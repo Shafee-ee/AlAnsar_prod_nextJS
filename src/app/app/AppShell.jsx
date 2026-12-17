@@ -5,7 +5,6 @@ import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  ChevronDown,
   ChevronRight,
   Globe,
   MessageCircleQuestion,
@@ -18,6 +17,7 @@ import PrayerAndQiblaCard from "./features/prayer/PrayerAndQiblaCard";
 import FeaturedCarousel from "./features/articles/FeaturedCarousel";
 import LatestDigiPaperCard from "./features/digipaper/LatestDigiPaperCard";
 import HijriDatesCard from "./features/HijriDatesCard";
+import MobileSelect from "./components/MobileSelect";
 
 const copy = {
   en: {
@@ -142,24 +142,12 @@ export function AppHeader() {
           </span>
         </Link>
       </div>
-      <label className="absolute right-3 top-3 z-10 flex h-6 items-center gap-1 rounded-full border border-white/50 bg-[#0A477F]/55 px-2">
-        <span className="sr-only">{t.language}</span>
+      <div className="absolute right-3 top-3 z-10 flex items-center gap-1">
         <Globe size={12} aria-hidden="true" />
-        <select
-          aria-label={t.language}
-          value={language}
-          onChange={(event) => setLanguage(event.target.value)}
-          className="appearance-none bg-transparent pr-0.5 text-[10px] font-medium leading-none text-white outline-none"
-        >
-          <option value="en" className="text-[#142C54]">
-            {t.english}
-          </option>
-          <option value="kn" className="text-[#142C54]">
-            {t.kannada}
-          </option>
-        </select>
-        <ChevronDown size={10} aria-hidden="true" />
-      </label>
+        <MobileSelect label={t.language} value={language}
+          onChange={setLanguage} compact className="w-[76px]"
+          options={[{ value: "en", label: t.english }, { value: "kn", label: t.kannada }]} />
+      </div>
     </header>
   );
 }

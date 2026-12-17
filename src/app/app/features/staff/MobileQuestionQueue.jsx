@@ -7,9 +7,10 @@ import { WORKFLOW_STATUSES } from "@/lib/qnaWorkflow";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { secondaryButton } from "../auth/MobileAuthUI";
 import StaffDashboardLayout from "./StaffDashboardLayout";
-import { formatWorkflowDate, QueueCounts, StaffLoad, staffInput, staffPanel, staffQueueFilters, staffQueueHref, StatusLabel, useStaffWorkflow } from "./StaffWorkflowUI";
+import { formatWorkflowDate, QueueCounts, StaffLoad, staffPanel, staffQueueFilters, staffQueueHref, StatusLabel, useStaffWorkflow } from "./StaffWorkflowUI";
 import { staffCopy } from "./staffCopy";
 import { staffPaths } from "./staffPaths";
+import MobileSelect from "../../components/MobileSelect";
 
 function QueueResults({ data, user, t, language, filters }) {
   const { page, totalPages } = data.pagination;
@@ -60,10 +61,8 @@ function Queue({ user, t, language, filters }) {
   return <>
     <div className="flex flex-wrap items-end gap-2">
       <label className="min-w-0 grow text-sm font-semibold">{t.filter}
-        <select className={staffInput} value={status} onChange={(event) => router.push(staffQueueHref({ status: event.target.value }))}>
-          <option value="">{t.all}</option>
-          {WORKFLOW_STATUSES.map((value) => <option value={value} key={value}>{value === "rejected" ? t.rejectedFilter : t.statuses[value]}</option>)}
-        </select>
+        <MobileSelect label={t.filter} value={status} onChange={(value) => router.push(staffQueueHref({ status: value }))}
+          className="mt-1" options={[{ value: "", label: t.all }, ...WORKFLOW_STATUSES.map((value) => ({ value, label: value === "rejected" ? t.rejectedFilter : t.statuses[value] }))]} />
       </label>
       <button type="button" className={secondaryButton + " min-h-12"} onClick={resource.refresh}>{t.refresh}</button>
     </div>

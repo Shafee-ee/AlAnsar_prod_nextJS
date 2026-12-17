@@ -3,10 +3,11 @@
 import { editionTypes, supportsMonthFilter } from "@/lib/digiPaperEditions";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronLeft, Newspaper } from "lucide-react";
+import { ChevronLeft, Newspaper } from "lucide-react";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { DigiPaperCover, IssueDate } from "./DigiPaperCover";
 import { archivePath, archiveQuery, digiPaperCopy } from "./digiPaperCopy";
+import MobileSelect from "../../components/MobileSelect";
 
 function ArchiveFrame({ children, t }) {
   return (
@@ -29,16 +30,10 @@ export function ArchiveLoading() {
 }
 
 function FilterSelect({ label, empty, value, onChange, children }) {
+  const options = Array.from(children || []).map((child) => ({ value: child.props.value, label: child.props.children }));
   return (
-    <label className="relative min-w-0 flex-1">
-      <span className="sr-only">{label}</span>
-      <select value={value ?? ""} onChange={(event) => onChange(event.target.value)}
-        className="min-h-11 w-full appearance-none rounded-lg border border-[#DCE4ED] bg-white py-2 pl-3 pr-8 text-sm font-medium text-[#142C54]">
-        <option value="">{empty}</option>
-        {children}
-      </select>
-      <ChevronDown size={16} className="pointer-events-none absolute right-2 top-3.5" aria-hidden="true" />
-    </label>
+    <MobileSelect label={label} value={value ?? ""} onChange={onChange}
+      className="min-w-0 flex-1" options={[{ value: "", label: empty }, ...options]} />
   );
 }
 

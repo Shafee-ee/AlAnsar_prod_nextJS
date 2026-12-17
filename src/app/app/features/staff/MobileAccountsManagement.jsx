@@ -8,6 +8,7 @@ import { useAppLanguage } from "../../AppLanguageContext";
 import StaffDashboardLayout from "./StaffDashboardLayout";
 import { staffCopy } from "./staffCopy";
 import { staffInput, staffPanel, staffPrimary } from "./StaffWorkflowUI";
+import MobileSelect from "../../components/MobileSelect";
 
 const roles = [ROLE.USER, ROLE.USTAAD, ROLE.ADMIN];
 const copy = {
@@ -219,32 +220,12 @@ function AccountsPanel({ user, language, t, staff }) {
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <label className="text-xs font-semibold text-[#42566E]">
                     {t.role}
-                    <select
-                      value={account.role}
-                      disabled={
-                        account.role === ROLE.SUPERADMIN ||
-                        account.sessionRevocationPending
-                      }
-                      onChange={(event) =>
-                        setPending({
-                          uid: account.uid,
-                          email: account.email,
-                          role: event.target.value,
-                        })
-                      }
-                      className="mt-1 min-h-11 w-full rounded-xl border border-[#B9CADD] bg-white px-2 text-sm text-[#142C54]"
-                    >
-                      {[
-                        ...roles,
-                        ...(account.role === ROLE.SUPERADMIN
-                          ? [ROLE.SUPERADMIN]
-                          : []),
-                      ].map((role) => (
-                        <option key={role} value={role}>
-                          {roleLabel(role, language)}
-                        </option>
-                      ))}
-                    </select>
+                    <MobileSelect label={t.role} value={account.role}
+                      options={[...roles, ...(account.role === ROLE.SUPERADMIN ? [ROLE.SUPERADMIN] : [])]
+                        .map((role) => ({ value: role, label: roleLabel(role, language) }))}
+                      onChange={(nextRole) => setPending({ uid: account.uid, email: account.email, role: nextRole })}
+                      disabled={account.role === ROLE.SUPERADMIN || account.sessionRevocationPending}
+                      className="mt-1" />
                   </label>
                   <div className="text-xs font-semibold text-[#42566E]">
                     {t.status}

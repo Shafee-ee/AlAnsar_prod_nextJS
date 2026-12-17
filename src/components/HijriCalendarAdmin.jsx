@@ -87,16 +87,18 @@ export function HijriCalendarManager({ user, mobileLanguage, hideTitle = false, 
       body: payload && JSON.stringify(payload),
       signal,
     }, user);
-    if (mobile && !signal?.aborted && (response.status === 401 || response.status === 403)) {
+    const body = await response.json().catch(() => null);
+    if (mobile && !signal?.aborted && (response.status === 401 || response.status === 403)
+      && body?.code !== "email-unverified") {
       setDenied(true);
       setData(null);
       setHistory(null);
       setQuestion(null);
       setNotice("");
     }
-    const body = await response.json();
     if (!response.ok) {
-      const error = new Error(body.error || "The calendar request failed.");
+      const error = new Error(body?.error || "The calendar request failed.");
+      error.code = body.code;
       error.status = response.status;
       throw error;
     }
@@ -117,7 +119,7 @@ export function HijriCalendarManager({ user, mobileLanguage, hideTitle = false, 
         timer = setTimeout(load, Math.max(100, Math.min(60_000, ...boundaries)));
       } catch (failure) {
         if (!controller.signal.aborted) {
-          setLoadError(failure.message);
+          setLoadError(failure.code === "email-unverified" ? "email-unverified" : failure.message);
           if (mobile) setQuestion(null);
           timer = setTimeout(load, 60_000);
         }
@@ -135,7 +137,7 @@ export function HijriCalendarManager({ user, mobileLanguage, hideTitle = false, 
       setData(await request());
       setLoadError("");
     } catch (failure) {
-      setLoadError(failure.message);
+      setLoadError(failure.code === "email-unverified" ? "email-unverified" : failure.message);
     }
   }
 
@@ -205,7 +207,7 @@ export function HijriCalendarManager({ user, mobileLanguage, hideTitle = false, 
       mobileLanguage={mobileLanguage} load={(cursor) => run(() => loadHistory(history.id, cursor))}
       ask={setQuestion} close={() => setHistory(null)} />
   );
-  const errorMessage = denied ? t.denied : (loadError ? (t?.error ?? loadError) : (t?.[error] ?? error));
+  const errorMessage = denied ? t.denied : (loadError === "email-unverified" ? t.verification : (loadError ? (t?.error ?? loadError) : (t?.[error] ?? error)));
   return (
     <div className="min-w-0 space-y-4" aria-busy={busy}>
       <div className="flex flex-wrap items-center justify-between gap-2">

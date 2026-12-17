@@ -12,8 +12,8 @@ import { clearNativePushTray, detachNativePush } from "@/app/app/features/notifi
 const AuthContext = createContext();
 const REVALIDATE_INTERVAL = 60_000;
 
-async function loadProfile(user, signal) {
-  const token = await user.getIdToken();
+async function loadProfile(user, signal, forceRefresh = false) {
+  const token = await user.getIdToken(forceRefresh);
   const response = await fetch("/api/auth/profile", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
@@ -43,11 +43,13 @@ export default function AuthProviderWrapper({ children }) {
     let currentUser;
     let validation;
     let revalidateAfter = false;
+    let revalidateAfterForce = false;
 
     function revalidate(user, force = false) {
       if (!user || auth.currentUser !== user || currentUser !== user) return;
       if (validation) {
         revalidateAfter ||= force;
+        revalidateAfterForce ||= force;
         return;
       }
 
@@ -57,7 +59,7 @@ export default function AuthProviderWrapper({ children }) {
       const isCurrent = () => !controller.signal.aborted && auth.currentUser === user
         && currentUser === user && profileRevision.current === revision;
 
-      void loadProfile(user, controller.signal).then((profile) => {
+      void loadProfile(user, controller.signal, force).then((profile) => {
         if (!isCurrent()) return;
         setSession({ user, profile, loading: false });
         setFailure(null);
@@ -77,21 +79,26 @@ export default function AuthProviderWrapper({ children }) {
         validation = null;
         if (revalidateAfter) {
           revalidateAfter = false;
-          revalidate(user);
+          const refreshToken = revalidateAfterForce;
+          revalidateAfterForce = false;
+          revalidate(user, refreshToken);
         }
       });
     }
 
     const unsubscribe = onIdTokenChanged(auth, (user) => {
+      let userChanged = false;
       if (currentUser !== user) {
+        userChanged = true;
         validation?.abort();
         validation = null;
         revalidateAfter = false;
+        revalidateAfterForce = false;
         currentUser = user;
         setSession({ user, profile: null, loading: Boolean(user) });
         if (user) setFailure(null);
       }
-      revalidate(user);
+      revalidate(user, userChanged);
     });
     const onFocus = () => revalidate(auth.currentUser);
     const onVisibility = () => {

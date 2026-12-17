@@ -6,10 +6,43 @@ import { AppHeader } from "./AppShell";
 import { AppLocationProvider } from "./features/location/LocationContext";
 import NativePushProvider from "./features/notifications/NativePushProvider";
 import ProfileSetupPrompt from "@/components/ProfileSetupPrompt";
+import { useEffect } from "react";
+import { App } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
+
+function NativeBackHandler() {
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return undefined;
+    let active = true;
+    const listener = App.addListener("backButton", ({ canGoBack }) => {
+      if (!active) return;
+      const nativeSheet = document.querySelector("[data-mobile-sheet=\"true\"]");
+      if (nativeSheet) {
+        window.dispatchEvent(new CustomEvent("alansar:mobile-sheet-back"));
+        return;
+      }
+      const dialog = document.querySelector("dialog[open]");
+      if (dialog) {
+        dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+        return;
+      }
+      if (window.location.pathname === "/app") {
+        void App.minimizeApp().catch(() => App.exitApp());
+      } else if (canGoBack && window.history.length > 1) {
+        window.history.back();
+      } else {
+        window.location.assign("/app");
+      }
+    });
+    return () => { active = false; listener.then((handle) => handle.remove()); };
+  }, []);
+  return null;
+}
 
 export default function AppLanguageContent({ children }) {
   const { language } = useAppLanguage();
   return <AppLocationProvider>
+    <NativeBackHandler />
     <NativePushProvider>
       <div className="app-container min-h-screen bg-[#0B477F]">
         <ProfileSetupPrompt language={language} />

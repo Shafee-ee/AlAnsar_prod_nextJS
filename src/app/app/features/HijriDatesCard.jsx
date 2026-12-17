@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChevronDown, ChevronRight, MapPin } from "lucide-react";
+import { CalendarDays, ChevronRight, MapPin } from "lucide-react";
 import { usePublicHijriDates } from "@/hooks/usePublicHijriDates";
 import { estimatedHijriCopy, hijriDateLabel } from "@/lib/hijriDateLabel";
 import { LOCATION_ID } from "@/lib/namazTimetable";
@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useAppLocation } from "./location/LocationContext";
 import { MANUAL_CITIES } from "./location/locationService";
 import { buildCalendarRoute } from "./calendar/calendarNavigation";
+import MobileSelect from "../components/MobileSelect";
 
 const featuredCities = MANUAL_CITIES.slice(0, 4);
 const copy = {
@@ -43,14 +44,11 @@ export default function HijriDatesCard({ language }) {
         <h2 id="hijri-heading" className="flex items-center gap-2 font-serif text-[21px] font-bold text-[#104B84]">
           <CalendarDays size={24} className="shrink-0 text-[#15558C]" aria-hidden="true" />{t.heading}
         </h2>
-        <label className="relative flex min-w-0 items-center text-[11px] font-medium text-[#142C54]">
-          <MapPin size={15} className="pointer-events-none absolute left-0" aria-hidden="true" />
-          <select aria-label={t.select} value={selectedId} onChange={(event) => setSelection(event.target.value)} className="min-h-8 max-w-32 appearance-none truncate bg-transparent pl-5 pr-4">
-            <option value="">{t.location}</option>
-            {options.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-          </select>
-          <ChevronDown size={14} className="pointer-events-none absolute right-0" aria-hidden="true" />
-        </label>
+        <div className="flex min-w-0 items-center gap-1 text-[11px] font-medium text-[#142C54]">
+          <MapPin size={15} aria-hidden="true" />
+          <MobileSelect label={t.select} value={selectedId} onChange={setSelection} className="max-w-32"
+            options={[{ value: "", label: t.location }, ...options.map(({ id, name }) => ({ value: id, label: name }))]} />
+        </div>
       </div>
       <div aria-live="polite">
         <div className="mt-2 grid grid-cols-4">

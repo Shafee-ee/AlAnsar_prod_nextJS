@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { isAdminRole, ROLE } from "@/lib/roles";
 import { AuthStatus, MobileAuthCard, ProfileUnavailable, hasVerifiedMobileProfile, useMobileAuthCopy } from "../auth/MobileAuthUI";
@@ -15,16 +14,15 @@ export function hasMobileStaffRole(role) {
 export default function MobileAccountGate({ title, destination, staffOnly = false, children }) {
   const session = useAuth();
   const t = useMobileAuthCopy();
-  const router = useRouter();
   const verified = hasVerifiedMobileProfile(session);
   const staffDenied = verified && staffOnly && !hasMobileStaffRole(session.role);
   const { authReady, user } = session;
 
   useEffect(() => {
     if (verified) rememberMobileSession(true);
-    if (authReady && !user) router.replace(mobileAuthHref("login", destination));
-    else if (staffDenied) router.replace(mobileAccountPaths.profile);
-  }, [authReady, destination, router, staffDenied, user, verified]);
+    if (authReady && !user) window.location.replace(mobileAuthHref("login", destination));
+    else if (staffDenied) window.location.replace(mobileAccountPaths.profile);
+  }, [authReady, destination, staffDenied, user, verified]);
 
   if (!authReady || !user || staffDenied) {
     return <MobileAuthCard title={title}><AuthStatus>{authReady ? t.redirecting : t.checking}</AuthStatus></MobileAuthCard>;

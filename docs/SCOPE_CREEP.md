@@ -3763,3 +3763,109 @@ Only the two approved widgets shall be implemented under the initial scope.
 Further widget requirements must receive explicit approval.
 
 ---
+
+## SC-007 — Pre-release App Fixes and Improvements
+
+**Status:** AUDIT RECORDED — implementation sequencing and listed decisions remain open
+
+**Date recorded:** 17 December 2026
+
+**Scope boundary:** This record preserves all completed and unfinished SC-002 work. It does not authorize implementation, deployment, production-data changes, an APK rebuild or scheduler creation by itself.
+
+### Classification
+
+- **Approved for planning:** SC-007.01, SC-007.02, SC-007.03, SC-007.04, SC-007.05, SC-007.06, SC-007.08 and SC-007.10.
+- **Proposal requiring confirmation:** SC-007.06 haptic thresholds of 15°/3°; SC-007.12 mandatory authentication before submission; the exact Google account-selection/return path; the final Question of the Day repetition and scheduling policy.
+- **Deferred:** SC-007.07 Articles and DigiPaper cards until the wider UI/UX redesign; SC-007.11 Membership until benefits, pricing and restrictions are approved.
+- **Pending details:** SC-007.09 additional client requirements.
+
+### Requirements
+
+#### SC-007.01 — Education classification
+
+Set the Android application category to Education and record **Education** as the intended Google Play category. The manifest/category change belongs in the next Android build; store-console metadata and disclosures remain release-owner tasks.
+
+#### SC-007.02 — Question of the Day
+
+Provide one authoritative daily Q&A selection using the `Asia/Kolkata` civil date. It must select published Q&A entries only, return the same result to the website and app, support an authorized admin override and future scheduling, and use a deterministic rotation/cooldown policy that prevents frequent repetition. Reuse the existing published-Q&A/read and semantic-search data model where suitable. Do not add another Cloud Scheduler job; daily selection should be request-time/date-keyed or use an already approved execution path. Override, schedule and repetition semantics require final acceptance before implementation.
+
+#### SC-007.03 — Notification navigation
+
+Remove the redundant authenticated header notification bell from the mobile app. Retain the existing bottom Alerts item and unread badge. The existing notification inbox, destination validation and read-state APIs remain the source of truth.
+
+#### SC-007.04 — Native push notifications
+
+Reuse the existing native registration, device-binding, notification-event ledger, processor, FCM adapter and notification-tap navigation. The production investigation status is: the required production `notification_events` indexes are already `READY`; authentication succeeded; processor execution still returns HTTP 503. Do not repeat index creation, authentication or completed infrastructure configuration. The remaining work is to isolate the runtime 503, deploy/enable only the already-reviewed route/configuration through the approved release path, then verify native delivery on an approved staging/device matrix before any production enablement. No new scheduler job is authorized by this item.
+
+#### SC-007.05 — Mobile superadmin account management
+
+Add Accounts Management to the mobile superadmin dashboard. It must search registered users and show role/status, and allow an authorized superadmin to assign User, Ustaad or Admin roles. Reuse the existing workflow account API and `accountAccess` authorization, confirmation/UI patterns, `workflow_audit`, session cutoff/revocation and retry handling. Do not create a second account-management backend.
+
+#### SC-007.06 — Qibla compass
+
+Prioritize the existing SC-005 compass redesign. Improve presentation and responsiveness while preserving the existing bearing, location and sensor pipeline. Add two-stage, debounced haptic feedback for approaching alignment and confirmed alignment. The proposed thresholds are 15° and 3°; final thresholds and haptic accessibility behaviour require approval. Sensor fluctuation must not cause repeated vibrations.
+
+#### SC-007.07 — Articles and DigiPaper cards
+
+Deferred until the broader UI/UX redesign. No isolated card redesign is included here.
+
+#### SC-007.08 — Intelligent startup screen
+
+Provide a startup experience that can show a Quranic verse with a verified translation and reference, initialize essential application data in the background, offer Skip and hold-to-pause controls, avoid artificial delays and unnecessary downloads, and use locally available offline content when present. Dataset provenance, translation approval, pause semantics and the shared SC-002 offline-content contract must be finalized before implementation.
+
+#### SC-007.09 — Additional client requirements
+
+Track separately as details arrive. Each addition requires classification and explicit scope recording before implementation.
+
+#### SC-007.10 — Simplified authentication
+
+Support native Google account selection, automatic profile creation for new users, preservation of existing accounts and duplicate-profile prevention, while retaining email authentication. Reuse the existing UID-based profile model and account lifecycle protections. The native OAuth callback/return path, provider configuration, account-linking rules and staging credentials require approval and device verification.
+
+#### SC-007.11 — Membership experience
+
+Deferred pending client approval of subscription benefits, pricing and access restrictions. No paid access or payment integration is authorized.
+
+#### SC-007.12 — Intelligent question submission
+
+Before submission, reuse the existing semantic Q&A search to recommend similar answered questions in English and Kannada. Preserve the draft, allow continuation when results are insufficient, and provide sign-in and question-tracking paths. Do not introduce paid submission. Mandatory authentication is a proposal requiring final client confirmation; guest/optional-auth behaviour remains unchanged until that decision.
+
+### Consolidated implementation plan and dependencies
+
+1. **Release baseline and shared hosted shell:** resolve the header-bell removal, QOD API/data contract, submission-flow recommendations, and startup orchestration together with existing app navigation, language and offline foundations. These are hosted application changes and do not require an APK rebuild unless native code/configuration changes.
+2. **Privileged operations:** expose the existing account-management API through the mobile superadmin dashboard, then verify search, role protections, confirmation, audit and session-revocation retry. No backend duplication.
+3. **Compass interaction:** complete the SC-005 visual work and haptic state machine using the existing compass/location/haptics plugins. A rebuild is required only if the native plugin set or native configuration changes; hosted UI changes alone are not sufficient reason to rebuild.
+4. **Notification operations:** first diagnose the current processor 503 using existing sanitized diagnostics/logging and the already-READY indexes; then perform approved staging route/configuration and physical-device verification. Native push activation requires an Android rebuild/configured artifact when Firebase native configuration or plugin packaging changes; backend route/configuration changes alone are hosted release work.
+5. **Authentication and startup data:** finalize client/provider/offline decisions, then implement native Google return handling and any required native configuration before the release build. Email authentication and existing profiles must remain intact.
+6. **Release certification:** after hosted changes stabilize, run the approved staging/device matrix, then prepare a signed APK. Store category, disclosures, provider credentials, signing and production flags remain release-owner/operations gates.
+
+### Genuine blockers and approval decisions
+
+- Notification processor runtime cause and approved staging/production release path for the HTTP 503; real FCM delivery still needs an approved physical-device test.
+- QOD admin override/scheduling model, repetition cooldown and whether future scheduled entries are data-driven or release-managed.
+- Qibla haptic thresholds, approach feedback semantics and accessibility/permission behaviour.
+- Startup verse/translation source approval, offline dataset ownership and hold-to-pause semantics.
+- Google provider enablement, native OAuth callback/deep-link design, account-linking/duplicate policy and staging credentials.
+- Final decision on mandatory authentication for question submission.
+- Membership benefits/pricing/access restrictions and all SC-007.09 client requirements.
+- Android release signing, versioning, Play disclosures and final Education store metadata.
+
+### Android rebuild versus hosted application changes
+
+| Change | Android rebuild? | Boundary |
+| --- | --- | --- |
+| Education manifest category | Yes | Native manifest/store release metadata |
+| Header bell removal, QOD, Accounts UI, startup UI, submission recommendations, compass UI/haptics | Usually no | Hosted `/app`; rebuild only if native packaging/configuration changes |
+| Native push with new Firebase native configuration or plugin changes | Yes | Staging/release artifact and physical-device verification |
+| Notification processor diagnosis, route deployment, secrets and flags | No | Hosted/operations; do not add a scheduler job |
+| Native Google account selection/callback | Yes | Native auth bridge, provider configuration and callback verification |
+| SC-007.07 and SC-007.11 | No | Deferred |
+
+### Audit evidence and non-goals
+
+- The current mobile app still mounts `MobileNotificationBell`; bottom Alerts and its unread badge already exist.
+- Question of the Day is currently hardcoded in `AppShell`; no authoritative daily selection exists.
+- Existing semantic Q&A search, draft-preserving submission flow, account-access backend, audit/session-revocation mechanisms, compass sensor pipeline, native push client and processor are reusable.
+- The current worktree contains unrelated uncommitted launcher/icon, manifest and CSS changes. They are preserved and are not part of this audit.
+- This audit did not modify application code, deploy, rebuild an APK, create a scheduler, or modify production data.
+
+---

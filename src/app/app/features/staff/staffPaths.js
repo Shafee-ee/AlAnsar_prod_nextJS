@@ -5,6 +5,7 @@ export const staffPaths = {
   moon: "/app/staff/moon-sighting",
   qa: "/app/staff/qa",
   assignments: "/app/staff/assignments",
+  accounts: "/app/staff/accounts",
 };
 
 export function isStaffPath(path) {

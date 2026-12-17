@@ -1,7 +1,9 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
-import { onIdTokenChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { EmailAuthProvider, GoogleAuthProvider, createUserWithEmailAndPassword, linkWithCredential, onIdTokenChanged, sendEmailVerification, signInWithCredential, signInWithEmailAndPassword, signInWithPopup, signOut } from "firebase/auth";
+import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
+import { Capacitor } from "@capacitor/core";
 import { auth } from "@/lib/firebaseClient";
 import { authenticatedFetch, SESSION_CHECK_EVENT, SESSION_ERROR_CODES } from "@/lib/authenticatedFetch";
 import { isAdminRole } from "@/lib/roles";
@@ -115,6 +117,29 @@ export default function AuthProviderWrapper({ children }) {
     return signInWithEmailAndPassword(auth, email, password);
   }, []);
 
+  const register = useCallback(async (email, password) => {
+    setFailure(null);
+    const result = await createUserWithEmailAndPassword(auth, email, password);
+    // Verification is deliberately non-blocking. The account is authenticated
+    // immediately; privileged APIs continue to enforce their own requirements.
+    await sendEmailVerification(result.user).catch(() => {});
+    return result;
+  }, []);
+
+  const googleSignIn = useCallback(async () => {
+    setFailure(null);
+    const provider = new GoogleAuthProvider();
+    if (!Capacitor.isNativePlatform()) return signInWithPopup(auth, provider);
+    const result = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+    const idToken = result?.credential?.idToken;
+    if (!idToken) {
+      const error = new Error("Google Sign-In did not return an identity token.");
+      error.code = "auth/invalid-credential";
+      throw error;
+    }
+    return signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+  }, []);
+
   const logout = useCallback(async () => {
     await Promise.allSettled([detachNativePush(), clearNativePushTray()]);
     await signOut(auth);
@@ -151,10 +176,39 @@ export default function AuthProviderWrapper({ children }) {
     window.dispatchEvent(new CustomEvent(SESSION_CHECK_EVENT, { detail: user }));
   }, []);
 
+  const saveProfileSetup = useCallback(async (user, fields) => {
+    const response = await authenticatedFetch("/api/auth/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(fields),
+    }, user);
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const error = new Error(data?.error || "Unable to save profile setup");
+      error.code = data?.code;
+      throw error;
+    }
+    if (auth.currentUser === user) {
+      profileRevision.current++;
+      setSession((previous) => previous.user === user && previous.profile
+        ? { ...previous, profile: { ...previous.profile, ...data } }
+        : previous);
+    }
+    return data;
+  }, []);
+
+  const setPassword = useCallback(async (user, password) => {
+    try {
+      await linkWithCredential(user, EmailAuthProvider.credential(user.email, password));
+    } catch (error) {
+      if (error?.code !== "auth/provider-already-linked") throw error;
+    }
+  }, []);
+
   const { user, profile, loading } = session;
   const role = profile?.role ?? null;
   return <AuthContext.Provider value={{
-    user, profile, role, loading, authReady: !loading, isAdmin: isAdminRole(role), login, logout, retryProfile, saveDisplayName,
+    user, profile, role, loading, authReady: !loading, isAdmin: isAdminRole(role), needsProfileSetup: Boolean(profile?.profileSetupComplete === false && user?.providerData?.some((provider) => provider.providerId === "google.com")), login, register, googleSignIn, logout, retryProfile, saveDisplayName, saveProfileSetup, setPassword,
     authError: failure?.message ?? null, authErrorCode: failure?.code ?? null,
   }}>{children}</AuthContext.Provider>;
 }

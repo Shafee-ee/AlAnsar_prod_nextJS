@@ -10,6 +10,7 @@ import { AuthError, AuthField, MobileAuthCard, MobileAuthEntry, primaryButton, s
 import { mobileAccountPaths, mobileAuthHref } from "./mobileAuthNavigation";
 import { useNativePush } from "../notifications/NativePushProvider";
 import { hadMobileSession, rememberMobileSession } from "./mobileSessionHint";
+import { EmailAuthDivider, GoogleAuthButton } from "@/components/GoogleAuthControls";
 
 const loginErrors = {
   "auth/invalid-email": "invalidEmail",
@@ -22,7 +23,7 @@ const loginErrors = {
 };
 
 export default function MobileLoginScreen() {
-  const { login, authErrorCode } = useAuth();
+  const { login, googleSignIn, authErrorCode } = useAuth();
   const t = useMobileAuthCopy();
   const { language } = useAppLanguage();
   const push = useNativePush();
@@ -53,9 +54,24 @@ export default function MobileLoginScreen() {
     });
   }
 
+  function continueWithGoogle() {
+    void run(async () => {
+      setError("");
+      try {
+        setPreviousSession(false);
+        rememberMobileSession(false);
+        await googleSignIn();
+      } catch (failure) {
+        if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'SIGN_IN_CANCELED'].includes(failure?.code)) setError(failure?.code || "loginUnavailable");
+      }
+    });
+  }
+
   return <MobileAuthEntry title={t.loginTitle}>{(destination) => (
     <MobileAuthCard title={t.loginTitle} intro={t.loginIntro}>
-      <form noValidate onSubmit={submit} aria-busy={busy} className="mt-5 space-y-4">
+      <GoogleAuthButton label={busy ? t.googleSigningIn : t.googleSignIn} disabled={busy} onClick={continueWithGoogle} />
+      <EmailAuthDivider label={language === "kn" ? "ಇಮೇಲ್ ಮೂಲಕ ಮುಂದುವರಿಯಿರಿ" : "or continue with email"} />
+      <form noValidate onSubmit={submit} aria-busy={busy} className="space-y-4">
         <AuthField label={t.email} name="email" type="email" autoComplete="username" autoCapitalize="none"
           spellCheck={false} maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} required disabled={busy} />
         <AuthField label={t.password} name="password" passwordControl autoComplete="current-password"

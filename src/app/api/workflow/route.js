@@ -95,6 +95,7 @@ export async function GET(request) {
   try {
     const identity = await authorizeRequest(request);
     const role = identity.roles[0];
+    if (role !== ROLE.USER && !identity.emailVerified) throw new AuthorizationError("Verify your email before using privileged access.", 403, "email-unverified");
     const params = new URL(request.url).searchParams;
     const staffView = params.get("view") === "staff";
     const ustaadView = params.get("view") === "ustaad";
@@ -114,6 +115,27 @@ export async function GET(request) {
       const [entries, count] = await Promise.all([query.offset((page - 1) * pageSize).limit(pageSize).get(), query.count().get()]);
       const totalCount = count.data().count;
       return NextResponse.json({ audit: entries.docs.map((d) => ({ id: d.id, ...d.data() })), pagination: { page, pageSize, totalCount, totalPages: Math.ceil(totalCount / pageSize) } });
+    }
+    if (params.get("accounts") === "true") {
+      if (!superadmin(identity)) throw new AuthorizationError("Forbidden", 403);
+      const page = Math.max(1, Number.parseInt(params.get("page") || "1", 10) || 1);
+      const pageSize = Math.min(25, Math.max(1, Number.parseInt(params.get("pageSize") || "10", 10) || 10));
+      const search = (params.get("search") || "").trim().toLowerCase();
+      const snapshot = await adminDB.collection("users").where("role", "in", [ROLE.USER, ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADMIN]).get();
+      const accounts = snapshot.docs.map((doc) => {
+        const data = doc.data();
+        return {
+          uid: doc.id,
+          email: data.email || "",
+          displayName: data.displayName || data.name || "",
+          role: data.role,
+          status: data.status,
+          sessionRevocationPending: Boolean(data.pendingSessionRevocation),
+        };
+      }).filter((account) => !search || [account.uid, account.email, account.displayName].some((value) => value.toLowerCase().includes(search)))
+        .sort((a, b) => `${a.email} ${a.displayName}`.localeCompare(`${b.email} ${b.displayName}`));
+      const start = (page - 1) * pageSize;
+      return NextResponse.json({ accounts: accounts.slice(start, start + pageSize), pagination: { page, pageSize, totalCount: accounts.length, totalPages: Math.ceil(accounts.length / pageSize) } });
     }
     if (params.get("history")) {
       if (role === ROLE.USER) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -227,6 +249,7 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const identity = await authorizeRequest(request);
+    if (identity.roles[0] !== ROLE.USER && !identity.emailVerified) throw new AuthorizationError("Verify your email before using privileged access.", 403, "email-unverified");
     const body = await request.json();
     const view = new URL(request.url).searchParams.get("view");
     if (view === "ustaad") {

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppLanguage } from "../../AppLanguageContext";
@@ -42,15 +42,14 @@ export function hasVerifiedMobileProfile({ authReady, user, profile }) {
 export function MobileAuthEntry({ title, children }) {
   const session = useAuth();
   const t = useMobileAuthCopy();
-  const router = useRouter();
   const destination = mobileReturnTo(useSearchParams().get("returnTo"));
   const verified = hasVerifiedMobileProfile(session);
   useEffect(() => {
     if (verified) {
       rememberMobileSession(true);
-      router.replace(destination);
+      window.location.replace(destination);
     }
-  }, [destination, router, verified]);
+  }, [destination, verified]);
 
   if (!session.authReady || verified) {
     return <MobileAuthCard title={title}>

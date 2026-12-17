@@ -1,6 +1,6 @@
 export const staffCopy = {
   en: {
-    qa: "Q&A Management", moon: "Moon Sighting", detail: "Question review", backDashboard: "Back to staff dashboard",
+    qa: "Q&A Management", moon: "Moon Sighting", accounts: "Accounts Management", detail: "Question review", backDashboard: "Back to staff dashboard",
     backQueue: "Back to Q&A Management", denied: "This section requires an active administrator account.",
     ustaadDenied: "This section requires an active Ustaad account.",
     websiteAdministration: "Advanced administration is available on the website.",
@@ -53,7 +53,7 @@ export const staffCopy = {
     publicAnswer: "View published answer",
   },
   kn: {
-    qa: "ಪ್ರಶ್ನೋತ್ತರ ನಿರ್ವಹಣೆ", moon: "ಚಂದ್ರದರ್ಶನ", detail: "ಪ್ರಶ್ನೆಯ ಪರಿಶೀಲನೆ", backDashboard: "ಸಿಬ್ಬಂದಿ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಹಿಂತಿರುಗಿ",
+    qa: "ಪ್ರಶ್ನೋತ್ತರ ನಿರ್ವಹಣೆ", moon: "ಚಂದ್ರದರ್ಶನ", accounts: "ಖಾತೆ ನಿರ್ವಹಣೆ", detail: "ಪ್ರಶ್ನೆಯ ಪರಿಶೀಲನೆ", backDashboard: "ಸಿಬ್ಬಂದಿ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಹಿಂತಿರುಗಿ",
     backQueue: "ಪ್ರಶ್ನೋತ್ತರ ನಿರ್ವಹಣೆಗೆ ಹಿಂತಿರುಗಿ", denied: "ಈ ವಿಭಾಗಕ್ಕೆ ಸಕ್ರಿಯ ನಿರ್ವಾಹಕ ಖಾತೆ ಅಗತ್ಯ.",
     ustaadDenied: "ಈ ವಿಭಾಗಕ್ಕೆ ಸಕ್ರಿಯ ಉಸ್ತಾದ್ ಖಾತೆ ಅಗತ್ಯ.",
     websiteAdministration: "ಹೆಚ್ಚುವರಿ ಆಡಳಿತ ಕಾರ್ಯಗಳು ವೆಬ್‌ಸೈಟ್‌ನಲ್ಲಿ ಲಭ್ಯವಿವೆ.",

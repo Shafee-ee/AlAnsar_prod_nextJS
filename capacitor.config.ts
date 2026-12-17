@@ -7,6 +7,11 @@ const config: CapacitorConfig = {
   server: {
 url: process.env.CAPACITOR_APP_URL || 'https://www.alansarweekly.com/app',
  cleartext: false
+  },
+  plugins: {
+    FirebaseAuthentication: {
+      providers: ['google.com'],
+    },
   }
 };
 

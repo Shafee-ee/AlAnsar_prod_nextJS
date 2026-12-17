@@ -55,12 +55,16 @@ export async function authorizeRequest(request, { requiredRoles } = {}) {
   assertActiveSession(profile, authTime);
   const role = profile?.role ?? ROLE.USER;
 
+  if (allowedRoles.length && role !== ROLE.USER && token.email_verified !== true) {
+    throw new AuthorizationError("Verify your email before using privileged access.", 403, "email-unverified");
+  }
+
   if (allowedRoles.length && !allowedRoles.includes(role)
     && !(role === ROLE.SUPERADMIN && allowedRoles.includes(ROLE.ADMIN))) {
     throw new AuthorizationError("Forbidden", 403);
   }
 
-  return { uid, roles: [role], profile, token, authTime };
+  return { uid, roles: [role], profile, token, authTime, emailVerified: token.email_verified === true };
 }
 
 export function authorizationErrorResponse(error) {

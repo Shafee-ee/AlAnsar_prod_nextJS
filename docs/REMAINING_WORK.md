@@ -1,5 +1,125 @@
 # AlAnsarWeekly remaining work
 
+## SC-007 Batch D — Qibla compass redesign and intelligent startup
+
+Implemented on 17 December 2026. No deployment, production-data change or Android rebuild was performed.
+
+### SC-007.06 Qibla compass
+
+- Preserved the existing Kaaba bearing, location preference, magnetic-declination correction, native compass plugin, browser sensor fallback, tilt checks and accuracy handling.
+- Replaced the cluttered compass presentation with a larger responsive compass stage, inline Kaaba marker, directional indicator, minimal status panel and green aligned state. The existing decorative ornament was removed from this screen; no new image assets were added.
+- Added a shared alignment state machine with a 15° approach threshold, stable 3° confirmation threshold, 500 ms stability requirement and 18° release hysteresis. It emits one medium approach pulse and one stronger confirmation pulse per alignment cycle, then permits retriggering only after deliberate movement away.
+- English and Kannada compass copy remain supported through the existing language provider and appearance classes.
+
+### SC-007.08 Intelligent startup
+
+- Added a session-scoped fresh-launch overlay to the existing hosted Capacitor app layout. Ordinary route navigation and background resume do not show it again in the same WebView session. It now waits for the existing Firebase auth observer, language preference and saved-location preference initialization before dismissing automatically; app rendering remains non-blocking behind the overlay.
+- Startup initialization remains non-blocking: existing language and saved-location providers initialize in the background, cached preferences are reused, and no network request or artificial timer delays app rendering.
+- Added immediate Skip and pointer hold-to-pause controls. The branded content uses Qur’an 94:5 with the Saheeh International English translation and reference; the source was checked against Quran.com before inclusion. Kannada controls are localized, while an approved Kannada Quran translation remains a content-approval item rather than being invented here.
+
+### Focused verification and remaining blockers
+
+- Passed: `tests/qibla-alignment.test.mjs` (thresholds, stable confirmation, hysteresis and retriggering), `tests/startup-state.test.mjs`, `node --check` for the pure state modules, targeted ESLint for all Batch D source files, and source checks confirming the old ornament/alignment timer paths are gone.
+- Physical-device verification remains required for real compass calibration/orientation, Android medium/heavy haptic intensity, sensor fluctuation behavior, permission denial, and cold-process startup. The existing Capacitor Android splash/native launch behavior was not changed or rebuilt, so the first native frame still needs device review.
+- Before release, obtain client/religious-review approval for the Kannada Quran translation and confirm licensing/attribution policy for the selected English translation. SC-007.04 notification processor investigation remains isolated.
+
+## SC-007 Q&A lifecycle acceptance record
+
+Completed on 17 December 2026 against isolated Firebase Auth and Firestore emulators using the existing Playwright mobile workflow fixture. This record documents the result; the workflow and screenshot capture are not being repeated as part of this update.
+
+### Verified workflow functionality
+
+- A regular User submission persisted as `pending_review`.
+- An Admin approved the question and assigned it to a Ustaad.
+- The assigned Ustaad workflow accepted an answer submission and preserved assignment ownership.
+- Admin review/edit/publication completed the release transaction and exposed the answer to the User's Submitted account, public Q&A read path and existing semantic search path.
+- Persisted workflow history, audit records, publication identity, owner visibility, public release visibility, stale-assignment denial, duplicate-operation handling and role authorization checks passed.
+- The mobile Admin workflow and Ustaad assignment route were exercised through Playwright browser contexts; final Admin, Ustaad and User screen captures were produced under `/tmp/alansar-qna-admin-published.png`, `/tmp/alansar-qna-ustaad-assignments.png` and `/tmp/alansar-qna-user-submitted.png`.
+
+### Test-boundary distinctions
+
+- The fixture used emulator-authenticated tokens and API-assisted setup/actions for portions of intake, role setup and workflow mutation. It was not a claim that every mutation was performed through independent browser UI controls.
+- The run used a deterministic, test-only embedding fixture, including an intentional failed-embedding publication check. No Vertex embedding request or paid provider call was used.
+- Email delivery was mocked by the existing loopback test mail server.
+- Workflow mutations created the expected queued `notification_events` with correct recipient scopes and destinations. The notification processor was not run because its separate runtime investigation remains unresolved; therefore inbox materialization, unread counts and native push delivery are not verified by this acceptance record.
+
+### Follow-up release gate
+
+- Prioritize SC-007.04: deploy the already-reviewed diagnostic/runtime path through the approved staging route, inspect the sanitized processor 503 cause, and correct that runtime blocker without repeating completed secret, authentication or index configuration.
+- After the processor is operational, rerun the existing workflow fixture's notification assertions for Admin review, Ustaad assignment, Admin answer review and User publication delivery. Do not repeat the full lifecycle investigation unless those focused delivery checks expose a workflow defect.
+- Continue SC-007.10 native Google Sign-In configuration separately: approve/install the Capacitor 8-compatible Firebase Authentication plugin, configure staging Firebase/OAuth credentials and Android signing fingerprints, then perform physical-device account selection and profile-preservation verification.
+
+## SC-007.04 notification processor investigation status
+
+Reviewed again on 17 December 2026. Cloud Scheduler remains paused and no secret rotation, Firestore index operation, Q&A workflow rerun or production configuration change was performed.
+
+- `notification-prod-logging` (`b1999d4`) is already included in the current `main` history; sanitized processor runtime and per-event failure logging are present.
+- The latest diagnostic sequence is on `notification-fix`: `2206360` added the read-only diagnostic route, `cf8b3b0` restricted it to protected Preview access without the processor secret, and `8c86dfc` added pending/retry discovery and Firebase Messaging checks. This branch is not merged into the current worktree, and no deployment record or runtime output for it exists in the repository.
+- Restored the diagnostic route locally at `src/app/api/internal/notifications/diagnostic/route.js`. It is read-only, Preview-gated, redacts credential-like values and never sends FCM or changes event state. Syntax and targeted ESLint checks pass.
+- The actual production 503 cause is therefore not yet determinable from available evidence: the deployed diagnostic output or sanitized processor runtime log is required. The precise next action is an approved staging/Preview deployment of this reviewed diagnostic route, followed by one protected diagnostic request and inspection of its failing check. Keep Scheduler and processor execution paused until that result identifies and verifies the targeted runtime fix.
+- After successful processor execution is verified, use the existing Q&A fixture's focused notification assertions for Admin review, Ustaad assignment, Admin answer review and User publication delivery. Do not repeat secret/index setup or the full Q&A lifecycle.
+
+## SC-007 Batch C — Simplified authentication and intelligent question submission
+
+Implemented on 17 December 2026. No production authentication configuration, deployment, production-data change, Android rebuild or broad regression suite was performed.
+
+### SC-007.10 Simplified authentication
+
+- Added a shared `googleSignIn` method to the existing Firebase Auth provider. Website sign-in uses Firebase Google popup authentication; the Android path is prepared for the native `FirebaseAuthentication.signInWithGoogle` bridge and exchanges its ID token through the existing Firebase Auth session.
+- Existing email/password authentication is unchanged. Profile loading still uses the UID-keyed `/api/auth/profile` transaction: existing profiles, roles, activity and subscription-related fields are preserved; missing profiles are provisioned as regular active users from Firebase name/email claims.
+- Added English/Kannada Google sign-in controls and cancellation, invalid-credential, provider-conflict and unavailable-native-configuration handling.
+- Native Android Google account selection is not production-ready in this workspace because the Capacitor Firebase Authentication plugin is not installed and no approved Android/Firebase credentials are present.
+- Required approval/configuration before native verification: enable Google in Firebase Console Authentication → Sign-in method; register the Android package `com.alansarweekly.app`; add the release/debug SHA-1 and SHA-256 fingerprints; obtain the generated Android OAuth client/`google-services.json`; configure the Capacitor Firebase Authentication plugin and verify its callback; add approved authorized domains and any web OAuth client settings. Do not apply these changes to production without approval.
+
+### SC-007.12 Intelligent question submission
+
+- Reused `/api/qa-search` without changing its similarity thresholds, ranking or chatbot behavior. The existing submission form now checks for suggestions immediately before final submission.
+- Up to three published suggestions are displayed with links that open in a separate tab, preserving the original form draft. Users can choose **Submit Anyway**; no-match and search-failure paths submit normally.
+- Draft fields are retained in session storage across sign-in navigation and restored when the form returns. Signed-in users have a tracking link; guests retain anonymous submission and receive a sign-in/tracking option.
+- The submission API validates and stores up to three published `qna_items` IDs in `suggestedQnaIds` for admin review. No paid access or mandatory authentication was introduced.
+
+### Focused verification and consolidated concerns
+
+- Passed: `node --check` for the changed submission API; targeted ESLint with no errors. Existing warnings include ignored JSX paths and pre-existing website image optimization warnings. Prettier reports style differences in legacy files touched by this batch; no broad formatting rewrite was performed.
+- No native Google account selection can be verified until the approved plugin, OAuth credentials, signing fingerprints and Firebase Console provider configuration exist. Account-linking policy remains a product/security decision; provider conflicts currently fail safely without changing the existing account.
+- Record for consolidated verification: QOD public reads perform a persisted selection read plus eligibility validation and first-selection candidate work; measure this against production traffic before adding caching or changing the 90-day history. Accounts Management currently paginates after reading the user-profile collection; measure profile volume and consider cursor/index optimization before high-scale rollout.
+
+## SC-007 Batch B — Question of the Day and mobile Accounts Management
+
+Implemented on 17 December 2026. SC-007.04 notification processor investigation was intentionally left isolated.
+
+### Question of the Day
+
+- Added the shared `/api/question-of-day` endpoint and persistent `question_of_day/{YYYY-MM-DD}` selections.
+- Automatic selection uses the `Asia/Kolkata` calendar date, published/public Q&A only, deterministic selection and a rolling 90-day history. Firestore transactions make first selection and concurrent overrides safe without a new Cloud Scheduler job.
+- Website and mobile app now read the same selection and localize English/Kannada content with fallback handling.
+- Added admin controls under the existing Q&A Manager for a selected date, manual published-Q&A override, future scheduling and return to automatic selection.
+
+### Mobile Accounts Management
+
+- Added superadmin-only Accounts Management at `/app/staff/accounts`, linked from the existing mobile staff dashboard.
+- Added a paginated/searchable account read mode to the existing `/api/workflow` route. Role changes continue through `manageAccountAccess`, preserving authorization, audit and session-revocation behavior.
+- The UI displays UID/email/name, role and status, protects superadmin rows, requires confirmation before role changes and supports English/Kannada.
+- Advanced administration remains website-only; no duplicate backend was introduced.
+
+### Verification and remaining blockers
+
+- Passed: `tests/question-of-day.test.mjs` (3 focused tests), `node --check` for new QOD modules/routes and the workflow route, and targeted ESLint with no errors.
+- Targeted ESLint reported only existing website `<img>` optimization warnings. `git diff --check` reports CRLF trailing-whitespace warnings on added lines in existing CRLF files; no line-ending normalization was performed.
+- No deployment, production-data change, Android rebuild, broad regression suite or notification processor change was performed.
+- Remaining blockers: production/staging verification of the new Firestore collections and admin flows, focused browser/device acceptance, and the separate SC-007.04 processor HTTP 503 investigation.
+
+## SC-007 Batch A — Education classification and notification navigation
+
+Implemented on 17 December 2026. This targeted batch did not rebuild the APK, deploy, modify production data, run broad regression suites or alter unrelated existing worktree changes.
+
+- Corrected the earlier category assumption: Android does not support `education` as an `android:appCategory` value, so the invalid manifest attribute was removed. **Education** remains the intended Google Play Store category and must be set in Play Console metadata. Existing manifest attributes and uncommitted launcher/icon changes were preserved.
+- Removed the redundant authenticated mobile header notification bell and its import from `src/app/app/AppShell.jsx`.
+- Retained the existing bottom Alerts navigation item, unread badge, notification routes, inbox APIs and count refresh behavior. The header language selector remains independently positioned at the top right.
+- Targeted verification: manifest attribute inspection, affected-source reference checks and `git diff --check` passed. XML parser tooling was unavailable; no APK build or broad regression suite was run.
+
+Remaining release blockers are the existing signed-APK/device certification and store metadata/disclosure decisions. Native notification processor HTTP 503 investigation and delivery verification remain outstanding and were not changed by this batch.
+
 ## Phase 1 · Hijri calendar management
 
 ### Confirmed requirements

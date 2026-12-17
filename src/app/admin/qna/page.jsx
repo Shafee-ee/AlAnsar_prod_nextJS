@@ -4,6 +4,7 @@ import { useState } from "react";
 import SingleUpload from "@/components/SingleUpload";
 import BulkUpload from "@/components/BulkUpload";
 import ManageQnA from "@/components/ManageQnA";
+import QuestionOfDayAdmin from "@/components/QuestionOfDayAdmin";
 
 import { Toaster } from "react-hot-toast";
 
@@ -26,6 +27,13 @@ export default function QnAUploadPanel() {
                     }`}
         >
           Add Single QnA
+        </button>
+
+        <button
+          onClick={() => setActiveTab("question-of-day")}
+          className={`px-6 py-3 font-semibold border-b-4 transition-all ${activeTab === "question-of-day" ? "border-[#1D3F9A] text-[#1D3F9A]" : "border-transparent text-gray-500 hover:text-[#1D3F9A]"}`}
+        >
+          Question of the Day
         </button>
 
         <button
@@ -58,6 +66,7 @@ export default function QnAUploadPanel() {
         {activeTab === "single" && <SingleUpload />}
         {activeTab === "bulk" && <BulkUpload />}
         {activeTab === "manage" && <ManageQnA />}
+        {activeTab === "question-of-day" && <QuestionOfDayAdmin />}
       </div>
     </div>
   );

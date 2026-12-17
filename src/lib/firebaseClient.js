@@ -1,7 +1,8 @@
 import { initializeApp, getApps } from "firebase/app";
 import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
 import { connectStorageEmulator, getStorage } from "firebase/storage";
-import { connectAuthEmulator, getAuth } from "firebase/auth";
+import { connectAuthEmulator, getAuth, indexedDBLocalPersistence, initializeAuth } from "firebase/auth";
+import { Capacitor } from "@capacitor/core";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -14,7 +15,15 @@ const app = !getApps().length ? initializeApp(firebaseConfig) : getApps()[0];
 
 export const db = getFirestore(app);
 export const storage = getStorage(app);
-export const auth = getAuth(app);
+export const auth = Capacitor.isNativePlatform()
+  ? (() => {
+      try {
+        return initializeAuth(app, { persistence: indexedDBLocalPersistence });
+      } catch {
+        return getAuth(app);
+      }
+    })()
+  : getAuth(app);
 
 const emulatorMode = process.env.NEXT_PUBLIC_FIREBASE_EMULATOR_MODE === "true";
 const emulatorHost = process.env.NEXT_PUBLIC_FIREBASE_EMULATOR_HOST || "127.0.0.1";

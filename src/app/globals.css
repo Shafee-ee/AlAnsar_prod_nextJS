@@ -61,10 +61,18 @@ body {
 .app-container {
   --app-container-max: 430px;
   width: 100%;
-  max-width: var(--app-container-max);
+  max-width: none;
   min-width: 0;
-  margin-inline: auto;
+  margin-inline: 0;
+  padding-inline: 0;
   overflow-x: clip;
+}
+
+@media (min-width: 641px) {
+  .app-container {
+    max-width: var(--app-container-max);
+    margin-inline: auto;
+  }
 }
 
 :root {
@@ -92,6 +100,14 @@ html:has(.app-bottom-nav) {
 .app-container:has(.app-masthead) { padding-top: env(safe-area-inset-top, 0px); }
 .app-masthead { height: 155px; }
 .app-home { box-shadow: 0 0 0 100vmax #0B477F; }
+
+@media (max-width: 640px) {
+  html:has(.app-container),
+  body:has(.app-container) {
+    background: #0B477F;
+  }
+}
+
 .app-article-title {
   display: -webkit-box;
   overflow: hidden;

@@ -18,7 +18,6 @@ import PrayerAndQiblaCard from "./features/prayer/PrayerAndQiblaCard";
 import FeaturedCarousel from "./features/articles/FeaturedCarousel";
 import LatestDigiPaperCard from "./features/digipaper/LatestDigiPaperCard";
 import HijriDatesCard from "./features/HijriDatesCard";
-import MobileNotificationBell from "./features/notifications/MobileNotificationBell";
 
 const copy = {
   en: {
@@ -33,7 +32,7 @@ const copy = {
     questionPlaceholder: "Search questions and answers…",
     askButton: "Search",
     questionOfDay: "Question of the Day",
-    dailyQuestion: "What is the best way to show gratitude in daily life?",
+    dailyQuestionLoading: "Loading today’s question…",
     featured: "TODAY’S FEATURE",
   },
   kn: {
@@ -48,7 +47,7 @@ const copy = {
     questionPlaceholder: "ಪ್ರಶ್ನೆಗಳು ಮತ್ತು ಉತ್ತರಗಳನ್ನು ಹುಡುಕಿ…",
     askButton: "ಹುಡುಕಿ",
     questionOfDay: "ದಿನದ ಪ್ರಶ್ನೆ",
-    dailyQuestion: "ದೈನಂದಿನ ಜೀವನದಲ್ಲಿ ಕೃತಜ್ಞತೆಯನ್ನು ಹೇಗೆ ತೋರಿಸಬಹುದು?",
+    dailyQuestionLoading: "ಇಂದಿನ ಪ್ರಶ್ನೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ…",
     featured: "ಇಂದಿನ ವಿಶೇಷ",
   },
 };
@@ -143,9 +142,6 @@ export function AppHeader() {
           </span>
         </Link>
       </div>
-      <MobileNotificationBell
-        key={session.user?.uid + ":" + (session.role ?? "")}
-      />
       <label className="absolute right-3 top-3 z-10 flex h-6 items-center gap-1 rounded-full border border-white/50 bg-[#0A477F]/55 px-2">
         <span className="sr-only">{t.language}</span>
         <Globe size={12} aria-hidden="true" />
@@ -173,6 +169,17 @@ export function AppHomeScreen() {
   const t = copy[language];
   const router = useRouter();
   const [question, setQuestion] = useState("");
+  const [questionOfDay, setQuestionOfDay] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/question-of-day?lang=${language}`, { signal: controller.signal, cache: "no-store" })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error("Question of the Day unavailable")))
+      .then((data) => { if (!controller.signal.aborted) setQuestionOfDay(data.question || null); })
+      .catch(() => { if (!controller.signal.aborted) setQuestionOfDay(null); });
+    return () => controller.abort();
+  }, [language]);
+
   function openQuestion(event) {
     event.preventDefault();
     const value = question.trim();
@@ -237,7 +244,7 @@ export function AppHomeScreen() {
             </form>
           </div>
           <Link
-            href="/app/qna"
+            href={questionOfDay?.id ? `/app/qna?answer=${encodeURIComponent(questionOfDay.id)}` : "/app/qna"}
             className="flex min-h-[54px] items-center gap-3 border-t border-[#C9CED4] bg-transparent px-[12px] py-1.5 transition active:bg-[#F0F4F8]"
           >
             <Star
@@ -250,7 +257,7 @@ export function AppHomeScreen() {
                 {t.questionOfDay}
               </span>
               <span className="mt-0.5 block font-serif text-[14px] font-semibold leading-[18px] text-[#142C54]">
-                {t.dailyQuestion}
+                {questionOfDay?.question || t.dailyQuestionLoading}
               </span>
             </span>
             <ChevronRight

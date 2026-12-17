@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import {
   getCountries,
   getCountryCallingCode,
@@ -24,8 +25,14 @@ export default function AskQuestionBox({
   const [country, setCountry] = useState("IN");
   const [phone, setPhone] = useState("");
   const [submitError, setSubmitError] = useState("");
+  const [similarQuestions, setSimilarQuestions] = useState([]);
+  const [checkingSimilar, setCheckingSimilar] = useState(false);
+  const [draftReady, setDraftReady] = useState(false);
   const qnaInputRef = useRef(null);
   const submissionRequestRef = useRef(null);
+  const draftKey = "alansar:qna-submission-draft:v1";
+  const pathname = usePathname();
+  const mobile = pathname?.startsWith("/app");
 
   const emailIsValid =
     email.trim() === "" || /^\S+@\S+\.\S+$/.test(email.trim());
@@ -128,6 +135,28 @@ export default function AskQuestionBox({
   }[lang];
 
   useEffect(() => {
+    try {
+      const draft = JSON.parse(window.sessionStorage.getItem(draftKey) || "null");
+      if (draft && typeof draft === "object") {
+        if (typeof draft.question === "string") setQuestion(draft.question);
+        if (typeof draft.email === "string") setEmail(draft.email);
+        if (typeof draft.name === "string") setName(draft.name);
+        if (typeof draft.phone === "string") setPhone(draft.phone);
+        if (typeof draft.country === "string") setCountry(draft.country);
+        if (typeof draft.isAnonymous === "boolean") setIsAnonymous(draft.isAnonymous);
+      }
+    } catch { /* Session storage is optional. */ }
+    setDraftReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    try {
+      if (question.trim() || email.trim() || name.trim() || phone.trim()) window.sessionStorage.setItem(draftKey, JSON.stringify({ question, email, name, phone, country, isAnonymous }));
+    } catch { /* Session storage is optional. */ }
+  }, [country, draftReady, email, isAnonymous, name, phone, question]);
+
+  useEffect(() => {
     if (forceOpen) {
       setMode("input");
       if (initialQuestion) {
@@ -142,7 +171,7 @@ export default function AskQuestionBox({
     setEmail((current) => current || profile.email || "");
   }, [profile]);
 
-  const submitQuestion = async (isAnonymousChoice) => {
+  const submitQuestion = async (isAnonymousChoice, suggestedQnaIds = []) => {
     try {
       setSubmitError("");
       setLoading(true);
@@ -163,6 +192,7 @@ export default function AskQuestionBox({
           countryCode: countryCallingCode,
           phone: phone.trim(),
           name: isAnonymousChoice ? null : name.trim(),
+            suggestedQnaIds,
         }),
       };
       const endpoint = "/api/qna/user-submission";
@@ -184,12 +214,37 @@ export default function AskQuestionBox({
       setPhone("");
       setName("");
       setIsAnonymous(false);
+      setSimilarQuestions([]);
+      try { window.sessionStorage.removeItem(draftKey); } catch { /* Session storage is optional. */ }
     } catch (err) {
       console.error(err);
       setSubmitError(formCopy.submissionError);
     } finally {
       setLoading(false);
     }
+  };
+
+  const prepareSubmission = async (isAnonymousChoice) => {
+    if (loading || checkingSimilar) return;
+    setSubmitError("");
+    setCheckingSimilar(true);
+    try {
+      const response = await fetch("/api/qa-search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: question.trim(), lang }) });
+      const data = await response.json();
+      const suggestions = Array.isArray(data?.suggestions) ? data.suggestions.slice(0, 3) : [];
+      if (response.ok && suggestions.length) {
+        setSimilarQuestions(suggestions);
+        return;
+      }
+    } catch { /* Search is advisory; submission remains available. */ }
+    finally { setCheckingSimilar(false); }
+    void submitQuestion(isAnonymousChoice, []);
+  };
+
+  const submitAnyway = () => {
+    const ids = similarQuestions.map((item) => item.id).filter(Boolean);
+    setSimilarQuestions([]);
+    void submitQuestion(isAnonymous, ids);
   };
 
   const countryOptions = getCountries()
@@ -228,7 +283,7 @@ export default function AskQuestionBox({
             ref={qnaInputRef}
             onSubmit={(event) => {
               event.preventDefault();
-              if (isFormValid && !loading) void submitQuestion(isAnonymous);
+              if (isFormValid && !loading && !checkingSimilar) void prepareSubmission(isAnonymous);
             }}
             className="space-y-4"
           >
@@ -379,6 +434,15 @@ export default function AskQuestionBox({
                 {submitError}
               </p>
             )}
+            {similarQuestions.length > 0 && (
+              <section aria-labelledby="similar-questions-heading" className="rounded-xl border border-[#B9CADD] bg-[#F5F9FD] p-4">
+                <h3 id="similar-questions-heading" className="font-semibold text-[#142C54]">{lang === "kn" ? "ಇದೇ ರೀತಿಯ ಪ್ರಕಟಿತ ಉತ್ತರಗಳು" : "Similar published answers"}</h3>
+                <p className="mt-1 text-sm text-[#42566E]">{lang === "kn" ? "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸುವ ಮೊದಲು ಇವುಗಳನ್ನು ಪರಿಶೀಲಿಸಿ." : "Review these before submitting your question."}</p>
+                <div className="mt-3 space-y-2">{similarQuestions.map((item) => <a key={item.id} href={mobile ? `/app/qna?answer=${encodeURIComponent(item.id)}` : `/qna/${encodeURIComponent(item.id)}?lang=${lang}`} target="_blank" rel="noreferrer" className="block rounded-lg bg-white p-3 text-sm font-semibold text-[#104B84] underline">{item.question}</a>)}</div>
+                <div className="mt-3 flex flex-wrap items-center gap-3"><button type="button" onClick={submitAnyway} className="min-h-11 rounded-xl bg-[#0C5598] px-4 py-2 font-semibold text-white">{lang === "kn" ? "ಆದರೂ ಸಲ್ಲಿಸಿ" : "Submit Anyway"}</button>{!user && <a href={mobile ? "/app/login?returnTo=/app/qna/submit" : "/login"} className="text-sm font-semibold text-[#104B84] underline">{lang === "kn" ? "ಸೈನ್ ಇನ್ ಮಾಡಿ" : "Sign in to track your question"}</a>}{user && <a href={mobile ? "/app/submitted" : "/dashboard"} className="text-sm font-semibold text-[#104B84] underline">{lang === "kn" ? "ನಿಮ್ಮ ಪ್ರಶ್ನೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ" : "Track your questions"}</a>}</div>
+              </section>
+            )}
+            <p className="text-right text-xs text-[#42566E]">{user ? <a href={mobile ? "/app/submitted" : "/dashboard"} className="font-semibold text-[#104B84] underline">{lang === "kn" ? "ನಿಮ್ಮ ಸಲ್ಲಿಸಿದ ಪ್ರಶ್ನೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ" : "Track submitted questions"}</a> : <a href={mobile ? "/app/login?returnTo=/app/qna/submit" : "/login"} className="font-semibold text-[#104B84] underline">{lang === "kn" ? "ಸೈನ್ ಇನ್ ಮಾಡಿ ಮತ್ತು ಪ್ರಶ್ನೆಗಳನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ" : "Sign in to track your questions"}</a>}</p>
             <div className="flex flex-wrap justify-end gap-3">
               <button
                 type="button"
@@ -390,10 +454,10 @@ export default function AskQuestionBox({
 
               <button
                 type="submit"
-                disabled={loading || !isFormValid}
+                disabled={loading || checkingSimilar || !isFormValid}
                 className="min-h-11 rounded-xl bg-[#0C5598] px-4 py-2 font-semibold text-white hover:bg-[#104B84] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {loading ? formCopy.submitting : formCopy.submit}
+                {checkingSimilar ? (lang === "kn" ? "ಹೋಲಿಕೆಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…" : "Checking similar answers…") : loading ? formCopy.submitting : formCopy.submit}
               </button>
             </div>
           </form>

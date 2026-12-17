@@ -8,6 +8,7 @@ import { canEditAssignedAnswer, isRejectedAnswer } from "@/lib/qnaWorkflow";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { clientUuid } from "@/lib/clientUuid";
 import { mobileReturnTo } from "@/app/app/features/auth/mobileAuthNavigation";
+import { ConfirmationDialog } from "@/components/hijri-admin/controls";
 
 const adminSections = ["Overview", "Pending questions", "Approved / unassigned", "Assigned questions", "Answers awaiting review", "Revision requests", "Ustaad workload", "Published Q&A", "Notifications"];
 
@@ -170,14 +171,32 @@ function Empty({ text }) { return <div className="rounded-xl bg-white p-8 text-c
 function AccountsPanel({ accounts, role, currentUid, request, refresh, setMessage }) {
   const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [working, setWorking] = useState(false);
   const [search, setSearch] = useState("");
+  const [pendingRoleChange, setPendingRoleChange] = useState(null);
+  const [accountPage, setAccountPage] = useState(1);
+  const [accountData, setAccountData] = useState(null);
+  const [accountRevision, setAccountRevision] = useState(0);
   const isSuperadmin = role === ROLE.SUPERADMIN;
-  async function create(event) { event.preventDefault(); setWorking(true); try { await request("/api/workflow", "POST", { action: "create-ustaad", displayName: name, email }); setName(""); setEmail(""); await refresh(); setMessage("Ustaad account created; invitation email sent if email delivery is available."); } catch(e) { setMessage(e.message); } finally { setWorking(false); } }
-  const filteredAccounts = accounts.filter((account) => (isSuperadmin || account.role === ROLE.USTAAD) && `${account.displayName || ""} ${account.email || ""} ${account.role || ""}`.toLowerCase().includes(search.toLowerCase()));
+  useEffect(() => {
+    if (!isSuperadmin) return undefined;
+    let active = true;
+    const query = new URLSearchParams({ accounts: "true", page: String(accountPage), pageSize: "10" });
+    if (search.trim()) query.set("search", search.trim());
+    request(`/api/workflow?${query}`).then((result) => {
+      if (active) setAccountData(result);
+    }).catch((error) => {
+      if (active) setMessage(error.message);
+    });
+    return () => { active = false; };
+  }, [accountPage, accountRevision, isSuperadmin, request, search, setMessage]);
+  async function create(event) { event.preventDefault(); setWorking(true); try { await request("/api/workflow", "POST", { action: "create-ustaad", displayName: name, email }); setName(""); setEmail(""); await refresh(); setAccountRevision((value) => value + 1); setMessage("Ustaad account created; invitation email sent if email delivery is available."); } catch(e) { setMessage(e.message); } finally { setWorking(false); } }
+  const filteredAccounts = accounts.filter((account) => account.role === ROLE.USTAAD && `${account.displayName || ""} ${account.email || ""} ${account.role || ""}`.toLowerCase().includes(search.toLowerCase()));
+  const visibleAccounts = isSuperadmin ? accountData?.accounts || [] : filteredAccounts;
   async function change(action, uid, fields = {}) {
     setWorking(true);
     setMessage("");
     try {
       await request("/api/workflow", "POST", { action, uid, ...fields });
+      setAccountRevision((value) => value + 1);
       setMessage("Account access updated.");
     } catch (error) {
       setMessage(error.message);
@@ -186,14 +205,21 @@ function AccountsPanel({ accounts, role, currentUid, request, refresh, setMessag
       setWorking(false);
     }
   }
-  return <div className="space-y-4">
+  async function confirmRoleChange() {
+    if (!pendingRoleChange) return;
+    const next = pendingRoleChange;
+    setPendingRoleChange(null);
+    await change("account-role", next.uid, { role: next.role });
+  }
+  return <>
+  <div className="space-y-4">
     <form onSubmit={create} className="grid gap-2 rounded-xl bg-white p-4 sm:grid-cols-[1fr_1fr_auto]">
       <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ustaad name" className="rounded border p-2"/>
       <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" className="rounded border p-2"/>
       <button disabled={working} className="rounded bg-blue-700 px-4 py-2 text-white">Create Ustaad</button>
     </form>
-    <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={isSuperadmin ? "Find user, Ustaad, or admin by name/email" : "Find Ustaad by name/email"} className="w-full rounded-lg border bg-white p-3"/>
-    {filteredAccounts.map((account) => {
+    <input value={search} onChange={(e) => { setSearch(e.target.value); if (isSuperadmin) setAccountPage(1); }} placeholder={isSuperadmin ? "Find user, Ustaad, or admin by name/email" : "Find Ustaad by name/email"} className="w-full rounded-lg border bg-white p-3"/>
+    {isSuperadmin && !accountData ? <p className="rounded-xl bg-white p-4 text-slate-600">Loading accounts…</p> : visibleAccounts.map((account) => {
       const manageable = account.uid !== currentUid && account.role !== ROLE.SUPERADMIN;
       return <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4" key={account.uid}>
         <span>{account.displayName || account.email || account.uid}
@@ -204,7 +230,11 @@ function AccountsPanel({ accounts, role, currentUid, request, refresh, setMessag
           : <div className="flex gap-2">
             {isSuperadmin && <form key={account.role} className="flex gap-2" onSubmit={(event) => {
               event.preventDefault();
-              change("account-role", account.uid, { role: new FormData(event.currentTarget).get("role") });
+              setPendingRoleChange({
+                uid: account.uid,
+                email: account.email,
+                role: new FormData(event.currentTarget).get("role"),
+              });
             }}>
               <select aria-label="Account role" name="role" defaultValue={account.role} className="rounded border p-2">
                 <option value="user">User</option><option value="ustaad">Ustaad</option><option value="admin">Admin</option>
@@ -217,7 +247,23 @@ function AccountsPanel({ accounts, role, currentUid, request, refresh, setMessag
           </div>)}
       </div>;
     })}
-  </div>;
+    {isSuperadmin && accountData?.pagination?.totalPages > 1 && <div className="flex items-center justify-between rounded-xl bg-white p-3">
+      <button disabled={accountPage <= 1 || working} onClick={() => setAccountPage((value) => value - 1)} className="rounded border px-3 py-2 disabled:opacity-40">Previous</button>
+      <span className="text-sm text-slate-600">Page {accountPage} of {accountData.pagination.totalPages} · {accountData.pagination.totalCount} accounts</span>
+      <button disabled={accountPage >= accountData.pagination.totalPages || working} onClick={() => setAccountPage((value) => value + 1)} className="rounded border px-3 py-2 disabled:opacity-40">Next</button>
+    </div>}
+  </div>
+  {pendingRoleChange && <ConfirmationDialog
+    question={{
+      title: "Confirm role change",
+      message: `Change ${pendingRoleChange.email || "this account"} to ${pendingRoleChange.role}? Existing sessions will be revoked.`,
+      confirmLabel: "Change role",
+    }}
+    onCancel={() => setPendingRoleChange(null)}
+    onConfirm={confirmRoleChange}
+    confirmDisabled={working}
+  />}
+  </>;
 }
 
 function QuestionModal({ q, role, currentUserUid, accounts, busy, close, act, request, setMessage }) {

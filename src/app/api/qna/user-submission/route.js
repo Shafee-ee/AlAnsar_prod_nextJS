@@ -7,6 +7,7 @@ import { assertAccountNotDeleted, assertActiveSession, AuthorizationError, autho
 import { qnaNotification, createQnaNotification } from "@/lib/qnaNotificationEvents";
 import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
+import { hasPublicContentVisibility } from "@/lib/contentVisibility";
 
 const MAX_QUESTION_LENGTH = 5000;
 const WINDOW_MS = 60 * 60 * 1000;
@@ -72,6 +73,12 @@ export async function POST(req) {
       normalizedPhone = phoneNumber.number;
     }
     const originalQuestion = question;
+    const suggestedIds = Array.isArray(body.suggestedQnaIds)
+      ? [...new Set(body.suggestedQnaIds.filter((id) => typeof id === "string" && /^[A-Za-z0-9._~-]{1,128}$/.test(id)))].slice(0, 3)
+      : [];
+    const suggestedQnaIds = suggestedIds.length
+      ? (await adminDB.getAll(...suggestedIds.map((id) => adminDB.collection("qna_items").doc(id)))).filter((doc) => hasPublicContentVisibility(doc.data()) && doc.data().status === "published").map((doc) => doc.id)
+      : [];
 
     const isKannada = /[\u0C80-\u0CFF]/.test(trimmedQuestion);
     const language = isKannada ? "kn" : "en";
@@ -122,6 +129,7 @@ export async function POST(req) {
       answeredAt: null,
       promoted_qna_id: null,
       email_sent: false,
+      suggestedQnaIds,
     };
     const requestId = typeof body.requestId === "string" && body.requestId.length >= 16 ? body.requestId : randomUUID();
     const submissionRef = adminDB.collection("qna_submissions").doc(`aw_${stableId(requestId)}`);

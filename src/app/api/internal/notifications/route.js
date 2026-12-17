@@ -34,7 +34,7 @@ export const POST = notificationSchedulerRoute({
         from: Date.parse(process.env.NOTIFICATION_PROCESSOR_FROM),
         allowedChannels: push ? ["in-app", "fcm"] : ["in-app"],
         defaultChannels: push ? ["in-app", "fcm"] : ["in-app"],
-        fcmInstallations: true,
+        fcmInstallations: push,
         adapters: { "in-app": inAppNotificationAdapter(adminDB), ...(push && { fcm: fcmNotificationAdapter(adminDB, getMessaging()) }) },
       });
     } catch (error) {

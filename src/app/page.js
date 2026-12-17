@@ -12,6 +12,7 @@ import HomeQuickAccess from "@/components/HomeQuickAccess";
 import FeaturedArticles from "@/components/FeaturedArticles";
 import LatestArticles from "@/components/LatestArticles";
 import ExploreTopics from "@/components/ExploreTopics";
+import QuestionOfDayCard from "@/components/QuestionOfDayCard";
 
 //banner QnA count
 export default function Home() {
@@ -74,6 +75,7 @@ export default function Home() {
           </div>
         </section>
         <HomeQuickAccess />
+        <QuestionOfDayCard />
         <Suspense fallback={null}>
           <ChatbotSection />
         </Suspense>

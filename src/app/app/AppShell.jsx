@@ -35,8 +35,10 @@ const copy = {
     questionOfDay: "Question of the Day",
     dailyQuestionLoading: "Loading today’s question…",
     featured: "TODAY’S FEATURE",
-    library: "Islamic Library",
-    libraryIntro: "Read published devotional content offline.",
+    quranLibrary: "Quran",
+    quranLibraryIntro: "Read & listen",
+    devotionalLibrary: "Devotional Library",
+    devotionalLibraryIntro: "Duas, Adkar & more",
   },
   kn: {
     brand: "ಅಲ್ ಅನ್ಸಾರ್ ವಾರಪತ್ರಿಕೆ",
@@ -52,8 +54,10 @@ const copy = {
     questionOfDay: "ದಿನದ ಪ್ರಶ್ನೆ",
     dailyQuestionLoading: "ಇಂದಿನ ಪ್ರಶ್ನೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ…",
     featured: "ಇಂದಿನ ವಿಶೇಷ",
-    library: "ಇಸ್ಲಾಮಿಕ್ ಗ್ರಂಥಾಲಯ",
-    libraryIntro: "ಪ್ರಕಟಿತ ಭಕ್ತಿ ಬರಹಗಳನ್ನು ಆಫ್‌ಲೈನ್ ಓದಿ.",
+    quranLibrary: "ಕುರ್‌ಆನ್",
+    quranLibraryIntro: "ಓದಿ ಮತ್ತು ಆಲಿಸಿ",
+    devotionalLibrary: "ಭಕ್ತಿ ಗ್ರಂಥಾಲಯ",
+    devotionalLibraryIntro: "ದುಆ, ಅದ್ಕಾರ್ ಮತ್ತು ಇನ್ನಷ್ಟು",
   },
 };
 
@@ -261,11 +265,18 @@ export function AppHomeScreen() {
           </Link>
         </section>
 
-        <Link href="/app/library" className="flex min-h-[68px] items-center gap-3 rounded-[23px] border border-[#E8C77D] bg-[#FCFCFD] px-4 shadow-[0_9px_24px_rgba(20,44,84,0.12)] active:bg-[#F0F4F8]">
-          <span className="grid size-11 shrink-0 place-items-center rounded-full border-[3px] border-[#15558C] text-[#15558C]"><BookOpen size={25} aria-hidden="true" /></span>
-          <span className="min-w-0 flex-1"><span className="block font-serif text-xl font-bold text-[#104B84]">{t.library}</span><span className="block text-xs text-[#42566E]">{t.libraryIntro}</span></span>
-          <ChevronRight size={21} className="shrink-0 text-[#104B84]" aria-hidden="true" />
-        </Link>
+        <section aria-label={language === "kn" ? "ಇಸ್ಲಾಮಿಕ್ ಗ್ರಂಥಾಲಯ" : "Islamic library"} className="grid grid-cols-2 gap-2.5">
+          <Link href="/app/quran" className="flex min-h-[76px] items-center gap-2 rounded-2xl border border-[#B89B62] bg-[#103D64] px-3 text-white active:bg-[#15558C]">
+            <BookOpen size={22} className="shrink-0 text-[#E4C98F]" aria-hidden="true" />
+            <span className="min-w-0 flex-1"><span className="block font-serif text-base font-bold">{t.quranLibrary}</span><span className="mt-0.5 block text-[11px] text-[#F5EBD8]">{t.quranLibraryIntro}</span></span>
+            <ChevronRight size={17} className="shrink-0 text-[#E4C98F]" aria-hidden="true" />
+          </Link>
+          <Link href="/app/library" className="flex min-h-[76px] items-center gap-2 rounded-2xl border border-[#E5E0D7] bg-[#FAF8F3] px-3 text-[#103D64] active:bg-[#F1ECE2]">
+            <BookOpen size={22} className="shrink-0 text-[#15558C]" aria-hidden="true" />
+            <span className="min-w-0 flex-1"><span className="block font-serif text-base font-bold">{t.devotionalLibrary}</span><span className="mt-0.5 block text-[11px] text-[#516477]">{t.devotionalLibraryIntro}</span></span>
+            <ChevronRight size={17} className="shrink-0 text-[#15558C]" aria-hidden="true" />
+          </Link>
+        </section>
 
         <div className="grid grid-cols-2 gap-[10px]">
           <FeaturedCarousel language={language} hadees />

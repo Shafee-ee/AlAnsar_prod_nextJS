@@ -57,6 +57,16 @@ const qnaCopy = {
     kn: { title: "ಉತ್ತರ ಪ್ರಕಟವಾಗಿದೆ", body: "ಪ್ರಕಟಿತ ಉತ್ತರ ಲಭ್ಯವಿದೆ." },
   },
 };
+const publicContentCopy = {
+  "content.article-published": {
+    en: { title: "New article available", body: "A new article is ready to read." },
+    kn: { title: "ಹೊಸ ಲೇಖನ ಲಭ್ಯವಿದೆ", body: "ಹೊಸ ಲೇಖನ ಓದಲು ಸಿದ್ಧವಾಗಿದೆ." },
+  },
+  "content.digipaper-published": {
+    en: { title: "New DigiPaper issue", body: "A new DigiPaper issue is ready to read." },
+    kn: { title: "ಹೊಸ ಡಿಜಿಪೇಪರ್ ಸಂಚಿಕೆ", body: "ಹೊಸ ಡಿಜಿಪೇಪರ್ ಸಂಚಿಕೆ ಓದಲು ಸಿದ್ಧವಾಗಿದೆ." },
+  },
+};
 
 export function notificationDestination(reference) {
   if (reference?.kind === "moon-sighting") return "/app/staff/moon-sighting";
@@ -96,6 +106,15 @@ export function notificationMessage(event) {
     return {
       content: Object.fromEntries(["en", "kn"].map((lang) => [lang, { title: copy[lang].title, body: copy[lang].message }])),
       destination: notificationDestination({ kind: "calendar" }),
+    };
+  }
+  if (Object.hasOwn(publicContentCopy, event.type)) {
+    const kind = event.type === "content.article-published" ? "article" : "digipaper";
+    const id = event.payload?.slug || event.subject?.id;
+    if (!isContentId(id)) return null;
+    return {
+      content: publicContentCopy[event.type],
+      destination: `/app/${kind === "article" ? "articles" : "digipaper"}/${encodeURIComponent(id)}`,
     };
   }
   return null;

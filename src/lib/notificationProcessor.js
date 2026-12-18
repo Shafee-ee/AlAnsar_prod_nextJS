@@ -148,8 +148,8 @@ async function deliver(db, auth, eventRef, ref, claim, audience, message, adapte
       const current = (await eventRef.get()).data();
       if (!device || !ownsClaim(current, token, clock()) || expired(current, clock())) result = "skipped";
       else {
-        result = await runAdapter(adapter, {
-          device: { ...device, installationId: delivery.installationId }, idempotencyKey: ref.id,
+          result = await runAdapter(adapter, {
+            device: { ...device, installationId: delivery.installationId, message }, idempotencyKey: ref.id,
           publicCalendar: audience.kind === "public-calendar", signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
         });
       }

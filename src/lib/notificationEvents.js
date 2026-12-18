@@ -24,3 +24,6 @@ export const PUBLIC_HIJRI_EVENTS = Object.freeze(["hijri.sighting.announcement",
 export const QNA_NOTIFICATION_EVENTS = Object.freeze([
   "qna.review", "qna.assignment", "qna.owner-update", "qna.answer-published",
 ]);
+export const PUBLIC_CONTENT_NOTIFICATION_EVENTS = Object.freeze([
+  "content.article-published", "content.digipaper-published",
+]);

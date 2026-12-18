@@ -3,6 +3,7 @@ import { isContentId } from "./contentIdentifiers.js";
 import { hasPublicContentVisibility } from "./contentVisibility.js";
 import { CALENDARS, CITIES } from "./hijriCalendarStore.js";
 import { STAFF_HIJRI_EVENTS } from "./notificationEvents.js";
+import { PUBLIC_CONTENT_NOTIFICATION_EVENTS } from "./notificationEvents.js";
 import { ROLE } from "./roles.js";
 import { notificationDeliveryAllowed } from "./notificationPreferences.js";
 
@@ -13,6 +14,10 @@ const authDateSeconds = (value) => Math.floor(Date.parse(value) / 1000);
 const qnaAudiences = new Map([
   ["qna.owner-update", "owner"], ["qna.answer-published", "owner"], ["qna.assignment", "assignment"], ["qna.review", "roles"],
 ]);
+const contentCollections = Object.freeze({
+  "content.article-published": "articles",
+  "content.digipaper-published": "digipaper_issues",
+});
 
 function eligibleProfile(profile, time) {
   if (!profile) return false;
@@ -80,6 +85,10 @@ export function notificationAudience(event) {
     return audience?.kind === "public-calendar" && isContentId(audience.calendarId)
       && audience.calendarId === payload?.calendarId ? audience : null;
   }
+  if (PUBLIC_CONTENT_NOTIFICATION_EVENTS.includes(type)) {
+    return audience?.kind === "public-content" && audience.category === (type === "content.article-published" ? "articles" : "digipaper")
+      && subject?.kind === "public-content" && isContentId(subject.id) ? audience : null;
+  }
   if (qnaAudiences.has(type) && audience?.kind === qnaAudiences.get(type)
     && subject?.kind === "qna-submission" && isContentId(subject.id)) {
     if (["owner", "assignment"].includes(audience.kind)) {
@@ -123,6 +132,12 @@ export async function notificationSourceIsCurrent(db, event, read = (ref) => ref
     const [calendar, confirmed] = await Promise.all([read(authority), read(sighting)]);
     return calendar.exists && confirmed.get("confirmedAt") === event.recordedAt
       && confirmed.get("confirmedBy") === event.actorUid;
+  }
+  if (PUBLIC_CONTENT_NOTIFICATION_EVENTS.includes(event.type)) {
+    const collection = contentCollections[event.type];
+    const content = await read(db.collection(collection).doc(event.subject?.id));
+    return content.exists && hasPublicContentVisibility(content.data()) && content.get("status") === "published"
+      && content.get("publicationNotificationId") === event.payload?.publicationNotificationId;
   }
   if (event.type.startsWith("qna.") && event.subject?.kind === "qna-submission") {
     const question = (await read(db.collection("qna_submissions").doc(event.subject.id))).data();
@@ -189,6 +204,10 @@ export async function recipientScopeIsCurrent(db, event, audience, uid, profile,
     const mappings = await Promise.all(cityIds.map((id) => read(db.collection(CITIES).doc(id))));
     return mappings.some((doc) => doc.get("calendarId") === audience.calendarId);
   }
+  if (audience.kind === "public-content") {
+    return profile.notificationPreferences?.[audience.category] === true
+      && PUBLIC_CONTENT_NOTIFICATION_EVENTS.includes(event.type);
+  }
   if (audience.uid && audience.uid !== uid) return false;
   const question = await audienceQuestion(db, event, read);
   if (audience.kind === "owner") {
@@ -206,6 +225,22 @@ export async function recipientScopeIsCurrent(db, event, audience, uid, profile,
   return audience.kind === "assignment" && profile.role === ROLE.USTAAD && question?.assigneeUid === uid;
 }
 
+async function publicContentRecipients(db, auth, category) {
+  const snapshot = await db.collection("users")
+    .where(`notificationPreferences.${category}`, "==", true)
+    .select("role", "status", "accountDeletionPending", "pendingSessionRevocation", "sessionsValidAfter")
+    .get();
+  const ids = snapshot.docs.filter((doc) => doc.get("status") === "active")
+    .map((doc) => doc.id);
+  const eligible = [];
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const { users } = await auth.getUsers(ids.slice(offset, offset + 100).map((uid) => ({ uid })));
+    eligible.push(...users.filter((user) => eligibleAccount(snapshot.docs.find((doc) => doc.id === user.uid)?.data(), user))
+      .map(({ uid }) => uid));
+  }
+  return eligible.length > MAX_NOTIFICATION_RECIPIENTS ? null : eligible;
+}
+
 export async function notificationRecipientCandidates(db, auth, event, audience) {
   if (audience.kind === "roles") {
     const uids = await activeRoleRecipients(db, auth, audience.roles, { limit: MAX_NOTIFICATION_RECIPIENTS });
@@ -216,6 +251,7 @@ export async function notificationRecipientCandidates(db, auth, event, audience)
     const devices = await calendarDevices(db, audience.calendarId);
     return devices && [...new Set(devices.map((doc) => doc.ref.parent.parent.id))];
   }
+  if (audience.kind === "public-content") return publicContentRecipients(db, auth, audience.category);
   const question = await audienceQuestion(db, event, (ref) => ref.get());
   const uid = audience.kind === "owner" ? question?.userId : question?.assigneeUid;
   return isContentId(uid) ? [uid] : [];

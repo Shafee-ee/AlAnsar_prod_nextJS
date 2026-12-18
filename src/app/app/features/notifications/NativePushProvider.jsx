@@ -31,6 +31,20 @@ export default function NativePushProvider({ children }) {
   const boundUser = useRef(undefined);
   const platform = Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("PushNotifications");
 
+  // Missing is the pre-existing-installation state. Only `false` is an
+  // explicit opt-out; this keeps old installations eligible for migration.
+  const pushEnabled = settings.enabled !== false;
+
+  function reportFailure(phase, error) {
+    // Keep diagnostics useful without ever logging the FCM token, auth header,
+    // installation secret, or the provider error payload.
+    console.error("Native push lifecycle failed", {
+      phase,
+      code: typeof error?.code === "string" ? error.code : error?.name || "unknown",
+    });
+    setFailed(true);
+  }
+
   useEffect(() => {
     if (!platform) return;
     let active = true;
@@ -41,15 +55,23 @@ export default function NativePushProvider({ children }) {
       else await handle.remove();
     };
     async function check() {
-      const status = (await PushNotifications.checkPermissions()).receive;
+      let status = (await PushNotifications.checkPermissions()).receive;
       if (!active) return;
       const stored = nativePushSettings();
-      setPermission(status.startsWith("prompt") && stored.asked ? "denied" : status);
+      // Capacitor's prompt states are the native permission source of truth.
+      // Requesting here uses Android's standard prompt; there is no app-level
+      // opt-in dialog. An explicit in-app opt-out suppresses the request.
+      if (status === "prompt" && stored.enabled !== false) {
+        saveNativePushSettings({ asked: true });
+        status = (await PushNotifications.requestPermissions()).receive;
+      }
+      if (status === "prompt-with-rationale") status = "denied";
+      setPermission(status);
       setSettings(stored);
-      if (status === "granted" && stored.enabled) await PushNotifications.register();
-      else if (stored.secret) await detachNativePush();
+      if (status === "granted" && stored.enabled !== false) await PushNotifications.register();
+      else if (stored.secret && (stored.enabled === false || status === "denied")) await detachNativePush();
     }
-    const onError = () => { if (active) setFailed(true); };
+    const onError = (error) => { if (active) reportFailure("native-registration", error); };
     void (async () => {
       await Promise.all([
         listen(PushNotifications.addListener("registration", ({ value }) => { if (active) setToken(value); })),
@@ -78,7 +100,7 @@ export default function NativePushProvider({ children }) {
       if (!active) return;
       setReady(true);
       await check();
-    })().catch(onError);
+    })().catch((error) => { if (active) reportFailure("native-startup", error); });
     return () => { active = false; handles.forEach((handle) => void handle.remove()); };
   }, [platform]);
 
@@ -101,7 +123,7 @@ export default function NativePushProvider({ children }) {
       }
       return;
     }
-    if (!languageReady || !locationReady || !settings.enabled || permission !== "granted" || !token) return;
+    if (!languageReady || !locationReady || !pushEnabled || permission !== "granted" || !token) return;
     if (!user && !settings.publicOptIn) {
       if (boundUser.current || nativePushSettings().secret) void detachNativePush().catch(() => setFailed(true));
       boundUser.current = null;
@@ -112,25 +134,26 @@ export default function NativePushProvider({ children }) {
     boundUser.current = user?.uid ?? null;
     void syncNativePush({ action: "register", token, language, cityId, publicOptIn: settings.publicOptIn === true }, user)
       .then(() => { if (active) setFailed(false); })
-      .catch(() => { if (active) setFailed(true); });
+      .catch((error) => { if (active) reportFailure("server-registration", error); });
     return () => { active = false; };
   }, [ready, authReady, user, role, token, permission, language, languageReady, cityId, locationReady,
-    settings.enabled, settings.publicOptIn, refresh]);
+    pushEnabled, settings.publicOptIn, refresh]);
 
   async function enable() {
     setFailed(false);
     try {
       let status = (await PushNotifications.checkPermissions()).receive;
-      if (status.startsWith("prompt") && !nativePushSettings().asked) {
+      if (status === "prompt") {
         saveNativePushSettings({ asked: true });
         status = (await PushNotifications.requestPermissions()).receive;
       }
+      if (status === "prompt-with-rationale") status = "denied";
       setPermission(status.startsWith("prompt") ? "denied" : status);
       if (status !== "granted") return;
       setSettings(saveNativePushSettings({ enabled: true }));
       setRefresh((value) => value + 1);
       await PushNotifications.register();
-    } catch { setFailed(true); }
+    } catch (error) { reportFailure("enable", error); }
   }
 
   async function disable() {
@@ -141,11 +164,11 @@ export default function NativePushProvider({ children }) {
       await PushNotifications.unregister();
       await clearNativePushTray();
       setFailed(false);
-    } catch { setFailed(true); }
+    } catch (error) { reportFailure("disable", error); }
   }
 
   return <PushContext.Provider value={{
-    platform, permission, failed, enabled: settings.enabled === true, publicOptIn: settings.publicOptIn === true,
+    platform, permission, failed, enabled: pushEnabled, publicOptIn: settings.publicOptIn === true,
     enable, disable, setPublicOptIn: (publicOptIn) => setSettings(saveNativePushSettings({ publicOptIn })),
   }}>
     {destination && <Link ref={link} href={destination} hidden />}

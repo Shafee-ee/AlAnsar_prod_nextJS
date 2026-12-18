@@ -12,6 +12,7 @@ import {
   orderBy,
 } from "firebase/firestore";
 import toast from "react-hot-toast";
+import { authenticatedFetch } from "@/lib/authenticatedFetch";
 
 const TYPE_LABELS = {
   weekly: "Weekly",
@@ -122,9 +123,11 @@ export default function DigiManage() {
 
   const toggleStatus = async (id, currentStatus) => {
     try {
-      await updateDoc(doc(db, "digipaper_issues", id), {
-        status: currentStatus === "published" ? "draft" : "published",
+      const status = currentStatus === "published" ? "draft" : "published";
+      const response = await authenticatedFetch("/api/digipaper/status", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, status }),
       });
+      if (!response.ok) throw new Error("Status update failed");
 
       toast.success(
         currentStatus === "published" ? "Issue unpublished" : "Issue published",

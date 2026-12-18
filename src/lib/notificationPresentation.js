@@ -19,6 +19,8 @@ copy["qna.answer-published"] = copy.answer_published;
 copy["qna.assignment"] = copy.question_assigned;
 copy["qna.review"] = copy.answer_submitted;
 copy["hijri.sighting.announcement"] = ["Moon sighting confirmed", "Open the calendar to view the local authority update.", "ಚಂದ್ರದರ್ಶನ ದೃಢವಾಗಿದೆ", "ಸ್ಥಳೀಯ ಪ್ರಾಧಿಕಾರದ ಮಾಹಿತಿಗಾಗಿ ಕ್ಯಾಲೆಂಡರ್ ತೆರೆಯಿರಿ."];
+copy["content.article-published"] = ["New article available", "A new article is ready to read.", "ಹೊಸ ಲೇಖನ ಲಭ್ಯವಿದೆ", "ಹೊಸ ಲೇಖನ ಓದಲು ಸಿದ್ಧವಾಗಿದೆ."];
+copy["content.digipaper-published"] = ["New DigiPaper issue", "A new DigiPaper issue is ready to read.", "ಹೊಸ ಡಿಜಿಪೇಪರ್ ಸಂಚಿಕೆ", "ಹೊಸ ಡಿಜಿಪೇಪರ್ ಸಂಚಿಕೆ ಓದಲು ಸಿದ್ಧವಾಗಿದೆ."];
 const generic = ["Notification", "You have an account update.", "ಅಧಿಸೂಚನೆ", "ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ಹೊಸ ಮಾಹಿತಿ ಇದೆ."];
 
 export function notificationPreview(type, language) {
@@ -27,4 +29,11 @@ export function notificationPreview(type, language) {
   const row = Object.hasOwn(copy, type) ? copy[type] : generic;
   const offset = lang === "kn" ? 2 : 0;
   return { title: row[offset], body: row[offset + 1] };
+}
+
+export function localizedNotificationContent(content, type, language) {
+  const lang = language === "kn" ? "kn" : "en";
+  const value = content?.[lang];
+  return value && typeof value.title === "string" && typeof value.body === "string"
+    ? value : notificationPreview(type, lang);
 }

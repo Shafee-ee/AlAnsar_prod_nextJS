@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Bell, CalendarDays, ChevronRight, CircleCheck, ClipboardList, MessageSquare, Moon, PencilLine } from "lucide-react";
+import { Bell, CalendarDays, ChevronRight, CircleCheck, ClipboardList, FileText, MessageSquare, Moon, Newspaper, PencilLine } from "lucide-react";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { useAppLanguage } from "../../AppLanguageContext";
 import MobileAccountGate from "../account/MobileAccountGate";
@@ -18,6 +18,7 @@ const icons = {
   revision_requested: PencilLine, answer_rejected: PencilLine, answer_submitted: MessageSquare,
   answer_published: CircleCheck, "qna.answer-published": CircleCheck,
   "qna.assignment": ClipboardList, "qna.review": MessageSquare,
+  "content.article-published": Newspaper, "content.digipaper-published": FileText,
   "hijri.sighting.reminder": Moon, "hijri.sighting.confirmed": Moon, "hijri.sighting.announcement": Moon, "hijri.occasion": CalendarDays,
 };
 

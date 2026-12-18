@@ -1,6 +1,6 @@
 import { getAuth } from "firebase-admin/auth";
 import { getMessaging } from "firebase-admin/messaging";
-import { PUBLIC_HIJRI_EVENTS, QNA_NOTIFICATION_EVENTS, STAFF_HIJRI_EVENTS } from "@/lib/notificationEvents";
+import { PUBLIC_CONTENT_NOTIFICATION_EVENTS, PUBLIC_HIJRI_EVENTS, QNA_NOTIFICATION_EVENTS, STAFF_HIJRI_EVENTS } from "@/lib/notificationEvents";
 import { inAppNotificationAdapter } from "@/lib/notificationInbox";
 import { processNotificationEvents } from "@/lib/notificationProcessor";
 import { notificationSchedulerRoute } from "@/lib/notificationSchedulerRoute";
@@ -30,7 +30,7 @@ export const POST = notificationSchedulerRoute({
       const { adminDB } = await import("@/lib/firebaseAdmin");
       const push = process.env.NATIVE_PUSH_DELIVERY_ENABLED === "true";
       return await processNotificationEvents(adminDB, getAuth(), {
-        eventTypes: [...STAFF_HIJRI_EVENTS, ...PUBLIC_HIJRI_EVENTS, ...QNA_NOTIFICATION_EVENTS],
+        eventTypes: [...STAFF_HIJRI_EVENTS, ...PUBLIC_HIJRI_EVENTS, ...QNA_NOTIFICATION_EVENTS, ...PUBLIC_CONTENT_NOTIFICATION_EVENTS],
         from: Date.parse(process.env.NOTIFICATION_PROCESSOR_FROM),
         allowedChannels: push ? ["in-app", "fcm"] : ["in-app"],
         suppressedChannels: push ? [] : ["fcm"],

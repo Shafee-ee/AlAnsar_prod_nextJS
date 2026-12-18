@@ -42,6 +42,7 @@ export async function clearNativePushTray() {
 
 export function nativePushDestination(data) {
   if (!/^[a-f0-9]{64}$/.test(data?.deliveryId ?? "")) return null;
+  if (typeof data.destination === "string" && mobileReturnTo(data.destination) === data.destination) return data.destination;
   const route = data.kind === "calendar" ? "/app/calendar"
     : data.kind === "inbox" ? mobileAccountPaths.notifications : null;
   return route && mobileReturnTo(route) === route ? route : null;

@@ -10,11 +10,18 @@ const categories = {
   occasions: ["hijri.occasion"],
   moonSightings: ["hijri.sighting.announcement"],
   staffCalendar: STAFF_HIJRI_EVENTS,
+  digipaper: ["content.digipaper-published"],
+  articles: ["content.article-published"],
 };
 
+// Missing fields are the new-user/default state. Stored false values remain
+// explicit opt-outs and must never be overwritten by this migration.
+const defaultEnabled = new Set(Object.keys(categories));
+
 export function notificationPreferencesFor(role, stored = {}) {
-  const keys = isAdminRole(role) ? Object.keys(categories) : ["qna", "moonSightings", "occasions"];
-  return Object.fromEntries(keys.map((key) => [key, stored?.[key] !== false]));
+  const keys = isAdminRole(role) ? Object.keys(categories) : ["qna", "moonSightings", "occasions", "digipaper", "articles"];
+  return Object.fromEntries(keys.map((key) => [key, Object.hasOwn(stored || {}, key)
+    ? stored[key] !== false : defaultEnabled.has(key)]));
 }
 
 export function mobileNotificationTypes(preferences) {

@@ -2,6 +2,7 @@ import { withRequiredRole } from "@/lib/authorization";
 import { ROLE } from "@/lib/roles";
 import { NextResponse } from "next/server";
 import { adminDB } from "@/lib/firebaseAdmin";
+import { createPublicContentNotification, publicContentNotification } from "@/lib/publicContentNotificationEvents";
 
 async function handleRequest(req) {
   try {
@@ -24,12 +25,24 @@ async function handleRequest(req) {
       if (!snapshot.exists) return false;
       const now = new Date();
       const article = snapshot.data();
+      const publishing = status === "published" && article.status !== "published";
+      const version = (Number.isSafeInteger(article.publicationVersion) ? article.publicationVersion : 0) + (publishing ? 1 : 0);
       transaction.update(ref, {
         status,
         updatedAt: now,
-        ...(status === "published" && article.status !== "published" && !article.publishedAt
-          && { publishedAt: now }),
+        ...(publishing && {
+          publishedAt: now,
+          publicationVersion: version,
+          publicationNotificationId: publicContentNotification({
+            collection: "articles", contentId: ref.id, slug: article.slug || ref.id,
+            category: "articles", version, recordedAt: now.getTime(),
+          }).id,
+        }),
       });
+      if (publishing) createPublicContentNotification(transaction, adminDB, publicContentNotification({
+        collection: "articles", contentId: ref.id, slug: article.slug || ref.id,
+        category: "articles", version, recordedAt: now.getTime(),
+      }));
       return true;
     });
 

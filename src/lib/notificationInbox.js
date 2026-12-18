@@ -4,7 +4,7 @@ import { notificationSourceIsCurrent, recipientScopeIsCurrent } from "./notifica
 import { isAdminRole, ROLE } from "./roles.js";
 
 const ownerTypes = ["question_approved", "question_rejected", "answer_published", "hijri.occasion", "hijri.sighting.announcement",
-  "account.update", "qna.owner-update", "qna.answer-published"];
+  "account.update", "qna.owner-update", "qna.answer-published", "content.article-published", "content.digipaper-published"];
 const contributorTypes = ["question_assigned", "question_reassigned", "revision_requested", "answer_rejected", "qna.assignment"];
 
 function visibleTypes(role) {

@@ -4,8 +4,9 @@ import { isContentId } from "./contentIdentifiers.js";
 import { CALENDARS } from "./hijriCalendarStore.js";
 import { NOTIFICATION_EVENTS, NOTIFICATION_INBOX, STAFF_HIJRI_EVENTS } from "./notificationEvents.js";
 import { canReadInboxNotice, notificationInboxQuery } from "./notificationInbox.js";
-import { notificationDestination } from "./notificationMessage.js";
-import { notificationPreview } from "./notificationPresentation.js";
+import { notificationDestination, notificationMessage } from "./notificationMessage.js";
+import { notificationAudience, notificationSourceIsCurrent, recipientScopeIsCurrent } from "./notificationRecipients.js";
+import { localizedNotificationContent } from "./notificationPresentation.js";
 import { mobileNotificationTypes, notificationPreferencesFor } from "./notificationPreferences.js";
 import { readPersonalPage } from "./personalPagination.js";
 import { isAdminRole, ROLE } from "./roles.js";
@@ -18,9 +19,9 @@ const READ_BATCH = 250;
 
 function inboxRows(snapshot, language) {
   return snapshot.map((doc) => {
-    const { type, read, createdAt } = doc.data();
+    const { type, read, createdAt, content } = doc.data();
     const date = createdAt?.toDate?.() ?? new Date(createdAt ?? NaN);
-    return { id: doc.id, type, ...notificationPreview(type, language), read: read !== false,
+    return { id: doc.id, type, ...localizedNotificationContent(content, type, language), read: read !== false,
       createdAt: Number.isFinite(date.getTime()) ? date.toISOString() : null };
   });
 }
@@ -31,7 +32,7 @@ export async function readNotificationInbox(db, identity, { filter, cursor, lang
     const all = mobileInboxQuery(db, identity, profile);
     const unread = all.where("read", "==", false);
     if (countOnly) return { unreadCount: (await tx.get(unread.count())).data().count };
-    const list = (filter === "unread" ? unread : all).select("type", "read", "createdAt");
+    const list = (filter === "unread" ? unread : all).select("type", "read", "createdAt", "content");
     const [result, count] = await Promise.all([readPersonalPage(list, cursor, (ref) => tx.get(ref)), tx.get(unread.count())]);
     return { notifications: inboxRows(result.items, language), nextCursor: result.nextCursor, unreadCount: count.data().count };
   }, { readOnly: true });
@@ -79,6 +80,13 @@ async function resolveDestination(db, tx, identity, notice) {
     return `${base}?authority=${encodeURIComponent(authority)}`;
   }
   if (["hijri.occasion", "hijri.sighting.announcement"].includes(type)) return notificationDestination({ kind: "calendar" });
+  if (["content.article-published", "content.digipaper-published"].includes(type)) {
+    if (!event || !(await notificationSourceIsCurrent(db, event, (ref) => tx.get(ref)))) return null;
+    const audience = notificationAudience(event);
+    const profile = (await tx.get(db.collection("users").doc(identity.uid))).data();
+    if (!audience || !(await recipientScopeIsCurrent(db, event, audience, identity.uid, profile, identity.authTime, (ref) => tx.get(ref)))) return null;
+    return notificationMessage(event)?.destination || null;
+  }
   if (type === "account.update") return "/app/profile";
   if (type === "question_reassigned") return role === ROLE.USTAAD ? "/app/staff/assignments" : null;
   if (!staffQuestion.has(type) && !assignedQuestion.has(type) && !ownerQuestion.has(type)) return null;

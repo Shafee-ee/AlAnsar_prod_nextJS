@@ -2940,6 +2940,179 @@ The existing `firestore.rules` default deny posture should remain unchanged duri
 
 Input limits, request-body limits, MIME/extension checks, upload checksums, rate limits and private no-store responses should be applied to import APIs. Logs and audit records must not include Firebase credentials or unnecessary account data. The design must preserve existing account deletion, session revocation and admin authorization behavior.
 
+### Complete Al Ansar notification system audit — 18 December 2026
+
+This is a read-only audit and implementation plan. No application code, production data, notification event, environment variable, scheduler state, deployment, APK or production index was changed for this audit.
+
+#### Current architecture
+
+The existing notification path is:
+
+```text
+authoritative backend transition
+  → notification_events/{deterministic event id}
+  → internal notification processor
+  → recipient revalidation + notification_deliveries/{delivery id}
+  → in-app notifications and/or FCM
+  → mobile inbox or safe native destination
+```
+
+- `notification_events` is the durable queue. `notificationProcessor.js` claims due events, validates their source state, materializes per-recipient/per-device deliveries, and retries delivery independently of the originating workflow.
+- `notifications` is the in-app inbox. Its document ID is the delivery id, preventing duplicate inbox records.
+- `native_push_devices` stores installation-scoped FCM tokens, UID/role binding, language, city/calendar scope, public calendar opt-in, serial, auth time and a seven-day expiry. Token ownership is enforced through `native_push_token_bindings`.
+- `notification_devices` is the older calendar-following registry used for in-app public-calendar recipient selection. Native FCM selection uses `native_push_devices` and its calendar fields.
+- `NativePushProvider.jsx` registers Capacitor listeners, obtains/refreshes the FCM token, syncs the token after auth/profile/language/location readiness, detaches on logout/disable, and refreshes the inbox on foreground.
+- FCM currently sends deliberately generic safe previews (`Al Ansar Weekly` / `A new notification is available.` or calendar equivalent). The actual bilingual title/body and destination are stored in the in-app notice. Native tap data routes to the inbox or calendar; it does not currently deep-link directly to a specific Q&A record.
+
+#### Event coverage against requested requirements
+
+| Requirement | Current event/trigger | Recipients and filtering | Destination/copy | Status |
+|---|---|---|---|---|
+| New question submitted | `qna.review`, created transactionally in `qna/user-submission` | Active Admin/Superadmin roles; account/session checks at delivery | Staff Q&A route; safe bilingual “New question” copy | Implemented |
+| Question assigned | `qna.assignment`, created in workflow `assign` transition | Assigned active Ustaad; assignment and current-status fence rechecked | Assigned-question route; bilingual assigned/reassigned copy | Implemented |
+| Answer submitted for review | `qna.review`, created in authoritative answer-submit transition | Active Admin/Superadmin roles; direct Superadmin publication intentionally skips review event | Staff Q&A route; bilingual review copy | Implemented |
+| Answer returned for revision | `qna.assignment`, created in `request-revision` transition | Current assigned Ustaad; current assignment/status rechecked | Assigned-question route; bilingual revision copy | Implemented |
+| Answer approved and published | `qna.answer-published`, created in the publish transaction | Original `userId` when identifiable; also current assigned Ustaad | Owner submission route and assignment route; bilingual published copy | Implemented, with extra assigned-Ustaad notice |
+| Moon sighting published/confirmed | `hijri.sighting.announcement`, created with the authoritative sighting confirmation | Calendar followers, current account/session and city→calendar mapping; native devices require calendar/public opt-in | Calendar route; bilingual safe calendar copy | Implemented |
+| DigiPaper published | No notification event from current DigiPaper publish/status writes | No subscriber audience or DigiPaper preference exists | None | Missing |
+| Article published | No notification event from article status transition | No article subscriber audience or article preference exists | None | Missing |
+
+Q&A event IDs are deterministic from the workflow operation, so retries/replays do not enqueue duplicates. Moon/occasion event IDs are deterministic by calendar/month/occasion. Processor delivery IDs are deterministic from event, recipient/device and channel. FCM invalid/unregistered tokens are scrubbed by `fcmNotificationAdapter`; expired devices are excluded and later cleaned by lifecycle/update paths.
+
+#### Proposed recipient and trigger matrix
+
+| Transition/event | Event type | Audience | Safe English/Kannada preview | Destination |
+|---|---|---|---|---|
+| Successful question transaction | `qna.review` | Active Admin + Superadmin | New question / ಹೊಸ ಪ್ರಶ್ನೆ; review-safe body with no question text | Staff Q&A/inbox |
+| Successful assignment transaction | `qna.assignment` | The assigned active Ustaad only | Question assigned or assignment changed / ಪ್ರಶ್ನೆಯನ್ನು ವಹಿಸಲಾಗಿದೆ or ವಹಿಸಿದ ಪ್ರಶ್ನೆ ಬದಲಾಗಿದೆ | Assigned work/inbox |
+| Successful answer submission | `qna.review` | Active Admin + Superadmin | Answer awaiting review / ಉತ್ತರ ಪರಿಶೀಲನೆಗೆ ಕಾಯುತ್ತಿದೆ | Staff Q&A/inbox |
+| Successful revision request | `qna.assignment` | Current assigned Ustaad only | Revision requested / ತಿದ್ದುಪಡಿ ಕೋರಲಾಗಿದೆ | Assigned work/inbox |
+| Successful publication transaction | `qna.answer-published` | Identifiable original submitter; optionally current assignee as existing behavior | Answer published / ಉತ್ತರ ಪ್ರಕಟವಾಗಿದೆ | Owner submission/inbox |
+| Successful authoritative sighting confirmation | `hijri.sighting.announcement` | Eligible calendar subscribers and registered opted-in devices for that calendar | Moon sighting confirmed / ಚಂದ್ರದರ್ಶನ ದೃಢವಾಗಿದೆ | Calendar/inbox |
+| Successful DigiPaper draft→published transition | New deterministic publication event, proposed `content.digipaper-published` | Users with active DigiPaper subscription and valid native devices; preference/session/expiry filters | New DigiPaper issue / ಹೊಸ ಡಿಜಿಪೇಪರ್ ಸಂಚಿಕೆ | DigiPaper route/inbox |
+| Successful Article draft→published transition | New deterministic publication event, proposed `content.article-published` | Users with active Article subscription and valid native devices; preference/session/expiry filters | New article available / ಹೊಸ ಲೇಖನ ಲಭ್ಯವಿದೆ | Article route/inbox |
+
+The public-content events should carry only stable content identifiers and publication metadata needed for safe routing. They must not include question text, answer text, private email/phone data, or unpublished content. FCM should use the registered device language for the event-specific safe title/body; the in-app record should retain both localized variants.
+
+#### Missing functionality and risks
+
+1. Article publication is backend-authoritative through `api/articles/update-status`, but it currently updates only the article document; it must enqueue a deterministic event only on a real `draft → published` transition and not on republish/unpublish/replay.
+2. DigiPaper publication currently uses direct client Firestore writes in `DigiManage.jsx`/`DigiUpload.jsx`; this is not sufficient for an authoritative notification trigger. The status transition must move behind an authenticated backend endpoint or an equivalent server-owned transition before enqueueing a publication event.
+3. No Article/DigiPaper subscription fields or audience registry exist. Existing user notification preferences cover Q&A, moon sightings, occasions and staff calendar only; the native device record has calendar-specific public opt-in, not content subscriptions.
+4. `notificationMessage.js` and `notificationPresentation.js` already provide safe bilingual copy, but the FCM adapter ignores that event-specific content and sends generic previews. It should select `message.content[device.language]` while retaining the no-private-content rule.
+5. Native push tap handling currently routes FCM to `/app/notifications` or `/app/calendar`. In-app notices retain more specific destinations. The implementation should either explicitly accept inbox-first as the push contract or add validated, allowlisted public/staff destinations to the FCM data envelope; arbitrary URLs must remain prohibited.
+6. Error isolation is correct after event creation: processor/provider failures become retry/failed delivery states and do not roll back the completed Q&A transition. New publication transitions must preserve the same separation and use idempotent event IDs.
+7. Role changes are revalidated through profile/session/Auth checks during recipient selection and delivery. Token registration also re-syncs when the authenticated profile role changes. Logout/disable detaches the installation; invalid FCM tokens are removed. These paths should be covered by the implementation tests.
+
+#### Files expected to change during approved implementation
+
+- Shared event/copy/routing: `src/lib/notificationEvents.js`, `src/lib/notificationMessage.js`, `src/lib/notificationPresentation.js`, `src/lib/notificationRecipients.js`, `src/lib/notificationPreferences.js`, `src/lib/notificationProcessor.js`, `src/lib/fcmNotificationAdapter.js`, and `src/lib/nativePushDevices.js` if the content audience requires a new registry query.
+- Article transition: `src/app/api/articles/update-status/route.js` plus a shared publication-event helper; article admin UI only if the API response or subscription controls require it.
+- DigiPaper transition: a new protected API route and `src/components/DigiManage.jsx`/`src/components/DigiUpload.jsx` to stop treating a direct client write as publication authority.
+- Notification preferences/settings UI and account/profile preference persistence for Article and DigiPaper subscriptions.
+- Native/web inbox routing only if the approved design chooses direct validated deep links instead of inbox-first FCM taps.
+- Tests for event idempotency, transition boundaries, recipient eligibility, bilingual safe payloads, token cleanup, role/session revocation, foreground/background behavior and failure isolation.
+
+#### Indexes and configuration assessment
+
+No new index or production configuration change is justified by this audit. Existing relevant local definitions include:
+
+- `native_push_devices`: `uid ASCENDING + expiresAt ASCENDING` and `calendarId ASCENDING + publicOptIn ASCENDING + expiresAt ASCENDING`.
+- `notification_events`: status/type plus scheduled/next-attempt indexes.
+- `notifications`: recipient/type/read/createdAt inbox indexes.
+- `notification_devices` collection-group: `calendarId ASCENDING + calendarOptIn ASCENDING`.
+- `users`: `role ASCENDING + status ASCENDING` for staff recipient selection.
+
+After the Article/DigiPaper subscription schema and exact queries are approved, run an emulator/query-shape check and compare production indexes before proposing any narrowly scoped additions. Do not deploy the full local index file.
+
+#### APK impact
+
+The current Capacitor app loads the hosted `/app` origin. Backend event creation, recipient filtering, copy, processor and FCM payload changes do not require an APK rebuild. A rebuild would be required only for native plugin/configuration changes, packaged-origin changes, or a change to native permission/token lifecycle code. Any client-side web changes served from the existing hosted origin can be deployed independently, subject to approval.
+
+#### Implementation progress
+
+- **Phase 1 complete locally:** Q&A variants are preserved through the shared event message into the in-app bilingual content and device-language FCM preview. Question submission, assignment/reassignment, answer submission, revision request and publication remain private-content-free. Existing generic FCM fallback remains for event types without localized content.
+- **Phase 2 complete locally:** `articles` and `digipaper` are independent optional preference categories. They default to `false` when absent, so existing users are not auto-subscribed; stored explicit values are preserved. Role-based Q&A remains essential for staff roles. Public-content recipient selection requires an active account, valid Auth/session state and the enabled category preference.
+- **Phase 3 complete locally:** Article `draft → published` transitions now create deterministic `content.article-published` events transactionally. DigiPaper status changes now use the protected `/api/digipaper/status` endpoint, which creates deterministic `content.digipaper-published` events transactionally. Editing published content does not create a second event; unpublish/republish creates a new publication version. Historical published documents are not backfilled.
+- **Phase 4 complete locally:** FCM data now carries a server-generated allowlisted destination when available. The hosted client validates it with `mobileReturnTo`; invalid/missing destinations fall back to the inbox/calendar behavior. In-app opening rechecks source publication, recipient preference and authorization before returning public-content destinations. The existing APK remains compatible because the hosted JavaScript continues to accept the original `kind`/`deliveryId` payload.
+- **Phase 5 verification:** focused notification contract tests passed (`public-content-notification`, `qna-notification-events`, `hijri-notification-contract`, `notification-processor`); targeted ESLint passed with only the repository's existing ignored-JSX warnings; and `npm run build` passed, including the new `/api/digipaper/status` route. A physical-device run was not performed in this environment. No deployment, production write, Scheduler change, production index creation or APK rebuild has been performed.
+
+### Deployment preflight and deployment — 18 December 2026
+
+Before deployment, the complete pending Git diff was reviewed: all tracked and untracked changes are confined to the notification implementation, its protected publication endpoint, tests, and this work log. No unrelated pending change was identified. `git diff --check` reports trailing-whitespace warnings in existing CRLF-formatted changed lines; this is a hygiene item, not a functional deployment blocker.
+
+Local verification remained green: the focused notification tests passed, targeted ESLint reported no errors, and `npm run build` completed successfully. The APK was not rebuilt.
+
+Pre-deployment confirmations:
+
+- The deployment owner manually verified all five required notification environment variables in Vercel Production.
+- Cloud Scheduler job `alansar-notification-processor` is enabled, runs every minute, targets the production notification endpoint, and reports successful execution. `firebase.json` does not define this external Scheduler job; that is expected.
+- The required `native_push_devices(uid ASCENDING, expiresAt ASCENDING)` production index was created without changing the remaining index catalog. Physical-device push delivery was previously confirmed.
+- The current deployment does not modify production data, environment variables, Scheduler configuration or Firestore indexes.
+
+Physical-device verification checklist (run only after deployment approval and the production preflight blockers are cleared):
+
+1. Prepare fresh test identities for an Admin, Superadmin, Ustaad, identifiable question submitter and ordinary subscriber. Install the currently approved APK, authenticate each required role, enable Android notification permission, and confirm the hosted app has the push preference enabled where applicable.
+2. Verify registration after login and after app relaunch: one active device record per installation, correct UID/language/role metadata, non-expired token, no duplicate registration, and cleanup/detachment after logout, account disablement or invalid-token response.
+3. Configure one English device and one Kannada device for each role needed below. Confirm Q&A role notifications remain essential and that Article, DigiPaper and Moon Sighting preferences are independently controlled. Existing users must remain unsubscribed from newly introduced Article/DigiPaper categories until explicitly enabled.
+4. Submit a fresh question. Confirm only Admin and Superadmin receive it, the submitter and Ustaad do not, English/Kannada title/body match the recipient preference, the preview contains no private question text, the inbox entry is created once, and the destination opens the authorized question workflow.
+5. Assign the question to a Ustaad. Confirm only the current assigned Ustaad receives the assignment notification; a previously assigned Ustaad does not. Verify localized copy, safe preview, direct authorized destination and one logical delivery.
+6. Submit an answer for review. Confirm Admin and Superadmin receive the review notification, the Ustaad does not receive a duplicate review notification, localized copy identifies answer submission, and the destination opens the authorized review workflow.
+7. Return the answer for revision. Confirm only the assigned Ustaad receives the revision request, reassignment boundaries are respected, localized copy distinguishes revision from assignment, and the destination is authorized.
+8. Approve and publish the answer. Confirm the original identifiable submitter receives the publication notification. Confirm anonymous/unidentifiable submissions do not receive an incorrectly addressed push, the preview exposes no private answer content, and the destination opens the published/authorized content or the inbox fallback.
+9. Publish a Moon Sighting item. Confirm only eligible users with the existing calendar subscription receive it; non-eligible users do not. Confirm English/Kannada copy, calendar destination, foreground notification, background notification, cold-start handling and inbox projection.
+10. Publish a DigiPaper item. With the preference off, confirm no notification. Enable it for a test user and publish a new item; confirm one notification, safe localized copy and the authorized DigiPaper destination. Edit the already published item and confirm no second notification. Unpublish and republish it and confirm exactly one new publication event.
+11. Publish an Article item with the same preference-off/on test. Confirm no historical content is backfilled, one event is created only on a real draft-to-published transition, edits while published do not duplicate, republish creates a new version event, and the validated article destination opens or falls back to the inbox.
+12. Repeat representative events with the app foregrounded, backgrounded and cold-started. Confirm the correct presentation path, no duplicate foreground/background display, safe payloads, and working deep links on the currently installed APK.
+13. Exercise invalid and unauthorized destinations by removing/unpublishing the target or changing the recipient role/preference before tapping. Confirm the client rechecks authorization and falls back to the notification inbox rather than opening stale or private content.
+14. Retry each authoritative workflow submission and force a processor retry where safely available. Confirm business transitions remain successful when delivery fails, event/delivery idempotency prevents duplicate inbox entries or pushes, and invalid FCM tokens are cleaned up.
+15. Review recipient, inbox, delivery and event records after the run. Confirm role changes and preference changes take effect for subsequent events, no historical published content generated an event, and no private question/answer content appears in notification title, body or FCM data.
+
+The notification system remains short of full completion until the complete checklist passes on a physical device and the results are recorded here; prior push-delivery confirmation covers delivery only, not every event, preference and deep-link case.
+
+Deployment result: production deployment `dpl_7M5CbXkXBGvYiE2pCsWfpw8XFKax` completed with Vercel state `READY` and target `production`. It was aliased to `https://www.alansarweekly.com`. No environment variables, Scheduler settings, Firestore indexes or production data were changed, and the APK was not rebuilt. A local HTTP smoke request could not resolve the production hostname in this environment; this is an environment DNS limitation, not a reported Vercel deployment failure.
+
+First physical-device test — push registration and cold-start delivery:
+
+1. On the already-installed approved Android APK, authenticate as the test Superadmin and ensure Android notification permission and the in-app push preference are enabled.
+2. Force-stop and relaunch the app while authenticated. Confirm the app reaches the authenticated home screen without a registration error.
+3. Confirm the installation remains registered once with the correct UID, language and non-expired FCM token; do not create or edit production records manually.
+4. From the website, submit one fresh test question through the authoritative workflow.
+5. Leave the APK backgrounded, wait for the enabled one-minute processor job to execute, and confirm exactly one safe push reaches the Superadmin. Confirm the English/Kannada title/body follows the device language and contains no private question or answer content.
+6. Tap the notification. Confirm it opens the authorized Q&A workflow destination; if the destination is unavailable, confirm fallback to the notification inbox.
+7. Verify the same event produces one inbox item and no duplicate push after app relaunch or processor retry.
+
+This first physical-device test was not executed in this environment because no connected Android device/ADB target was available. Prior physical-device FCM delivery was confirmed before this deployment; the full post-deployment event, localization, preference, deep-link and duplicate-prevention checklist remains outstanding. The notification system is not fully complete until that testing passes and is recorded here.
+
+Implementation verification must remain staging-first for any further testing and must not change production flags, modify production data, alter Scheduler or index configuration, or rebuild the APK without explicit approval.
+
+### Native push delivery index investigation — 18 December 2026 (historical)
+
+This investigation record predates the subsequent authorized production index creation and successful FCM delivery verification. The deployment preflight above is the current status; the historical permission error below is retained for audit traceability and is not a current claim that the index is absent.
+
+The FCM delivery failure was traced without running the notification processor or changing notification data. For an authenticated Q&A event, `src/lib/notificationProcessor.js` calls `pushDeviceCandidates()` while materializing FCM deliveries. The exact Firestore query is:
+
+```js
+db.collection("native_push_devices")
+  .where("uid", "in", uids.slice(index * 30, index * 30 + 30))
+  .where("expiresAt", ">", clock())
+  .limit(101)
+  .get()
+```
+
+Required collection-scope composite index:
+
+```text
+Collection ID: native_push_devices
+Fields: uid ASCENDING, expiresAt ASCENDING
+```
+
+The public-calendar alternative already has a separate local definition with `calendarId ASCENDING`, `publicOptIn ASCENDING`, `expiresAt ASCENDING`; it is not the query shape that failed for the fresh authenticated question. The exact `uid`/`expiresAt` definition is already present in `firestore.indexes.json`, so no local index-file edit was required.
+
+The production Firestore index catalog for project `alansarweekly-a8d84` was read before creation. No `native_push_devices` composite indexes were present; the target definition was therefore confirmed missing. An individual create request for only this definition was submitted to the Firestore Index API and rejected with HTTP 403 `PERMISSION_DENIED: The caller does not have permission`. No index, document, rule, environment variable, scheduler state or application deployment was changed. Because creation was rejected, no new production index reached `READY`.
+
+Required operator correction: in [Firebase Console → Firestore Indexes](https://console.firebase.google.com/project/alansarweekly-a8d84/firestore/indexes), create one composite index with collection ID `native_push_devices`, scope `Collection`, and fields `uid ASCENDING`, `expiresAt ASCENDING`; wait for its state to become `Enabled`/`READY`. The CLI session currently reports expired credentials (`firebase login --reauth`); the creating identity also needs `datastore.indexes.create` in addition to index list/get access. Do not deploy the complete local index configuration.
+
 ### 4A.8 Reads, costs and indexes
 
 The default application read path should be a server endpoint that reads the current pointer and a published release in bounded pages/chunks, or serves a prevalidated response. Category lists should use the release item data and local state rather than querying Firestore on every reader open. Draft management queries are separate from public snapshot reads.
@@ -4963,3 +5136,11 @@ Stage 14 reviewed the locked Stages 1–13 requirements against the implementati
 ### Islamic Library appearance note
 
 - The Islamic Library and dedicated devotional category screens are intentionally pinned to the light theme for now. The dark-theme tokens and explicit styles remain preserved for future SC-004 integration; automatic system dark-mode activation is deferred until application-wide appearance settings are implemented.
+
+## Native push registration lifecycle correction — 18 December 2026
+
+Implemented locally in the hosted mobile client. Native push is now enabled by default when the local setting is absent; only a saved `enabled: false` is treated as an explicit opt-out. On startup, the existing Capacitor `PushNotifications` plugin checks Android permission, invokes the standard native permission prompt when the permission is still in a prompt state, and registers the FCM token automatically when permission is granted. The Notification preferences screen is no longer required for initial registration; its control remains available for explicit disable/re-enable and now remains visible on supported devices.
+
+Existing installations are migrated on their next app open through the same startup path. Saved category preferences remain authoritative, while missing applicable categories now default to enabled for new users. Existing role-based recipient checks, token binding, serial ordering, seven-day renewal, duplicate prevention, logout/disable detachment and invalid-token cleanup were not changed.
+
+Registration and permission failures remain visible in the UI and emit sanitized console diagnostics containing only a lifecycle phase and non-sensitive error code/name; FCM tokens, installation secrets and credentials are not logged. Focused verification passed for the public-content preference contract, Hijri notification contract and mobile auth navigation tests; targeted ESLint reported no errors and only the repository's existing ignored-JSX warnings. No deployment, production record/configuration change, APK rebuild or commit was performed. No native Android source change is required: the correction is hosted JavaScript using the already packaged Capacitor plugin. Physical-device permission, relaunch, token renewal and delivery checks remain release verification work.

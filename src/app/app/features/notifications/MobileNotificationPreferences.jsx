@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { CalendarDays, MessageSquare, Moon, Telescope } from "lucide-react";
+import { CalendarDays, FileText, MessageSquare, Moon, Newspaper, Telescope } from "lucide-react";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { useAppLanguage } from "../../AppLanguageContext";
 import MobileAccountGate from "../account/MobileAccountGate";
@@ -22,7 +22,7 @@ const copy = {
     native: "Device push notifications", enable: "Enable push", disable: "Turn off push", enabled: "Enabled on this device",
     off: "Off on this device", denied: "Permission denied. Allow notifications in your device settings.",
     unavailable: "Push is unavailable on this device.", pushError: "Unable to update device push. Try again.",
-    publicDevice: "Public calendar updates on this device",
+    publicDevice: "Public calendar updates on this device", digipaper: "DigiPaper updates", articles: "Article updates",
   },
   kn: {
     heading: "ಅಧಿಸೂಚನೆ ಆದ್ಯತೆಗಳು", description: "ಈ ಸಾಧನದ ಆಯ್ಕೆಯ ಮಾಹಿತಿ ಮತ್ತು ಪುಶ್ ಅಧಿಸೂಚನೆಗಳನ್ನು ನಿರ್ವಹಿಸಿ.",
@@ -32,10 +32,10 @@ const copy = {
     native: "ಸಾಧನದ ಪುಶ್ ಅಧಿಸೂಚನೆಗಳು", enable: "ಪುಶ್ ಸಕ್ರಿಯಗೊಳಿಸಿ", disable: "ಪುಶ್ ನಿಲ್ಲಿಸಿ", enabled: "ಈ ಸಾಧನದಲ್ಲಿ ಸಕ್ರಿಯವಾಗಿದೆ",
     off: "ಈ ಸಾಧನದಲ್ಲಿ ನಿಷ್ಕ್ರಿಯವಾಗಿದೆ", denied: "ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ಸಾಧನದ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅಧಿಸೂಚನೆಗಳಿಗೆ ಅನುಮತಿ ನೀಡಿ.",
     unavailable: "ಈ ಸಾಧನದಲ್ಲಿ ಪುಶ್ ಲಭ್ಯವಿಲ್ಲ.", pushError: "ಪುಶ್ ಸೆಟ್ಟಿಂಗ್ ಬದಲಾಯಿಸಲು ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-    publicDevice: "ಈ ಸಾಧನದಲ್ಲಿ ಸಾರ್ವಜನಿಕ ಕ್ಯಾಲೆಂಡರ್ ಮಾಹಿತಿ",
+    publicDevice: "ಈ ಸಾಧನದಲ್ಲಿ ಸಾರ್ವಜನಿಕ ಕ್ಯಾಲೆಂಡರ್ ಮಾಹಿತಿ", digipaper: "ಡಿಜಿಪೇಪರ್ ಮಾಹಿತಿ", articles: "ಲೇಖನಗಳ ಮಾಹಿತಿ",
   },
 };
-const icons = { qna: MessageSquare, moonSightings: Telescope, occasions: CalendarDays, staffCalendar: Moon };
+const icons = { qna: MessageSquare, moonSightings: Telescope, occasions: CalendarDays, staffCalendar: Moon, digipaper: FileText, articles: Newspaper };
 const endpoint = "/api/notifications/preferences";
 
 function DevicePushSettings({ t, push }) {
@@ -50,7 +50,7 @@ function DevicePushSettings({ t, push }) {
       <input type="checkbox" checked={push.publicOptIn} onChange={(event) => push.setPublicOptIn(event.target.checked)} />
       {t.publicDevice}
     </label>}
-    {push.platform && (push.enabled || !["unavailable", "denied"].includes(push.permission)) &&
+    {push.platform &&
       <button type="button" className={secondaryButton} disabled={busy}
         onClick={() => void run(push.enabled && !push.failed ? push.disable : push.enable)}>
         {push.enabled && !push.failed ? t.disable : push.enable}

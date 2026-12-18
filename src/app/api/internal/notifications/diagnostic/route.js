@@ -1,7 +1,7 @@
 import { getAuth } from "firebase-admin/auth";
 import { getApp } from "firebase-admin/app";
 import { getMessaging } from "firebase-admin/messaging";
-import { PUBLIC_HIJRI_EVENTS, QNA_NOTIFICATION_EVENTS, STAFF_HIJRI_EVENTS } from "@/lib/notificationEvents";
+import { PUBLIC_CONTENT_NOTIFICATION_EVENTS, PUBLIC_HIJRI_EVENTS, QNA_NOTIFICATION_EVENTS, STAFF_HIJRI_EVENTS } from "@/lib/notificationEvents";
 
 export const maxDuration = 30;
 
@@ -54,7 +54,7 @@ export async function POST(request) {
       checks.push(await check("firestore-notification-events-read", async () => {
         await adminDB.collection("notification_events").limit(1).get();
       }));
-      const eventTypes = [...STAFF_HIJRI_EVENTS, ...PUBLIC_HIJRI_EVENTS, ...QNA_NOTIFICATION_EVENTS];
+      const eventTypes = [...STAFF_HIJRI_EVENTS, ...PUBLIC_HIJRI_EVENTS, ...QNA_NOTIFICATION_EVENTS, ...PUBLIC_CONTENT_NOTIFICATION_EVENTS];
       const now = Date.now();
       checks.push(await check("processor-pending-discovery-read", async () => {
         await adminDB.collection("notification_events").where("type", "in", eventTypes)

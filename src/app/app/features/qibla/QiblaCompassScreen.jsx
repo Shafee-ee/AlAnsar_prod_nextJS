@@ -11,15 +11,45 @@ import { magvar } from "magvar";
 import { advanceAlignment, createAlignmentState } from "./qiblaAlignment";
 
 const copy = {
-  en: { title: "Qibla Compass", instruction: "Keep your phone flat and face the direction marker towards the Qibla.", guide: "Rotate gently until the marker points to the Kaaba.", approaching: "You are close to the Qibla", aligned: "Aligned with the Qibla", start: "Start compass", starting: "Starting compass…", unsupported: "A compass sensor is not available on this device.", permission: "Allow compass access to find the Qibla direction.", calibration: "Move your phone in a figure eight to calibrate the compass.", tilt: "Keep the phone flat and facing upwards.", waiting: "Waiting for a reliable compass reading…", back: "Back to home", north: "N", accuracy: "Compass accuracy is low. Calibrate and try again.", bearing: "Bearing" },
-  kn: { title: "ಕಿಬ್ಲಾ ದಿಕ್ಸೂಚಿ", instruction: "ಫೋನ್ ಅನ್ನು ಸಮತಟ್ಟಾಗಿ ಇರಿಸಿ ಮತ್ತು ದಿಕ್ಕು ಗುರುತನ್ನು ಕಿಬ್ಲಾ ಕಡೆಗೆ ತಿರುಗಿಸಿ.", guide: "ಗುರುತು ಕಅಬಾ ಕಡೆಗೆ ತೋರಿಸುವವರೆಗೆ ನಿಧಾನವಾಗಿ ತಿರುಗಿಸಿ.", approaching: "ನೀವು ಕಿಬ್ಲಾ ದಿಕ್ಕಿಗೆ ಸಮೀಪದಲ್ಲಿದ್ದೀರಿ", aligned: "ಕಿಬ್ಲಾ ದಿಕ್ಕಿಗೆ ಸರಿಹೊಂದಿದೆ", start: "ದಿಕ್ಸೂಚಿ ಪ್ರಾರಂಭಿಸಿ", starting: "ದಿಕ್ಸೂಚಿ ಪ್ರಾರಂಭವಾಗುತ್ತಿದೆ…", unsupported: "ಈ ಸಾಧನದಲ್ಲಿ ದಿಕ್ಸೂಚಿ ಸೆನ್ಸರ್ ಲಭ್ಯವಿಲ್ಲ.", permission: "ಕಿಬ್ಲಾ ದಿಕ್ಕು ಕಂಡುಹಿಡಿಯಲು ದಿಕ್ಸೂಚಿ ಅನುಮತಿ ನೀಡಿ.", calibration: "ದಿಕ್ಸೂಚಿ ಸರಿಪಡಿಸಲು ಫೋನ್ ಅನ್ನು 8 ಆಕಾರದಲ್ಲಿ ಚಲಿಸಿ.", tilt: "ಫೋನ್ ಅನ್ನು ಸಮತಟ್ಟಾಗಿ, ಪರದೆ ಮೇಲ್ಮುಖವಾಗಿ ಇರಿಸಿ.", waiting: "ವಿಶ್ವಾಸಾರ್ಹ ದಿಕ್ಸೂಚಿ ಓದುವಿಕೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ…", back: "ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ", north: "ಉ", accuracy: "ದಿಕ್ಸೂಚಿಯ ನಿಖರತೆ ಕಡಿಮೆಯಾಗಿದೆ. ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", bearing: "ದಿಕ್ಕು" },
+  en: { title: "Qibla", find: "Find your Qibla", facing: "Facing the Qibla", hold: "Hold your phone flat", aligned: "You are correctly aligned", direction: "Turn", left: "left", right: "right", start: "Start compass", starting: "Starting compass…", unsupported: "A compass sensor is not available on this device.", permission: "Allow compass access to find the Qibla direction.", calibration: "Move your phone in a figure eight to calibrate the compass.", tilt: "Keep your phone flat and facing upwards.", waiting: "Waiting for a reliable compass reading…", back: "Back to home", north: "N", east: "E", south: "S", west: "W", accuracy: "Compass accuracy is low. Calibrate and try again.", bearing: "Qibla bearing", heading: "Heading" },
+  kn: { title: "ಕಿಬ್ಲಾ", find: "ಕಿಬ್ಲಾ ದಿಕ್ಕನ್ನು ಕಂಡುಕೊಳ್ಳಿ", facing: "ಕಿಬ್ಲಾ ದಿಕ್ಕಿಗೆ ಮುಖಮಾಡಿದ್ದೀರಿ", hold: "ಫೋನ್ ಅನ್ನು ಸಮತಟ್ಟಾಗಿ ಹಿಡಿಯಿರಿ", aligned: "ನೀವು ಸರಿಯಾಗಿ ಕಿಬ್ಲಾ ದಿಕ್ಕಿಗೆ ಹೊಂದಿದ್ದೀರಿ", direction: "ತಿರುಗಿಸಿ", left: "ಎಡಕ್ಕೆ", right: "ಬಲಕ್ಕೆ", start: "ದಿಕ್ಸೂಚಿ ಪ್ರಾರಂಭಿಸಿ", starting: "ದಿಕ್ಸೂಚಿ ಪ್ರಾರಂಭವಾಗುತ್ತಿದೆ…", unsupported: "ಈ ಸಾಧನದಲ್ಲಿ ದಿಕ್ಸೂಚಿ ಸೆನ್ಸರ್ ಲಭ್ಯವಿಲ್ಲ.", permission: "ಕಿಬ್ಲಾ ದಿಕ್ಕು ಕಂಡುಹಿಡಿಯಲು ದಿಕ್ಸೂಚಿ ಅನುಮತಿ ನೀಡಿ.", calibration: "ದಿಕ್ಸೂಚಿ ಸರಿಪಡಿಸಲು ಫೋನ್ ಅನ್ನು 8 ಆಕಾರದಲ್ಲಿ ಚಲಿಸಿ.", tilt: "ಫೋನ್ ಅನ್ನು ಸಮತಟ್ಟಾಗಿ, ಪರದೆ ಮೇಲ್ಮುಖವಾಗಿ ಇರಿಸಿ.", waiting: "ವಿಶ್ವಾಸಾರ್ಹ ದಿಕ್ಸೂಚಿ ಓದುವಿಕೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ…", back: "ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ", north: "ಉ", east: "ಪೂ", south: "ದ", west: "ಪ", accuracy: "ದಿಕ್ಸೂಚಿಯ ನಿಖರತೆ ಕಡಿಮೆಯಾಗಿದೆ. ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", bearing: "ಕಿಬ್ಲಾ ದಿಕ್ಕು", heading: "ಫೋನ್ ದಿಕ್ಕು" },
 };
 const normalize = (angle) => ((angle % 360) + 360) % 360;
 const MAX_SENSOR_AGE_MS = 5000;
 
+function CompassGraphic({ heading, qiblaAngle, language, hasHeading, t }) {
+  const ticks = Array.from({ length: 72 }, (_, i) => {
+    const major = i % 6 === 0;
+    return <line key={i} x1="100" y1="23" x2="100" y2={major ? "33" : "27"} stroke="var(--qibla-text-muted)" strokeWidth={major ? 1.5 : 0.7} transform={`rotate(${i * 5} 100 100)`} />;
+  });
+  const labels = [["N", "north", 100, 41], ["E", "east", 159, 100], ["S", "south", 100, 159], ["W", "west", 41, 100]];
+  const radians = (qiblaAngle - 90) * Math.PI / 180;
+  const kx = 100 + 56 * Math.cos(radians);
+  const ky = 100 + 56 * Math.sin(radians);
+  return <svg viewBox="0 0 200 200" className="block h-full w-full" role="img" aria-label={language === "kn" ? "ಕಿಬ್ಲಾ ದಿಕ್ಕಿನ ದಿಕ್ಸೂಚಿ" : "Qibla direction compass"}>
+    <circle cx="100" cy="100" r="82" fill="var(--qibla-dial)" stroke="var(--qibla-border)" strokeWidth="1" />
+    <g transform={`rotate(${-heading} 100 100)`}>
+      {ticks}
+    </g>
+    <g opacity={hasHeading ? 1 : 0.42}>
+      <path d="M100 53L112 108L100 100L88 108Z" fill="var(--qibla-needle-primary)" />
+      <path d="M100 149L112 108L100 116L88 108Z" fill="var(--qibla-needle-secondary)" />
+      <circle cx="100" cy="108" r="4.5" fill="var(--qibla-needle-center)" />
+    </g>
+    {hasHeading && <g transform={`translate(${kx} ${ky})`}>
+      <path d="M-11 -8L0 -13L11 -8V10L0 15L-11 10Z" fill="#17191C" stroke="#C5A86C" strokeWidth="0.8" />
+      <path d="M-11 -2L0 3L11 -2" stroke="#D9BD7D" strokeWidth="3.5" fill="none" />
+      <path d="M0 4V15" stroke="#80745C" strokeWidth="0.8" />
+    </g>}
+    <g transform={`rotate(${-heading} 100 100)`}>
+      {labels.map(([, key, x, y]) => <text key={key} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fill="var(--qibla-text)" fontSize="11" fontWeight="600" transform={`rotate(${heading} ${x} ${y})`}>{t[key]}</text>)}
+    </g>
+  </svg>;
+}
+
 export default function QiblaCompassScreen() {
   const { language } = useAppLanguage();
-  const t = copy[language];
+  const t = copy[language] || copy.en;
   const { location } = useAppLocation();
   const bearing = useMemo(() => bearingToKaaba(location.latitude, location.longitude), [location]);
   const [started, setStarted] = useState(false);
@@ -28,32 +58,21 @@ export default function QiblaCompassScreen() {
   const [reading, setReading] = useState(null);
   const [accuracy, setAccuracy] = useState(null);
   const [alignment, setAlignment] = useState(createAlignmentState);
-  const readingRef = useRef(null);
-  const sampleCountRef = useRef(0);
-  const handlesRef = useRef([]);
-  const sensorTimeoutRef = useRef(null);
-  const alignmentRef = useRef(createAlignmentState());
-  const sensorRef = useRef(null);
-  const nativeRef = useRef(false);
-
+  const [confirmationActive, setConfirmationActive] = useState(false);
+  const [confirmationKey, setConfirmationKey] = useState(0);
+  const readingRef = useRef(null); const sampleCountRef = useRef(0); const handlesRef = useRef([]);
+  const sensorTimeoutRef = useRef(null); const alignmentRef = useRef(createAlignmentState());
+  const sensorRef = useRef(null); const nativeRef = useRef(false);
   const consumeHeading = useCallback((value, basis = "true") => {
     if (!Number.isFinite(value)) return;
-    const rawTrueNorth = basis === "magnetic" ? value + magvar(location.latitude, location.longitude, 0, new Date()) : value;
-    const previous = readingRef.current;
-    const filtered = smoothHeading(previous?.heading ?? null, normalize(rawTrueNorth));
-    const next = { ...previous, heading: filtered, updatedAt: Date.now() };
-    readingRef.current = next;
-    sampleCountRef.current += 1;
-    setReading(next);
+    const raw = basis === "magnetic" ? value + magvar(location.latitude, location.longitude, 0, new Date()) : value;
+    const next = { ...readingRef.current, heading: smoothHeading(readingRef.current?.heading ?? null, normalize(raw)), updatedAt: Date.now() };
+    readingRef.current = next; sampleCountRef.current += 1; setReading(next);
   }, [location.latitude, location.longitude]);
-
   const consumeTilt = useCallback((event) => {
     if (!Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return;
-    const next = { ...(readingRef.current || {}), pitch: event.beta, roll: event.gamma, tiltAt: Date.now() };
-    readingRef.current = next;
-    setReading(next);
+    const next = { ...(readingRef.current || {}), pitch: event.beta, roll: event.gamma, tiltAt: Date.now() }; readingRef.current = next; setReading(next);
   }, []);
-
   const handleOrientation = useCallback((event) => {
     consumeTilt(event);
     const screenAngle = Number(window.screen?.orientation?.angle ?? window.orientation ?? 0);
@@ -61,96 +80,76 @@ export default function QiblaCompassScreen() {
     if (Number.isFinite(event.webkitCompassHeading)) consumeHeading(normalize(event.webkitCompassHeading + screenAngle), "magnetic");
     else if (event.absolute === true && Number.isFinite(event.alpha)) consumeHeading(normalize(360 - event.alpha + screenAngle), "true");
   }, [consumeHeading, consumeTilt]);
-
   const stopSensors = useCallback(async () => {
-    window.removeEventListener("deviceorientation", handleOrientation, true);
-    window.removeEventListener("deviceorientationabsolute", handleOrientation, true);
-    for (const handle of handlesRef.current) { try { await handle.remove(); } catch {} }
-    handlesRef.current = [];
-    if (nativeRef.current && sensorRef.current) {
-      try { await sensorRef.current.stopListening(); } catch {}
-      try { await sensorRef.current.unwatchAccuracy(); } catch {}
-    }
+    window.removeEventListener("deviceorientation", handleOrientation, true); window.removeEventListener("deviceorientationabsolute", handleOrientation, true);
+    for (const handle of handlesRef.current) { try { await handle.remove(); } catch {} } handlesRef.current = [];
+    if (nativeRef.current && sensorRef.current) { try { await sensorRef.current.stopListening(); } catch {} try { await sensorRef.current.unwatchAccuracy(); } catch {} }
     nativeRef.current = false;
   }, [handleOrientation]);
-
   useEffect(() => () => { clearTimeout(sensorTimeoutRef.current); void stopSensors(); }, [stopSensors]);
-
   async function startCompass() {
-    setStarting(true); setMessage(""); setReading(null); readingRef.current = null; sampleCountRef.current = 0;
-    alignmentRef.current = createAlignmentState(); setAlignment(alignmentRef.current);
-    clearTimeout(sensorTimeoutRef.current);
+    setStarting(true); setMessage(""); setReading(null); readingRef.current = null; sampleCountRef.current = 0; alignmentRef.current = createAlignmentState(); setAlignment(alignmentRef.current); clearTimeout(sensorTimeoutRef.current);
     try {
       if (Capacitor.isNativePlatform()) {
-        const compass = await import("@capgo/capacitor-compass");
-        const permission = await compass.CapgoCompass.requestPermissions();
+        const compass = await import("@capgo/capacitor-compass"); const permission = await compass.CapgoCompass.requestPermissions();
         if (permission.compass !== "granted") { setMessage(t.permission); return; }
         nativeRef.current = true; sensorRef.current = compass.CapgoCompass;
-        const headingHandle = await compass.CapgoCompass.addListener("headingChange", ({ value }) => consumeHeading(value, Capacitor.getPlatform() === "android" ? "magnetic" : "true"));
-        handlesRef.current.push(headingHandle);
-        if (Capacitor.getPlatform() === "android") {
-          const accuracyHandle = await compass.CapgoCompass.addListener("accuracyChange", ({ accuracy: current }) => setAccuracy(current));
-          handlesRef.current.push(accuracyHandle);
-          await compass.CapgoCompass.watchAccuracy();
-        }
+        handlesRef.current.push(await compass.CapgoCompass.addListener("headingChange", ({ value }) => consumeHeading(value, Capacitor.getPlatform() === "android" ? "magnetic" : "true")));
+        if (Capacitor.getPlatform() === "android") { handlesRef.current.push(await compass.CapgoCompass.addListener("accuracyChange", ({ accuracy: a }) => setAccuracy(a))); await compass.CapgoCompass.watchAccuracy(); }
         await compass.CapgoCompass.startListening({ minInterval: 100, minHeadingChange: 1 });
-        if (Capacitor.getPlatform() === "android") {
-          try { const currentAccuracy = await compass.CapgoCompass.getAccuracy(); setAccuracy(currentAccuracy.accuracy); } catch {}
-        }
-        const tiltPermission = window.DeviceOrientationEvent?.requestPermission;
-        if (typeof tiltPermission === "function") { try { if (await tiltPermission.call(window.DeviceOrientationEvent) !== "granted") setMessage(t.tilt); } catch { setMessage(t.tilt); } }
+        if (Capacitor.getPlatform() === "android") { try { setAccuracy((await compass.CapgoCompass.getAccuracy()).accuracy); } catch {} }
+        const tp = window.DeviceOrientationEvent?.requestPermission; if (typeof tp === "function") { try { if (await tp.call(window.DeviceOrientationEvent) !== "granted") setMessage(t.tilt); } catch { setMessage(t.tilt); } }
         window.addEventListener("deviceorientation", handleOrientation, true);
       } else {
-        const OrientationEvent = window.DeviceOrientationEvent;
-        if (!OrientationEvent) { setMessage(t.unsupported); return; }
-        if (typeof OrientationEvent.requestPermission === "function" && await OrientationEvent.requestPermission() !== "granted") { setMessage(t.permission); return; }
-        window.addEventListener("deviceorientation", handleOrientation, true);
-        window.addEventListener("deviceorientationabsolute", handleOrientation, true);
+        const OE = window.DeviceOrientationEvent; if (!OE) { setMessage(t.unsupported); return; }
+        if (typeof OE.requestPermission === "function" && await OE.requestPermission() !== "granted") { setMessage(t.permission); return; }
+        window.addEventListener("deviceorientation", handleOrientation, true); window.addEventListener("deviceorientationabsolute", handleOrientation, true);
       }
-      setStarted(true);
-      sensorTimeoutRef.current = window.setTimeout(() => {
-        if (sampleCountRef.current === 0) {
-          setMessage(t.unsupported);
-          setStarted(false);
-          void stopSensors();
-        }
-      }, 5000);
-    } catch (reason) {
-      await stopSensors();
-      setMessage(reason?.message ? `${t.unsupported} ${reason.message}` : t.unsupported);
-    } finally { setStarting(false); }
+      setStarted(true); sensorTimeoutRef.current = window.setTimeout(() => { if (!sampleCountRef.current) { setMessage(t.unsupported); setStarted(false); void stopSensors(); } }, 5000);
+    } catch (e) { await stopSensors(); setMessage(e?.message ? `${t.unsupported} ${e.message}` : t.unsupported); }
+    finally { setStarting(false); }
   }
-
   const remainingAngle = reading?.heading == null ? null : shortestAngle(reading.heading, bearing);
   const fresh = reading && Date.now() - reading.updatedAt < MAX_SENSOR_AGE_MS && Date.now() - reading.tiltAt < MAX_SENSOR_AGE_MS;
   const flat = reading && Math.abs(reading.pitch) <= 15 && Math.abs(reading.roll) <= 15;
-  const accuracyReliable = accuracy == null || accuracy >= 2;
-  const reliable = Boolean(started && sampleCountRef.current >= 2 && fresh && flat && accuracyReliable && remainingAngle != null);
+  const reliable = Boolean(started && sampleCountRef.current >= 2 && fresh && flat && (accuracy == null || accuracy >= 2) && remainingAngle != null);
   useEffect(() => {
-    const result = advanceAlignment(alignmentRef.current, reliable ? remainingAngle : null, Date.now());
-    alignmentRef.current = result.state;
-    setAlignment(result.state);
-    if (result.events.length) {
-      void import("@capacitor/haptics").then(({ Haptics, ImpactStyle }) => Promise.all(result.events.map((event) => Haptics.impact({ style: event === "confirm" ? ImpactStyle.Heavy : ImpactStyle.Medium })))).catch(() => {});
-    }
+    const result = advanceAlignment(alignmentRef.current, reliable ? remainingAngle : null, Date.now()); alignmentRef.current = result.state; setAlignment(result.state);
+    if (result.events.length) void import("@capacitor/haptics").then(({ Haptics, ImpactStyle }) => Promise.all(result.events.map((e) => Haptics.impact({ style: e === "confirm" ? ImpactStyle.Heavy : ImpactStyle.Medium })))).catch(() => {});
   }, [remainingAngle, reliable]);
-
-  const aligned = alignment.phase === "aligned";
-
-  return <main className="min-h-[calc(100dvh-205px)] w-full px-4 pb-8 pt-4 text-[#142C54]">
-    <div className="flex items-center gap-3"><Link href="/app" aria-label={t.back} className="rounded-full border border-white/50 bg-white/90 p-2 text-[#104B84] shadow-sm"><ArrowLeft size={19}/></Link><div><h1 className="font-serif text-2xl font-bold text-white">{t.title}</h1><p className="text-xs text-white/85">{location.city}</p></div></div>
-    <section className={`relative mt-5 overflow-hidden rounded-[28px] border px-5 pb-6 pt-6 text-center shadow-[0_10px_26px_rgba(20,44,84,0.14)] transition-colors duration-500 ${aligned ? "border-[#8BCBAC] bg-[#F3FBF6]" : "border-[#E4E8ED] bg-white"}`}>
-      <p className="font-serif text-[17px] font-semibold leading-6 text-[#104B84]">{t.instruction}</p><p className="mt-1 text-sm text-[#42566C]">{t.guide}</p>
-      <div className={`relative mx-auto mt-5 aspect-square w-full max-w-[330px] rounded-full border p-2 transition-colors duration-500 ${aligned ? "border-[#54A873] bg-[#E8F5ED]" : "border-[#C8D9E5] bg-[radial-gradient(circle,#FFFFFF_0%,#F4F8FB_70%,#EAF2F8_100%)]"}`}>
-        <div className="relative h-full w-full rounded-full border-[3px] border-[#2677AE] bg-white shadow-[0_4px_14px_rgba(24,77,121,.14)]">
-          <div className="absolute inset-[12%] rounded-full border border-dashed border-[#B5C9D7]"/>
-          <span className="absolute left-1/2 top-[5%] -translate-x-1/2 font-bold text-[#142C54]">{t.north}</span>
-          {remainingAngle != null && <div className="absolute inset-0 transition-transform duration-300 ease-out" style={{ transform: `rotate(${remainingAngle}deg)` }}><div className="absolute left-1/2 top-[8%] -translate-x-1/2"><svg viewBox="0 0 72 96" className={`h-[126px] w-[94px] drop-shadow-md transition-colors duration-500 ${aligned ? "text-[#218656]" : "text-[#1763A0]"}`} role="img" aria-label="Kaaba direction marker"><path d="M10 25 36 12 62 25 36 38Z" fill="currentColor"/><path d="M10 25v39l26 15V38Z" fill="#D7A94B"/><path d="M62 25v39L36 79V38Z" fill="#B6832E"/><path d="M10 25 36 38 62 25" fill="none" stroke="#fff" strokeWidth="3"/><path d="M18 29h36v7H18z" fill="#fff" opacity=".9"/></svg></div></div>}
-        </div>
+  const aligned = reliable && alignment.phase === "aligned";
+  const previousAlignedRef = useRef(false);
+  useEffect(() => {
+    if (aligned && !previousAlignedRef.current) {
+      setConfirmationKey((key) => key + 1);
+      setConfirmationActive(true);
+    } else if (!aligned) {
+      setConfirmationActive(false);
+    }
+    previousAlignedRef.current = aligned;
+  }, [aligned]);
+  const correction = remainingAngle == null ? null : Math.round(Math.abs(remainingAngle));
+  const markerAngle = remainingAngle == null ? 0 : normalize(remainingAngle);
+  return <main className={`qibla-screen ${aligned ? "qibla-aligned" : "qibla-unaligned"}`}>
+    <header className="qibla-header"><Link href="/app" aria-label={t.back} className="qibla-back"><ArrowLeft size={21}/></Link><h1>{t.title}</h1><span aria-hidden="true" className="qibla-header-spacer"/></header>
+    <section className="qibla-content">
+      <h2>{aligned ? t.facing : t.find}</h2><p className="qibla-support">{aligned ? t.aligned : t.hold}</p>
+      <div className="qibla-confirmation-slot" aria-hidden="true">
+        {aligned && <span key={confirmationKey} className={`qibla-confirmation-mark ${confirmationActive ? "is-entering" : ""}`}>
+          <svg viewBox="0 0 32 32"><circle className="qibla-confirmation-ring" cx="16" cy="16" r="13"/><path d="M9 16l5 5 9-11" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
+        </span>}
       </div>
-      <div className={`mt-5 min-h-12 rounded-2xl px-4 py-3 transition-colors duration-500 ${aligned ? "bg-[#DDF2E5] text-[#218656]" : "bg-[#F5F8FB] text-[#52657A]"}`}><strong className="block font-serif text-lg" aria-live="polite">{aligned ? t.aligned : alignment.phase === "approaching" ? t.approaching : !started ? t.calibration : accuracy != null && accuracy < 2 ? t.accuracy : !flat && reading ? t.tilt : !reliable ? t.waiting : t.guide}</strong>{remainingAngle != null && <span className="mt-1 block text-xs">{t.bearing}: {Math.round(bearing)}° · {Math.round(Math.abs(remainingAngle))}°</span>}</div>
-      {message && <p role="status" className="mt-2 text-sm text-[#9B3D32]">{message}</p>}
-      {!started ? <button type="button" onClick={startCompass} disabled={starting} className="mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#0C5598] px-6 text-sm font-semibold text-white shadow-md disabled:opacity-70"><LocateFixed size={18}/>{starting ? t.starting : t.start}</button> : <p className="mt-4 text-xs text-[#758396]">{reading ? t.bearing + ` ${Math.round(reading.heading)}°` : t.waiting}</p>}
+      <div className="qibla-dial"><CompassGraphic heading={reading?.heading ?? 0} qiblaAngle={markerAngle} language={language} hasHeading={reading?.heading != null} t={t}/></div>
+      {aligned ? <div className="qibla-confirmation" aria-live="polite"><p>{t.aligned}</p></div> : <div className="qibla-guidance" aria-live="polite">{correction != null && reliable ? <>{t.direction} {correction}° {remainingAngle < 0 ? t.left : t.right}</> : !started ? t.calibration : accuracy != null && accuracy < 2 ? t.accuracy : !flat && reading ? t.tilt : t.waiting}</div>}
+      {message && <p role="status" className="qibla-error">{message}</p>}
+      {!started && <button type="button" onClick={startCompass} disabled={starting} className="qibla-start"><LocateFixed size={18}/>{starting ? t.starting : t.start}</button>}
+      <footer className="qibla-readings"><span>{t.bearing} <b>{Math.round(bearing)}°</b></span><span>{t.heading} <b>{reading?.heading == null ? "—" : `${Math.round(reading.heading)}°`}</b></span></footer>
     </section>
+    <style jsx>{`
+      .qibla-screen{--qibla-bg:#fff;--qibla-text:#103D64;--qibla-text-muted:#687C8D;--qibla-dial:#F8FAFC;--qibla-border:#D5DEE6;--qibla-needle-primary:#104B80;--qibla-needle-secondary:#B5C7D7;--qibla-needle-center:#103D64;position:fixed;inset:0;z-index:60;min-height:100dvh;background:var(--qibla-bg);color:var(--qibla-text);padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom);display:flex;flex-direction:column;transition:background-color 250ms,color 250ms;overflow:auto}
+      .qibla-aligned{--qibla-bg:#104B80;--qibla-text:#fff;--qibla-text-muted:#D5E5F4;--qibla-dial:#0C3C68;--qibla-border:#CBB681;--qibla-needle-primary:#DFC58C;--qibla-needle-secondary:#7697B5;--qibla-needle-center:#fff}
+      .qibla-header{height:54px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;flex:none}.qibla-header h1{font-size:16px;font-weight:600}.qibla-back{height:40px;width:40px;display:grid;place-items:center;border-radius:50%;color:inherit}.qibla-header-spacer{width:44px}
+      .qibla-content{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(10px,2vh,20px) 0 8px}.qibla-content h2{font-family:var(--font-serif,Georgia,serif);font-size:clamp(27px,7vw,38px);font-weight:600;line-height:1.12;margin:0}.qibla-support{color:var(--qibla-text-muted);font-size:16px;margin:7px 0 0}.qibla-confirmation-slot{height:58px;flex:none;display:grid;place-items:center;margin-top:5px}.qibla-confirmation-mark{width:40px;height:40px;position:relative;display:block;opacity:0;transform:scale(.35)}.qibla-confirmation-mark.is-entering{animation:qibla-mark-pop 420ms cubic-bezier(.2,.8,.25,1) forwards}.qibla-confirmation-mark svg{width:100%;height:100%;overflow:visible}.qibla-confirmation-mark circle{stroke:#fff;stroke-width:1.4;fill:#fff;fill-opacity:.09}.qibla-confirmation-mark .qibla-confirmation-ring{transform-origin:16px 16px;animation:qibla-ring-expand 650ms ease-out both}.qibla-dial{width:min(102vw,66vh,540px);height:min(102vw,66vh,540px);margin:0 0 8px;flex:none}.qibla-guidance{min-height:28px;font-size:17px;font-weight:600;color:var(--qibla-text);padding:3px}.qibla-confirmation{min-height:48px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;color:#fff}.qibla-confirmation p{margin:0}.qibla-readings{display:flex;justify-content:center;gap:24px;color:var(--qibla-text-muted);font-size:12px;padding:8px 0 4px}.qibla-readings b{color:var(--qibla-text);margin-left:3px}.qibla-start{display:flex;align-items:center;gap:8px;margin:6px auto 0;padding:9px 18px;border:1px solid var(--qibla-border);border-radius:999px;color:var(--qibla-text);font-weight:600}.qibla-error{color:#b5473e;font-size:13px;margin:6px 0}.qibla-aligned .qibla-error{color:#ffe6df}@keyframes qibla-mark-pop{0%{opacity:0;transform:scale(.35)}70%{opacity:1;transform:scale(1.2)}100%{opacity:1;transform:scale(1)}}@keyframes qibla-ring-expand{0%{opacity:.75;transform:scale(.55)}100%{opacity:0;transform:scale(1.8)}}@media(prefers-reduced-motion:reduce){.qibla-screen{transition:none}.qibla-confirmation-mark.is-entering,.qibla-confirmation-mark .qibla-confirmation-ring{animation:none;opacity:1;transform:none}}@media(max-height:650px){.qibla-content{padding-top:4px}.qibla-confirmation-slot{height:46px}.qibla-dial{width:min(102vw,58vh,540px);height:min(102vw,58vh,540px)}}
+    `}</style>
   </main>;
 }

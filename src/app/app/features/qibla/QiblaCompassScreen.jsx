@@ -17,32 +17,29 @@ const copy = {
 const normalize = (angle) => ((angle % 360) + 360) % 360;
 const MAX_SENSOR_AGE_MS = 5000;
 
-function CompassGraphic({ heading, qiblaAngle, language, hasHeading, t }) {
+function CompassGraphic({ language, hasHeading, t, dialRef, labelsRef, kaabaRef, needleRef }) {
   const ticks = Array.from({ length: 72 }, (_, i) => {
     const major = i % 6 === 0;
     return <line key={i} x1="100" y1="23" x2="100" y2={major ? "33" : "27"} stroke="var(--qibla-text-muted)" strokeWidth={major ? 1.5 : 0.7} transform={`rotate(${i * 5} 100 100)`} />;
   });
   const labels = [["N", "north", 100, 41], ["E", "east", 159, 100], ["S", "south", 100, 159], ["W", "west", 41, 100]];
-  const radians = (qiblaAngle - 90) * Math.PI / 180;
-  const kx = 100 + 56 * Math.cos(radians);
-  const ky = 100 + 56 * Math.sin(radians);
   return <svg viewBox="0 0 200 200" className="block h-full w-full" role="img" aria-label={language === "kn" ? "ಕಿಬ್ಲಾ ದಿಕ್ಕಿನ ದಿಕ್ಸೂಚಿ" : "Qibla direction compass"}>
     <circle cx="100" cy="100" r="82" fill="var(--qibla-dial)" stroke="var(--qibla-border)" strokeWidth="1" />
-    <g transform={`rotate(${-heading} 100 100)`}>
+    <g ref={dialRef} transform="rotate(0 100 100)">
       {ticks}
     </g>
-    <g opacity={hasHeading ? 1 : 0.42}>
+    <g ref={needleRef} opacity={hasHeading ? 1 : 0.42}>
       <path d="M100 53L112 108L100 100L88 108Z" fill="var(--qibla-needle-primary)" />
       <path d="M100 149L112 108L100 116L88 108Z" fill="var(--qibla-needle-secondary)" />
       <circle cx="100" cy="108" r="4.5" fill="var(--qibla-needle-center)" />
     </g>
-    {hasHeading && <g transform={`translate(${kx} ${ky})`}>
+    <g ref={kaabaRef} visibility={hasHeading ? "visible" : "hidden"} transform="translate(100 44)">
       <path d="M-11 -8L0 -13L11 -8V10L0 15L-11 10Z" fill="#17191C" stroke="#C5A86C" strokeWidth="0.8" />
       <path d="M-11 -2L0 3L11 -2" stroke="#D9BD7D" strokeWidth="3.5" fill="none" />
       <path d="M0 4V15" stroke="#80745C" strokeWidth="0.8" />
-    </g>}
-    <g transform={`rotate(${-heading} 100 100)`}>
-      {labels.map(([, key, x, y]) => <text key={key} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fill="var(--qibla-text)" fontSize="11" fontWeight="600" transform={`rotate(${heading} ${x} ${y})`}>{t[key]}</text>)}
+    </g>
+    <g ref={labelsRef} transform="rotate(0 100 100)">
+      {labels.map(([, key, x, y]) => <text key={key} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fill="var(--qibla-text)" fontSize="11" fontWeight="600">{t[key]}</text>)}
     </g>
   </svg>;
 }
@@ -63,12 +60,63 @@ export default function QiblaCompassScreen() {
   const readingRef = useRef(null); const sampleCountRef = useRef(0); const handlesRef = useRef([]);
   const sensorTimeoutRef = useRef(null); const alignmentRef = useRef(createAlignmentState());
   const sensorRef = useRef(null); const nativeRef = useRef(false);
+  const dialRef = useRef(null); const labelsRef = useRef(null); const kaabaRef = useRef(null); const needleRef = useRef(null);
+  const visualHeadingRef = useRef(null); const visualTargetRef = useRef(null); const visualFrameRef = useRef(null);
+  const visualTimeRef = useRef(null);
+  const applyVisualHeading = useCallback((heading) => {
+    const rotation = -heading;
+    dialRef.current?.setAttribute("transform", `rotate(${rotation} 100 100)`);
+    labelsRef.current?.setAttribute("transform", `rotate(${rotation} 100 100)`);
+    const relative = shortestAngle(heading, bearing);
+    const radians = (relative - 90) * Math.PI / 180;
+    kaabaRef.current?.setAttribute("transform", `translate(${100 + 56 * Math.cos(radians)} ${100 + 56 * Math.sin(radians)})`);
+  }, [bearing]);
+  const queueVisualHeading = useCallback((heading, updatedAt) => {
+    visualTargetRef.current = { heading, updatedAt };
+    if (visualHeadingRef.current == null) {
+      visualHeadingRef.current = heading;
+      applyVisualHeading(heading);
+    }
+    if (visualFrameRef.current != null) return;
+    const tick = (time) => {
+      const target = visualTargetRef.current;
+      if (!target || Date.now() - target.updatedAt >= MAX_SENSOR_AGE_MS) {
+        visualFrameRef.current = null;
+        visualTimeRef.current = null;
+        return;
+      }
+      if (visualTimeRef.current == null) visualTimeRef.current = time;
+      const elapsed = Math.min(time - visualTimeRef.current, 64);
+      visualTimeRef.current = time;
+      const delta = shortestAngle(visualHeadingRef.current, target.heading);
+      const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      const next = reduceMotion || Math.abs(delta) < 0.12
+        ? target.heading
+        : normalize(visualHeadingRef.current + delta * (1 - Math.exp(-elapsed / 32)));
+      visualHeadingRef.current = next;
+      applyVisualHeading(next);
+      if (next === target.heading) {
+        visualFrameRef.current = null;
+        visualTimeRef.current = null;
+        return;
+      }
+      visualFrameRef.current = window.requestAnimationFrame(tick);
+    };
+    visualFrameRef.current = window.requestAnimationFrame(tick);
+  }, [applyVisualHeading]);
+  const stopVisualAnimation = useCallback(() => {
+    if (visualFrameRef.current != null) window.cancelAnimationFrame(visualFrameRef.current);
+    visualFrameRef.current = null;
+    visualTimeRef.current = null;
+    visualTargetRef.current = null;
+  }, []);
   const consumeHeading = useCallback((value, basis = "true") => {
     if (!Number.isFinite(value)) return;
     const raw = basis === "magnetic" ? value + magvar(location.latitude, location.longitude, 0, new Date()) : value;
     const next = { ...readingRef.current, heading: smoothHeading(readingRef.current?.heading ?? null, normalize(raw)), updatedAt: Date.now() };
+    queueVisualHeading(next.heading, next.updatedAt);
     readingRef.current = next; sampleCountRef.current += 1; setReading(next);
-  }, [location.latitude, location.longitude]);
+  }, [location.latitude, location.longitude, queueVisualHeading]);
   const consumeTilt = useCallback((event) => {
     if (!Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return;
     const next = { ...(readingRef.current || {}), pitch: event.beta, roll: event.gamma, tiltAt: Date.now() }; readingRef.current = next; setReading(next);
@@ -86,9 +134,9 @@ export default function QiblaCompassScreen() {
     if (nativeRef.current && sensorRef.current) { try { await sensorRef.current.stopListening(); } catch {} try { await sensorRef.current.unwatchAccuracy(); } catch {} }
     nativeRef.current = false;
   }, [handleOrientation]);
-  useEffect(() => () => { clearTimeout(sensorTimeoutRef.current); void stopSensors(); }, [stopSensors]);
+  useEffect(() => () => { clearTimeout(sensorTimeoutRef.current); stopVisualAnimation(); void stopSensors(); }, [stopSensors, stopVisualAnimation]);
   async function startCompass() {
-    setStarting(true); setMessage(""); setReading(null); readingRef.current = null; sampleCountRef.current = 0; alignmentRef.current = createAlignmentState(); setAlignment(alignmentRef.current); clearTimeout(sensorTimeoutRef.current);
+    setStarting(true); setMessage(""); stopVisualAnimation(); visualHeadingRef.current = null; setReading(null); readingRef.current = null; sampleCountRef.current = 0; alignmentRef.current = createAlignmentState(); setAlignment(alignmentRef.current); clearTimeout(sensorTimeoutRef.current);
     try {
       if (Capacitor.isNativePlatform()) {
         const compass = await import("@capgo/capacitor-compass"); const permission = await compass.CapgoCompass.requestPermissions();
@@ -105,8 +153,8 @@ export default function QiblaCompassScreen() {
         if (typeof OE.requestPermission === "function" && await OE.requestPermission() !== "granted") { setMessage(t.permission); return; }
         window.addEventListener("deviceorientation", handleOrientation, true); window.addEventListener("deviceorientationabsolute", handleOrientation, true);
       }
-      setStarted(true); sensorTimeoutRef.current = window.setTimeout(() => { if (!sampleCountRef.current) { setMessage(t.unsupported); setStarted(false); void stopSensors(); } }, 5000);
-    } catch (e) { await stopSensors(); setMessage(e?.message ? `${t.unsupported} ${e.message}` : t.unsupported); }
+      setStarted(true); sensorTimeoutRef.current = window.setTimeout(() => { if (!sampleCountRef.current) { stopVisualAnimation(); setMessage(t.unsupported); setStarted(false); void stopSensors(); } }, 5000);
+    } catch (e) { stopVisualAnimation(); await stopSensors(); setMessage(e?.message ? `${t.unsupported} ${e.message}` : t.unsupported); }
     finally { setStarting(false); }
   }
   const remainingAngle = reading?.heading == null ? null : shortestAngle(reading.heading, bearing);
@@ -129,7 +177,6 @@ export default function QiblaCompassScreen() {
     previousAlignedRef.current = aligned;
   }, [aligned]);
   const correction = remainingAngle == null ? null : Math.round(Math.abs(remainingAngle));
-  const markerAngle = remainingAngle == null ? 0 : normalize(remainingAngle);
   return <main className={`qibla-screen ${aligned ? "qibla-aligned" : "qibla-unaligned"}`}>
     <header className="qibla-header"><Link href="/app" aria-label={t.back} className="qibla-back"><ArrowLeft size={21}/></Link><h1>{t.title}</h1><span aria-hidden="true" className="qibla-header-spacer"/></header>
     <section className="qibla-content">
@@ -139,7 +186,7 @@ export default function QiblaCompassScreen() {
           <svg viewBox="0 0 32 32"><circle className="qibla-confirmation-ring" cx="16" cy="16" r="13"/><path d="M9 16l5 5 9-11" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
         </span>}
       </div>
-      <div className="qibla-dial"><CompassGraphic heading={reading?.heading ?? 0} qiblaAngle={markerAngle} language={language} hasHeading={reading?.heading != null} t={t}/></div>
+      <div className="qibla-dial"><CompassGraphic language={language} hasHeading={reading?.heading != null} t={t} dialRef={dialRef} labelsRef={labelsRef} kaabaRef={kaabaRef} needleRef={needleRef}/></div>
       {aligned ? <div className="qibla-confirmation" aria-live="polite"><p>{t.aligned}</p></div> : <div className="qibla-guidance" aria-live="polite">{correction != null && reliable ? <>{t.direction} {correction}° {remainingAngle < 0 ? t.left : t.right}</> : !started ? t.calibration : accuracy != null && accuracy < 2 ? t.accuracy : !flat && reading ? t.tilt : t.waiting}</div>}
       {message && <p role="status" className="qibla-error">{message}</p>}
       {!started && <button type="button" onClick={startCompass} disabled={starting} className="qibla-start"><LocateFixed size={18}/>{starting ? t.starting : t.start}</button>}

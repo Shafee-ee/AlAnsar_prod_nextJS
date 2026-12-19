@@ -12,10 +12,11 @@ import { magvar } from "magvar";
 import { createAlignmentController, createAlignmentState } from "./qiblaAlignment";
 import { createQiblaHaptics } from "./qiblaHaptics";
 import { bindQiblaLifecycle } from "./qiblaLifecycle";
+import { QIBLA_ORBIT, qiblaOrbitPoint } from "./qiblaVisuals";
 
 const copy = {
-  en: { title: "Qibla", find: "Find your Qibla", facing: "Facing the Qibla", hold: "Hold your phone flat", aligned: "You are correctly aligned", direction: "Turn", left: "left", right: "right", start: "Start compass", starting: "Starting compass…", unsupported: "A compass sensor is not available on this device.", permission: "Allow compass access to find the Qibla direction.", calibration: "Move your phone in a figure eight to calibrate the compass.", tilt: "Keep your phone flat and facing upwards.", waiting: "Waiting for a reliable compass reading…", back: "Back to home", north: "N", east: "E", south: "S", west: "W", accuracy: "Compass accuracy is low. Calibrate and try again.", bearing: "Qibla bearing", heading: "Heading" },
-  kn: { title: "ಕಿಬ್ಲಾ", find: "ಕಿಬ್ಲಾ ದಿಕ್ಕನ್ನು ಕಂಡುಕೊಳ್ಳಿ", facing: "ಕಿಬ್ಲಾ ದಿಕ್ಕಿಗೆ ಮುಖಮಾಡಿದ್ದೀರಿ", hold: "ಫೋನ್ ಅನ್ನು ಸಮತಟ್ಟಾಗಿ ಹಿಡಿಯಿರಿ", aligned: "ನೀವು ಸರಿಯಾಗಿ ಕಿಬ್ಲಾ ದಿಕ್ಕಿಗೆ ಹೊಂದಿದ್ದೀರಿ", direction: "ತಿರುಗಿಸಿ", left: "ಎಡಕ್ಕೆ", right: "ಬಲಕ್ಕೆ", start: "ದಿಕ್ಸೂಚಿ ಪ್ರಾರಂಭಿಸಿ", starting: "ದಿಕ್ಸೂಚಿ ಪ್ರಾರಂಭವಾಗುತ್ತಿದೆ…", unsupported: "ಈ ಸಾಧನದಲ್ಲಿ ದಿಕ್ಸೂಚಿ ಸೆನ್ಸರ್ ಲಭ್ಯವಿಲ್ಲ.", permission: "ಕಿಬ್ಲಾ ದಿಕ್ಕು ಕಂಡುಹಿಡಿಯಲು ದಿಕ್ಸೂಚಿ ಅನುಮತಿ ನೀಡಿ.", calibration: "ದಿಕ್ಸೂಚಿ ಸರಿಪಡಿಸಲು ಫೋನ್ ಅನ್ನು 8 ಆಕಾರದಲ್ಲಿ ಚಲಿಸಿ.", tilt: "ಫೋನ್ ಅನ್ನು ಸಮತಟ್ಟಾಗಿ, ಪರದೆ ಮೇಲ್ಮುಖವಾಗಿ ಇರಿಸಿ.", waiting: "ವಿಶ್ವಾಸಾರ್ಹ ದಿಕ್ಸೂಚಿ ಓದುವಿಕೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ…", back: "ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ", north: "ಉ", east: "ಪೂ", south: "ದ", west: "ಪ", accuracy: "ದಿಕ್ಸೂಚಿಯ ನಿಖರತೆ ಕಡಿಮೆಯಾಗಿದೆ. ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", bearing: "ಕಿಬ್ಲಾ ದಿಕ್ಕು", heading: "ಫೋನ್ ದಿಕ್ಕು" },
+  en: { title: "Qibla", find: "Find your Qibla", facing: "Facing the Qibla.", connect: "Connect the pointer to the Kaaba.", direction: "Turn", left: "left", right: "right", start: "Start compass", starting: "Starting compass…", unsupported: "A compass sensor is not available on this device.", permission: "Allow compass access to find the Qibla direction.", calibration: "Move your phone in a figure eight to calibrate the compass.", tilt: "Keep your phone flat and facing upwards.", waiting: "Waiting for a reliable compass reading…", back: "Back to home", north: "N", east: "E", south: "S", west: "W", accuracy: "Compass accuracy is low. Calibrate and try again.", bearing: "Qibla bearing", heading: "Heading" },
+  kn: { title: "ಕಿಬ್ಲಾ", find: "ಕಿಬ್ಲಾ ದಿಕ್ಕನ್ನು ಕಂಡುಕೊಳ್ಳಿ", facing: "ಕಿಬ್ಲಾ ದಿಕ್ಕಿಗೆ ಮುಖಮಾಡಿದ್ದೀರಿ.", connect: "ಸೂಚಕವನ್ನು ಕಅಬಾಕ್ಕೆ ಹೊಂದಿಸಿ.", direction: "ತಿರುಗಿಸಿ", left: "ಎಡಕ್ಕೆ", right: "ಬಲಕ್ಕೆ", start: "ದಿಕ್ಸೂಚಿ ಪ್ರಾರಂಭಿಸಿ", starting: "ದಿಕ್ಸೂಚಿ ಪ್ರಾರಂಭವಾಗುತ್ತಿದೆ…", unsupported: "ಈ ಸಾಧನದಲ್ಲಿ ದಿಕ್ಸೂಚಿ ಸೆನ್ಸರ್ ಲಭ್ಯವಿಲ್ಲ.", permission: "ಕಿಬ್ಲಾ ದಿಕ್ಕು ಕಂಡುಹಿಡಿಯಲು ದಿಕ್ಸೂಚಿ ಅನುಮತಿ ನೀಡಿ.", calibration: "ದಿಕ್ಸೂಚಿ ಸರಿಪಡಿಸಲು ಫೋನ್ ಅನ್ನು 8 ಆಕಾರದಲ್ಲಿ ಚಲಿಸಿ.", tilt: "ಫೋನ್ ಅನ್ನು ಸಮತಟ್ಟಾಗಿ, ಪರದೆ ಮೇಲ್ಮುಖವಾಗಿ ಇರಿಸಿ.", waiting: "ವಿಶ್ವಾಸಾರ್ಹ ದಿಕ್ಸೂಚಿ ಓದುವಿಕೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ…", back: "ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ", north: "ಉ", east: "ಪೂ", south: "ದ", west: "ಪ", accuracy: "ದಿಕ್ಸೂಚಿಯ ನಿಖರತೆ ಕಡಿಮೆಯಾಗಿದೆ. ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", bearing: "ಕಿಬ್ಲಾ ದಿಕ್ಕು", heading: "ಫೋನ್ ದಿಕ್ಕು" },
 };
 const normalize = (angle) => ((angle % 360) + 360) % 360;
 const MAX_SENSOR_AGE_MS = 5000;
@@ -23,26 +24,26 @@ const MAX_SENSOR_AGE_MS = 5000;
 function CompassGraphic({ language, hasHeading, t, dialRef, labelsRef, kaabaRef, needleRef }) {
   const ticks = Array.from({ length: 72 }, (_, i) => {
     const major = i % 6 === 0;
-    return <line key={i} x1="100" y1="23" x2="100" y2={major ? "33" : "27"} stroke="var(--qibla-text-muted)" strokeWidth={major ? 1.5 : 0.7} transform={`rotate(${i * 5} 100 100)`} />;
+    return <line key={i} x1="150" y1="34" x2="150" y2={major ? "43" : "38"} stroke="var(--qibla-text-muted)" strokeWidth={major ? 1 : 0.5} transform={`rotate(${i * 5} 150 150)`} />;
   });
-  const labels = [["N", "north", 100, 41], ["E", "east", 159, 100], ["S", "south", 100, 159], ["W", "west", 41, 100]];
-  return <svg viewBox="0 0 200 200" className="block h-full w-full" role="img" aria-label={language === "kn" ? "ಕಿಬ್ಲಾ ದಿಕ್ಕಿನ ದಿಕ್ಸೂಚಿ" : "Qibla direction compass"}>
-    <circle cx="100" cy="100" r="82" fill="var(--qibla-dial)" stroke="var(--qibla-border)" strokeWidth="1" />
-    <g ref={dialRef} transform="rotate(0 100 100)">
+  const labels = [["N", "north", 150, 54], ["E", "east", 246, 150], ["S", "south", 150, 246], ["W", "west", 54, 150]];
+  return <svg viewBox="0 0 300 300" className="block h-full w-full overflow-visible" role="img" aria-label={language === "kn" ? "ಕಿಬ್ಲಾ ದಿಕ್ಕಿನ ದಿಕ್ಸೂಚಿ" : "Qibla direction compass"}>
+    <circle cx="150" cy="150" r="120" fill="var(--qibla-dial)" stroke="var(--qibla-border)" strokeWidth="0.8" />
+    <g ref={dialRef} transform="rotate(0 150 150)">
       {ticks}
     </g>
-    <g ref={needleRef} opacity={hasHeading ? 1 : 0.42}>
-      <path d="M100 53L112 108L100 100L88 108Z" fill="var(--qibla-needle-primary)" />
-      <path d="M100 149L112 108L100 116L88 108Z" fill="var(--qibla-needle-secondary)" />
-      <circle cx="100" cy="108" r="4.5" fill="var(--qibla-needle-center)" />
+    <line className="qibla-aim-line qibla-aim-dashed" x1="150" y1="68" x2="150" y2={150 - QIBLA_ORBIT.radius} />
+    <line className="qibla-aim-line qibla-aim-solid" x1="150" y1="68" x2="150" y2={150 - QIBLA_ORBIT.radius} />
+    <g ref={needleRef}>
+      <path className="qibla-arrow" d="M150 68L178 160L150 143L122 160Z" fill="var(--qibla-needle-primary)" />
     </g>
-    <g ref={kaabaRef} visibility={hasHeading ? "visible" : "hidden"} transform="translate(100 44)">
+    <g ref={kaabaRef} className="qibla-kaaba" visibility={hasHeading ? "visible" : "hidden"} transform={`translate(150 ${150 - QIBLA_ORBIT.radius}) scale(${QIBLA_ORBIT.markerScale})`}>
       <path d="M-11 -8L0 -13L11 -8V10L0 15L-11 10Z" fill="#17191C" stroke="#C5A86C" strokeWidth="0.8" />
       <path d="M-11 -2L0 3L11 -2" stroke="#D9BD7D" strokeWidth="3.5" fill="none" />
       <path d="M0 4V15" stroke="#80745C" strokeWidth="0.8" />
     </g>
-    <g ref={labelsRef} transform="rotate(0 100 100)">
-      {labels.map(([, key, x, y]) => <text key={key} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fill="var(--qibla-text)" fontSize="11" fontWeight="600">{t[key]}</text>)}
+    <g ref={labelsRef} transform="rotate(0 150 150)">
+      {labels.map(([, key, x, y]) => <text key={key} data-upright-label="true" transform={`rotate(0 ${x} ${y})`} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fill="var(--qibla-text)" fontSize="11" fontWeight="600">{t[key]}</text>)}
     </g>
   </svg>;
 }
@@ -59,8 +60,6 @@ export default function QiblaCompassScreen() {
   const [accuracy, setAccuracy] = useState(null);
   const [alignment, setAlignment] = useState(createAlignmentState);
   const [, setFreshnessEpoch] = useState(0);
-  const [confirmationActive, setConfirmationActive] = useState(false);
-  const [confirmationKey, setConfirmationKey] = useState(0);
   const accuracyRef = useRef(null);
   const readingRef = useRef(null); const sampleCountRef = useRef(0); const handlesRef = useRef([]);
   const sensorTimeoutRef = useRef(null); const freshnessTimeoutRef = useRef(null); const alignmentRef = useRef(createAlignmentState());
@@ -74,17 +73,21 @@ export default function QiblaCompassScreen() {
   const visualTimeRef = useRef(null);
   const applyVisualHeading = useCallback((heading) => {
     const rotation = -heading;
-    dialRef.current?.setAttribute("transform", `rotate(${rotation} 100 100)`);
-    labelsRef.current?.setAttribute("transform", `rotate(${rotation} 100 100)`);
-    const relative = shortestAngle(heading, bearing);
-    const radians = (relative - 90) * Math.PI / 180;
-    kaabaRef.current?.setAttribute("transform", `translate(${100 + 56 * Math.cos(radians)} ${100 + 56 * Math.sin(radians)})`);
+    dialRef.current?.setAttribute("transform", `rotate(${rotation} 150 150)`);
+    labelsRef.current?.setAttribute("transform", `rotate(${rotation} 150 150)`);
+    labelsRef.current?.querySelectorAll("[data-upright-label]").forEach((label) => {
+      const x = label.getAttribute("x");
+      const y = label.getAttribute("y");
+      label.setAttribute("transform", `rotate(${heading} ${x} ${y})`);
+    });
+    const orbitPoint = qiblaOrbitPoint(heading, bearing);
+    kaabaRef.current?.setAttribute("transform", `translate(${orbitPoint.x} ${orbitPoint.y}) scale(${QIBLA_ORBIT.markerScale})`);
   }, [bearing]);
   const queueVisualHeading = useCallback((heading, updatedAt) => {
     visualTargetRef.current = { heading, updatedAt };
     if (visualHeadingRef.current == null) {
-      visualHeadingRef.current = heading;
-      applyVisualHeading(heading);
+      visualHeadingRef.current = 0;
+      applyVisualHeading(0);
     }
     if (visualFrameRef.current != null) return;
     const tick = (time) => {
@@ -123,8 +126,15 @@ export default function QiblaCompassScreen() {
     if (!Number.isFinite(value)) return;
     const raw = basis === "magnetic" ? value + magvar(location.latitude, location.longitude, 0, new Date()) : value;
     const next = { ...readingRef.current, heading: smoothHeading(readingRef.current?.heading ?? null, normalize(raw)), updatedAt: Date.now() };
-    queueVisualHeading(next.heading, next.updatedAt);
-    readingRef.current = next; sampleCountRef.current += 1; setReading(next);
+    readingRef.current = next;
+    sampleCountRef.current += 1;
+    const initialPoseReliable = sampleCountRef.current >= 2
+      && Number.isFinite(next.pitch) && Number.isFinite(next.roll)
+      && Math.abs(next.pitch) <= 15 && Math.abs(next.roll) <= 15
+      && Number.isFinite(next.tiltAt) && Date.now() - next.tiltAt < MAX_SENSOR_AGE_MS
+      && (accuracyRef.current == null || accuracyRef.current >= 2);
+    if (visualHeadingRef.current != null || initialPoseReliable) queueVisualHeading(next.heading, next.updatedAt);
+    setReading(next);
   }, [location.latitude, location.longitude, queueVisualHeading]);
   const consumeTilt = useCallback((event) => {
     if (!Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return;
@@ -202,12 +212,9 @@ export default function QiblaCompassScreen() {
       onChange: (phase) => {
         alignmentRef.current = { ...alignmentRef.current, phase };
         setAlignment(alignmentRef.current);
-        if (phase !== "aligned") setConfirmationActive(false);
       },
       onConfirm: () => {
         void haptics.confirm();
-        setConfirmationKey((key) => key + 1);
-        setConfirmationActive(true);
       },
     });
     hapticsRef.current = haptics;
@@ -253,7 +260,6 @@ export default function QiblaCompassScreen() {
     const stopForBackground = () => {
       alignmentControllerRef.current?.reset();
       hapticsRef.current?.stop();
-      setConfirmationActive(false);
     };
     const resumeFromBackground = () => {
       if (document.visibilityState === "hidden") return;
@@ -275,23 +281,62 @@ export default function QiblaCompassScreen() {
   return <main className={`qibla-screen ${aligned ? "qibla-aligned" : "qibla-unaligned"}`}>
     <header className="qibla-header"><Link href="/app" aria-label={t.back} className="qibla-back"><ArrowLeft size={21}/></Link><h1>{t.title}</h1><span aria-hidden="true" className="qibla-header-spacer"/></header>
     <section className="qibla-content">
-      <h2>{aligned ? t.facing : t.find}</h2><p className="qibla-support">{aligned ? t.aligned : t.hold}</p>
-      <div className="qibla-confirmation-slot" aria-hidden="true">
-        {aligned && <span key={confirmationKey} className={`qibla-confirmation-mark ${confirmationActive ? "is-entering" : ""}`}>
-          <svg viewBox="0 0 32 32"><circle className="qibla-confirmation-ring" cx="16" cy="16" r="13"/><path d="M9 16l5 5 9-11" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
-        </span>}
+      <h2>{aligned ? t.facing : t.find}</h2>
+      <p className="qibla-support" aria-hidden={aligned}>{aligned ? "\u00a0" : t.connect}</p>
+      <div className={`qibla-status-icon ${aligned ? "is-aligned" : ""}`} aria-hidden="true">
+        <svg className="qibla-status-x" viewBox="0 0 48 48"><circle cx="24" cy="24" r="16"/><path d="M19 19l10 10m0-10L19 29"/></svg>
+        <svg className="qibla-status-tick" viewBox="0 0 48 48"><circle cx="24" cy="24" r="16"/><path d="M16 24l6 6 11-13"/></svg>
       </div>
-      <div className="qibla-dial"><CompassGraphic language={language} hasHeading={reading?.heading != null} t={t} dialRef={dialRef} labelsRef={labelsRef} kaabaRef={kaabaRef} needleRef={needleRef}/></div>
-      {aligned ? <div className="qibla-confirmation" aria-live="polite"><p>{t.aligned}</p></div> : <div className="qibla-guidance" aria-live="polite">{correction != null && reliable ? <>{t.direction} {correction}° {remainingAngle < 0 ? t.left : t.right}</> : !started ? t.calibration : accuracy != null && accuracy < 2 ? t.accuracy : !flat && reading ? t.tilt : t.waiting}</div>}
+      <div className="qibla-dial"><CompassGraphic language={language} hasHeading={visualHeadingRef.current != null} t={t} dialRef={dialRef} labelsRef={labelsRef} kaabaRef={kaabaRef} needleRef={needleRef}/></div>
+      <div className="qibla-guidance" aria-live="polite">{aligned ? "\u00a0" : correction != null && reliable ? <>{t.direction} {correction}° {remainingAngle < 0 ? t.left : t.right}</> : !started ? t.calibration : accuracy != null && accuracy < 2 ? t.accuracy : !flat && reading ? t.tilt : t.waiting}</div>
       {message && <p role="status" className="qibla-error">{message}</p>}
       {!started && <button type="button" onClick={startCompass} disabled={starting} className="qibla-start"><LocateFixed size={18}/>{starting ? t.starting : t.start}</button>}
       <footer className="qibla-readings"><span>{t.bearing} <b>{Math.round(bearing)}°</b></span><span>{t.heading} <b>{reading?.heading == null ? "—" : `${Math.round(reading.heading)}°`}</b></span></footer>
     </section>
     <style jsx>{`
-      .qibla-screen{--qibla-bg:#fff;--qibla-text:#103D64;--qibla-text-muted:#687C8D;--qibla-dial:#F8FAFC;--qibla-border:#D5DEE6;--qibla-needle-primary:#104B80;--qibla-needle-secondary:#B5C7D7;--qibla-needle-center:#103D64;position:fixed;inset:0;z-index:60;min-height:100dvh;background:var(--qibla-bg);color:var(--qibla-text);padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom);display:flex;flex-direction:column;transition:background-color 250ms,color 250ms;overflow:auto}
-      .qibla-aligned{--qibla-bg:#104B80;--qibla-text:#fff;--qibla-text-muted:#D5E5F4;--qibla-dial:#0C3C68;--qibla-border:#CBB681;--qibla-needle-primary:#DFC58C;--qibla-needle-secondary:#7697B5;--qibla-needle-center:#fff}
-      .qibla-header{height:54px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;flex:none}.qibla-header h1{font-size:16px;font-weight:600}.qibla-back{height:40px;width:40px;display:grid;place-items:center;border-radius:50%;color:inherit}.qibla-header-spacer{width:44px}
-      .qibla-content{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(10px,2vh,20px) 0 8px}.qibla-content h2{font-family:var(--font-serif,Georgia,serif);font-size:clamp(27px,7vw,38px);font-weight:600;line-height:1.12;margin:0}.qibla-support{color:var(--qibla-text-muted);font-size:16px;margin:7px 0 0}.qibla-confirmation-slot{height:58px;flex:none;display:grid;place-items:center;margin-top:5px}.qibla-confirmation-mark{width:40px;height:40px;position:relative;display:block;opacity:0;transform:scale(.35)}.qibla-confirmation-mark.is-entering{animation:qibla-mark-pop 420ms cubic-bezier(.2,.8,.25,1) forwards}.qibla-confirmation-mark svg{width:100%;height:100%;overflow:visible}.qibla-confirmation-mark circle{stroke:#fff;stroke-width:1.4;fill:#fff;fill-opacity:.09}.qibla-confirmation-mark .qibla-confirmation-ring{transform-origin:16px 16px;animation:qibla-ring-expand 650ms ease-out both}.qibla-dial{width:min(102vw,66vh,540px);height:min(102vw,66vh,540px);margin:0 0 8px;flex:none}.qibla-guidance{min-height:28px;font-size:17px;font-weight:600;color:var(--qibla-text);padding:3px}.qibla-confirmation{min-height:48px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;color:#fff}.qibla-confirmation p{margin:0}.qibla-readings{display:flex;justify-content:center;gap:24px;color:var(--qibla-text-muted);font-size:12px;padding:8px 0 4px}.qibla-readings b{color:var(--qibla-text);margin-left:3px}.qibla-start{display:flex;align-items:center;gap:8px;margin:6px auto 0;padding:9px 18px;border:1px solid var(--qibla-border);border-radius:999px;color:var(--qibla-text);font-weight:600}.qibla-error{color:#b5473e;font-size:13px;margin:6px 0}.qibla-aligned .qibla-error{color:#ffe6df}@keyframes qibla-mark-pop{0%{opacity:0;transform:scale(.35)}70%{opacity:1;transform:scale(1.2)}100%{opacity:1;transform:scale(1)}}@keyframes qibla-ring-expand{0%{opacity:.75;transform:scale(.55)}100%{opacity:0;transform:scale(1.8)}}@media(prefers-reduced-motion:reduce){.qibla-screen{transition:none}.qibla-confirmation-mark.is-entering,.qibla-confirmation-mark .qibla-confirmation-ring{animation:none;opacity:1;transform:none}}@media(max-height:650px){.qibla-content{padding-top:4px}.qibla-confirmation-slot{height:46px}.qibla-dial{width:min(102vw,58vh,540px);height:min(102vw,58vh,540px)}}
+      .qibla-screen{
+        --qibla-bg:#fff;--qibla-text:#103D64;--qibla-text-muted:#687C8D;--qibla-dial:#F8FAFC;--qibla-border:#D5DEE6;--qibla-markings:#8192A2;--qibla-arrow:#104B80;--qibla-aim:#104B80;--qibla-status:#8B939C;--qibla-accent:#86E3A5;
+        position:fixed;inset:0;z-index:60;min-height:100dvh;background:var(--qibla-bg);color:var(--qibla-text);padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom);display:flex;flex-direction:column;transition:background-color 300ms,color 300ms;overflow:auto
+      }
+      .qibla-aligned{--qibla-bg:#104B80;--qibla-text:#fff;--qibla-text-muted:#E0EAF4;--qibla-dial:#0C3C68;--qibla-border:#7896B2;--qibla-markings:#A5B7C8;--qibla-arrow:#86E3A5;--qibla-aim:#86E3A5}
+      .qibla-header{height:54px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;flex:none}
+      .qibla-header h1{font-size:16px;font-weight:600}
+      .qibla-back{height:40px;width:40px;display:grid;place-items:center;border-radius:50%;color:inherit}
+      .qibla-header-spacer{width:44px}
+      .qibla-content{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(10px,2vh,20px) 0 8px}
+      .qibla-content h2{font-family:var(--font-serif,Georgia,serif);font-size:clamp(27px,7vw,38px);font-weight:600;line-height:1.12;margin:0}
+      .qibla-support{color:var(--qibla-text-muted);font-size:16px;margin:7px 0 0;transition:color 300ms}
+      .qibla-status-icon{height:58px;width:48px;flex:none;position:relative;display:grid;place-items:center;margin-top:5px}
+      .qibla-status-icon svg{position:absolute;width:42px;height:42px;overflow:visible;transition:opacity 300ms ease,transform 300ms ease}
+      .qibla-status-icon circle{fill:none;stroke-width:1.5;transition:stroke 300ms ease}
+      .qibla-status-icon path{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:stroke 300ms ease}
+      .qibla-status-x{opacity:1;transform:scale(1)}
+      .qibla-status-x circle,.qibla-status-x path{stroke:var(--qibla-status)}
+      .qibla-status-tick{opacity:0;transform:scale(.94)}
+      .qibla-status-tick circle,.qibla-status-tick path{stroke:var(--qibla-accent)}
+      .qibla-status-icon.is-aligned .qibla-status-x{opacity:0;transform:scale(.94)}
+      .qibla-status-icon.is-aligned .qibla-status-tick{opacity:1;transform:scale(1)}
+      .qibla-dial{width:min(100vw,64vh,540px);height:min(100vw,64vh,540px);margin:0 0 8px;flex:none;overflow:visible}
+      .qibla-screen :global(.qibla-dial text){fill:var(--qibla-text);transition:fill 300ms}
+      .qibla-screen :global(.qibla-dial line:not(.qibla-aim-line)){stroke:var(--qibla-markings);transition:stroke 300ms}
+      .qibla-screen :global(.qibla-dial circle){transition:fill 300ms,stroke 300ms}
+      .qibla-screen :global(.qibla-dial .qibla-arrow){fill:var(--qibla-arrow);transition:fill 300ms}
+      .qibla-screen :global(.qibla-aim-line){stroke:var(--qibla-aim);stroke-width:1.2;stroke-linecap:round;vector-effect:non-scaling-stroke;transition:stroke 300ms,opacity 300ms}
+      .qibla-screen :global(.qibla-aim-dashed){stroke-dasharray:3 3;opacity:1}
+      .qibla-screen :global(.qibla-aim-solid){stroke-dasharray:none;opacity:0}
+      .qibla-aligned :global(.qibla-aim-dashed){opacity:0}
+      .qibla-aligned :global(.qibla-aim-solid){opacity:1}
+      .qibla-guidance{min-height:32px;font-size:17px;font-weight:600;color:var(--qibla-text);padding:3px;transition:color 300ms}
+      .qibla-readings{display:flex;justify-content:center;gap:24px;color:var(--qibla-text-muted);font-size:12px;padding:8px 0 4px;transition:color 300ms}
+      .qibla-readings b{color:var(--qibla-text);margin-left:3px}
+      .qibla-start{display:flex;align-items:center;gap:8px;margin:6px auto 0;padding:9px 18px;border:1px solid var(--qibla-border);border-radius:999px;color:var(--qibla-text);font-weight:600}
+      .qibla-error{color:#b5473e;font-size:13px;margin:6px 0}
+      .qibla-aligned .qibla-error{color:#ffe6df}
+      @media(prefers-reduced-motion:reduce){
+        .qibla-screen,.qibla-guidance,.qibla-readings,.qibla-support,.qibla-status-icon svg{transition:none}
+        .qibla-screen :global(.qibla-dial text),.qibla-screen :global(.qibla-dial line:not(.qibla-aim-line)),.qibla-screen :global(.qibla-dial circle),.qibla-screen :global(.qibla-dial .qibla-arrow),.qibla-screen :global(.qibla-aim-line){transition:none}
+      }
+      @media(max-height:650px){.qibla-content{padding-top:4px}.qibla-status-icon{height:46px}.qibla-dial{width:min(100vw,58vh,540px);height:min(100vw,58vh,540px)}}
     `}</style>
   </main>;
 }

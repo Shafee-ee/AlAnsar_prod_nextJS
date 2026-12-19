@@ -51,7 +51,11 @@ export function createQiblaHaptics({
         scheduleNext(interval);
         return;
       }
-      inFlight = Promise.resolve().then(() => impact("Light")).catch(() => {}).finally(() => {
+      const pulseGeneration = generation;
+      inFlight = Promise.resolve().then(() => {
+        if (!enabled || pulseGeneration !== generation) return undefined;
+        return impact("Light");
+      }).catch(() => {}).finally(() => {
         inFlight = null;
         const nextInterval = eligibleInterval(readSnapshot());
         if (!enabled || nextInterval == null) {

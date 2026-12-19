@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ALIGNMENT_THRESHOLDS, createAlignmentController, createAlignmentState } from "../src/app/app/features/qibla/qiblaAlignment.js";
 import { createQiblaHaptics, guidanceInterval } from "../src/app/app/features/qibla/qiblaHaptics.js";
 import { bindQiblaLifecycle } from "../src/app/app/features/qibla/qiblaLifecycle.js";
+import { QIBLA_ORBIT, qiblaOrbitPoint } from "../src/app/app/features/qibla/qiblaVisuals.js";
 
 class FakeClock {
   time = 0;
@@ -37,14 +38,25 @@ class FakeClock {
 
 const good = (angle = 0) => ({ angle, reliable: true, fresh: true, flat: true, aligned: false });
 
-test("alignment uses five degree entry, eight degree release, and the retained 500 ms dwell", () => {
-  assert.deepEqual(ALIGNMENT_THRESHOLDS, { confirm: 5, release: 8, stableMs: 500 });
+test("alignment uses three degree entry, four degree release, and the retained 500 ms dwell", () => {
+  assert.deepEqual(ALIGNMENT_THRESHOLDS, { confirm: 3, release: 4, stableMs: 500 });
   assert.deepEqual(createAlignmentState(), { phase: "searching" });
+});
+
+test("Kaaba orbit follows all cardinal bearings and shortest-angle wraparound", () => {
+  const { center, radius } = QIBLA_ORBIT;
+  assert.deepEqual(qiblaOrbitPoint(0, 0), { x: center, y: center - radius, relative: 0 });
+  assert.ok(Math.abs(qiblaOrbitPoint(0, 90).x - (center + radius)) < 1e-10);
+  assert.ok(Math.abs(qiblaOrbitPoint(0, 90).y - center) < 1e-10);
+  assert.ok(Math.abs(qiblaOrbitPoint(0, 180).y - (center + radius)) < 1e-10);
+  assert.ok(Math.abs(qiblaOrbitPoint(0, 270).x - (center - radius)) < 1e-10);
+  assert.equal(qiblaOrbitPoint(359, 1).relative, 2);
+  assert.equal(qiblaOrbitPoint(1, 359).relative, -2);
 });
 
 test("confirms after 500 ms while the phone and heading remain stationary", async () => {
   const clock = new FakeClock();
-  const snapshot = good(4.8);
+  const snapshot = good(2.8);
   const confirmations = [];
   const controller = createAlignmentController({
     readSnapshot: () => snapshot,
@@ -59,25 +71,25 @@ test("confirms after 500 ms while the phone and heading remain stationary", asyn
   assert.equal(controller.getPhase(), "aligned");
 });
 
-test("confirmation dwell cancels outside five degrees and alignment releases only above eight", async () => {
+test("confirmation dwell cancels outside three degrees and alignment releases only above four", async () => {
   const clock = new FakeClock();
-  let snapshot = good(5);
+  let snapshot = good(3);
   const confirmations = [];
   const controller = createAlignmentController({ readSnapshot: () => snapshot, onConfirm: () => confirmations.push(clock.now()), schedule: clock.setTimeout, cancel: clock.clearTimeout, now: clock.now });
   controller.update(snapshot);
   await clock.advance(300);
-  snapshot = good(5.01);
+  snapshot = good(3.01);
   controller.update(snapshot);
   await clock.advance(300);
   assert.deepEqual(confirmations, []);
-  snapshot = good(5);
+  snapshot = good(3);
   controller.update(snapshot);
   await clock.advance(500);
   assert.deepEqual(confirmations, [1100]);
-  snapshot = good(8);
+  snapshot = good(4);
   controller.update(snapshot);
   assert.equal(controller.getPhase(), "aligned");
-  snapshot = good(8.01);
+  snapshot = good(4.01);
   controller.update(snapshot);
   assert.equal(controller.getPhase(), "searching");
 });
@@ -198,6 +210,21 @@ test("background stop cancels a queued Heavy impact after an in-flight Light pul
   assert.deepEqual(calls, ["Light"]);
 });
 
+test("stopping after a pulse timer fires but before its impact microtask prevents vibration", async () => {
+  const clock = new FakeClock();
+  const pulses = [];
+  const haptics = createQiblaHaptics({ readSnapshot: () => good(4), impact: async (style) => pulses.push(style), schedule: clock.setTimeout, cancel: clock.clearTimeout });
+  haptics.update(good(4));
+  const [id, job] = [...clock.jobs.entries()][0];
+  clock.jobs.delete(id);
+  job.callback();
+  haptics.stop();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(pulses, []);
+  assert.equal(clock.jobs.size, 0);
+});
+
 test("realignment can confirm again and timer cleanup leaves no guidance callbacks", async () => {
   const clock = new FakeClock();
   let snapshot = good(1);
@@ -206,7 +233,7 @@ test("realignment can confirm again and timer cleanup leaves no guidance callbac
   controller.update(snapshot);
   await clock.advance(500);
   assert.equal(confirmations, 1);
-  snapshot = good(8.1);
+  snapshot = good(4.1);
   controller.update(snapshot);
   snapshot = good(1);
   controller.update(snapshot);

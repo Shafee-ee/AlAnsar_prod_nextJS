@@ -1,6 +1,6 @@
 export const ALIGNMENT_THRESHOLDS = Object.freeze({
-  confirm: 5,
-  release: 8,
+  confirm: 3,
+  release: 4,
   stableMs: 500,
 });
 

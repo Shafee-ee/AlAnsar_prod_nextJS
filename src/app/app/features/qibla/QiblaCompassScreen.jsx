@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, LocateFixed } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
+import { App } from "@capacitor/app";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { useAppLocation } from "../location/LocationContext";
 import { bearingToKaaba, shortestAngle, smoothHeading } from "../prayer/prayerLogic";
 import { magvar } from "magvar";
-import { advanceAlignment, createAlignmentState } from "./qiblaAlignment";
+import { createAlignmentController, createAlignmentState } from "./qiblaAlignment";
+import { createQiblaHaptics } from "./qiblaHaptics";
+import { bindQiblaLifecycle } from "./qiblaLifecycle";
 
 const copy = {
   en: { title: "Qibla", find: "Find your Qibla", facing: "Facing the Qibla", hold: "Hold your phone flat", aligned: "You are correctly aligned", direction: "Turn", left: "left", right: "right", start: "Start compass", starting: "Starting compass…", unsupported: "A compass sensor is not available on this device.", permission: "Allow compass access to find the Qibla direction.", calibration: "Move your phone in a figure eight to calibrate the compass.", tilt: "Keep your phone flat and facing upwards.", waiting: "Waiting for a reliable compass reading…", back: "Back to home", north: "N", east: "E", south: "S", west: "W", accuracy: "Compass accuracy is low. Calibrate and try again.", bearing: "Qibla bearing", heading: "Heading" },
@@ -55,10 +58,16 @@ export default function QiblaCompassScreen() {
   const [reading, setReading] = useState(null);
   const [accuracy, setAccuracy] = useState(null);
   const [alignment, setAlignment] = useState(createAlignmentState);
+  const [, setFreshnessEpoch] = useState(0);
   const [confirmationActive, setConfirmationActive] = useState(false);
   const [confirmationKey, setConfirmationKey] = useState(0);
+  const accuracyRef = useRef(null);
   const readingRef = useRef(null); const sampleCountRef = useRef(0); const handlesRef = useRef([]);
-  const sensorTimeoutRef = useRef(null); const alignmentRef = useRef(createAlignmentState());
+  const sensorTimeoutRef = useRef(null); const freshnessTimeoutRef = useRef(null); const alignmentRef = useRef(createAlignmentState());
+  const alignmentControllerRef = useRef(null); const hapticsRef = useRef(null);
+  const latestSnapshotRef = useRef(null); const bearingRef = useRef(bearing);
+  bearingRef.current = bearing;
+  accuracyRef.current = accuracy;
   const sensorRef = useRef(null); const nativeRef = useRef(false);
   const dialRef = useRef(null); const labelsRef = useRef(null); const kaabaRef = useRef(null); const needleRef = useRef(null);
   const visualHeadingRef = useRef(null); const visualTargetRef = useRef(null); const visualFrameRef = useRef(null);
@@ -136,16 +145,16 @@ export default function QiblaCompassScreen() {
   }, [handleOrientation]);
   useEffect(() => () => { clearTimeout(sensorTimeoutRef.current); stopVisualAnimation(); void stopSensors(); }, [stopSensors, stopVisualAnimation]);
   async function startCompass() {
-    setStarting(true); setMessage(""); stopVisualAnimation(); visualHeadingRef.current = null; setReading(null); readingRef.current = null; sampleCountRef.current = 0; alignmentRef.current = createAlignmentState(); setAlignment(alignmentRef.current); clearTimeout(sensorTimeoutRef.current);
+    setStarting(true); setMessage(""); stopVisualAnimation(); visualHeadingRef.current = null; setReading(null); readingRef.current = null; sampleCountRef.current = 0; alignmentRef.current = createAlignmentState(); setAlignment(alignmentRef.current); alignmentControllerRef.current?.reset(); hapticsRef.current?.stop(); clearTimeout(sensorTimeoutRef.current); clearTimeout(freshnessTimeoutRef.current);
     try {
       if (Capacitor.isNativePlatform()) {
         const compass = await import("@capgo/capacitor-compass"); const permission = await compass.CapgoCompass.requestPermissions();
         if (permission.compass !== "granted") { setMessage(t.permission); return; }
         nativeRef.current = true; sensorRef.current = compass.CapgoCompass;
         handlesRef.current.push(await compass.CapgoCompass.addListener("headingChange", ({ value }) => consumeHeading(value, Capacitor.getPlatform() === "android" ? "magnetic" : "true")));
-        if (Capacitor.getPlatform() === "android") { handlesRef.current.push(await compass.CapgoCompass.addListener("accuracyChange", ({ accuracy: a }) => setAccuracy(a))); await compass.CapgoCompass.watchAccuracy(); }
+        if (Capacitor.getPlatform() === "android") { handlesRef.current.push(await compass.CapgoCompass.addListener("accuracyChange", ({ accuracy: a }) => { accuracyRef.current = a; setAccuracy(a); })); await compass.CapgoCompass.watchAccuracy(); }
         await compass.CapgoCompass.startListening({ minInterval: 100, minHeadingChange: 1 });
-        if (Capacitor.getPlatform() === "android") { try { setAccuracy((await compass.CapgoCompass.getAccuracy()).accuracy); } catch {} }
+        if (Capacitor.getPlatform() === "android") { try { const nextAccuracy = (await compass.CapgoCompass.getAccuracy()).accuracy; accuracyRef.current = nextAccuracy; setAccuracy(nextAccuracy); } catch {} }
         const tp = window.DeviceOrientationEvent?.requestPermission; if (typeof tp === "function") { try { if (await tp.call(window.DeviceOrientationEvent) !== "granted") setMessage(t.tilt); } catch { setMessage(t.tilt); } }
         window.addEventListener("deviceorientation", handleOrientation, true);
       } else {
@@ -161,21 +170,107 @@ export default function QiblaCompassScreen() {
   const fresh = reading && Date.now() - reading.updatedAt < MAX_SENSOR_AGE_MS && Date.now() - reading.tiltAt < MAX_SENSOR_AGE_MS;
   const flat = reading && Math.abs(reading.pitch) <= 15 && Math.abs(reading.roll) <= 15;
   const reliable = Boolean(started && sampleCountRef.current >= 2 && fresh && flat && (accuracy == null || accuracy >= 2) && remainingAngle != null);
+  latestSnapshotRef.current = { angle: remainingAngle, reliable, fresh: Boolean(fresh), flat: Boolean(flat), started, bearing };
+
+  const readLatestSnapshot = useCallback(() => {
+    const base = latestSnapshotRef.current;
+    const currentReading = readingRef.current;
+    if (!base || !currentReading) return { angle: null, reliable: false, fresh: false, flat: false, aligned: false };
+    const freshNow = Date.now() - currentReading.updatedAt < MAX_SENSOR_AGE_MS
+      && Date.now() - currentReading.tiltAt < MAX_SENSOR_AGE_MS;
+    const flatNow = Math.abs(currentReading.pitch) <= 15 && Math.abs(currentReading.roll) <= 15;
+    const angle = shortestAngle(currentReading.heading, bearingRef.current);
+    const reliableNow = Boolean(base.started && sampleCountRef.current >= 2 && freshNow && flatNow
+      && (accuracyRef.current == null || accuracyRef.current >= 2) && Number.isFinite(angle));
+    return {
+      angle,
+      reliable: reliableNow,
+      fresh: Boolean(freshNow),
+      flat: Boolean(flatNow),
+      aligned: alignmentControllerRef.current?.getPhase() === "aligned",
+    };
+  }, []);
+
   useEffect(() => {
-    const result = advanceAlignment(alignmentRef.current, reliable ? remainingAngle : null, Date.now()); alignmentRef.current = result.state; setAlignment(result.state);
-    if (result.events.length) void import("@capacitor/haptics").then(({ Haptics, ImpactStyle }) => Promise.all(result.events.map((e) => Haptics.impact({ style: e === "confirm" ? ImpactStyle.Heavy : ImpactStyle.Medium })))).catch(() => {});
-  }, [remainingAngle, reliable]);
-  const aligned = reliable && alignment.phase === "aligned";
-  const previousAlignedRef = useRef(false);
+    const impact = async (style) => {
+      const { Haptics, ImpactStyle } = await import("@capacitor/haptics");
+      return Haptics.impact({ style: style === "Heavy" ? ImpactStyle.Heavy : ImpactStyle.Light });
+    };
+    const haptics = createQiblaHaptics({ readSnapshot: readLatestSnapshot, impact });
+    const alignmentController = createAlignmentController({
+      readSnapshot: readLatestSnapshot,
+      onChange: (phase) => {
+        alignmentRef.current = { ...alignmentRef.current, phase };
+        setAlignment(alignmentRef.current);
+        if (phase !== "aligned") setConfirmationActive(false);
+      },
+      onConfirm: () => {
+        void haptics.confirm();
+        setConfirmationKey((key) => key + 1);
+        setConfirmationActive(true);
+      },
+    });
+    hapticsRef.current = haptics;
+    alignmentControllerRef.current = alignmentController;
+    return () => {
+      alignmentController.dispose();
+      haptics.dispose();
+      alignmentControllerRef.current = null;
+      hapticsRef.current = null;
+    };
+  }, [readLatestSnapshot]);
+
   useEffect(() => {
-    if (aligned && !previousAlignedRef.current) {
-      setConfirmationKey((key) => key + 1);
-      setConfirmationActive(true);
-    } else if (!aligned) {
+    const snapshot = readLatestSnapshot();
+    const controller = alignmentControllerRef.current;
+    const haptics = hapticsRef.current;
+    if (!controller || !haptics) return;
+    controller.update(snapshot);
+    haptics.update({ ...snapshot, aligned: controller.getPhase() === "aligned" });
+  }, [readLatestSnapshot, remainingAngle, reliable, fresh, flat]);
+
+  useEffect(() => {
+    clearTimeout(freshnessTimeoutRef.current);
+    const currentReading = readingRef.current;
+    if (!currentReading) return undefined;
+    const timestamps = [currentReading.updatedAt, currentReading.tiltAt].filter(Number.isFinite);
+    if (!timestamps.length) return undefined;
+    const deadline = Math.min(...timestamps) + MAX_SENSOR_AGE_MS + 1;
+    const delay = deadline - Date.now();
+    if (delay <= 0) return undefined;
+    freshnessTimeoutRef.current = window.setTimeout(() => {
+      const snapshot = readLatestSnapshot();
+      if (!snapshot.fresh || !snapshot.reliable) {
+        alignmentControllerRef.current?.reset();
+        hapticsRef.current?.stop();
+      }
+      setFreshnessEpoch((epoch) => epoch + 1);
+    }, delay);
+    return () => clearTimeout(freshnessTimeoutRef.current);
+  }, [reading, readLatestSnapshot]);
+
+  useEffect(() => {
+    const stopForBackground = () => {
+      alignmentControllerRef.current?.reset();
+      hapticsRef.current?.stop();
       setConfirmationActive(false);
-    }
-    previousAlignedRef.current = aligned;
-  }, [aligned]);
+    };
+    const resumeFromBackground = () => {
+      if (document.visibilityState === "hidden") return;
+      const snapshot = readLatestSnapshot();
+      alignmentControllerRef.current?.update(snapshot);
+      hapticsRef.current?.update({ ...snapshot, aligned: alignmentControllerRef.current?.getPhase() === "aligned" });
+    };
+    return bindQiblaLifecycle({
+      documentTarget: document,
+      windowTarget: window,
+      addAppListener: (listener) => App.addListener("appStateChange", listener),
+      stop: stopForBackground,
+      resume: resumeFromBackground,
+    });
+  }, [readLatestSnapshot]);
+
+  const aligned = reliable && alignment.phase === "aligned";
   const correction = remainingAngle == null ? null : Math.round(Math.abs(remainingAngle));
   return <main className={`qibla-screen ${aligned ? "qibla-aligned" : "qibla-unaligned"}`}>
     <header className="qibla-header"><Link href="/app" aria-label={t.back} className="qibla-back"><ArrowLeft size={21}/></Link><h1>{t.title}</h1><span aria-hidden="true" className="qibla-header-spacer"/></header>

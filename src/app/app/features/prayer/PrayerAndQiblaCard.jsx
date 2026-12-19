@@ -1,20 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Clock3, Compass, Landmark, MapPin, Settings2 } from "lucide-react";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { useAppLocation } from "../location/LocationContext";
 import LocationPicker from "../location/LocationPicker";
-import { ASR_SCHOOLS, bearingToKaaba, dateInTimeZone, fetchPrayerTimes, formatCountdown, getUpcomingPrayer, PRAYER_METHODS, PRAYER_NAMES, shiftDate } from "./prayerLogic";
+import { applyPrayerOffsets, bearingToKaaba, dateInTimeZone, formatCountdown, getUpcomingPrayer, PRAYER_NAMES, prayerRequestKey, shiftDate, watchEffectivePrayerTimes } from "./prayerLogic";
+import { prayerLocationPreferenceKey } from "../../../../lib/prayerAdjustmentPreferences.js";
+import { usePrayerAdjustmentPreferences } from "./usePrayerAdjustmentPreferences.js";
+import PrayerCalculationSettings, { usePrayerCalculationSettings } from "./PrayerCalculationSettings.jsx";
 
 const text = {
-  en: { title: "Prayer Times", next: "Next prayer", qibla: "Qibla", facing: "Direction to Kaaba", settings: "Prayer calculation settings", method: "Calculation method", asr: "Asr convention", loading: "Loading…", unavailable: "Prayer times unavailable", noNext: "Next prayer unavailable", settingsTitle: "Calculation settings", close: "Close", date: (date, zone, compact = false) => new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "short", day: "numeric", month: "short", ...(compact ? {} : { year: "numeric" }) }).format(date) },
-  kn: { title: "ನಮಾಝ್ ಸಮಯಗಳು", next: "ಮುಂದಿನ ನಮಾಝ್", qibla: "ಕಿಬ್ಲಾ", facing: "ಕಅಬಾದ ದಿಕ್ಕು", settings: "ನಮಾಝ್ ಲೆಕ್ಕಾಚಾರದ ಸೆಟ್ಟಿಂಗ್‌ಗಳು", method: "ಲೆಕ್ಕಾಚಾರದ ವಿಧಾನ", asr: "ಅಸರ್ ಪದ್ಧತಿ", loading: "ಲೋಡ್ ಆಗುತ್ತಿದೆ…", unavailable: "ನಮಾಝ್ ಸಮಯ ಲಭ್ಯವಿಲ್ಲ", noNext: "ಮುಂದಿನ ನಮಾಝ್ ಲಭ್ಯವಿಲ್ಲ", settingsTitle: "ಲೆಕ್ಕಾಚಾರದ ಸೆಟ್ಟಿಂಗ್‌ಗಳು", close: "ಮುಚ್ಚಿ", date: (date, zone, compact = false) => new Intl.DateTimeFormat("kn-IN", { timeZone: zone, weekday: "short", day: "numeric", month: "short", ...(compact ? {} : { year: "numeric" }) }).format(date) },
+  en: { title: "Prayer Times", next: "Next prayer", qibla: "Qibla", facing: "Direction to Kaaba", settings: "Prayer calculation settings", loading: "Loading…", unavailable: "Prayer times unavailable", noNext: "Next prayer unavailable", date: (date, zone, compact = false) => new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "short", day: "numeric", month: "short", ...(compact ? {} : { year: "numeric" }) }).format(date) },
+  kn: { title: "ನಮಾಝ್ ಸಮಯಗಳು", next: "ಮುಂದಿನ ನಮಾಝ್", qibla: "ಕಿಬ್ಲಾ", facing: "ಕಅಬಾದ ದಿಕ್ಕು", settings: "ನಮಾಝ್ ಲೆಕ್ಕಾಚಾರದ ಸೆಟ್ಟಿಂಗ್‌ಗಳು", loading: "ಲೋಡ್ ಆಗುತ್ತಿದೆ…", unavailable: "ನಮಾಝ್ ಸಮಯ ಲಭ್ಯವಿಲ್ಲ", noNext: "ಮುಂದಿನ ನಮಾಝ್ ಲಭ್ಯವಿಲ್ಲ", date: (date, zone, compact = false) => new Intl.DateTimeFormat("kn-IN", { timeZone: zone, weekday: "short", day: "numeric", month: "short", ...(compact ? {} : { year: "numeric" }) }).format(date) },
 };
 const prayerLabels = { en: PRAYER_NAMES, kn: ["ಫಜ್ರ್", "ದುಹರ್", "ಅಸರ್", "ಮಗ್ರಿಬ್", "ಇಶಾ"] };
-const methodLabelsKn = { auto: "ಸ್ಥಳೀಯ ಪ್ರಾಧಿಕಾರಕ್ಕೆ ಹೊಂದುವ ವಿಧಾನ", 0: "ಜಾಫರಿ", 1: "ಕರಾಚಿ", 2: "ISNA", 3: "MWL", 4: "ಉಮ್ಮುಲ್ ಕುರಾ", 5: "ಈಜಿಪ್ಟ್", 99: "ಕಸ್ಟಮ್ (ಅಲ್-ಅಧಾನ್)" };
-const schoolLabelsKn = { 0: "ಸಾಮಾನ್ಯ (ಶಾಫಿ, ಮಾಲಿಕಿ, ಹಂಬಲಿ)", 1: "ಹನಫಿ" };
 
 function timeLabel(value) {
   const match = String(value || "").match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
@@ -25,77 +26,96 @@ function timeLabel(value) {
   return `${hour || 12}:${match[2]}${match[3] && match[3] !== "00" ? `:${match[3]}` : ""} ${suffix}`;
 }
 
-function loadSetting(key, fallback) {
-  try { return window.localStorage.getItem(key) || fallback; } catch { return fallback; }
-}
-
 export default function PrayerAndQiblaCard() {
   const { language } = useAppLanguage();
   const t = text[language];
   const { location, ready, selectLocation } = useAppLocation();
   const [showLocation, setShowLocation] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [method, setMethod] = useState("auto");
-  const [school, setSchool] = useState("0");
+  const { method, school, updateMethod, updateSchool } = usePrayerCalculationSettings();
   const [now, setNow] = useState(Date.now());
-  const [todayData, setTodayData] = useState(null);
-  const [tomorrowData, setTomorrowData] = useState(null);
+  const [todayRecord, setTodayRecord] = useState(null);
+  const [tomorrowRecord, setTomorrowRecord] = useState(null);
   const [error, setError] = useState(false);
+  const watchersRef = useRef([]);
   const date = useMemo(() => dateInTimeZone(new Date(now), location.timeZone), [now, location.timeZone]);
+  const todayKey = useMemo(() => prayerRequestKey(location, date, method, school), [location, date, method, school]);
+  const tomorrowDate = shiftDate(date, 1);
+  const tomorrowKey = useMemo(() => prayerRequestKey(location, tomorrowDate, method, school), [location, tomorrowDate, method, school]);
+  const todayData = todayRecord?.key === todayKey ? todayRecord.value : null;
+  const tomorrowData = tomorrowRecord?.key === tomorrowKey ? tomorrowRecord.value : null;
+  const locationKey = useMemo(() => prayerLocationPreferenceKey(location), [location]);
+  const validateAdjustment = useCallback((key, offsets) => {
+    if (key !== locationKey) return false;
+    const sources = [todayData, tomorrowData].filter(Boolean);
+    return sources.length === 2 && sources.every((source) => applyPrayerOffsets({
+      ...source, timings: source.originalTimings || source.timings,
+    }, offsets).adjustmentStatus === "applied");
+  }, [locationKey, todayData, tomorrowData]);
+  const adjustment = usePrayerAdjustmentPreferences({ locationKey, language, validateOffsets: validateAdjustment });
 
-  useEffect(() => { setMethod(loadSetting("alansar-prayer-method", "auto")); setSchool(loadSetting("alansar-prayer-asr-school", "0")); }, []);
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(id); }, []);
   useEffect(() => {
     if (!ready) return;
     let current = true;
-    setTodayData(null); setTomorrowData(null); setError(false);
     async function refresh() {
-      const [today, tomorrow] = await Promise.allSettled([
-        fetchPrayerTimes(location, date, method, school),
-        fetchPrayerTimes(location, shiftDate(date, 1), method, school),
-      ]);
+      watchersRef.current.forEach((watcher) => watcher.cancel());
       if (!current) return;
-      if (location.source === "device" && today.status === "fulfilled" && today.value.timeZone && today.value.timeZone !== location.timeZone) {
-        selectLocation({ ...location, timeZone: today.value.timeZone });
-        return;
-      }
-      setTodayData(today.status === "fulfilled" ? today.value : null);
-      setError(today.status === "rejected");
-      setTomorrowData(tomorrow.status === "fulfilled" ? tomorrow.value : null);
+      watchersRef.current = [
+        watchEffectivePrayerTimes(location, date, method, school, adjustment.offsetsMinutes, (value) => {
+          if (!current) return;
+          if (location.source === "device" && value.timeZone && value.timeZone !== location.timeZone) {
+            selectLocation({ ...location, timeZone: value.timeZone });
+            return;
+          }
+          setTodayRecord({ key: todayKey, value });
+          setError(false);
+        }, () => { if (current) setError(true); }),
+        watchEffectivePrayerTimes(location, tomorrowDate, method, school, adjustment.offsetsMinutes, (value) => {
+          if (current) setTomorrowRecord({ key: tomorrowKey, value });
+        }),
+      ];
     }
     refresh();
     const interval = window.setInterval(refresh, 5 * 60 * 1000);
-    return () => { current = false; window.clearInterval(interval); };
-  }, [ready, location, date, method, school, selectLocation]);
+    return () => { current = false; window.clearInterval(interval); watchersRef.current.forEach((watcher) => watcher.cancel()); watchersRef.current = []; };
+  }, [ready, location, date, tomorrowDate, method, school, todayKey, tomorrowKey, selectLocation]);
+
+  useEffect(() => {
+    watchersRef.current.forEach((watcher) => watcher.setOffsets(adjustment.offsetsMinutes));
+  }, [adjustment.offsetsMinutes]);
 
   const upcoming = todayData ? getUpcomingPrayer({
     ...todayData.timings,
+    occurrenceDates: todayData.occurrenceDates,
+    occurrenceEpochs: todayData.occurrenceEpochs,
     tomorrowFajr: tomorrowData?.timings.Fajr,
     tomorrowTimeZone: tomorrowData?.timeZone,
+    tomorrowFajrDate: tomorrowData?.occurrenceDates.Fajr,
+    tomorrowFajrAt: tomorrowData?.occurrenceEpochs.Fajr,
   }, date, todayData.timeZone || location.timeZone, now) : null;
   const bearing = bearingToKaaba(location.latitude, location.longitude);
   const cityName = location.city + (location.country && location.country !== "India" ? `, ${location.country}` : "");
   const prayerNames = { en: PRAYER_NAMES, kn: ["ಫಜ್ರ್", "ದುಹರ್", "ಅಸರ್", "ಮಗ್ರಿಬ್", "ಇಶಾ"] };
   const nextName = upcoming ? prayerNames[language][PRAYER_NAMES.indexOf(upcoming.name)] : "—";
 
-  function updateMethod(value) { setMethod(value); try { window.localStorage.setItem("alansar-prayer-method", value); } catch {} }
-  function updateSchool(value) { setSchool(value); try { window.localStorage.setItem("alansar-prayer-asr-school", value); } catch {} }
-
   return <>
     <section aria-label={t.title} className="relative overflow-hidden rounded-[1.6rem] border border-[#E4E8ED] bg-white shadow-[0_8px_24px_rgba(20,44,84,0.06)]">
       <span className="pointer-events-none absolute right-0 top-0 z-0 h-[76px] w-[76px] bg-[url('/ornaments/top-right-corner.png')] bg-contain bg-top bg-no-repeat opacity-45" aria-hidden="true" />
       <div className="prayer-qibla-grid relative z-10 grid">
         <div className="min-w-0 p-[10px]">
-          <h1 className="flex items-center gap-2 font-serif text-[21px] font-bold leading-7 text-[#104B84]"><Landmark size={25} className="shrink-0 text-[#15558C]" aria-hidden="true"/>{t.title}</h1>
+          <h1 className="font-serif text-[21px] font-bold leading-7 text-[#104B84]"><Link href="/app/namaz" className="inline-flex items-center gap-2 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#104B84]"><Landmark size={25} className="shrink-0 text-[#15558C]" aria-hidden="true"/>{t.title}</Link></h1>
           <div className="mt-2 flex items-center justify-between gap-1.5 text-[12px] text-[#172E51]">
             <button type="button" onClick={() => setShowLocation(true)} className="flex min-w-0 items-center gap-1 text-left underline-offset-2 hover:underline" aria-label={`${cityName}. Change location`}><MapPin size={16} className="shrink-0 text-[#15558C]" aria-hidden="true"/><span className="truncate">{cityName}</span></button>
             <span className="shrink-0 text-[11px] text-[#172E51]" aria-label={t.date(new Date(now), todayData?.timeZone || location.timeZone)}><span className="prayer-date-full">{t.date(new Date(now), todayData?.timeZone || location.timeZone)}</span><span className="prayer-date-compact">{t.date(new Date(now), todayData?.timeZone || location.timeZone, true)}</span></span>
             <button type="button" onClick={() => setShowSettings(true)} aria-label={t.settings} title={t.settings} className="shrink-0 rounded p-1 text-[#15558C] active:bg-[#EAF3FB]"><Settings2 size={15}/></button>
           </div>
-          <div className="mt-2 grid grid-cols-5 divide-x divide-[#C9CED4] border-y border-[#D4D8DC] py-1">
-            {PRAYER_NAMES.map((name, index) => { const tomorrowFajr = upcoming?.name === "Fajr" && upcoming.date !== date && name === "Fajr"; return <div key={name} aria-current={upcoming?.name === name ? "time" : undefined} className={`min-w-0 px-0 py-1.5 text-center ${upcoming?.name === name ? "rounded-[4px] bg-[#DFEDF9] font-semibold text-[#104B84]" : "text-[#132C51]"}`}><span className="prayer-time-name block text-[10px] font-medium">{prayerLabels[language][index]}</span><span className="prayer-time-value mt-0.5 block whitespace-nowrap text-[9px] font-semibold tabular-nums">{todayData ? timeLabel(tomorrowFajr ? tomorrowData?.timings.Fajr : todayData.timings[name]) : "—"}</span></div>; })}
-          </div>
-          <div className="mt-2 flex items-center gap-1.5 text-[10px] text-[#142C54]"><Clock3 size={16} className="shrink-0 text-[#15558C]" aria-hidden="true"/><span>{t.next}: <strong className="font-semibold text-[#142C54]">{error ? t.unavailable : upcoming ? `${nextName} · ${formatCountdown(upcoming.at - now)}` : todayData ? t.noNext : t.loading}</strong></span></div>
+          <Link href="/app/namaz" aria-label={`${t.title}, ${cityName}`} className="mt-2 block rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#104B84]">
+            <div className="grid grid-cols-5 divide-x divide-[#C9CED4] border-y border-[#D4D8DC] py-1">
+              {PRAYER_NAMES.map((name, index) => { const tomorrowFajr = upcoming?.name === "Fajr" && upcoming.date !== date && name === "Fajr"; return <div key={name} aria-current={upcoming?.name === name ? "time" : undefined} className={`min-w-0 px-0 py-1.5 text-center ${upcoming?.name === name ? "rounded-[4px] bg-[#DFEDF9] font-semibold text-[#104B84]" : "text-[#132C51]"}`}><span className="prayer-time-name block text-[10px] font-medium">{prayerLabels[language][index]}</span><span className="prayer-time-value mt-0.5 block whitespace-nowrap text-[9px] font-semibold tabular-nums">{todayData ? timeLabel(tomorrowFajr ? tomorrowData?.timings.Fajr : todayData.timings[name]) : "—"}</span></div>; })}
+            </div>
+            <div className="mt-2 flex items-center gap-1.5 text-[10px] text-[#142C54]"><Clock3 size={16} className="shrink-0 text-[#15558C]" aria-hidden="true"/><span>{t.next}: <strong className="font-semibold text-[#142C54]">{error ? t.unavailable : upcoming ? `${nextName} · ${formatCountdown(upcoming.at - now)}` : todayData ? t.noNext : t.loading}</strong></span></div>
+          </Link>
           {todayData?.source && (
             <p className="mt-1 text-[10px] text-[#36516C]">
               {todayData.source === "jakim" ? (
@@ -129,6 +149,6 @@ export default function PrayerAndQiblaCard() {
       </div>
     </section>
     {showLocation && <LocationPicker language={language} onClose={() => setShowLocation(false)}/>}
-    {showSettings && <div className="fixed inset-0 z-[100] flex items-end justify-center bg-[#071B32]/50 p-3 sm:items-center"><section role="dialog" aria-modal="true" aria-labelledby="prayer-settings-title" className="w-full max-w-[390px] rounded-2xl bg-white p-5 shadow-2xl"><div className="flex items-center justify-between"><h2 id="prayer-settings-title" className="font-serif text-xl font-bold text-[#104B84]">{t.settingsTitle}</h2><button type="button" onClick={() => setShowSettings(false)} className="text-sm text-[#15558C]">{text[language].close}</button></div><label className="mt-4 block text-sm font-semibold text-[#27364A]">{t.method}<select value={method} onChange={(event) => updateMethod(event.target.value)} className="mt-1 block w-full rounded-lg border border-[#D3D9E1] bg-white px-3 py-2 text-sm">{PRAYER_METHODS.map((item) => <option key={item.id} value={item.id}>{language === "kn" ? methodLabelsKn[item.id] : item.label}</option>)}</select></label><label className="mt-4 block text-sm font-semibold text-[#27364A]">{todayData?.source === "manual" ? (language === "kn" ? "ಅಸರ್ ಮತ್ತು ಇಶಾ ಪದ್ಧತಿ" : "Asr and Isha convention") : t.asr}<select value={school} onChange={(event) => updateSchool(event.target.value)} className="mt-1 block w-full rounded-lg border border-[#D3D9E1] bg-white px-3 py-2 text-sm">{ASR_SCHOOLS.map((item) => <option key={item.id} value={item.id}>{language === "kn" ? schoolLabelsKn[item.id] : item.label}</option>)}</select></label></section></div>}
+    {showSettings && <PrayerCalculationSettings language={language} manual={todayData?.source === "manual"} onClose={() => setShowSettings(false)} method={method} school={school} onMethodChange={updateMethod} onSchoolChange={updateSchool}/>}
   </>;
 }

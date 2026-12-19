@@ -2,6 +2,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { ROLE } from "@/lib/roles";
 import { normalizeDisplayName } from "@/lib/profileDisplayName";
 import { validUsername } from "@/lib/registrationFields";
+import { mergePrayerAdjustmentPreferences, validatePrayerAdjustmentPreferences } from "@/lib/prayerAdjustmentPreferences";
 
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -47,6 +48,8 @@ export async function POST(request) {
       role: currentProfile.role,
       status: currentProfile.status,
       profileSetupComplete: currentProfile.profileSetupComplete !== false,
+      prayerAdjustmentPreferences: validatePrayerAdjustmentPreferences(currentProfile.prayerAdjustmentPreferences)
+        || { schemaVersion: 1, locations: {} },
     } }, { status: created ? 201 : 200, headers });
   } catch (error) {
     if (authorization && error instanceof authorization.AuthorizationError) {
@@ -64,17 +67,23 @@ export async function PATCH(request) {
     const { uid, authTime } = await authorization.authorizeRequest(request);
     const body = await request.json().catch(() => null);
     const fields = body && typeof body === "object" ? Object.keys(body) : [];
-    const allowed = new Set(["displayName", "username", "profileSetupComplete"]);
+    const allowed = new Set(["displayName", "username", "profileSetupComplete", "prayerAdjustmentPreferences"]);
     if (!fields.length || fields.some((field) => !allowed.has(field))) return Response.json({ error: "Invalid profile update.", code: "invalid-profile-update" }, { status: 400, headers });
     const displayName = fields.includes("displayName") ? normalizeDisplayName(body.displayName) : undefined;
     const username = fields.includes("username") ? String(body.username || "").trim() : undefined;
     if (fields.includes("displayName") && !displayName) return Response.json({ error: "Enter a display name between 1 and 80 characters.", code: "invalid-display-name" }, { status: 400, headers });
     if (fields.includes("username") && !validUsername(username)) return Response.json({ error: "Use 3–24 letters, numbers, or underscores.", code: "invalid-username" }, { status: 400, headers });
     if (fields.includes("profileSetupComplete") && typeof body.profileSetupComplete !== "boolean") return Response.json({ error: "Invalid profile setup state.", code: "invalid-profile-update" }, { status: 400, headers });
+    const prayerAdjustmentPreferences = fields.includes("prayerAdjustmentPreferences")
+      ? validatePrayerAdjustmentPreferences(body.prayerAdjustmentPreferences) : undefined;
+    if (fields.includes("prayerAdjustmentPreferences") && !prayerAdjustmentPreferences) {
+      return Response.json({ error: "Invalid prayer adjustment preferences.", code: "invalid-prayer-adjustments" }, { status: 400, headers });
+    }
 
     const { adminDB } = await import("@/lib/firebaseAdmin");
     const ref = adminDB.collection("users").doc(uid);
     const usernameRef = username === undefined ? null : adminDB.collection("usernames").doc(username.toLowerCase());
+    let savedPrayerAdjustmentPreferences;
     await adminDB.runTransaction(async (transaction) => {
       const current = (await transaction.get(ref)).data();
       if (!current) throw new authorization.AuthorizationError("Account profile has not been created", 409, "profile-unavailable");
@@ -88,6 +97,12 @@ export async function PATCH(request) {
       if (displayName !== undefined) update.displayName = displayName;
       if (username !== undefined) update.username = username;
       if (fields.includes("profileSetupComplete")) update.profileSetupComplete = body.profileSetupComplete;
+      if (prayerAdjustmentPreferences) {
+        savedPrayerAdjustmentPreferences = mergePrayerAdjustmentPreferences(
+          current.prayerAdjustmentPreferences, prayerAdjustmentPreferences,
+        );
+        update.prayerAdjustmentPreferences = savedPrayerAdjustmentPreferences;
+      }
       transaction.update(ref, update);
       if (usernameRef && previousUsername !== username.toLowerCase()) {
         if (previousUsername) transaction.delete(adminDB.collection("usernames").doc(previousUsername));
@@ -98,6 +113,7 @@ export async function PATCH(request) {
       ...(displayName !== undefined ? { displayName } : {}),
       ...(username !== undefined ? { username } : {}),
       ...(fields.includes("profileSetupComplete") ? { profileSetupComplete: body.profileSetupComplete } : {}),
+      ...(savedPrayerAdjustmentPreferences ? { prayerAdjustmentPreferences: savedPrayerAdjustmentPreferences } : {}),
     }, { headers });
   } catch (error) {
     if (authorization && error instanceof authorization.AuthorizationError) {

@@ -82,6 +82,7 @@ export function AppHeader() {
 
   if (pathname.startsWith("/app/digipaper/")) return null;
   if (pathname === "/app/library" || pathname.startsWith("/app/library/category/")) return null;
+  if (pathname === "/app/namaz" || pathname.startsWith("/app/namaz/")) return null;
 
   return (
     <header className="app-masthead relative isolate w-full overflow-hidden text-white">

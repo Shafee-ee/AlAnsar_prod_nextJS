@@ -156,7 +156,7 @@ test("admin authorization, atomic publish/replace, public resolution, fallback a
         shortCircuit: true,
       };
       if (specifier === "firebase-admin/auth") return {
-        url: mockModule("export const getAuth = () => ({ verifyIdToken: async (uid) => ({ uid, auth_time: 1 }) });"),
+        url: mockModule("export const getAuth = () => ({ verifyIdToken: async (uid) => ({ uid, auth_time: 1, email_verified: uid === 'admin' }) });"),
         shortCircuit: true,
       };
       if (specifier.startsWith("@/lib/")) return next(new URL(`../src/${specifier.slice(2)}.js`, import.meta.url).href, context);
@@ -170,6 +170,7 @@ test("admin authorization, atomic publish/replace, public resolution, fallback a
   const admin = await import("../src/app/api/admin/namaz-timetables/route.js");
   const manual = await import("../src/app/api/prayer/manual/route.js");
   const storage = new Map();
+  let firstAladhanRequest = true;
   t.mock.method(globalThis, "fetch", async (url) => {
     if (url.startsWith("https://geocoding-api.open-meteo.com/v1/get?")) {
       return Response.json({
@@ -179,6 +180,10 @@ test("admin authorization, atomic publish/replace, public resolution, fallback a
     }
     if (url.startsWith("/api/prayer/manual?")) return manual.GET(new Request(`https://example.com${url}`));
     assert.match(url, /^https:\/\/api.aladhan.com\//);
+    if (firstAladhanRequest) {
+      firstAladhanRequest = false;
+      throw new Error("Fixture models temporary AlAdhan failure while legacy cache is available.");
+    }
     return Response.json({ code: 200, data: { timings: { Fajr: "04:30" } } });
   });
   globalThis.window = { localStorage: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) } };

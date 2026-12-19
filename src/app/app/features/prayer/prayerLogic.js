@@ -1,8 +1,16 @@
-import { requestAladhanTimings } from "../../../../lib/aladhanPrayer.js";
-import { fetchManualPrayerTimes, fetchRegionalPrayerTimes, resolvePrayerTimes } from "./prayerSources.js";
-import { regionalPrayerTimeZone } from "../../../../lib/prayerLocation.js";
+import { fetchPrayerTimes, fetchEffectivePrayerTimes, watchEffectivePrayerTimes, prayerCacheKey, sourcePrayerCacheKey,
+  dateInTimeZone, shiftDate, parsePrayerClock, zonedDateTimeToEpoch, applyPrayerOffsets, normalizePrayerOffsets,
+  readCachedPrayerTimes, ADJUSTABLE_TIMING_NAMES, TIMING_CACHE_FRESH_MS, TIMING_CACHE_MAX_AGE_MS, TIMING_CACHE_MAX_ENTRIES,
+  prayerRequestKey,
+} from "./prayerTimingEngine.js";
 
-export const PRAYER_NAMES = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
+export { fetchPrayerTimes, fetchEffectivePrayerTimes, watchEffectivePrayerTimes, prayerCacheKey, sourcePrayerCacheKey,
+  dateInTimeZone, shiftDate, parsePrayerClock, zonedDateTimeToEpoch, applyPrayerOffsets, normalizePrayerOffsets,
+  readCachedPrayerTimes, ADJUSTABLE_TIMING_NAMES, TIMING_CACHE_FRESH_MS, TIMING_CACHE_MAX_AGE_MS, TIMING_CACHE_MAX_ENTRIES,
+  prayerRequestKey,
+};
+
+export const PRAYER_NAMES = Object.freeze(["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"]);
 export const PRAYER_METHODS = [
   { id: "auto", label: "Closest authority" },
   { id: "0", label: "Jafari" },
@@ -14,56 +22,21 @@ export const PRAYER_METHODS = [
   { id: "99", label: "Custom (Aladhan)" },
 ];
 export const ASR_SCHOOLS = [{ id: "0", label: "Standard (Shafi'i, Maliki, Hanbali)" }, { id: "1", label: "Hanafi" }];
-const CACHE_PREFIX = "alansar-prayer-times-v1";
-
-export function dateInTimeZone(date, timeZone) {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  return `${values.year}-${values.month}-${values.day}`;
-}
-
-export function shiftDate(date, offsetDays) {
-  const [year, month, day] = date.split("-").map(Number);
-  const shifted = new Date(Date.UTC(year, month - 1, day + offsetDays));
-  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}-${String(shifted.getUTCDate()).padStart(2, "0")}`;
-}
-
-export function prayerCacheKey(location, date, method = "auto", school = "0") {
-  return `${CACHE_PREFIX}:${Number(location.latitude).toFixed(4)},${Number(location.longitude).toFixed(4)}:${date}:method=${method}:school=${school}`;
-}
-
-export function parsePrayerClock(value) {
-  const match = String(value || "").match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
-  if (!match) throw new Error(`Invalid prayer time: ${value}`);
-  return { hour: Number(match[1]), minute: Number(match[2]), second: Number(match[3] || 0) };
-}
-
-export function zonedDateTimeToEpoch(date, clock, timeZone) {
-  const [year, month, day] = date.split("-").map(Number);
-  const { hour, minute, second = 0 } = typeof clock === "string" ? parsePrayerClock(clock) : clock;
-  const intended = Date.UTC(year, month - 1, day, hour, minute, second);
-  let guess = intended;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(guess));
-    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-    const represented = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), Number(values.hour), Number(values.minute), Number(values.second));
-    const correction = intended - represented;
-    guess += correction;
-    if (correction === 0) break;
-  }
-  return guess;
-}
 
 export function getUpcomingPrayer(timings, date, timeZone, now = Date.now()) {
-  const today = PRAYER_NAMES.map((name) => ({ name, date, time: timings?.[name] })).filter((item) => item.time);
+  const timeValues = timings?.timings || timings;
+  const occurrenceDates = timings?.occurrenceDates || timeValues?.occurrenceDates;
+  const occurrenceEpochs = timings?.occurrenceEpochs || timeValues?.occurrenceEpochs;
+  const today = PRAYER_NAMES.map((name) => ({ name, date, time: timeValues?.[name] })).filter((item) => item.time);
   for (const item of today) {
-    item.at = zonedDateTimeToEpoch(item.date, item.time, timeZone);
+    item.effectiveDate = occurrenceDates?.[item.name] || item.date;
+    item.at = occurrenceEpochs?.[item.name] ?? zonedDateTimeToEpoch(item.effectiveDate, item.time, timeZone);
     if (item.at > now) return item;
   }
-  // The caller can supply tomorrow's Fajr timing for the Isha rollover.
   if (timings?.tomorrowFajr) {
-    const item = { name: "Fajr", date: shiftDate(date, 1), time: timings.tomorrowFajr };
-    item.at = zonedDateTimeToEpoch(item.date, item.time, timings.tomorrowTimeZone || timeZone);
+    const sourceDate = shiftDate(date, 1);
+    const item = { name: "Fajr", date: sourceDate, sourceDate, effectiveDate: timings.tomorrowFajrDate || sourceDate, time: timings.tomorrowFajr };
+    item.at = timings.tomorrowFajrAt ?? zonedDateTimeToEpoch(item.effectiveDate, item.time, timings.tomorrowTimeZone || timeZone);
     return item;
   }
   return null;
@@ -75,30 +48,6 @@ export function formatCountdown(milliseconds) {
   const minutes = Math.floor((seconds % 3600) / 60);
   const remainder = seconds % 60;
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
-}
-
-async function fetchAladhanPrayerTimes({ location, date, method, school }) {
-  const regionalZone = regionalPrayerTimeZone(location);
-  const timeZone = regionalZone || location.timeZone;
-  const useApiTimeZone = location.source === "device" && !regionalZone;
-  const key = prayerCacheKey(location, date, method, school);
-  try {
-    const cached = window.localStorage.getItem(key);
-    if (cached) {
-      const value = JSON.parse(cached);
-      if (value?.timings) return { ...value, source: "aladhan", timeZone: useApiTimeZone ? value.timeZone || timeZone : timeZone };
-    }
-  } catch { /* Fetch fresh times if cache is inaccessible or malformed. */ }
-  const data = await requestAladhanTimings({ location, date, method, school });
-  const value = { source: "aladhan", timings: data.timings, date: data.date?.gregorian?.date, timeZone: useApiTimeZone ? data.meta?.timezone || timeZone : timeZone, fetchedAt: Date.now() };
-  try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* The live result remains usable without caching. */ }
-  return value;
-}
-
-const PRAYER_SOURCES = [fetchManualPrayerTimes, fetchRegionalPrayerTimes, fetchAladhanPrayerTimes];
-
-export function fetchPrayerTimes(location, date, method = "auto", school = "0") {
-  return resolvePrayerTimes({ location, date, method, school }, PRAYER_SOURCES);
 }
 
 export function bearingToKaaba(latitude, longitude) {

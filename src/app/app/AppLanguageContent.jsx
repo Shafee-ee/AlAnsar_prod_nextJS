@@ -3,13 +3,22 @@
 import { useAppLanguage } from "./AppLanguageContext";
 import AppNavigation from "./AppNavigation";
 import { AppHeader } from "./AppShell";
-import { AppLocationProvider } from "./features/location/LocationContext";
+import { AppLocationProvider, useAppLocation } from "./features/location/LocationContext";
 import NativePushProvider from "./features/notifications/NativePushProvider";
 import ProfileSetupPrompt from "@/components/ProfileSetupPrompt";
 import { useEffect } from "react";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { AudioProvider } from "./features/audio/AudioPlayerContext";
+import { usePrayerAdjustmentPreferences } from "./features/prayer/usePrayerAdjustmentPreferences.js";
+import { prayerLocationPreferenceKey } from "../../lib/prayerAdjustmentPreferences.js";
+
+function PrayerAdjustmentInitializer() {
+  const { language } = useAppLanguage();
+  const { location } = useAppLocation();
+  usePrayerAdjustmentPreferences({ locationKey: prayerLocationPreferenceKey(location), language });
+  return null;
+}
 
 function NativeBackHandler() {
   useEffect(() => {
@@ -44,6 +53,7 @@ function NativeBackHandler() {
 export default function AppLanguageContent({ children }) {
   const { language } = useAppLanguage();
   return <AppLocationProvider>
+    <PrayerAdjustmentInitializer />
     <NativeBackHandler />
     <NativePushProvider>
       <AudioProvider><div className="app-container min-h-screen bg-[#0B477F]">

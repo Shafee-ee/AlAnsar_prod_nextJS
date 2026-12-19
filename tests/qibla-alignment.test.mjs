@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ALIGNMENT_THRESHOLDS, createAlignmentController } from "../src/app/app/features/qibla/qiblaAlignment.js";
+import { ALIGNMENT_THRESHOLDS, createAlignmentController, createAlignmentState } from "../src/app/app/features/qibla/qiblaAlignment.js";
 import { createQiblaHaptics, guidanceInterval } from "../src/app/app/features/qibla/qiblaHaptics.js";
 import { bindQiblaLifecycle } from "../src/app/app/features/qibla/qiblaLifecycle.js";
 
@@ -39,6 +39,7 @@ const good = (angle = 0) => ({ angle, reliable: true, fresh: true, flat: true, a
 
 test("alignment uses five degree entry, eight degree release, and the retained 500 ms dwell", () => {
   assert.deepEqual(ALIGNMENT_THRESHOLDS, { confirm: 5, release: 8, stableMs: 500 });
+  assert.deepEqual(createAlignmentState(), { phase: "searching" });
 });
 
 test("confirms after 500 ms while the phone and heading remain stationary", async () => {

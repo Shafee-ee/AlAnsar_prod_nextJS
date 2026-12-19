@@ -4,6 +4,10 @@ export const ALIGNMENT_THRESHOLDS = Object.freeze({
   stableMs: 500,
 });
 
+export function createAlignmentState() {
+  return { phase: "searching" };
+}
+
 function isEligible(snapshot, confirmTolerance) {
   return Boolean(
     snapshot?.reliable

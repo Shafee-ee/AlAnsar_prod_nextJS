@@ -5361,7 +5361,7 @@ Focused verification passed: the existing Qibla alignment test (1 file); targete
 ### Stage 5 outstanding
 
 - Define and implement private Salah completion records, weekly history and streak rules under SC-003; Sunrise must remain excluded from obligatory Salah tracking. Keep records separate from prayer timing preference synchronization and avoid presenting placeholders as real activity.
-- Add prayer reminder scheduling only after its delivery behavior is designed and verified for background execution, permissions, timezone/date changes and adjusted timings. Native Android work and an APK rebuild may be required for device verification.
+- Stage 6 prayer reminders are implemented locally below. Physical Android delivery/permission/restart checks remain outstanding; no APK has been rebuilt.
 - Add native widgets only in the approved widget stage, consuming the shared effective timing contract and the same location-specific offsets. Verify update and stale-data behavior on physical devices.
 
 ## Namaz Dashboard — Stage 4.1: Visual Refinement — 19 December 2026
@@ -5396,4 +5396,105 @@ Focused verification passed: the existing Qibla alignment test (1 file); targete
 
 ### Future scope proposal — Stage 6
 
-- Expand the proposed Stage 6 scope to include **optional Azaan playback** alongside its currently planned widget work, pending a final native implementation design. That design must settle supported platforms, audio asset/source and licensing, user controls, audio focus/interruptions, notification/background behavior, permissions and physical-device verification. No Azaan playback was implemented in Stage 4.1.
+- Superseded by the approved Stage 6 scope below: the client requested **short Azaan excerpts in prayer notifications**, not full Azaan playback or a background audio service. Licensed excerpts are still pending asset approval.
+
+## Mobile Language Selector — Targeted bug fix — 20 December 2026
+
+**Status:** The homepage selector and menu were corrected and verified against the actual local `/app` route in English and Kannada. No deployment or application/APK build was performed.
+
+### Root cause
+
+- `AppShell.jsx` rendered the globe as a sibling beside `MobileSelect`'s trigger, so it could never appear inside the button. The compact trigger combined base classes `bg-white text-[#142C54]` with compact `bg-[#0A477F]/55 text-white`. In the actual browser, the generated CSS resolved the trigger to **white background (`rgb(255, 255, 255)`) and white text (`rgb(255, 255, 255)`)**. Its English/Kannada label and chevron were therefore invisible against the rounded white control.
+- `MobileSelect.jsx` created the fixed, dark full-screen sheet inside its render parent. The language selector's ancestors include `.app-masthead.relative.isolate.overflow-hidden`, which both clips overflow and establishes a stacking context. The sheet's `z-[120]` was only effective inside that context; it could not rise above later homepage siblings. Local hit-testing at the Hijri calendar returned the later `.app-bottom-nav` despite the open sheet. The clipped backdrop dimmed only part of the page and clicks could reach underlying homepage content. Raising the nested `z-index` alone could not fix either boundary.
+
+### Fix
+
+- `src/app/app/AppShell.jsx` now passes the existing Lucide `Globe` into `MobileSelect` and removes the sibling icon. The compact trigger has a distinct white/brand-blue style with the icon, current language and chevron inside the same 118px-wide button.
+- `src/app/app/components/MobileSelect.jsx` now renders open menus/sheets through `createPortal(..., document.body)`, outside masthead clipping and stacking contexts. The compact language choice is a 160px anchored listbox with English/ಕನ್ನಡ options and a current-language checkmark. A full-screen **transparent** hit surface dismisses it on outside taps and prevents those taps from reaching Hijri links or the bottom navigation; it does not dim the page. The component responds to Escape and the existing `alansar:mobile-sheet-back` bridge consumed by `NativeBackHandler`.
+- Compact and standard trigger styles are separate class sets, avoiding the conflicting background utility. The existing `AppLanguageContext` and `readMobilePreference`/`writeMobilePreference` storage are unchanged. Selecting a language still updates the current tree directly and persists it through the existing `alansar-app-language` key; authentication, selected location and prayer adjustment records are untouched.
+
+### Verification
+
+- Local Chromium opened `/app` in English and Kannada at **320px and 390px**. Verified actual computed trigger colors, all three visual elements inside the trigger, current-option checkmark, compact menu layering, transparent backdrop, outside tap close without Hijri navigation, Android Back event bridge close, language selection close/update, Qibla navigation and return, reload restoration without a `lang` URL override, preservation of the selected prayer location and a seeded Fajr adjustment, no homepage DOM remount, no prayer-timing source refetch on language switch, no horizontal overflow and **no browser console errors or page exceptions**.
+- Screenshots:
+  - English selector closed: `/tmp/mobile-language-selector-closed-en.png`
+  - English selector open: `/tmp/mobile-language-selector-open-en.png`
+  - Kannada selector closed: `/tmp/mobile-language-selector-closed-kn.png`
+  - Kannada selector open: `/tmp/mobile-language-selector-open-kn.png`
+- The existing localized Question of the Day remains subscribed to language changes and may request its translated copy; the selector does not reload the route or refetch prayer timings. No language persistence, authentication, location or prayer-adjustment architecture was duplicated or replaced.
+- No new dependency, Git operation, deployment, production change, full application build or APK rebuild was performed.
+
+## Namaz — Stage 6: Native Prayer Reminders and Short Azaan Sounds — 20 December 2026
+
+**Status:** Local implementation and focused browser/logic verification are complete. The implementation is Android-only. No deployment, production change or APK rebuild was performed. Stage 5 Salah tracking and streaks remain deferred.
+
+### Approved behavior and preference model
+
+- Reminders cover only the five obligatory prayers: Fajr, Dhuhr, Asr, Maghrib and Isha. Sunrise remains informational.
+- Every prayer is **Off by default**, including for existing installations. Preferences are device-local and are available anonymously, without modifying account reminder or push preferences.
+- Version 1 schema is stored under `alansar-prayer-reminders-v1`:
+
+  ```json
+  { "version": 1, "prayers": { "Fajr": "off", "Dhuhr": "off", "Asr": "off", "Maghrib": "off", "Isha": "off" } }
+  ```
+
+- Available modes are `chime`, `system`, `silent` and `off`, selected independently for each prayer. Azaan options are hidden because no recording with verified redistribution permission was available in the repository or could be approved for this implementation. No YouTube or unverified recording was used. The settings screen explains that approved short excerpts may be added later.
+- The Namaz dashboard now has a reminder action beside each obligatory prayer and a link to the reminder settings surface. The existing `/app/notification-preferences` route also exposes the local reminder panel before account-only push preferences, so reminder choices remain accessible anonymously. English and Kannada UI strings are provided.
+
+### Native architecture and scheduling
+
+- Added `@capacitor/local-notifications` **8.3.2**. `npx cap sync android` registered its native plugin. Android integration uses its scheduled local notification API, permission APIs, notification channels, exact-alarm status APIs and boot restoration receiver. Firebase Cloud Messaging, Vercel and Cloud Scheduler are not used for personal reminders; existing editorial/account push behavior was not changed.
+- `PrayerReminderCoordinator` is mounted in the existing app-language/location shell. It watches the existing shared effective timing engine for the next **seven location-local calendar dates**, using the selected location, existing calculation method, Madhab/school and currently applied saved offsets. It uses `occurrenceEpochs`, `occurrenceDates` and the source timezone directly; it does not recalculate prayer times or apply offsets a second time.
+- Reminder IDs are stable by prayer and effective occurrence date. Reconciliation cancels/replaces only scheduled records tagged `alansarKind: prayer-reminder`; unrelated local notifications and FCM notifications are not cancelled. Off preferences remove the corresponding prayer's future schedules on reconciliation.
+- The seven-day horizon is replenished on app start, app foreground/resume, network reconnection and every six hours while active. App resume re-reads the device timezone for a device-selected location and refreshes after clock/timezone changes. Date-specific source data must come from the shared timing engine/cache; a missing requested date is not replaced with yesterday's values. Previously scheduled alarms can deliver offline. The plugin restores saved notifications after device boot.
+- Android 13+ notification permission is requested only following an explicit reminder mode choice or the in-screen Allow action. Android 12+ exact-alarm access is separately inspected. When it is unavailable, reminders are scheduled as **inexact** rather than triggering a surprise system-settings prompt; the UI warns that delivery may be delayed and offers a direct Alarms & reminders settings action. The plugin declares `SCHEDULE_EXACT_ALARM` and boot permissions in its merged Android manifest; the app does not request the policy-restricted `USE_EXACT_ALARM` permission.
+- The default system mode uses the plugin's `default` Android channel. The custom gentle chime and silent modes use separate channels. Channel sound is an Android channel property and can be changed by the user; channel behavior becomes immutable after the channel is created. Android system notification controls, Silent mode and Do Not Disturb remain authoritative; no DND bypass is configured. Five daily alarms are well separated for Android's allow-while-idle scheduling limits.
+- System clock and timezone edits are detected when the app resumes; OS RTC alarms remain scheduled by their absolute occurrence instant meanwhile. For a device-selected location, the app refreshes its timezone on resume before replacing the seven-day schedule. A force-stopped app cannot execute the JavaScript timing coordinator until reopened, so schedule replacement after a location/timezone edit waits for the next app start/resume.
+
+### Audio provenance
+
+- No Azaan audio was included. The required short religious excerpts need an explicit source and redistribution license/religious-content approval before they can be enabled.
+- `gentle-chime.wav` is a **project-generated, non-religious** 1.25-second, 22.05 kHz mono PCM tone assembled from three softly enveloped sine notes. It has no third-party recording source or sample. `prayer_silence.wav` is generated PCM silence used to configure the silent Android channel without relying on an unspecified system default. Both are reproducible with `scripts/create-prayer-reminder-audio.mjs`; the chime is also previewable in the web settings surface.
+- Files: `public/audio/gentle-chime.wav`, `android/app/src/main/res/raw/gentle_chime.wav`, and `android/app/src/main/res/raw/prayer_silence.wav`. No Azaan or other religious audio is fabricated.
+
+### Changed files and dependency
+
+- `package.json`, `package-lock.json` — Capacitor Local Notifications 8.3.2.
+- `src/app/app/AppLanguageContent.jsx` and `src/app/app/features/prayer/PrayerReminderCoordinator.jsx` — app-wide scheduling lifecycle and shared timing integration.
+- `src/app/app/features/prayer/prayerReminderPreferences.js`, `prayerReminderScheduler.js` and `prayerReminderNative.js` — validated local preference schema, occurrence generation, native channels, permission handling, replacement and cancellation.
+- `src/app/app/features/prayer/PrayerReminderSettings.jsx` — localized per-prayer mode controls, permission/exact-alarm guidance and chime preview.
+- `src/app/app/features/prayer/NamazDashboardScreen.jsx` — per-prayer reminder actions and settings access.
+- `src/app/app/features/notifications/MobileNotificationPreferences.jsx` — local reminders accessible outside account-gated push settings.
+- `src/app/app/features/prayer/PrayerCalculationSettings.jsx` — same-tab settings-change propagation so calculation method and Madhab changes replan reminders.
+- `scripts/create-prayer-reminder-audio.mjs` and the three audio resources above.
+- Generated by `npx cap sync android`: `android/capacitor.settings.gradle`, `android/app/capacitor.build.gradle`, `android/app/src/main/assets/capacitor.plugins.json`, and the copied web audio asset. The plugin's library manifest contributes `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, and its restore receiver during Android manifest merging. No custom receiver or background service was added.
+- `tests/prayer-reminders.test.mjs` and this documentation section.
+
+### Verification results
+
+- `node tests/prayer-reminders.test.mjs`: **6/6 passed** for all-off defaults, independent validated modes, local persistence, seven-day effective occurrences, future-only scheduling, occurrence date/midnight handling, DST epoch preservation, replacement/offset changes, duplicate prevention, permission denial and preservation of unrelated notifications.
+- Existing focused regressions passed: `node tests/prayer-timing-engine.test.mjs` (**15/15**), `node tests/prayer-adjustment-preferences.test.mjs` (**10/10**) and `node tests/namaz-dashboard.test.mjs` (**4/4**).
+- Playwright exercised the actual local `/app/namaz` and `/app/notification-preferences` routes in English and Kannada at **320px and 390px**. It checked five per-prayer actions and radio groups, default Off, independent chime/silent selection, persistence across language change, chime preview start, no horizontal overflow and **no browser console errors or page exceptions**.
+- Browser verification confirms UI and local behavior only; it does **not** prove Android notification delivery, channel sound, exact timing, lock-screen behavior, reboot restoration or permission prompts.
+- Targeted ESLint reported no errors, but the repository ESLint configuration ignores the mobile JSX paths used here; this is not recorded as a lint pass. No full build was run.
+- `npx cap sync android` completed and its generated plugin registry includes `@capacitor/local-notifications@8.3.2`. No Gradle build, APK rebuild or installation was run.
+
+### Required Android build and physical-device checks
+
+After review, rebuild and install the Android app (`npx cap sync android`, then the approved Android Studio/Gradle APK build). Because `capacitor.config.ts` loads the hosted app from `CAPACITOR_APP_URL`/the production app URL, actual device validation also needs the approved web release to contain these UI changes; no deployment is included here.
+
+On a physical Android device, verify:
+
+1. Start with notifications disabled; confirm all five reminders remain Off. Opt in to one prayer and inspect Android 13+ notification permission behavior.
+2. Test exact-alarm access granted and denied on Android 12+ / Android 14+. Confirm denial results in an inexact warning, then grant through Alarms & reminders settings and verify schedule replacement after returning to the app.
+3. Schedule a near-future fixture occurrence for each mode. Verify locked-screen delivery, chime preview and notification-channel sound, default system sound, silent no-sound behavior, user-modified channel behavior, and adherence to Silent mode/Do Not Disturb.
+4. Change a prayer offset, location, calculation method and Madhab; confirm only future schedules are replaced and use the resulting effective times. Check Isha/Fajr across midnight and a timezone/DST boundary.
+5. Deny/revoke notification and exact-alarm permissions, turn individual prayers Off, and verify stale app-owned reminders are removed without affecting editorial/account push.
+6. Reboot the device and verify pending alarms restore. Test offline operation with an already scheduled occurrence, force-stopped reopen, foreground resume, manual clock/timezone changes, and the seven-day horizon replenishment.
+
+### Outstanding Stage 6 items and platform scope
+
+- Obtain and approve appropriately licensed **5–10 second Azaan excerpts** (one line only) with documented redistribution permission before displaying any Azaan mode. Preview each approved recording and verify Android channel behavior. Full-length playback and a background audio service remain out of scope.
+- Physical-device checks above are outstanding; this is the blocker before claiming reliable native delivery. Request an APK rebuild only after review of this local implementation. No production deployment or APK rebuild was performed.
+- Native delivery is currently enabled only on Android. For future iOS support, add/verify iOS notification authorization and scheduling limits, bundle approved custom sounds in the iOS app target, map the sound/silent modes without Android channel IDs, handle pending-notification limits and time/location changes, and repeat physical-device tests. The current UI can retain local preferences on iOS but does not schedule reminders there.
+- Stage 5 Salah tracking/history/streaks remain deferred. Native widgets remain a separate future stage.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { ASR_SCHOOLS, PRAYER_METHODS } from "./prayerLogic";
 
@@ -32,13 +32,23 @@ function readSetting(key, fallback) {
 export function usePrayerCalculationSettings() {
   const [method, setMethod] = useState(() => readSetting(METHOD_KEY, DEFAULT_METHOD));
   const [school, setSchool] = useState(() => readSetting(SCHOOL_KEY, DEFAULT_SCHOOL));
+  useEffect(() => {
+    const refresh = () => {
+      setMethod(readSetting(METHOD_KEY, DEFAULT_METHOD));
+      setSchool(readSetting(SCHOOL_KEY, DEFAULT_SCHOOL));
+    };
+    window.addEventListener("alansar:prayer-calculation-settings-changed", refresh);
+    return () => window.removeEventListener("alansar:prayer-calculation-settings-changed", refresh);
+  }, []);
   function updateMethod(value) {
     setMethod(value);
     try { window.localStorage.setItem(METHOD_KEY, value); } catch { /* Keep the current in-memory value. */ }
+    window.dispatchEvent(new Event("alansar:prayer-calculation-settings-changed"));
   }
   function updateSchool(value) {
     setSchool(value);
     try { window.localStorage.setItem(SCHOOL_KEY, value); } catch { /* Keep the current in-memory value. */ }
+    window.dispatchEvent(new Event("alansar:prayer-calculation-settings-changed"));
   }
   return { method, school, updateMethod, updateSchool };
 }

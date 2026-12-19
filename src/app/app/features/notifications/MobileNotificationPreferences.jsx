@@ -12,10 +12,11 @@ import { usePersonalContent } from "../account/usePersonalContent";
 import { AuthError, AuthStatus, MobileAuthCard, secondaryButton, useAuthAction } from "../auth/MobileAuthUI";
 import { mobileAccountPaths } from "../auth/mobileAuthNavigation";
 import { useNativePush } from "./NativePushProvider";
+import PrayerReminderSettings from "../prayer/PrayerReminderSettings.jsx";
 
 const copy = {
   en: {
-    heading: "Notification preferences", description: "Manage optional updates and push notifications for this device.",
+    heading: "Notification preferences", description: "Manage optional updates and push notifications for this device.", accountOnly: "Sign in to manage account notifications. Prayer reminders remain saved on this device.",
     qna: "Q&A updates", moonSightings: "Moon-sighting announcements", occasions: "Islamic occasions", staffCalendar: "Staff moon-sighting notices",
     loading: "Loading preferences…", error: "Unable to load preferences.", retry: "Try again",
     saveError: "Unable to save your preference. Try again.",
@@ -25,7 +26,7 @@ const copy = {
     publicDevice: "Public calendar updates on this device", digipaper: "DigiPaper updates", articles: "Article updates",
   },
   kn: {
-    heading: "ಅಧಿಸೂಚನೆ ಆದ್ಯತೆಗಳು", description: "ಈ ಸಾಧನದ ಆಯ್ಕೆಯ ಮಾಹಿತಿ ಮತ್ತು ಪುಶ್ ಅಧಿಸೂಚನೆಗಳನ್ನು ನಿರ್ವಹಿಸಿ.",
+    heading: "ಅಧಿಸೂಚನೆ ಆದ್ಯತೆಗಳು", description: "ಈ ಸಾಧನದ ಆಯ್ಕೆಯ ಮಾಹಿತಿ ಮತ್ತು ಪುಶ್ ಅಧಿಸೂಚನೆಗಳನ್ನು ನಿರ್ವಹಿಸಿ.", accountOnly: "ಖಾತೆಯ ಅಧಿಸೂಚನೆಗಳನ್ನು ನಿರ್ವಹಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ. ನಮಾಝ್ ಜ್ಞಾಪನೆಗಳು ಈ ಸಾಧನದಲ್ಲೇ ಉಳಿಯುತ್ತವೆ.",
     qna: "ಪ್ರಶ್ನೋತ್ತರ ಮಾಹಿತಿ", moonSightings: "ಚಂದ್ರದರ್ಶನ ಪ್ರಕಟಣೆಗಳು", occasions: "ಇಸ್ಲಾಮಿಕ್ ಸಂದರ್ಭಗಳು", staffCalendar: "ಸಿಬ್ಬಂದಿ ಚಂದ್ರದರ್ಶನ ಅಧಿಸೂಚನೆಗಳು",
     loading: "ಆದ್ಯತೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…", error: "ಆದ್ಯತೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ.", retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
     saveError: "ಆದ್ಯತೆಯನ್ನು ಉಳಿಸಲು ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
@@ -103,14 +104,16 @@ export default function MobileNotificationPreferences() {
   const t = copy[language];
   const push = useNativePush();
   const { user, authReady } = useAuth();
-  if (push?.platform && authReady && !user) return <MobileAuthCard title={t.heading} intro={t.description}>
-    <DevicePushSettings t={t} push={push} />
-  </MobileAuthCard>;
-  return <MobileAccountGate title={t.heading} destination={mobileAccountPaths.notificationPreferences}>
-    {({ user, role }) => <MobileAuthCard title={t.heading} intro={t.description}
-      back={{ href: mobileAccountPaths.profile, label: mobileAccountCopy[language].backToProfile }}>
-      <Preferences key={`${user.uid}:${role}`} user={user} t={t} />
-      {push && <DevicePushSettings t={t} push={push} />}
-    </MobileAuthCard>}
-  </MobileAccountGate>;
+  return <div className="mx-auto max-w-[460px] space-y-4 p-3">
+    <PrayerReminderSettings />
+    {authReady && !user ? push?.platform ? <MobileAuthCard title={t.heading} intro={t.description}>
+      <DevicePushSettings t={t} push={push} />
+    </MobileAuthCard> : <p className="rounded-xl border border-[#DCE4ED] bg-white p-4 text-sm leading-5 text-[#536A7E]">{t.accountOnly}</p> : <MobileAccountGate title={t.heading} destination={mobileAccountPaths.notificationPreferences}>
+      {({ user: accountUser, role }) => <MobileAuthCard title={t.heading} intro={t.description}
+        back={{ href: mobileAccountPaths.profile, label: mobileAccountCopy[language].backToProfile }}>
+        <Preferences key={`${accountUser.uid}:${role}`} user={accountUser} t={t} />
+        {push && <DevicePushSettings t={t} push={push} />}
+      </MobileAuthCard>}
+    </MobileAccountGate>}
+  </div>;
 }

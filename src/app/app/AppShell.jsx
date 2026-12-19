@@ -156,10 +156,9 @@ export function AppHeader() {
           </span>
         </Link>
       </div>
-      <div className="absolute right-3 top-3 z-10 flex items-center gap-1">
-        <Globe size={12} aria-hidden="true" />
+      <div className="absolute right-3 top-3 z-10">
         <MobileSelect label={t.language} value={language}
-          onChange={setLanguage} compact className="w-[76px]"
+          onChange={setLanguage} compact leadingIcon={Globe} className="w-[118px]"
           options={[{ value: "en", label: t.english }, { value: "kn", label: t.kannada }]} />
       </div>
     </header>

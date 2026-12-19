@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, CloudSun, Compass, MapPin, MoonStar, Settings2, SlidersHorizontal, Sun, SunDim, Sunrise, Sunset } from "lucide-react";
+import { ArrowLeft, Bell, ChevronDown, CloudSun, Compass, MapPin, MoonStar, Settings2, SlidersHorizontal, Sun, SunDim, Sunrise, Sunset } from "lucide-react";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { useAppLocation } from "../location/LocationContext";
 import LocationPicker, { locationName } from "../location/LocationPicker";
@@ -24,7 +24,7 @@ const PRAYER_ICONS = {
 
 const COPY = {
   en: {
-    back: "Back to home", title: "Namaz", location: "Prayer location", settings: "Prayer calculation settings", qibla: "Open Qibla compass",
+    back: "Back to home", title: "Namaz", location: "Prayer location", settings: "Prayer calculation settings", qibla: "Open Qibla compass", reminders: "Prayer reminders", reminderFor: (name) => `Set ${name} reminder`,
     nextPrayer: "Next prayer", loading: "Loading prayer times…", unavailable: "Prayer times are unavailable for this date and location.", nextUnavailable: "Next prayer unavailable", retry: "Try again",
     today: "Today's prayer times", source: "Timing source", cached: "Saved timings · updating", adjust: "Adjust prayer times", information: "Informational",
     progress: "Progress between prayers", until: "Time remaining", previous: "Previous day", nextDay: "Next day", close: "Close",
@@ -33,7 +33,7 @@ const COPY = {
     sync: { local: "Saved on this device.", syncing: "Syncing prayer adjustments to your account…", synced: "Prayer adjustments synced to your account.", pending: "Saved on this device. Account sync will retry when online." },
   },
   kn: {
-    back: "ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ", title: "ನಮಾಝ್", location: "ನಮಾಝ್ ಸ್ಥಳ", settings: "ನಮಾಝ್ ಲೆಕ್ಕಾಚಾರದ ಸೆಟ್ಟಿಂಗ್‌ಗಳು", qibla: "ಕಿಬ್ಲಾ ದಿಕ್ಸೂಚಿ ತೆರೆಯಿರಿ",
+    back: "ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ", title: "ನಮಾಝ್", location: "ನಮಾಝ್ ಸ್ಥಳ", settings: "ನಮಾಝ್ ಲೆಕ್ಕಾಚಾರದ ಸೆಟ್ಟಿಂಗ್‌ಗಳು", qibla: "ಕಿಬ್ಲಾ ದಿಕ್ಸೂಚಿ ತೆರೆಯಿರಿ", reminders: "ನಮಾಝ್ ಜ್ಞಾಪನೆಗಳು", reminderFor: (name) => `${name} ಜ್ಞಾಪನೆ ಹೊಂದಿಸಿ`,
     nextPrayer: "ಮುಂದಿನ ನಮಾಝ್", loading: "ನಮಾಝ್ ಸಮಯ ಲೋಡ್ ಆಗುತ್ತಿದೆ…", unavailable: "ಈ ದಿನಾಂಕ ಮತ್ತು ಸ್ಥಳಕ್ಕೆ ನಮಾಝ್ ಸಮಯ ಲಭ್ಯವಿಲ್ಲ.", nextUnavailable: "ಮುಂದಿನ ನಮಾಝ್ ಲಭ್ಯವಿಲ್ಲ", retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
     today: "ಇಂದಿನ ನಮಾಝ್ ಸಮಯಗಳು", source: "ಸಮಯದ ಮೂಲ", cached: "ಉಳಿಸಿದ ಸಮಯಗಳು · ನವೀಕರಿಸಲಾಗುತ್ತಿದೆ", adjust: "ನಮಾಝ್ ಸಮಯ ಹೊಂದಿಸಿ", information: "ಮಾಹಿತಿಗಾಗಿ ಮಾತ್ರ",
     progress: "ನಮಾಝ್‌ಗಳ ನಡುವಿನ ಪ್ರಗತಿ", until: "ಉಳಿದ ಸಮಯ", previous: "ಹಿಂದಿನ ದಿನ", nextDay: "ಮುಂದಿನ ದಿನ", close: "ಮುಚ್ಚಿ",
@@ -206,6 +206,7 @@ export default function NamazDashboardScreen() {
             {timingRows.map((row) => { const PrayerIcon = PRAYER_ICONS[row.name]; return <div key={row.name} className="flex min-w-0 items-center gap-3 px-4 py-3">
               <span className={`grid size-9 shrink-0 place-items-center rounded-full ${row.name === "Sunrise" ? "bg-[#F3F5F6] text-[#687C8D]" : "bg-[#EAF2F8] text-[#104B80]"}`}><PrayerIcon size={19} strokeWidth={1.8} aria-hidden="true"/></span>
               <span className="min-w-0 flex-1"><span className="flex min-w-0 flex-wrap items-baseline gap-x-2"><span className="text-[15px] font-semibold leading-6 text-[#21364A]">{t.localizedPrayer[row.name]}</span><span lang="ar" dir="rtl" className="text-[15px] leading-6 text-[#697B8A]">{t.arabic[row.name]}</span></span>{row.name === "Sunrise" && <span className={`block ${language === "kn" ? "text-[13px]" : "text-xs"} leading-5 text-[#687C8D]`}>{t.information}</span>}<span className="flex flex-wrap items-center gap-x-1 text-xs leading-5 text-[#627789]">{row.occurrenceDate !== date && <span>{row.occurrenceDate < date ? t.previous : t.nextDay}</span>}{row.originalTime !== row.effectiveTime && <span>{formatPrayerTime(row.originalTime, language)} →</span>}<span className="sr-only">{row.obligatory ? "" : t.information}</span></span></span>
+              {row.obligatory && <Link href="/app/notification-preferences" aria-label={t.reminderFor(t.localizedPrayer[row.name])} className="grid size-11 shrink-0 place-items-center rounded-xl text-[#53718B] transition-colors hover:bg-[#EAF2F8] hover:text-[#104B80] active:bg-[#EAF2F8] motion-reduce:transition-none"><Bell size={18} aria-hidden="true"/></Link>}
               <time dateTime={Number.isFinite(row.at) ? new Date(row.at).toISOString() : undefined} className="shrink-0 text-right text-[16px] font-semibold leading-6 tabular-nums text-[#142C54]">{formatPrayerTime(row.effectiveTime, language)}</time>
             </div>; })}
           </div>}
@@ -213,6 +214,7 @@ export default function NamazDashboardScreen() {
         </section>
 
         <button type="button" onClick={openAdjustmentScreen} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-[#CFDDE8] bg-white px-4 text-left transition-colors active:bg-[#F5F9FC] motion-reduce:transition-none"><span className="flex min-w-0 items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#EAF2F8] text-[#104B80]"><SlidersHorizontal size={18} aria-hidden="true"/></span><span className="min-w-0 text-sm font-semibold leading-5 text-[#104B80]">{t.adjust}</span></span><span aria-hidden="true" className="text-xl text-[#6C8193]">›</span></button>
+        <Link href="/app/notification-preferences" className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-[#CFDDE8] bg-white px-4 text-left text-sm font-semibold leading-5 text-[#104B80] transition-colors active:bg-[#F5F9FC] motion-reduce:transition-none"><span className="flex min-w-0 items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#EAF2F8] text-[#104B80]"><Bell size={18} aria-hidden="true"/></span>{t.reminders}</span><span aria-hidden="true" className="text-xl text-[#6C8193]">›</span></Link>
       </div>
     </main>
 

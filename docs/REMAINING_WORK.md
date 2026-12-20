@@ -5711,3 +5711,40 @@ On a physical Android device, verify:
 - Appearance selection/persistence and system-change behavior remain owned by the Stage 2 provider. The home route consumes its root semantic variables and does not add Firebase synchronization or another theme state.
 - The responsive screenshots verify the search remains above the bottom-navigation boundary at 640px height. Shorter devices, browser chrome changes and physical Android safe-area insets still need device review.
 - Application-wide replacement of remaining component-local colors, typography and decorative elements remains later migration work. The Namaz/Qibla dashboard screens were regression-checked but not redesigned. Q&A workflow recovery, Azaan licensing/native notification reliability, scroll preservation across remaining routes and APK rebuild/device checks remain outstanding as previously recorded.
+
+## Mobile Homepage — Stage 3.1: Compact Articles and DigiPaper Widgets — 20 December 2026
+
+**Status:** The two homepage sections now use equal-width compact, independent carousels. Focused route, swipe/pagination and DigiPaper regression checks passed. Actual-route browser screenshots are ready for visual review.
+
+### Implementation
+
+- Replaced the separate article and DigiPaper grids with aligned **Latest Articles** and **DigiPaper** widgets in a two-column home section. Each has the same fixed 176px carousel viewport and 28px pagination area, a compact section-heading link with a chevron, a single visible card, and stable cover dimensions. The headings and carousels remain equal height at 320px and 390px widths; the Islamic Library therefore begins substantially sooner than with the former grids.
+- Added an opt-in `snap` presentation to the existing `PublicationCarousel`. Other consumers continue to use its prior carousel behavior. The home mode uses native horizontal overflow, mandatory scroll snapping, smooth movement, independent component state, no autoplay and no looping. Dot controls expose the active slide and keyboard arrows/Home/End move between slides. Horizontal swipe clicks are suppressed so a drag does not open the card. A requested-index guard keeps an in-progress pagination choice from being overwritten by a stale scroll event.
+- Latest Articles reuses `useArticles` with the existing `home-featured` published scope and API/cache behavior. The source already returns published articles in descending publication order. The widget retains actual `coverImage` URLs, shows a two-to-three-line title without secondary metadata, and opens the corresponding article detail route. Its section heading opens the existing Articles listing.
+- DigiPaper continues to make one request to `/api/digipaper/latest` and retains its existing foreground refresh and stale-content behavior. The weekly and monthly slides use the latest published issues returned by the existing API, actual cover URLs, publication names and issue dates. Card links retain the existing issue type/year/language query and reader-side access restrictions; the heading opens the archive.
+- Schema inspection found only `weekly`, `monthly` and `special` in the existing publication types. There is no yearly type or published yearly record. The third requested slide is therefore a clearly labelled empty Yearly edition slot with a link to DigiPaper; it does not fabricate an issue or relabel a special edition. A genuinely missing weekly/monthly issue also uses the existing archive fallback rather than invented content.
+- No data-fetching code was added for swipe or pagination. The home widget performs one existing `home-featured` request and one existing latest DigiPaper request per mount. Swiping retains the same component and data instance.
+
+### Changed files
+
+- `src/app/app/AppShell.jsx` — places the two widgets side by side in the existing homepage composition.
+- `src/app/app/features/PublicationCarousel.jsx` — adds the opt-in, accessible native scroll-snap presentation and guarded pagination while retaining the existing carousel mode.
+- `src/app/app/features/home/HomeEditorialSections.jsx` — compact article card and linked section heading, using the existing published article hook and routes.
+- `src/app/app/features/digipaper/LatestDigiPaperCard.jsx` — weekly/monthly/yearly-slot slides with published issue routes and preserved cover handling.
+- `src/app/app/features/home/homeCopy.js` — localized yearly-slot and carousel labels.
+- `docs/REMAINING_WORK.md` — this Stage 3.1 implementation and verification record.
+
+### Verification
+
+- Opened the actual `/app` route in English and Kannada, Light and Dark, at **320px and 390px**, with a 640px mobile viewport. All eight combinations kept both widgets side by side, **144px each at 320px** and **179px each at 390px**, with equal **176px** carousel heights. The document did not overflow horizontally. The Keli Nodi search bottom remained at 350.5px in the initial viewport for all combinations.
+- Confirmed actual published article titles and thumbnail URLs, published weekly/monthly issue URLs and covers where the browser could load remote storage images, heading routes, and the graceful yearly empty state. In the local browser environment, some Firebase Storage image requests did not decode, so the screenshots show fallback surfaces for some covers; the cards retain the actual API image URLs. Image delivery should be reviewed in the visual-approval environment.
+- The focused browser interaction check verified independent horizontal scrolling, active-dot changes, selection of the third DigiPaper slot by dot, protection against a swipe triggering the card link, unchanged vertical scroll position during horizontal movement, stable widget heights and no additional article or DigiPaper requests during interaction. The full route matrix reported no console errors or page exceptions.
+- `node --test tests/digipaper-widgets.test.mjs`: **passed**.
+- Screenshots (full page and initial viewport): `/tmp/alansar-stage31-{en,kn}-{light,dark}-390-full.png` and `/tmp/alansar-stage31-{en,kn}-{light,dark}-{320,390}-viewport.png`.
+- No dependency, full application build, Git operation, deployment, production change or APK rebuild was performed.
+
+### Remaining limitations
+
+- Actual cover image decoding depends on Firebase Storage delivery to the local review browser; some screenshots show fallback surfaces even though the published URLs are present. Review those covers where image access is available.
+- The Yearly edition remains unavailable until the publication model and published data provide an approved yearly type/record. Existing special editions remain under their existing type.
+- Physical-device swipe feel, browser chrome/safe-area differences and screen-reader interaction remain part of later device/accessibility review. No publication access policy or API/schema was changed.

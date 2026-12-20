@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { HADITH_CATEGORY } from "@/lib/articleCategories";
-import { articleDate } from "@/lib/mobileArticleData";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { MobileSectionHeading } from "../../components/MobilePrimitives";
-import { ArticleCover, ArticleDate } from "../articles/ArticleUI";
-import { articleCarouselHref, articleLibraryHref } from "../articles/articleNavigation";
+import PublicationCarousel from "../PublicationCarousel";
+import { ArticleCover } from "../articles/ArticleUI";
+import { articleCarouselHref, articleDetailHref, articleLibraryHref } from "../articles/articleNavigation";
 import { useArticles } from "../articles/useArticles";
 import { homeCopy } from "./homeCopy";
 
@@ -39,22 +39,19 @@ export function HomeLatestArticlesSection() {
   const result = useArticles(`scope=home-featured&lang=${language}`, true);
   const articles = result.data?.articles || [];
   const href = articleLibraryHref(new URLSearchParams());
+  const slideLabel = (index, total) => language === "kn" ? `ಲೇಖನ ${index} / ${total}` : `Article ${index} of ${total}`;
   return <section aria-labelledby="home-articles-heading">
-    <div className="mb-1.5 flex items-center justify-between gap-2">
-      <MobileSectionHeading id="home-articles-heading">{t.articles}</MobileSectionHeading>
-      <Link href={href} className="flex min-h-9 shrink-0 items-center gap-0.5 rounded-lg px-2 text-xs font-semibold text-[var(--mobile-brand)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]">{t.viewAll}<ChevronRight size={15} aria-hidden="true" /></Link>
-    </div>
-    {articles.length ? <div className="grid grid-cols-2 gap-2">
-      {articles.slice(0, 4).map((article) => {
-        const date = articleDate(article);
-        return <Link key={article.slug} href={articleCarouselHref(article.slug)} className="min-w-0 overflow-hidden rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)]">
-          <ArticleCover src={article.coverImage} className="aspect-[5/3]" neutralFallback />
-          <div className="p-2.5" lang={article.language}>
-            <h3 className="line-clamp-2 min-h-9 text-[13px] font-semibold leading-[18px] text-[var(--mobile-text)]">{article.title}</h3>
-            <p className="mt-1 truncate text-[11px] text-[var(--mobile-text-muted)]">{article.author || (date ? <ArticleDate article={article} lang={language} /> : "")}</p>
-          </div>
-        </Link>;
-      })}
-    </div> : <ArticleStatus label={result.loading ? t.articleLoading : result.error ? t.articleError : t.articlesEmpty} />}
+    <MobileSectionHeading id="home-articles-heading" className="mb-1 text-[14px]">
+      <Link href={href} className="flex min-h-9 items-center justify-between gap-1 rounded-lg text-[var(--mobile-brand)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]">
+        <span className="min-w-0">{t.articles}</span><ChevronRight size={15} className="shrink-0" aria-hidden="true" />
+      </Link>
+    </MobileSectionHeading>
+    <PublicationCarousel snap title={t.articles} items={articles} hrefFor={(article) => articleDetailHref(article.slug, new URLSearchParams())}
+      slideLabel={slideLabel} linkClass="flex flex-col overflow-hidden rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)]"
+      renderSlide={(article) => <>
+        <ArticleCover src={article.coverImage} className="h-[102px] w-full shrink-0" neutralFallback />
+        <h3 lang={article.language} className="line-clamp-3 min-h-0 px-2.5 pt-2 text-[13px] font-semibold leading-[18px] text-[var(--mobile-text)]">{article.title}</h3>
+      </>}
+      fallback={<ArticleStatus label={result.loading ? t.articleLoading : result.error ? t.articleError : t.articlesEmpty} />} />
   </section>;
 }

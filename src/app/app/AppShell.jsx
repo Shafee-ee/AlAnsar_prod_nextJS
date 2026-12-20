@@ -71,8 +71,10 @@ export function AppHomeScreen() {
         <HomeQuestionSearch />
         <HomeQuickAccess />
         <HomeHadithSection />
-        <HomeLatestArticlesSection />
-        <LatestDigiPaperCard />
+        <div className="grid grid-cols-2 items-start gap-2">
+          <HomeLatestArticlesSection />
+          <LatestDigiPaperCard />
+        </div>
         <HomeLibraryGrid />
       </div>
     </main>

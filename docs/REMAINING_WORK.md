@@ -6426,3 +6426,14 @@ No Firestore index, security-rule, or production configuration change is require
 - **UI-012:** English and Kannada at 320/360/390px in Light/Dark/System; exact Ocean gradient/glass, long untruncated question, search and answer navigation, loading/error states, reduced motion and no overflow.
 - **UI-013:** All six local-time sky periods including midnight rollover and adjusted timings; check white text contrast, transitions only while visible/foregrounded, reduced motion and stable compact card layout.
 - **Native UI-004:** On the release APK, verify status/navigation icon contrast and safe areas on Home, Namaz, Qibla, Quran, Profile, player and sheets; test gesture and three-button navigation, keyboard, background/resume, cutouts and supported Android versions.
+
+## UI-013.1 — Brand-blue celestial refinement — 21 December 2026
+
+**Status:** Implemented in CSS; visual preview remains unverified.
+
+- Replaced the six homepage celestial sky gradients with the approved exact values. Every state now begins with Al Ansar brand blue `#104B80`; the listed secondary stops add the time-of-day atmosphere.
+- Reduced the existing navy scrim from 48% to 40% so the revised blue-led gradients show more clearly. A calculation against the brightest supplied stop (`#B7A08D`) estimates **5.39:1** white-text contrast after the scrim. This calculation covers the gradient stop and scrim only; the overlapping SVG decoration and browser-composited pixels were not available for visual measurement.
+- Existing celestial SVG elements, event resolver, opacity transitions, visibility/background gating, reduced-motion behavior, prayer layout, white text and green progress indicator are unchanged. The six gradients are independent of Light/Dark/System theme. No prayer logic or other screen was edited.
+- `node tests/celestial-prayer-sky.test.mjs`: **4/4 passed**. The tests continue to cover six states, midnight, adjusted Isha, missing previous-day data and effective timezone boundaries.
+- Chromium, Playwright and Puppeteer are unavailable, so visual screenshots, rendered contrast, mobile dimensions and live Light/Dark/System appearance were not checked in this refinement.
+- The NO-GO items from the consolidated pre-deployment review remain open: verify production secret length without exposing its value; run Firebase-backed UX-001 tests with isolated emulators; address the English-only IP-limit response if Kannada localization applies to that guard; resolve the CRLF `git diff --check` finding; complete browser/physical-device checks; and rebuild/install an APK if UI-004 native SystemBars behavior is part of release acceptance. No blocker was cleared by this CSS change.

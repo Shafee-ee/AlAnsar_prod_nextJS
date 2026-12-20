@@ -477,31 +477,31 @@ html[lang="kn"] .app-container {
 }
 
 .celestial-prayer-sky-fajr {
-  background: linear-gradient(135deg, #172443, #555B91, #D89B87);
+  background: linear-gradient(135deg, #104B80 0%, #284F83 60%, #81769E 100%);
 }
 
 .celestial-prayer-sky-sunrise {
-  background: linear-gradient(135deg, #526F9B, #D59A91, #F5C582);
+  background: linear-gradient(135deg, #104B80 0%, #386D9A 60%, #B7A08D 100%);
 }
 
 .celestial-prayer-sky-dhuhr {
-  background: linear-gradient(135deg, #17629A, #368FC1, #8CCDDD);
+  background: linear-gradient(135deg, #104B80 0%, #226DA6 60%, #559AC4 100%);
 }
 
 .celestial-prayer-sky-asr {
-  background: linear-gradient(135deg, #245B91, #6B9CB5, #DCB97C);
+  background: linear-gradient(135deg, #104B80 0%, #39658C 60%, #A18E77 100%);
 }
 
 .celestial-prayer-sky-maghrib {
-  background: linear-gradient(135deg, #353C70, #A96372, #F2AC69);
+  background: linear-gradient(135deg, #104B80 0%, #4E527D 60%, #B47779 100%);
 }
 
 .celestial-prayer-sky-isha {
-  background: linear-gradient(135deg, #0B1835, #172F54, #345B79);
+  background: linear-gradient(135deg, #104B80 0%, #12365F 60%, #091D39 100%);
 }
 
 .celestial-prayer-scrim {
-  background: rgb(3 23 44 / 48%);
+  background: rgb(3 23 44 / 40%);
 }
 
 .celestial-prayer-decor {

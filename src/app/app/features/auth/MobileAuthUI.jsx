@@ -64,7 +64,7 @@ export function MobileAuthCard({ title, intro, back, children }) {
   const t = useMobileAuthCopy();
   const destination = back === undefined ? { href: "/app", label: t.home } : back;
   return (
-    <div className={`min-h-[calc(100dvh-155px)] bg-[linear-gradient(180deg,#0B477F,#1C649D_50%,#8CB1CA)] px-[14px] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-[#27364A] ${destination ? "" : "pt-3"}`}>
+    <div className={`min-h-[calc(100dvh-155px)] bg-[linear-gradient(180deg,#0B477F,#1C649D_50%,#8CB1CA)] px-[14px] pb-[max(1.5rem,var(--mobile-safe-bottom))] text-[#27364A] ${destination ? "" : "pt-3"}`}>
       {destination && <Link href={destination.href} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-white">
         <ArrowLeft size={17} aria-hidden="true" />{destination.label}
       </Link>}

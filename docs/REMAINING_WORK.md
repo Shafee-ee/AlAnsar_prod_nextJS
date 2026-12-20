@@ -151,7 +151,7 @@ Treat the Namaz screen as the primary palette/spacing/control reference. Keep Qi
 
 ### Native appearance limitation
 
-- No StatusBar/NavigationBar plugin calls or explicit Android light/dark icon policy were present. No native plugin or Android resource was introduced in this stage. Web content follows Light/Dark/System; Android system bar colors/icons, splash handoff and edge-to-edge appearance still need a compatible Capacitor/native implementation review and physical-device verification. APK rebuild remains unauthorized and outstanding.
+- At Stage 2, no StatusBar/NavigationBar calls or explicit Android light/dark icon policy were present. Web content followed Light/Dark/System; the later UI-004 record below documents the Capacitor 8 SystemBars and inset correction. Physical Android system-bar verification remains outstanding.
 
 ### Remaining migration work and risks
 
@@ -5714,7 +5714,7 @@ On a physical Android device, verify:
 
 ## Mobile Homepage — Stage 3.1: Compact Articles and DigiPaper Widgets — 20 December 2026
 
-**Status:** The two homepage sections now use equal-width compact, independent carousels. Focused route, swipe/pagination and DigiPaper regression checks passed. Actual-route browser screenshots are ready for visual review.
+**Status:** Latest Articles, Hadith and DigiPaper now use the shared snap carousel as appropriate. Focused English/Kannada, Light/Dark route, interaction and DigiPaper regression checks passed. Actual-route browser screenshots are ready for visual review.
 
 ### Implementation
 
@@ -5722,29 +5722,441 @@ On a physical Android device, verify:
 - Added an opt-in `snap` presentation to the existing `PublicationCarousel`. Other consumers continue to use its prior carousel behavior. The home mode uses native horizontal overflow, mandatory scroll snapping, smooth movement, independent component state, no autoplay and no looping. Dot controls expose the active slide and keyboard arrows/Home/End move between slides. Horizontal swipe clicks are suppressed so a drag does not open the card. A requested-index guard keeps an in-progress pagination choice from being overwritten by a stale scroll event.
 - Latest Articles reuses `useArticles` with the existing `home-featured` published scope and API/cache behavior. The source already returns published articles in descending publication order. The widget retains actual `coverImage` URLs, shows a two-to-three-line title without secondary metadata, and opens the corresponding article detail route. Its section heading opens the existing Articles listing.
 - DigiPaper continues to make one request to `/api/digipaper/latest` and retains its existing foreground refresh and stale-content behavior. The weekly and monthly slides use the latest published issues returned by the existing API, actual cover URLs, publication names and issue dates. Card links retain the existing issue type/year/language query and reader-side access restrictions; the heading opens the archive.
-- Schema inspection found only `weekly`, `monthly` and `special` in the existing publication types. There is no yearly type or published yearly record. The third requested slide is therefore a clearly labelled empty Yearly edition slot with a link to DigiPaper; it does not fabricate an issue or relabel a special edition. A genuinely missing weekly/monthly issue also uses the existing archive fallback rather than invented content.
-- No data-fetching code was added for swipe or pagination. The home widget performs one existing `home-featured` request and one existing latest DigiPaper request per mount. Swiping retains the same component and data instance.
+- Schema inspection found the existing publication types `weekly`, `monthly` and `special`. The third DigiPaper slide uses the latest published `special` issue, displaying its actual title, cover and date. Weekly and monthly (Moilanjee) slides retain their existing labels and data. A genuinely missing issue uses the archive fallback rather than invented content. No yearly type or record was added.
+- Restored the previous Hadith carousel selection and order: the existing `hadees` scope selects published Hadith entries, ordered newest `publishedAt` first with the existing `createdAt` fallback and deterministic tie-break, using the established seven-item limit and translation fallback. The redesigned card keeps the image above its title and short excerpt, uses fixed per-viewport card dimensions, and retains the Hadith detail route. Swiping and pagination reuse the loaded list.
+- No data-fetching code was added for swipe or pagination. The homepage uses one existing `hadees` request, one `home-featured` request and one latest DigiPaper request per mount. Swiping retains each component and data instance.
 
 ### Changed files
 
 - `src/app/app/AppShell.jsx` — places the two widgets side by side in the existing homepage composition.
 - `src/app/app/features/PublicationCarousel.jsx` — adds the opt-in, accessible native scroll-snap presentation and guarded pagination while retaining the existing carousel mode.
 - `src/app/app/features/home/HomeEditorialSections.jsx` — compact article card and linked section heading, using the existing published article hook and routes.
-- `src/app/app/features/digipaper/LatestDigiPaperCard.jsx` — weekly/monthly/yearly-slot slides with published issue routes and preserved cover handling.
-- `src/app/app/features/home/homeCopy.js` — localized yearly-slot and carousel labels.
+- `src/app/app/features/digipaper/LatestDigiPaperCard.jsx` — weekly/monthly/special slides with published issue routes and preserved cover handling.
+- `src/app/app/features/home/homeCopy.js` — localized Hadith and special publication carousel labels.
 - `docs/REMAINING_WORK.md` — this Stage 3.1 implementation and verification record.
 
 ### Verification
 
-- Opened the actual `/app` route in English and Kannada, Light and Dark, at **320px and 390px**, with a 640px mobile viewport. All eight combinations kept both widgets side by side, **144px each at 320px** and **179px each at 390px**, with equal **176px** carousel heights. The document did not overflow horizontally. The Keli Nodi search bottom remained at 350.5px in the initial viewport for all combinations.
-- Confirmed actual published article titles and thumbnail URLs, published weekly/monthly issue URLs and covers where the browser could load remote storage images, heading routes, and the graceful yearly empty state. In the local browser environment, some Firebase Storage image requests did not decode, so the screenshots show fallback surfaces for some covers; the cards retain the actual API image URLs. Image delivery should be reviewed in the visual-approval environment.
-- The focused browser interaction check verified independent horizontal scrolling, active-dot changes, selection of the third DigiPaper slot by dot, protection against a swipe triggering the card link, unchanged vertical scroll position during horizontal movement, stable widget heights and no additional article or DigiPaper requests during interaction. The full route matrix reported no console errors or page exceptions.
-- `node --test tests/digipaper-widgets.test.mjs`: **passed**.
+- Opened the actual `/app` route in English and Kannada, Light and Dark, at **320px and 390px**, with a 640px mobile viewport. All eight combinations kept Latest Articles and DigiPaper side by side at **144px each at 320px** and **179px each at 390px**, both with **176px** carousel viewports. The Hadith carousel spans the content width (**296px at 320px; 366px at 390px**) and stays **256px / 290px** tall. The document did not overflow horizontally. Keli Nodi search bottom remained at 350.5px in the initial viewport.
+- Confirmed seven published Hadith entries in existing order and direct Hadith route navigation; actual published article and Hadith image URLs; weekly, Moilanjee and the `special` issue route. The current special slide displays **2026 Meelad Special**, dated **17 Aug 2026**, from the published API response. In the local browser environment, some Firebase Storage images did not decode, so screenshots show fallback surfaces for some covers; the cards retain the actual API image URLs. Image delivery should be reviewed in the visual-approval environment.
+- The focused browser interaction check verified independent horizontal scrolling and active-dot changes for all three carousels, selection of the Special issue slide, Hadith card navigation, protection against a swipe triggering a card link, vertical homepage scrolling, stable dimensions and no additional requests while switching slides. The full English/Kannada, Light/Dark, 320px/390px route matrix reported no console errors or page exceptions.
+- `node tests/digipaper-widgets.test.mjs`: **passed**. `tests/mobile-articles.test.mjs` was attempted but retains the existing admin-fixture authorization failure (the fixture publish request returns 403 instead of its expected 200), already recorded in the Stage 3 verification notes; this implementation did not change the route or authorization logic.
 - Screenshots (full page and initial viewport): `/tmp/alansar-stage31-{en,kn}-{light,dark}-390-full.png` and `/tmp/alansar-stage31-{en,kn}-{light,dark}-{320,390}-viewport.png`.
 - No dependency, full application build, Git operation, deployment, production change or APK rebuild was performed.
 
 ### Remaining limitations
 
 - Actual cover image decoding depends on Firebase Storage delivery to the local review browser; some screenshots show fallback surfaces even though the published URLs are present. Review those covers where image access is available.
-- The Yearly edition remains unavailable until the publication model and published data provide an approved yearly type/record. Existing special editions remain under their existing type.
+- The existing publication model has no yearly type. The homepage uses the existing published special issue without changing its type.
+
+## BUG-001 — Yearly DigiPaper Publication Investigation — 20 December 2026
+
+**Status:** Read-only investigation complete. The claimed yearly issue cannot be identified confidently from the stored publication metadata. No application source or publication record was changed.
+
+### Confirmed model and selection path
+
+- The `digipaper_issues` records use `weekly`, `monthly` and `special`. `src/lib/digiPaperEditions.js` is the shared type list. The active upload interface (`src/components/DigiUpload.jsx`; also the route wrapper at `src/app/admin/digipaper/upload/page.jsx`) offers those three choices, and `src/components/DigiManage.jsx` filters/labels those same types. The public archive in `src/app/digipaper/page.jsx` accepts exact type filters for weekly, monthly or special. No yearly type is represented in the current schema helpers, upload UI, public filter or latest-issues API.
+- The public data helper `src/lib/digiPaper.js` selects `status == "published"`, applies the existing public-visibility rules (`visibility` absent/null/true/`public`, `isPublished` not false and no `deletedAt`), then filters by exact stored type. `getLatestDigiPapers()` selects the latest date-ordered displayable cover for each value in `editionTypes`; cover URLs are checked for Firebase Storage origin and an image response. The API route is `src/app/api/digipaper/latest/route.js`.
+- `src/app/app/features/digipaper/LatestDigiPaperCard.jsx` maps the returned `weekly`, `monthly` and `special` issues to the three homepage slides. The homepage does not query or select a `yearly` type. The earlier documented Yearly slot was empty because the source type/API selection had no `yearly` entry or matching returned record; the empty slot alone does not establish that the owner's uploaded issue is absent. The later Stage 3.1 change points the third slide at the newest returned Special issue.
+
+### Read-only record results
+
+Queried the configured Firestore project `alansarweekly-a8d84` without writing. The collection contained **316** records: **193 weekly, 96 monthly and 27 special**. All 316 had `status: published`; none had a stored `yearly` type. No title or slug contained `year`, `yearly`, `annual` or `yearbook`. The homepage's current selections, matching its date ordering, visibility and image checks, are:
+
+| Homepage slide | Stored type | Stored title | Status | Stored publish date (UTC) | Cover |
+| --- | --- | --- | --- | --- | --- |
+| Al Ansar Weekly | `weekly` | 2026 september 14-27 Volume: 36 - Issue: 04 | published | 2026-12-09 | Present; accessible image response |
+| Moilanjee | `monthly` | 2026 October Moilanji | published | 2026-10-26 | Present; accessible image response |
+| Special (current third slide) | `special` | 2026 Meelad Special | published | 2026-08-17 | Present; accessible image response |
+
+The 27 published `special` records are the most relevant owner-confirmation candidates because they can represent one-off editions without a separate yearly type. Every row below has stored type `special`, status `published`, and a cover URL. Their visibility-related fields are absent, which the existing public-visibility helper treats as public for legacy compatibility. Cover availability is based on a read-only `HEAD` request and image content-type check; all were accessible except the specifically marked row.
+
+| Candidate title | Stored slug | Publish date (UTC) | Cover response |
+| --- | --- | --- | --- |
+| 2026 Meelad Special | `2026meeladspecial` | 2026-08-17 | Image available |
+| 2026 Eidul Fithar Special | `2026eidulfitharspecial` | 2026-03-16 | Image available |
+| 2026 Ramzan Special | `2026ramzanspecial` | 2026-02-16 | Image available |
+| 2025 Meelad Special | `2025meeladspecial` | 2025-09-01 | Image available |
+| 2025 Bakrid Special | `2025bakridspecial` | 2025-06-02 | Image available |
+| 2025 Eidul Fithr Special | `2025eidulfithrspecial` | 2025-03-24 | Image available |
+| 2025 Ramzan Special | `2025ramzanspecial` | 2025-02-24 | Image available |
+| 2024 Meelad Secial | `2024meeladsecial` | 2024-09-09 | Image available |
+| Al Ansar Bakrid -2022 | `alansarbakrid-2022` | 2022-07-03 | Image available |
+| Al Ansar Milad Special - 2021 | `alansarmiladspecial-2021` | 2021-10-11 | Image available |
+| Al Ansar Milad Special - 2020 | `alansarmiladspecial-2020` | 2020-10-29 | Image available |
+| 2020 Meelad Special | `2020meeladspecial` | 2020-10-19 | URL present; no accessible image response |
+| 2020 July 27-Aug9 Volume: 29 - Issue: 27-28 | `2020july27-aug9` | 2020-07-27 | Image available |
+| Al Ansar Bakrid -2020 | `alansarbakrid-2020` | 2020-07-27 | Image available |
+| Al Ansar Milad Special - 2019 | `alansarmiladspecial-2019` | 2019-11-27 | Image available |
+| 2019 November04-November 17 Volume: 29 - Issue: 01-2 | `2019november4-november17` | 2019-11-03 | Image available |
+| Al Ansar Bakrid -2019 | `alansarbakrid2019` | 2019-08-05 | Image available |
+| Al Ansar Edul Fithar - 2018 | `alansaredulfithar2019` | 2019-05-27 | Image available |
+| 2019 may27-june9 Special | `2019may27-june9` | 2019-05-26 | Image available |
+| 2019 APL29-may12 special | `2019apl29-may12` | 2019-04-29 | Image available |
+| Al Ansar Ramzan Special - 2019 | `alansarramzanspecial2019` | 2019-04-29 | Image available |
+| 2018 Meelad Special | `2018meeladspecial` | 2018-11-12 | Image available |
+| Al Ansar Milad Special - 2018 | `miladspecial2018` | 2018-11-12 | Image available |
+| Al Ansar Bakrid -2018 | `alansar-bakrid-2018` | 2018-08-13 | Image available |
+| Al Ansar Edul Fithar - 2018 | `alansar-edul-fithar-2018` | 2018-06-11 | Image available |
+| Al Ansar Ramzan Special - 2018 | `alansar-ramzan-special-2018` | 2018-05-14 | Image available |
+| Al Ansar Milad Special - 2017 | `alansar-milad-special-2017` | 2017-11-20 | Image available |
+
+The list includes records whose title is not overtly an annual publication; it also includes a July 2020 regular volume/issue stored as `special`, demonstrating that the type by itself is not enough to identify the yearly edition. No evidence supports naming **2026 Meelad Special** as the yearly issue. A yearly publication could also have been uploaded under weekly or monthly with no identifying title/slug, so the data cannot establish the owner's intended record without a title, cover or slug confirmation.
+
+### Finding and smallest correction
+
+The original Yearly slide was empty because its requested `yearly` category did not exist in the supported type list or latest-issues response. The current replacement successfully shows the latest Special issue, but this is not proof that it is the uploaded yearly publication. Ask the project owner to identify the matching title/cover from the existing records (starting with the Special candidates above). Once confirmed, point the homepage slide at that existing issue and display its stored title/date; keep the stored type and existing issue route/access checks unchanged. Do not add a type, relabel an issue or mutate a record. If none of the candidates matches, the owner should supply the existing issue's title or slug for a read-only lookup across the remaining types.
+
+### Scope
+
+- Read-only code inspection and Firestore query only. No app source, database record, production configuration, deployment, Git operation, build or APK was changed/run.
+- Relevant implementation files inspected: `src/lib/digiPaperEditions.js`, `src/lib/digiPaper.js`, `src/lib/contentVisibility.js`, `src/app/api/digipaper/latest/route.js`, `src/app/app/features/digipaper/LatestDigiPaperCard.jsx`, `src/app/digipaper/page.jsx`, `src/app/admin/digipaper/upload/page.jsx`, `src/components/DigiUpload.jsx` and `src/components/DigiManage.jsx`.
 - Physical-device swipe feel, browser chrome/safe-area differences and screen-reader interaction remain part of later device/accessibility review. No publication access policy or API/schema was changed.
+
+## UI-001 — Restore Al Ansar Branding in the Mobile Homepage Header — 20 December 2026
+
+**Status:** Implemented and verified locally. The compact homepage header now displays the supplied Al Ansar logo beside the localized application title. No other branding asset or homepage section was changed.
+
+### Implementation
+
+- `public/al-ansar-logo.png` is a 1312×1199 PNG. Its visible non-transparent artwork is approximately 987×982, with unnecessary transparent outer margins. `AppHeader` clips the image inside a fixed **34×34px** wrapper and scales the image proportionally to **45px** wide so the artwork fills that wrapper without distorting the source or editing/replacing the supplied asset.
+- The logo sits immediately before the existing English/Kannada title with a consistent 6px gap. The title remains a single-line, non-truncated brand label at the tested widths.
+- The language selector width is now **100px**. Its compact trigger has a **44px** minimum touch height. Header bottom padding was reduced to preserve the existing **56px** compact header height.
+- The image uses explicit intrinsic dimensions and `priority`; the fixed wrapper reserves its final layout space before image decoding. Existing language selection state, menu and persistence behavior remain unchanged.
+
+### Changed files
+
+- `src/app/app/AppShell.jsx` — adds the cropped-in-CSS logo treatment and adjusts only header spacing/selector width.
+- `src/app/app/components/MobileSelect.jsx` — raises the compact selector trigger to a 44px touch target while retaining its existing behavior.
+- `docs/REMAINING_WORK.md` — records UI-001 implementation and verification.
+
+### Verification
+
+- Opened the actual `/app` route in English and Kannada, Light and Dark, at **320px and 390px**. All eight combinations reported a 56px header, loaded 34×34px logo wrapper, 100px selector, 44px selector height, no page overflow, and the complete localized title fitting its measured text width. No browser console errors were reported in the final matrix.
+- Opened the selector and changed English to Kannada at 320px; the localized brand updated and the existing `alansar-app-language` preference persisted. No route or language logic changed.
+- Screenshots: `/tmp/alansar-ui001-{en,kn}-{light,dark}-{320,390}.png`.
+- No dependencies, unrelated homepage changes, full build, Git operation, deployment, production change or APK rebuild were performed.
+
+## UI-002 and UI-003 — Keli Nodi Prominence and Full Question of the Day — 20 December 2026
+
+**Status:** Implemented and verified locally. Changes are limited to the Keli Nodi card, its localized copy and app-scoped semantic border tokens.
+
+### Implementation
+
+- Added a compact Lucide conversation icon beside the Keli Nodi heading. The outer card now uses the shared `--mobile-border-strong` token, with restrained Light and Dark values. Existing surface, radius and subtle card shadow remain; no gradient or decorative effect was added.
+- Kept the existing Ask a question link and search form behavior. The enabled Search button uses `--mobile-interactive` and its semantic hover token. Its disabled appearance uses `--mobile-disabled` and `--mobile-text`; submitting still navigates through the existing search route.
+- Moved Question of the Day into a lightly blue-tinted `--mobile-selected` surface. The star and localized label remain. The question uses normal wrapping, explicit `overflow-wrap:anywhere`, readable 14px text and 1.5 line height, with no truncation or line clamp. Its height follows the content.
+- Made the whole question surface the existing answer link and added a compact localized Read answer action. Question fetching, cache state, translation behavior, unavailable/error feedback and retry logic are unchanged. No question content or additional request was added.
+
+### Changed files
+
+- `src/app/app/features/home/HomeQuestionSearch.jsx` — icon, stronger semantic border, interactive/disabled search styles and full tappable Question of the Day surface.
+- `src/app/app/features/home/homeCopy.js` — localized Read answer action.
+- `src/app/globals.css` — app-scoped Light and Dark `--mobile-border-strong` values.
+- `docs/REMAINING_WORK.md` — UI-002/UI-003 implementation and verification record.
+
+### Verification
+
+- Opened the real `/app` route in English and Kannada, Light and Dark, at **320px and 390px**. Long localized question fixtures rendered in full, without clipping or horizontal overflow. Keli Nodi’s search field ended at **315px** in the 640px initial viewport in every combination. No browser errors or page exceptions were reported.
+- Compared short and long English questions at 320px: the card grew naturally from **223px to 622px**; returning to the long question restored the same card height. The complete long question had no line clamp and its content height fit the rendered text surface.
+- Verified the question surface resolves to the existing `/app/qna?answer=…` route, Ask a question opens `/app/qna/submit`, and search submission opens `/app/qna?query=…`. The enabled search state uses the interactive brand token; the empty search remains disabled.
+- Screenshots: `/tmp/alansar-ui002-003-{en,kn}-{light,dark}-{320,390}.png`.
+- `node --test tests/question-of-day.test.mjs`: **passed**. No dependency, Git operation, deployment, production change, full build or APK rebuild was performed.
+
+## BUG-002 — Quran Audio Playback Investigation — 20 December 2026
+
+**Status:** Corrected locally and verified in Chromium using the actual application routes. No native WebView policy or Android source was changed. The hosted production route remains unchanged because deployment was not authorized.
+
+### Confirmed cause and evidence
+
+- The reader button calls `playRecitation()` in `src/app/app/quran/page.jsx`. It first awaits `/api/audio/recitation?surah=1`, then calls `player.playTrack(...)`. If the API request fails, the catch is intentionally empty and no player/error feedback is shown. Consequently, neither `AudioPlayerContext` nor `HTMLAudioElement.play()` is reached, and the Quran screen remains unchanged.
+- The API handler in `src/app/api/audio/recitation/route.js` requests MP3Quran's `/v4/recitations/mishary-alafasy/r1/surahs/1?locale=en`. On 20 December 2026, the live MP3Quran endpoint returned **HTTP 400** with `unknown_parameter` for `locale`. The handler maps a non-OK upstream response to **HTTP 502** (`Recitation unavailable`). The actual local `/app/quran?surah=1&ayah=1` browser run made this API request, received 502, and reported that failed resource in the console. Its audio-play probe recorded **zero `play()` calls and zero media events**; the shared detached audio object never received a source. This reproduces a failure before playback in a standard Chromium browser; it is not evidence of an Android-only playback defect.
+- The same endpoint without the unsupported query parameter returned **HTTP 200** and the valid Surah 1 URL `https://server8.mp3quran.net/afs/001.mp3`. That URL redirected to `https://cdn.mp3quran.net/audio/mishary-alafasy/r1/001.mp3`; the final response was **206** for a byte-range request, `Content-Type: audio/mpeg`, and the returned bytes were identified as an ID3/MP3 file. Thus the current catalogue URL and stream are accessible.
+- To separate the API failure from player behavior, the actual Quran route was exercised with a test-only browser response supplying that verified URL; no repository source was changed. Following the real button tap, `audio.play()` resolved with user activation still active, emitted `playing` and `timeupdate`, stayed unpaused with no media error, and `currentTime` advanced to approximately **5.59 seconds**. This confirms the shared player and MP3 stream work in Chromium when the API returns a URL.
+- The actual `/app/radio` route was also clicked in Chromium. `/api/audio/radio` returned the MP3Quran Radio 79 URL (`https://backup.qurango.net/radio/mishary_alafasi`); the stream responded `audio/mpeg`. `play()` resolved, `playing` and repeated `timeupdate` events fired, and `currentTime` advanced to approximately **8.82 seconds**. The radio API does not share the recitation endpoint's rejected `locale` parameter behavior.
+
+### Tap lifecycle and Android assessment
+
+- `src/app/app/features/audio/AudioPlayerContext.jsx` constructs one detached `new Audio()` in an effect, attaches `playing`, `waiting`, `pause`, `error` and timing listeners, and awaits `audio.play()`. Its `playing` status is driven by the media `playing` event, not merely by changing the icon. However, the reader swallows API/playback exceptions before exposing them to the user; the provider maps `NotAllowedError` to `paused` without a visible rejection detail.
+- The reader has an asynchronous catalogue fetch between the tap and `audio.play()`. In this Chromium run, the verified asynchronous route response completed while `navigator.userActivation.isActive` was still true and playback succeeded. That makes a general browser activation failure unsupported by the observed evidence. Whether the same sequence is accepted by the target Android System WebView remains unverified.
+- `capacitor.config.ts` points the Android app at a hosted `/app` URL. `MainActivity.java` only extends `BridgeActivity`; no application override of media gesture settings was found in `MainActivity.java` or `AndroidManifest.xml`. Android documents `WebSettings.setMediaPlaybackRequiresUserGesture` as defaulting to `true` ([Android WebSettings reference](https://developer.android.com/reference/android/webkit/WebSettings#setMediaPlaybackRequiresUserGesture%28boolean%29)). This default does not explain the reproduced failure because the broken request prevents the play call entirely. Native background continuation, audio focus and lock-screen behavior remain separate device checks.
+
+### Affected files and correction
+
+- `src/app/api/audio/recitation/route.js` — removed unsupported `locale=en`, retained the 24-hour upstream/cache headers and response shape, retained Surah validation and MP3Quran HTTPS host validation, and reads duration from the current payload's `data.duration_ms`. The route still resolves each Surah dynamically; no individual audio URL is hardcoded. Also imported the already-referenced `MP3QURAN_SOURCE` constant so successful responses do not fail while constructing the response.
+- `src/app/app/quran/page.jsx` — replaced the empty catch with localized English/Kannada loading, confirmed-playing and failure feedback. Failed API or player starts show an accessible retryable message. A ref guard plus disabled/busy controls prevents repeat requests while a recitation is loading. The page only says playback is active after the shared player reports its media `playing` event.
+- `src/app/app/features/audio/AudioPlayerContext.jsx` — `playTrack` now returns a start result to callers and reports rejected `play()` promises as `error`, including `NotAllowedError`, instead of treating them as a paused state. Toggle retries set loading until playback is confirmed and report rejection through the shared error state. Existing one-element playback, radio/recitation exclusivity, controls and Media Session behavior remain in place.
+- `tests/audio-recitation.test.mjs` — focused route contract, validation, caching and untrusted-host regression coverage.
+- `src/app/api/audio/radio/route.js` and `src/lib/audioCatalog.js` — inspected and exercised as comparison paths; the radio route works and the catalog constants resolve the expected provider/reciter IDs. No defect confirmed in these files.
+- Android files inspected: `capacitor.config.ts`, `android/app/src/main/java/com/alansarweekly/app/MainActivity.java`, and `android/app/src/main/AndroidManifest.xml`. No native playback setting or missing Internet permission was identified.
+
+### Stage 2 correction verification
+
+- The corrected local `/api/audio/recitation` route returned **HTTP 200** from actual MP3Quran responses for Surahs **1, 2, 36 and 114**, with dynamically returned valid `server8.mp3quran.net` stream URLs, title, source and the expected cache header.
+- Through the actual `/app/quran` route, all four Surah selections loaded their MP3 URLs and emitted `playing` and repeated `timeupdate` events. `currentTime` advanced beyond one second in each run. Surah selection switched the shared player's URL to the corresponding MP3. Pause set the element to paused; resume emitted `playing` and continued advancing time.
+- The Radio route and live MP3Quran stream were exercised; its catalogue lookup timed out intermittently during one later run, so the same-element identity check supplied the already verified Radio 79 metadata URL to the actual `/app/radio` UI. Quran and Radio play calls used the same single `HTMLAudioElement`; no second player was introduced.
+- A simulated recitation API 502 displayed the English failure message and the subsequent actual API request retried successfully and displayed the playing state. A Kannada route check displayed `ಪಠಣವನ್ನು ಪ್ಲೇ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.` During a delayed simulated response, the controls became disabled/busy and only **one** recitation request was sent despite the pending-tap check.
+- `node --test tests/audio-recitation.test.mjs`: passed. `node --test tests/quran-dataset.test.mjs`: passed. Actual-route browser runs had no page exceptions; the only captured console resource error was the intentionally simulated HTTP 503.
+
+### Rebuild and remaining verification
+
+- A server-only correction to `/api/audio/recitation` does **not** require rebuilding the APK: Capacitor is configured to load the hosted application URL. It does require the corrected server code to be present in the environment the app uses. A future native WebView-setting change would require a new APK; none is recommended based on current evidence.
+- Physical Android verification remains required: tap a recitation in the installed app, confirm the hosted recitation API returns 200 and the stream request returns audio bytes, observe `playing`/`timeupdate` and advancing current time, and listen for audible output. Repeat with Quran Radio, then test foreground/background, screen lock, audio focus/interruption and network recovery as separate lifecycle checks. If `play()` is rejected with `NotAllowedError` on device despite the corrected API, investigate WebView gesture timing with device logs; the native gesture policy remains unchanged.
+- No APK build/rebuild, dependency operation, Git operation, deployment, production change or full build was performed.
+
+## UI-008 — Minimal Quran Playback Feedback — 20 December 2026
+
+The Quran reader now shows concise English/Kannada loading, playing and failed states beside the existing recitation control. The retryable error message explains that playback failed, and repeated taps are blocked while the request/player is loading. Success is shown only after the shared audio element emits its `playing` event. The broader shared player interface was subsequently implemented under UI-011 below.
+
+## UI-007 and BUG-003 — Shared Quran Surah Metadata and Local Search — 20 December 2026
+
+**Status:** Implemented locally and verified against the bundled Quran package and the actual English/Kannada `/app/quran` route. No Quran text, identifier, dataset schema, bookmark ID, reading-state shape or external data request was changed.
+
+### Metadata and provenance
+
+- `src/lib/quranSurahMetadata.js` is the shared 114-Surah name layer. It exposes number, canonical transliteration, original Arabic name, translated meaning, Ayah count, revelation classification and aliases. Arabic names, English meanings, counts, classifications and legacy transliterations are derived from the existing official Tanzil metadata already bundled in `public/quran/source/tanzil-quran-data.js`; it adds no competing Quran text or remote metadata source.
+- Canonical display transliterations use the familiar spelling requested for the Quran module (for example **Al-Fatihah**, **Al-Baqarah**, **Ya-Sin**, **Ar-Rahman** and **Al-Mulk**). Existing Tanzil transliterations and translated names remain aliases; the reviewed common-alias table adds variants such as Fatiha/Fatihah, Yaseen/Yasin/Ya Sin, Baqara/Baqarah and Rahman/Rehman. Original Arabic names remain available as aliases and metadata.
+- `public/quran/quran.json`, `public/quran/source/tanzil-quran-uthmani-v1.1.txt`, the dataset generator, schema version 1, all 6,236 Arabic Ayah strings and all Juz boundaries remain unchanged. Existing local snapshots remain readable because the metadata helper uses the existing Surah record fields and stable number ordering.
+
+### Search and integration
+
+- `src/lib/quranSearch.js` resolves canonical names and exact aliases before partial name matches and Arabic verse-text matches. It supports translated meanings, Arabic Surah names, numeric Surah lookup, name-plus-Ayah lookup and number-plus-Ayah lookup. Invalid Surah/Ayah ranges return no result. Results target existing `quran:SSS:AAA` identifiers and deep links.
+- `src/lib/quranLocalStore.js` now normalizes Latin/Arabic combining marks and common hyphen/apostrophe variants for search only. Quran display text remains untouched.
+- `src/app/app/features/quran/useQuranReader.js` attaches canonical labels to the existing reader entries and exposes the shared metadata. `src/app/app/quran/page.jsx` uses transliterated names as primary titles in the list, continue-reading card, recitation control and results; translated meanings remain secondary list/search data.
+- `src/lib/bookmarkContent.js` resolves saved Quran bookmarks to the canonical Surah title while preserving their current IDs and route. The recitation API retains its fields and now gives the shared player title the canonical Surah name through `src/app/api/audio/recitation/route.js`.
+- Search uses the already loaded bundled/local dataset and makes no Firebase or external search requests. It does not alter local reading-progress preferences or bookmark identifiers.
+
+### Verification
+
+- `tests/quran-search.test.mjs` passes: metadata exists for all 114 ordered Surahs; Surah numbers and generated first-Ayah IDs are unique; canonical and common alias examples resolve; Arabic/translated-name lookup works; direct Ayah lookup returns the exact stable ID; invalid Ayah numbers, empty and unmatched searches return no result; existing Arabic verse search still finds the bundled Ayah. It also asserts the current dataset schema and legacy `quran:SSS:AAA` format.
+- `tests/quran-dataset.test.mjs` passes, retaining source hashes, all 114 Surahs/6,236 Ayahs/30 Juz and exact Arabic text. `tests/audio-recitation.test.mjs` passes with canonical audio titles, dynamic MP3Quran URLs, validation and cache contract.
+- Chromium exercised the actual `/app/quran` route in English and Kannada. English `Yaseen 12` opened **Ya-Sin 36:12**; the translated query **The Opening** returned **Al-Fatihah**; invalid **Yaseen 84** returned no results. Kannada `Baqarah 255` opened **Al-Baqarah 2:255** and retained Kannada UI labels. The route used the bundled Quran JSON twice across the two isolated browser sessions and issued **zero remote search requests**. No console errors or page exceptions occurred.
+- No full application build, dependency install, Git operation, deployment, production change or APK rebuild was performed.
+
+### Remaining limitations
+
+- The alias list covers the existing Tanzil transliteration, translated meaning and common reviewed spelling variants; transliteration has multiple community conventions, so new user-reported aliases may still be added to this same table.
+- Android physical-device/offline verification remains outstanding under the existing Quran release checks. No native or dataset packaging changes were made.
+
+## UI-005, UI-006 and UI-010 — Quran Listing, Reader Appearance and Surah Artwork — 20 December 2026
+
+**Status:** Implemented locally and verified in Chromium on the actual `/app/quran` route. The design consumes the Stage 2 mobile tokens and existing Stage 3 `MobileSegmentedControl`; no second styling system or audio engine was introduced.
+
+### Implementation
+
+- Added `src/lib/quranArtwork.js` with the six approved Ocean, Emerald, Twilight, Desert, Midnight and Rose endpoint pairs. A seeded Fisher–Yates shuffle assigns all 114 stable Surah numbers evenly: exactly 19 per family. The mapping depends only on the Surah number and fixed seed, not language, appearance, session state or device. Added `src/app/app/features/quran/SurahArtwork.jsx`, which composes layered local CSS gradients and the bundled Noto Naskh Arabic font for compact square artwork and a larger 16:9 treatment. No image files, network artwork or storage were added.
+- Replaced the decorative legacy Quran listing header and ivory/gold list with shared compact headers, semantic page/surface/text/border tokens, compact rows and the existing segmented primitive. Surah rows use the shared metadata for canonical transliterated titles, number, Ayah count and revelation classification. Main row and circular play control are separate accessible targets. Juz entries continue to navigate to their existing dataset boundary; Saved continues to link to `/app/saved`.
+- Search remains entirely local through the completed BUG-003 `searchQuran` path. Search results use the same artwork and row, name/alias matches show the Surah’s Ayah/revelation summary, and direct Ayah/verse results visibly identify Surah and Ayah and show the Arabic excerpt. Added an accessible clear control and localized empty-result state. Search ranking, normalization, alias coverage and stable `quran:SSS:AAA` IDs are unchanged.
+- Added list-side recitation actions that call the existing `/api/audio/recitation` route and shared `AudioPlayerContext`. The page-level request guard blocks repeated requests while loading; current track state drives loading, playing, pause/resume and retry feedback. The row play control does not navigate. The reader retains its existing recitation action and mini-player integration.
+- Migrated the Quran reader shell and controls to mobile semantic tokens and sans-serif interface text. The persisted “white” reader surface now follows the app appearance; existing sepia/dark reader choices, Arabic text, font size, bookmarks, reading progress and previous/next navigation remain. `ArabicReader` receives an opt-in mobile appearance prop so its existing devotional-library presentation is unchanged. Its Quran bookmark action now uses theme tokens as well.
+
+### Changed files
+
+- `src/lib/quranArtwork.js` — deterministic balanced artwork mapping.
+- `src/app/app/features/quran/SurahArtwork.jsx` — reusable gradient artwork component.
+- `src/app/app/features/quran/SurahListRow.jsx` — independent row navigation and playback targets.
+- `src/app/app/quran/page.jsx` — shared listing, search, Juz/Saved states, reader entry and one-engine recitation controls.
+- `src/components/ArabicReader.jsx` — optional semantic mobile reader shell.
+- `src/app/app/features/account/BookmarkButton.jsx` — optional theme-token button presentation used by the Quran reader; existing default presentation remains intact.
+- `tests/quran-artwork.test.mjs` — exact palette, complete mapping, balance and determinism regression test.
+- `docs/REMAINING_WORK.md` — this UI-005/UI-006/UI-010 implementation record.
+
+### Verification
+
+- `node --test tests/quran-artwork.test.mjs tests/quran-search.test.mjs tests/quran-dataset.test.mjs tests/audio-recitation.test.mjs`: **4 test files passed**. The artwork test confirms the six exact gradient endpoints, all 114 assignments, 19 assignments per family and repeatable lookup. Existing metadata/search, source-text/dataset and recitation tests remain passing.
+- Opened the actual `/app/quran` route in English and Kannada at **320px, 360px and 390px** in Light and Dark. Also tested System resolving to both Light and Dark at all three widths. Each combination rendered all **114** Surah rows, used the expected app theme, and had no horizontal document overflow. No browser console errors or page exceptions were captured.
+- On the actual route, verified `Yaseen 12` identifies and opens **Ya-Sin 36:12**, Kannada `Baqarah 255` identifies and opens **Al-Baqarah 2:255**, Juz selection, Saved navigation, clear-search and the reader’s previous/next controls. The localized and Arabic text rendered in their existing fonts. The shared player reached its actual playing state after a Surah-row play action; playback did not navigate away from the list. Existing audio regression tests passed.
+- Full-page screenshots for visual review: [English Light listing](/tmp/quran-ui-en-light-list.png), [English Dark listing](/tmp/quran-ui-en-dark-list.png), [English Light search result](/tmp/quran-ui-en-light-search.png), [English Light reader](/tmp/quran-ui-en-light-reader.png), [Kannada Dark search result](/tmp/quran-ui-kn-dark-search.png), [Kannada Dark reader](/tmp/quran-ui-kn-dark-reader.png). Screenshots are local temporary artifacts.
+- No dependency installation, full application build, APK rebuild, Git operation, deployment or production change was performed.
+
+### Remaining checks
+
+- Verify audible playback and the tap lifecycle on a physical Android device, including retries and audio interruptions. Confirm offline dataset behavior after application updates and test saved Quran bookmarks/progress on a signed-in device. No native plugin, Android WebView setting, system-bar behavior or APK packaging was changed.
+- The expanded player and default playback queue have since been implemented under UI-011 below.
+
+## UI-011 and UI-008 — Expanded Quran Recitation Player — 20 December 2026
+
+**Status:** Implemented locally. The shared `AudioPlayerContext` remains the only Quran/Radio audio engine. Actual `/app/quran` Chromium checks covered English and Kannada, Light and Dark at 320px, 360px and 390px; actual MP3Quran audio was used for playback checks.
+
+### Player and queue
+
+- `src/app/app/features/audio/AudioPlayerContext.jsx` now owns the expanded player, persistent mini-player, 114-Surah queue, repeat state, previous/next controls, actual-duration seeking, media feedback and local listening progress. It continues to create one `HTMLAudioElement`, shared with Quran Radio. Loading/buffering, playing, paused, ended and error states are distinct; a successful state is only set from the media `playing` event. Recitation requests are guarded against repeated taps, and request IDs prevent older API responses replacing a newer selection.
+- The full-screen player uses the stable family assignment in `src/lib/quranArtwork.js` through `SurahArtwork`, a restrained family-tinted ambient background, canonical transliterated title, reciter, whole-Surah bookmark, progress/times, repeat/previous/play/next/queue controls and Read Surah. Read Surah and collapse leave the audio running. The mini-player opens the expanded view and remains mounted across route changes. Its host now sits under the mobile app token/safe-area scope in `src/app/app/AppLanguageContent.jsx`. The native back handler in that shell dismisses the queue sheet first, then the expanded player.
+- The default queue is the canonical numeric order 1–114, regardless of how playback began. Repeat cycles Off → Repeat Surah → Repeat Queue. Off and single-Surah repeat stop at the final Surah; queue repeat wraps at the ends. Queue selections are direct and search-result playback does not reduce the queue. Radio and recitation replace one another in the same media element.
+- `src/lib/audioPlaybackState.js` contains the queue and a strict local listening-progress normalizer. Only valid MP3Quran HTTPS URLs and positions within a finite duration are accepted. The most recently listened Surah and position are stored under `alansar-quran-listening-progress-v1`; restoration preloads metadata and restores a seekable position without calling `play()`. Reading progress remains in its existing Quran store.
+
+### Whole-Surah bookmarks and Saved
+
+- `quran-surah:NNN` is a new distinct whole-Surah identity in `src/lib/contentIdentifiers.js`; existing `quran:SSS:AAA` Ayah IDs are unchanged. `src/lib/quranBookmarkContent.js` resolves each identity to its canonical title and exact reader destination. `src/lib/bookmarkContent.js` routes Quran types to that resolver, so the existing account-scoped `/api/bookmarks` transaction, ownership check, idempotent document key and delete behavior handle whole Surahs without changing stored records or schema.
+- The expanded player uses the existing `BookmarkButton`. `src/app/app/features/quran/QuranSavedSections.jsx` divides the existing authenticated Quran bookmark listing into localized Saved Surahs and Bookmarked Ayahs. Surahs have artwork, metadata, independent playback, reader navigation and removal; Ayah bookmarks retain their precise destination and removal. `src/app/app/features/account/mobileLibraryCopy.js` adds the localized section labels. The shared Saved Content resolver also emits the new Surah identity with the correct canonical route/title.
+
+### Changed files
+
+- `src/app/app/features/audio/AudioPlayerContext.jsx` — shared player, controls, queue, progress persistence and media event state.
+- `src/app/app/AppLanguageContent.jsx` — themed player host and expanded-player Android back handling.
+- `src/app/app/features/quran/SurahArtwork.jsx` — large player-sized variant using existing artwork families.
+- `src/app/app/quran/page.jsx` — route-owned Surah metadata and distinct list/search Play versus reader actions; Saved tab integration.
+- `src/app/app/features/quran/SurahListRow.jsx` — optional Saved Surah remove-action slot.
+- `src/app/app/features/quran/QuranSavedSections.jsx` — authenticated, separated Quran Saved view.
+- `src/app/app/features/account/mobileLibraryCopy.js` and `src/app/app/features/account/MobileSavedScreen.jsx` — localized shared Saved Content interpretation for Surah bookmarks.
+- `src/lib/audioPlaybackState.js`, `src/lib/contentIdentifiers.js`, `src/lib/quranBookmarkContent.js`, `src/lib/bookmarkContent.js` — validated local progress, queue and shared bookmark identities/resolution.
+- `tests/quran-audio-playback-state.test.mjs`, `tests/quran-surah-bookmark.test.mjs` — queue/progress and Surah/Ayah identity coverage. `tests/mobile-auth.browser.mjs` includes emulator-backed idempotence, separation, listing and deletion assertions for whole-Surah bookmarks.
+
+### Verification
+
+- `node --test tests/quran-audio-playback-state.test.mjs tests/quran-surah-bookmark.test.mjs tests/quran-artwork.test.mjs tests/quran-search.test.mjs tests/quran-dataset.test.mjs tests/audio-recitation.test.mjs`: **6 test files passed**. `node --check tests/mobile-auth.browser.mjs` passed. The auth browser test itself requires the prebuilt `MOBILE_AUTH_BUILD_DIR` and isolated demo-stage24 Firebase emulators; those fixtures were not available in this session, so no bookmark records were created and the authenticated integration test was not run.
+- Actual `/app/quran` route at all 12 language/theme/width combinations had document width equal to viewport width, including the expanded player. There were no browser console errors or page exceptions. The main Surah row opened its reader while Play opened the expanded player. Play/pause, actual duration and seekable media, previous/next, all repeat states, queue selection, collapse, Read Surah and continuing playback across the reader route were checked against a real MP3 stream. The media reported `duration=7539.67s`, seekable media and advancing `currentTime`.
+- The separately captured full viewport was checked for the expanded player, queue sheet and mini-player: `/tmp/quran-player-expanded.png`, `/tmp/quran-player-queue.png` and `/tmp/quran-player-mini.png`. These are temporary local review artifacts.
+- Focused automated tests cover progress acceptance/rejection and queue boundaries/wrap. In a fresh actual-route browser session, listening progress restored to the validated Al-Baqarah stream position with the media paused and no autoplay. On a seekable Al-Baqarah stream, the slider was enabled only when the full duration was seekable and keyboard seeking advanced the actual media position. A simulated 503 showed the player error; retry sent a second actual route request and started playback. A delayed Surah 2 response followed by a Surah 36 selection left Ya-Sin selected after the older response completed. Repeat Surah restarted Al-Fatihah after an `ended` event, and Repeat Queue advanced from An-Nas back to Al-Fatihah. The only browser console resource error was the deliberately injected 503; no page exception occurred.
+- No dependency, full build, APK rebuild, Git operation, deployment, production mutation or native Android change was made.
+
+### Remaining verification
+
+- Run the authenticated whole-Surah bookmark browser assertions against the isolated emulator fixture and confirm Saved Surahs and legacy Ayah bookmarks coexist through list, delete and relaunch.
+- Physical Android checks remain required for audible playback, gesture-to-play behavior, queue/repeat/seek interaction, back handling, safe areas, persistence after process restart, Radio/recitation exclusivity and audio interruptions. No Android WebView gesture policy or system-bar configuration was changed; an APK rebuild is not required for this hosted web player change.
+
+## UI-004 — Android System Bars and Safe-Area Correction — 20 December 2026
+
+**Status:** Implemented in the shared app shell and Capacitor configuration. Browser layout/theme checks passed. Native system-bar icon behavior has not been claimed as device-verified.
+
+### Confirmed cause
+
+- The project uses `@capacitor/android` and `@capacitor/core` **8.6.3**, with Android `targetSdkVersion` and `compileSdkVersion` both **36**. On Android 15 and later, targeting API 35 or higher enforces edge-to-edge: the app window draws behind transparent system bars and must provide the correct background and insets. Android 15 also deprecates `Window.setStatusBarColor`; setting a legacy bar color is not the right fix. [Android edge-to-edge guidance](https://developer.android.com/develop/ui/views/layout/edge-to-edge), [Android Window API](https://developer.android.com/reference/android/view/Window#setStatusBarColor(int)).
+- Capacitor 8 already bundles and registers its native `SystemBars` plugin. It supports status/navigation icon styles and CSS inset handling; no StatusBar package or custom native plugin is needed ([Capacitor v8 System Bars API](https://capacitorjs.com/docs/v8/apis/system-bars)). The app had no SystemBars configuration or runtime style call, so icon contrast followed the native default (the Android theme is DayNight/Light) even while the web screen drew a dark blue header.
+- Capacitor 8 CSS inset handling injects `--safe-area-inset-top/right/bottom/left` into the WebView. The UI mostly read browser `env(safe-area-inset-*)` directly, which can be zero in the Android WebView inset workaround path. For the home header, the top inset was padding on `.app-container`, so the inset showed the page background above the blue header. Some standalone headers used the same `env()` values, leaving top content too close to or under system bars on WebView versions where only injected CSS variables were reliable.
+- The status/navigation bars are edge-to-edge surfaces. Their visual background must come from the content drawn beneath them, while the native plugin sets icon contrast. The correction therefore keeps edge-to-edge and gives the top and bottom app surfaces ownership of their respective safe-area padding.
+
+### Implementation
+
+- `capacitor.config.ts` and the Android app’s generated `android/app/src/main/assets/capacitor.config.json` explicitly configure the built-in `SystemBars` plugin with `insetsHandling: "css"`, `initialViewportFitValueHint: "cover"`, and an initial dark-surface/light-icons style. The `cover` hint avoids a late viewport-fit correction; the Capacitor plugin still reads the live insets.
+- `android/app/src/main/java/com/alansarweekly/app/MainActivity.java` now calls the existing AndroidX Core 1.17.0 `WindowCompat.enableEdgeToEdge()` after Capacitor’s activity initialization. Capacitor 8 recommends this for pre-Android 15 devices; Android 15+ already enforces edge-to-edge at target SDK 35+. The AndroidX helper applies transparent bars and the edge-to-edge window behavior instead of relying on a status-bar color override.
+- Added `src/app/app/SystemBarAppearance.jsx`, mounted once from `AppLanguageContent.jsx`. On native Android only, it samples the current top and bottom rendered surfaces and calls the Capacitor 8 `SystemBars.setStyle` API with light or dark system-bar content according to each surface’s relative luminance. It re-evaluates on route changes, appearance changes and expanded-player opening/collapse. Because the player overlays without navigating, collapse samples the prior screen again and restores its icon styles. The helper does not set a solid status-bar color; it lets the web header/surface paint beneath the transparent bar.
+- `globals.css` now resolves shared `--mobile-safe-top` and `--mobile-safe-bottom` from Capacitor’s injected CSS variables, with browser `env()` fallbacks. Bottom navigation clearance and bottom padding use the same inset source. The compact homepage header now owns its top inset in its blue background instead of leaving a separate page-colored strip above it. `MobileScreenHeader`, Namaz headers, DigiPaper reader, Islamic Library/category screens, and mobile auth/footer spacing now use the shared variables. Expanded-player and sheet padding already use the shared variables; they now receive Capacitor’s actual values. No separate padding was added at the app-container top.
+- No dependency was added. Android themes remain unchanged. The existing Capacitor SystemBars plugin handles live icon style and CSS insets; the small MainActivity change enables the same transparent edge-to-edge window on older Android versions.
+
+### Changed files
+
+- `capacitor.config.ts` and `android/app/src/main/assets/capacitor.config.json` — explicit SystemBars startup and CSS inset configuration.
+- `android/app/src/main/java/com/alansarweekly/app/MainActivity.java` — compatible edge-to-edge enablement for pre-Android 15 versions.
+- `src/app/app/SystemBarAppearance.jsx` — centralized native status and navigation icon contrast.
+- `src/app/app/AppLanguageContent.jsx` — mount the system-bar synchronizer once for all mobile routes.
+- `src/app/globals.css` — shared inset fallbacks and safe-area ownership for compact home header and bottom navigation.
+- `src/app/app/components/MobilePrimitives.jsx` — safe top inset for standard mobile headers.
+- `src/app/app/features/prayer/NamazDashboardScreen.jsx` — dashboard, adjustment header and bottom action safe areas.
+- `src/app/app/features/digipaper/DigiPaperReader.jsx`, `src/app/app/features/devotionals/DevotionalLibrary.jsx`, `src/app/app/library/category/[categoryId]/page.jsx`, `src/app/app/features/auth/MobileAuthUI.jsx` — use the shared inset variables.
+
+### Verification
+
+- Opened actual `/app`, `/app/namaz`, `/app/qibla`, `/app/quran`, `/app/quran?surah=2&ayah=1`, and `/app/profile` routes for English and Kannada, Light and Dark, at **320px, 360px and 390px** (**72 route combinations**). No horizontal overflow, console errors or page exceptions were observed.
+- Chromium test fixtures injected 24px top and 20px bottom Capacitor-style CSS insets. The homepage’s top hit-test resolved to its blue header; compact/standard headers and the expanded player started at y=0 and had 32px top padding (24px inset plus the existing 8px content gap). The shared shell resolved the injected values without app-container top padding. System preference changed from Light to Dark live. The expanded player used the same top inset, its queue sheet had 36px bottom padding (16px plus 20px), and collapsing returned to the mini-player.
+- Browser checks confirm the web-layer layout, surface colors, computed spacing, navigation transition and absence of browser exceptions. Chromium cannot verify Android’s native status/navigation icon color, edge-to-edge scrims, cutouts, three-button navigation, WebView-version-specific inset delivery or keyboard/IME animation.
+- The browser verification does not execute `MainActivity` or native `SystemBars`. The installed AndroidX Core 1.17.0 source was checked to confirm `WindowCompat.enableEdgeToEdge(Window)` is available. No Gradle/Android build was run. No dependency, full app build, APK build/rebuild, deployment or production change was performed.
+
+### Remaining physical-device verification and release requirement
+
+- An APK rebuild is required for the updated `MainActivity` edge-to-edge setup and `SystemBars` startup configuration/viewport-fit hint to reach an installed package. The centralized web runtime call also needs the updated hosted `/app` code to be released before existing APKs can exercise it. Neither an APK rebuild nor deployment was performed.
+- On Android 15+ with target SDK 36, verify actual icon colors over Home, Namaz, Qibla, Quran, Profile and expanded-player ambient backgrounds; switch Surahs/themes/routes while the player is open and confirm collapse restores the previous style. Test status under display cutouts, gesture and three-button navigation, bottom sheets, mini-player, short screens, keyboard open/close and background/resume. Repeat on an older Android/WebView version to verify Capacitor’s CSS-inset fallback and confirm no duplicate top padding.
+
+## PERF-001 and BUG-004 — Homepage Navigation and Image Performance Audit — 20 December 2026
+
+**Status:** Implemented and focused local verification complete. Home route children still remount, while public data snapshots and carousel selection now live above them. Internal Home returns reuse fresh data and show stale data during revalidation. The active-slide image path uses the existing Next optimizer; the third cover is now rendered from a small optimized variant. Production and Android measurements remain outstanding.
+
+### Route and component lifecycle
+
+- `/app` renders `AppHomeScreen` from `src/app/app/page.jsx` and `src/app/app/AppShell.jsx`. Its component is a route page child of the shared `/app` layout. Homepage shortcuts and bottom navigation use Next `Link`; the measured Home → Quran/Namaz/Articles/DigiPaper transitions stayed within the same browser `Window` and used client navigation. A retained reference to the old `.app-home` node remained available but reported `isConnected === false` after navigation. Returning mounted a new homepage subtree.
+- The providers in `src/app/app/layout.jsx` and `AppLanguageContent.jsx` remain above route children: language and appearance, location, audio, and native push state (plus root authentication state) survive a client transition. There is no corresponding shared homepage-data provider. Component state inside `AppShell`, the home feature components, `useArticles`, `usePublicHijriDates` and `LatestDigiPaperCard` is destroyed with the page.
+- The home `<main>` itself is the scrolling element (`.app-home { overflow-y: auto }` in `src/app/globals.css`), not the document. No app scroll snapshot is stored. In the focused route check, setting `.app-home.scrollTop` to **280px** and the carousels to slide 3 resulted in a new `.app-home` at **scrollTop 0** after return. The prior route matrix also showed Hadith, Articles and DigiPaper returning at slide 1. There is no loading boundary around an already-loaded home subtree; each section renders its initial loading state until its instance-local state is populated again.
+- Profile has an additional measurement limit: the anonymous browser’s `/app/profile` visit triggered `MobileAccountGate` and `window.location.replace()` to `/app/login?returnTo=%2Fapp%2Fprofile`. No authenticated account fixture was provided, so an authenticated Profile → Home sequence and its account-specific data cannot be measured here. The other four requested route pairs were each repeated three times in one browser session.
+
+### Section data and cache behaviour
+
+| Section | Data source / trigger | Existing cache and remount behaviour |
+| --- | --- | --- |
+| Prayer timing/countdown | `PrayerAndQiblaCard.jsx` uses `watchEffectivePrayerTimes()` for local today and tomorrow. The measured Mangaluru route selected `/api/prayer/manual` for each date; regional and AlAdhan fallbacks remain in the existing source order. | Keep the validated device cache in `prayerTimingEngine.js`: version 2 localStorage entries are keyed by source, full location identity/coordinates/timezone, date, method and school; validated base timings are fresh for 24 hours, retained at most 45 days and bounded to 180 entries. A watcher emits an exact-date cached value immediately, applies offsets after reading the base value and revalidates online. The two manual requests are `no-store`; a cache hit does not suppress the current source refresh. This behavior is correct for location/date/settings separation and must be preserved. |
+| Location and Hijri date | `HomeHijriLocationRow.jsx` → `usePublicHijriDates()` → `/api/calendar/hijri?cityId=…`. Fetches on mount, when visible and at the earlier of five minutes or the next returned rollover. | The hook stores cities only in component state and aborts on unmount. The route is `no-store`; no browser client snapshot survives route changes. On a failed refresh, the hook keeps the city rows but sets their dates to null, so the previous displayed date is not retained. Server-side estimated-calendar caches are separate from this home-client state. |
+| Question of the Day | `HomeQuestionSearch.jsx` fetches `/api/question-of-day?lang=en|kn` on mount and language/retry changes. | Local state only, reset to loading on mount and cleared on an error. The endpoint advertises `public, max-age=60, stale-while-revalidate=300`, but the component explicitly uses `fetch(..., { cache: "no-store" })`; the browser therefore made a fresh request on each return instead of reusing that HTTP response. Language is in the query, but no stale localized result remains visible during the new fetch. |
+| Hadith carousel | `HomeHadithSection` calls `useArticles("scope=hadees&lang=…", true)` → `/api/articles/mobile?scope=hadees&lang=…`. | `useArticles` keeps the successful result only in its component state, refreshes on window focus and every 60 seconds while visible, and aborts an in-flight request on unmount. The API is `no-store`. A failed refresh can retain prior data only while that same hook instance remains mounted. |
+| Latest Articles | `HomeLatestArticlesSection` calls `useArticles("scope=home-featured&lang=…", true)` → `/api/articles/mobile?scope=home-featured&lang=…`. | Same instance-local state, focus/60-second refresh and abort behaviour as Hadith. It makes its own endpoint request and has no shared result cache with the Hadith query. The API is `no-store`. |
+| DigiPaper | `LatestDigiPaperCard.jsx` fetches `/api/digipaper/latest` on mount and on `visibilitychange` to visible. | Instance-local state; the API is `no-store`. A failed refresh retains the previous issues only while mounted; return navigation destroys that snapshot before the next fetch. The API validates published/public status and cover responses before returning one issue per supported type. |
+| Library / other home widgets | Quick-access routes and `HomeLibraryGrid.jsx` use static category metadata, SVGs and links. The Qibla mini diagram is local SVG/bearing math. | No devotional or Quran dataset is fetched or initialized on the homepage. The top app header logo is the only image using Next’s image optimizer; home editorial and DigiPaper covers are separate direct `<img>` loads. An authenticated role may add the bottom notification-count request via `AppNavigation`/`usePersonalContent`; that state is user-scoped in its hook and is outside the anonymous measurement. |
+
+### Local actual-route measurements
+
+- Method: local Next **development** server, Chromium at **390×844** with mobile/touch emulation, a new browser context for the cold visit, then normal HTTP caching enabled for the same-session route matrix. Each of Home → Quran → Home, Home → Namaz → Home, Home → Articles → Home and Home → DigiPaper → Home ran **three times**. Data reads were through the app’s actual local API routes and authorized read-only configured data. These results are local development measurements, not production or Android WebView results.
+- Cold `/app`: document `DOMContentLoaded` at **112ms**; Question of the Day, Hijri label, Hadith and Latest Articles data were resolved at about **1.23s**. Prayer timing was still showing its initial loading text at that point, then displayed the correct cached/network timing. DigiPaper data and the selected covers were present by the later image observation. After deliberately selecting slide 3 in each carousel, all tested active images completed by about **3.88s** from navigation. The third publication cover decoded to **2250px natural width**.
+- Warm route return: the route and new Home DOM returned in **16–35ms** after the route transition. The widget data resolved about **0.87–1.25s** after remount in these runs (the recorded end-to-end values also included a deliberate 2.5-second image observation wait). Prayer timing was already present on returns from its location/date-keyed localStorage cache while revalidation ran. Each return otherwise briefly entered the section’s local loading state.
+- API behaviour on each of the 12 returns: each successful response was HTTP 200, and each home data endpoint ran again: Hijri (1,294 encoded bytes), Question of the Day (796), Hadith (5,471), Latest Articles (4,057), DigiPaper latest (1,359), plus 459 bytes for each requested prayer date. The APIs returned no-store except the Question of the Day route, whose request still explicitly bypassed HTTP cache. Next development mode also showed one aborted request followed by one successful request for each effect-driven section mount; these null-status attempts are consistent with development Strict Mode effect replay and should not be counted as successful data responses or assumed to occur in a production build.
+- Across the observed homepage session, Chromium made 14 unique image requests totalling approximately **34.9 MB encoded**: nine Hadith/Article cover responses, three DigiPaper cover responses, the logo optimizer response and a shared ornament asset. No identical image URL generated a second network transfer after its first successful load in that browser context; normal in-session Chromium caching was effective even after the Home components remounted. This is a session total after carousel interaction, not a per-return transfer. It does not establish disk-cache behaviour in other browsers or Android WebView.
+- The existing content order, data and actual image URLs were stable across route visits. The active carousel position was not: the full data-resolved return state showed Hadith 1/7, Article 1/7 and DigiPaper 1/3 after each remount. App scroll likewise reset to 0 from the tested 280px internal scroll position. No browser console errors or page exceptions occurred in the normal-cache matrix.
+- A constrained cold local-development check used **150ms latency, 1.6Mbps download and 750Kbps upload** with normal cache enabled. At about **16s**, the Home shell was visible but Hijri, prayer, Question of the Day and both article widgets still showed loading; no section API response had arrived. Only the HTML, optimized logo, CSS and small Webpack/app-pages chunks had completed; app route chunks were still pending. This check is dominated by this local Next development server’s client-chunk loading, so it is a warning about the development setup under throttling, not a representative production latency claim.
+
+### BUG-004 third-thumbnail findings
+
+- The live homepage API selected the published `2026 Meelad Special` as the third DigiPaper slide. Its actual Firebase Storage URL remained stable across the measured responses. Through the actual homepage `<img>`, the browser received **HTTP 200**, `Content-Type: image/jpeg`, **7,828,025 encoded bytes**, `Cache-Control: private, max-age=0`, and a strong ETag. The object path ends in `cover.webp`, but the JPEG response decoded successfully in Chromium with `naturalWidth === 2250`; the filename/content-type mismatch is not a browser decode failure in this record.
+- The image is served directly from Firebase Storage. `DigiPaperCover` uses a native `<img loading="lazy">`; `LatestDigiPaperCard` does not pass its active-slide argument as `eager`, even though `DigiPaperCover` supports that option. When the third slide is offscreen horizontally, the browser may defer starting the request. When selected, its large original cover then has to transfer and decode before it appears. The cover frame has stable 102px height and `object-contain`, so this delay does not shift layout. Its `onError` path draws the Newspaper fallback, but there is no explicit in-progress image placeholder. Chromium completed the response and decoded the third cover after selecting it; no network failure, decoding exception or carousel-slide defect reproduced.
+- Therefore the evidence supports a **late lazy-loaded display**, aggravated by a 7.8MB source and no loading placeholder, as the most likely explanation for an intermittently absent thumbnail. It does not prove that all user reports share that cause. Other covers were also multi-megabyte direct JPEG responses (the selected weekly and Moilanjee covers transferred 5.90MB and 2.61MB). The public latest-issues API’s `HEAD`/MIME check confirms accessibility and image MIME only; it does not prove a browser GET or decode, which this test checked separately for the current third issue.
+
+### Original recommended architecture and affected files
+
+1. Add a bounded shared **public homepage snapshot cache** above route children in the existing `AppLanguageContent` shell, or extend an already-owned shared client cache if one is selected after implementation review. Cache only the successful public results and timestamps. Key article snapshots by scope plus language, Question of the Day by language, DigiPaper by its public latest query, and Hijri by validated city ID plus rollover freshness. On remount, render a matching snapshot immediately and refresh in the background; replace it only with a successful result. Keep existing visibility/focus refresh, cancellation and publication filters. Never key translated content only by route, and never place account-specific notification/profile responses in this public cache.
+2. Leave the established prayer cache/source engine in place. Do not add a competing timing cache or cache adjusted values. Its existing exact location/date/timezone/method/school identity and authoritative source-order behavior already satisfy the requirement.
+3. Save `.app-home.scrollTop` and each carousel’s stable active slug/index in app-scoped navigation state or session storage; restore after the matching route mounts and data items have resolved. Namespace carousel state by widget and language, and fall back safely when a published item disappears. Do not keep a hidden Home tree mounted.
+4. For BUG-004, pass the active slide flag from `LatestDigiPaperCard` into `DigiPaperCover` and eagerly load **only the selected** slide, with an explicit stable loading surface. Add `decoding="async"` and retain the existing error fallback. Separately deliver correctly sized home thumbnails (for example, an opt-in Next image optimization path using the already configured Firebase remote pattern and correct `sizes`) while preserving complete source covers in the issue reader. Verify that generated variants preserve the natural cover aspect and that published/withdrawn visibility rules are not cached at the image/data layer.
+5. Keep editorial APIs’ existing `no-store` policy initially; client-side stale-while-revalidate can preserve fast UI without broadening server/CDN staleness. A later conditional HTTP cache/Storage metadata change should require separate publication-withdrawal and deployment review.
+
+Likely implementation files: `src/app/app/AppLanguageContent.jsx` (mount shared cache/navigation state), a focused new cache/provider module under `src/app/app/features/home/`, `src/app/app/AppShell.jsx` (scroll state boundary), `src/app/app/AppNavigation.jsx` (route return/scroll integration if needed), `src/app/app/features/articles/useArticles.js` (home query snapshot reuse without unintentionally changing library freshness), `HomeQuestionSearch.jsx`, `HomeHijriLocationRow.jsx`, `src/hooks/usePublicHijriDates.js`, `src/app/app/features/digipaper/LatestDigiPaperCard.jsx`, `src/app/app/features/PublicationCarousel.jsx`, `src/app/app/features/articles/ArticleUI.jsx` and `src/app/app/features/digipaper/DigiPaperCover.jsx`. No prayer API or `prayerTimingEngine.js` change is recommended. The existing API routes to retain as the authoritative refresh sources are `src/app/api/calendar/hijri/route.js`, `src/app/api/question-of-day/route.js`, `src/app/api/articles/mobile/route.js`, `src/app/api/digipaper/latest/route.js` and the relevant prayer routes.
+
+### Risks and implementation verification
+
+- Stale public cards can briefly outlive an unpublish/withdrawal unless each mount revalidates and the cached snapshot has a bounded age. Keep status/visibility checks server-side and retain a clear stale/error policy. Language, selected city, Hijri rollover and full prayer request identity must remain isolated in cache keys.
+- Preserved carousel indices can point to removed/reordered content; restore by stable slug when present and otherwise choose the first valid slide. Restoring Home scroll before content height is available can clamp to zero; verify after layout settlement without causing a scroll jump. Do not make inactive slides eagerly fetch all images.
+- Focused implementation verification should repeat all five route sequences in one session at least three times, include an authenticated isolated account for Profile, capture first paint plus section-ready and image-decoded timing, confirm no repeat JSON API requests are required for immediate content, check background refresh failure retention and language/location changes, test cache invalidation/unpublish cases, and inspect selected plus adjacent slides on constrained mobile bandwidth. Recheck 320px/390px layouts and Android WebView separately; this audit does not establish production or physical-device performance.
+
+### Original investigation scope
+
+- Read-only code, actual local route and authorized read-only data investigation. A local Next development server and temporary diagnostics under `/tmp` were used; no application source, dependency, production data/configuration, Git state, deployment, full build or APK was changed/run.
+
+### Implementation record — 20 December 2026
+
+#### Cache and freshness
+
+- `HomeSnapshotProvider` is mounted inside the shared `AppLanguageContent` provider tree, above `AppHeader`, `AppNavigation` and changing route children. It owns public API snapshots only; account/profile/notification data remains in its existing user-scoped hooks.
+- `homeSnapshotStore.js` bounds public snapshots to **24** least-recently-used entries and view state to **16** entries. Requests deduplicate by key, and per-key requests are serialized. A refresh sets `loading` without removing successful data; success replaces it and failure retains the previous value and timestamp. Different languages, article scopes and locations have different keys.
+- Freshness follows the source contracts: Question of the Day **60 seconds**, keyed by language and the current local date; Hadith and Latest Articles **60 seconds**, keyed by full scope and language; latest public DigiPaper **60 seconds**; Hijri dates up to **5 minutes**, shortened to the returned next rollover and keyed by validated city ID. Focus, visible-tab and interval events refresh only when their snapshot is stale. The question-of-the-day key advances after local date changes. Existing public endpoints and publication-visibility filters remain authoritative.
+- The snapshot cache is in-memory for the current app session, not persisted across a cold document reload. The home scroll position is also mirrored to `sessionStorage` per language so browser-history restoration still works if a document is recreated. Intentional Home/logo navigation writes zero and returns to the top. Carousel state is held above routes by stable article/issue slugs; it is reconciled after the matching slide list is available, with the first valid slide as fallback.
+- Prayer timing code and its validated location/date/settings cache were not changed. The unchanged engine still performs its existing source revalidation.
+
+#### Image delivery and loading
+
+- `next.config.mjs` already allowed the Firebase Storage origin for Next Image. Homepage Article, Hadith and DigiPaper covers now use that optimizer for published Firebase URLs at quality 70 with card-specific responsive `sizes`; non-Firebase published article images keep the existing safe direct-image path. Full issue readers and source cover URLs are unchanged. No new optimizer endpoint, remote pattern, dependency or Firebase asset was added.
+- Only the active slide mounts its cover image and gets eager/high-priority loading. Inactive slides keep a stable neutral frame and load when selected; this prevents the browser from eagerly pulling the full set of carousel images. Existing stable image dimensions, image-above-text layout, natural publication-cover proportions and failure fallbacks remain.
+- The current published DigiPaper variants returned HTTP 200 as WebP at 384px request width and quality 70: Weekly **50,808 bytes**, Moilanjee **30,990 bytes**, Special/Meelad **33,698 bytes**. Their original sources in the Stage audit were approximately **5.90 MB**, **2.61 MB** and **7.83 MB** respectively. Together, those covers went from about **16.34 MB** of direct originals to about **115.5 KB** of optimized variants (about **99.3% less encoded data**). The previously missing third cover decoded successfully at a rendered size of **163 × 229px**.
+- Observed active Hadith/Article optimizer variants were approximately **17–22 KB** for the captured 384px variants; the 750px Hadith variant was about **17 KB**. Inactive slide variants were not intentionally requested. These are local development-server observations, not production CDN measurements. The local Next development optimizer returned `Cache-Control: public, max-age=0, must-revalidate`; production optimizer/cache headers still need release-environment verification.
+- Optimizer requests were based only on actual images returned by the existing public Question/Article/DigiPaper content routes. No private account data or private Firebase paths were added to the homepage cache or exposed from a new proxy. The installed Next 15.3.6 optimizer uses a default minimum image cache TTL of 60 seconds in production; its development responses explicitly use `max-age=0`, so this dev session can re-request the same optimized URL after a route remount. Production browser-cache behavior must be confirmed after release.
+
+#### Changed files
+
+- `src/app/app/AppLanguageContent.jsx` — shared provider placement.
+- `src/app/app/features/home/HomeSnapshotProvider.jsx`, `homeSnapshotStore.js` — bounded store, hooks, subscriptions and view-state storage.
+- `src/app/app/features/home/HomeQuestionSearch.jsx`, `HomeHijriLocationRow.jsx`, `useHomeHijriDates.js` — date/language-aware Question and city/rollover-aware Hijri snapshots.
+- `src/app/app/features/articles/useArticles.js`, `src/app/app/features/home/HomeEditorialSections.jsx` — cached home-only Hadith and article queries and active-image rendering.
+- `src/app/app/features/digipaper/LatestDigiPaperCard.jsx`, `src/app/app/features/digipaper/DigiPaperCover.jsx`, `src/app/app/features/articles/ArticleUI.jsx` — cached public latest issue and optimized thumbnail/fallback handling.
+- `src/app/app/features/PublicationCarousel.jsx` — stable slug selection restoration after slide identities/layout are available.
+- `src/app/app/AppShell.jsx`, `src/app/app/AppNavigation.jsx` — home scroll persistence, route-unmount capture, restoration and explicit top-navigation reset.
+- `tests/homeSnapshotStore.test.js` — focused store behavior tests.
+
+`next.config.mjs`, public API routes, prayer calculation/cache files and Firebase assets were not modified.
+
+#### Verification results
+
+- Focused Node tests passed **4/4**: concurrent-request deduplication, retaining successful data through a failed refresh, fresh/expired behavior, independent language identities, and bounded snapshot/view maps. The expired-snapshot case confirmed stale content remains present while refresh is pending and is replaced on success.
+- Actual local Next development routes were exercised in one mobile Chromium session: Home → Quran → Home, Home → Namaz → Home, Home → Articles → Home and Home → DigiPaper → Home, **three times each**, with ordinary browser caching. All 12 warm returns showed all section content without loading placeholders and made **zero homepage snapshot API requests** (Article listing requests from the destination route were excluded). App Home links intentionally returned to scroll position zero. A separate browser-history return preserved the Home scroller’s mid-scroll position (260px before leaving and 296px after return in Chromium); carousel selections restored to the same second content item in each widget. Most warm route-return/content-ready measurements were about **0.3–1.2 seconds**, with development route-compilation outliers up to about **5.7 seconds**; the original warm data resolution was about **0.87–1.25 seconds** after remount. Clean local cold readiness varied from **13.7 to 22.1 seconds**, with **8.3–13.2 seconds** spent in the local DigiPaper API. These are development-server results, not production comparisons.
+- The 12 layout combinations passed: English/Kannada × Light/Dark × **320, 360 and 390px**. `documentElement.scrollWidth` matched viewport width in all cases. No browser console errors or page exceptions were recorded. Active Hadith, Article and all three DigiPaper covers loaded through stable `/_next/image` URLs; the selected Special third cover decoded at **384px** and **33,698 bytes**.
+- Profile navigation could not be repeated with an authenticated fixture: the available browser is anonymous and the existing account gate redirects to login. Private/profile data therefore was not placed in or measured through the public cache.
+- A focused local-development run was used. No production site/API/CDN or physical Android WebView was tested. A real production cache-header and stale-content publication-change check remains necessary. The application was not fully built and no APK was rebuilt.
+
+#### Remaining limitations and verification
+
+- The memory snapshot cache deliberately does not survive a cold app process/document start; normal browser image caching may still serve unchanged image URLs. Recheck startup and image cache headers in the production deployment.
+- Because public articles/Hadith/DigiPaper snapshots can remain visible for up to 60 seconds, verify that publication withdrawal/update propagation meets the editorial service expectation. The server endpoints still apply their existing public/published rules on every refresh.
+- Repeat the route and 320/360/390 matrix against a production-like build and Android WebView, including constrained mobile networking, device-density variants and image decode behavior. An authenticated isolated account is required for the Profile path. Do not infer production bandwidth or cache gains from the local Next development server.

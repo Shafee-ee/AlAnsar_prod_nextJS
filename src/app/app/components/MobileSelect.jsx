@@ -64,7 +64,7 @@ export default function MobileSelect({ label, value, options, onChange, classNam
   }
 
   const triggerStyle = compact
-    ? "flex min-h-9 w-full items-center justify-between gap-1.5 rounded-full border border-[#D6E3EF] bg-white px-2.5 text-left text-xs font-semibold text-[#104B84] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-60"
+    ? "flex min-h-11 w-full items-center justify-between gap-1 rounded-full border border-[#D6E3EF] bg-white px-2 text-left text-xs font-semibold text-[#104B84] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-60"
     : "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-[#B9CADD] bg-white px-3 text-left text-sm font-medium text-[#142C54] focus-visible:outline-2 focus-visible:outline-[#0C5598] disabled:cursor-not-allowed disabled:opacity-60";
 
   const compactMenu = compact && open && portalReady && menuPosition && createPortal(

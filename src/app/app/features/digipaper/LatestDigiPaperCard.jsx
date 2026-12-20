@@ -2,49 +2,35 @@
 
 import Link from "next/link";
 import { ChevronRight, Newspaper } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { MobileSectionHeading } from "../../components/MobilePrimitives";
 import PublicationCarousel from "../PublicationCarousel";
 import { DigiPaperCover, IssueDate } from "./DigiPaperCover";
 import { archivePath, archiveQuery } from "./digiPaperCopy";
 import { homeCopy } from "../home/homeCopy";
+import { useHomeSnapshot } from "../home/HomeSnapshotProvider";
 
 export default function LatestDigiPaperCard() {
   const { language } = useAppLanguage();
   const home = homeCopy[language];
-  const [result, setResult] = useState(null);
-
-  useEffect(() => {
-    let controller;
-    async function refresh() {
-      controller?.abort();
-      const request = new AbortController();
-      controller = request;
-      try {
-        const response = await fetch("/api/digipaper/latest", { cache: "no-store", signal: request.signal });
-        if (!response.ok) throw new Error("DigiPaper request failed.");
-        const data = await response.json();
-        if (!request.signal.aborted) setResult(data);
-      } catch {
-        if (!request.signal.aborted) setResult((previous) => previous?.issues?.length ? previous : { error: true });
-      }
-    }
-    function refreshOnReturn() { if (document.visibilityState === "visible") refresh(); }
-    refresh();
-    document.addEventListener("visibilitychange", refreshOnReturn);
-    return () => { controller?.abort(); document.removeEventListener("visibilitychange", refreshOnReturn); };
-  }, []);
+  const snapshot = useHomeSnapshot("digipaper:latest:public:v1", async () => {
+    const response = await fetch("/api/digipaper/latest", { cache: "no-store" });
+    if (!response.ok) throw new Error("DigiPaper request failed.");
+    return response.json();
+  }, { freshForMs: 60_000, refreshInterval: 60_000, refreshOnVisible: true });
+  const result = snapshot.hasData ? snapshot.data : snapshot.error ? { error: true } : null;
 
   const slides = useMemo(() => {
     const available = result?.issues || [];
     const findIssue = (type) => available.find((issue) => issue.type === type) || null;
+    const specialIssue = findIssue("special");
     return [
-      { id: "home-weekly", slug: "home-weekly", label: home.weekly, issue: findIssue("weekly") },
-      { id: "home-monthly", slug: "home-monthly", label: home.moilanjee, issue: findIssue("monthly") },
-      { id: "home-yearly-slot", slug: "home-yearly-slot", label: home.yearly, issue: null, unavailable: true },
+      { id: findIssue("weekly")?.id || "home-weekly", slug: findIssue("weekly")?.slug || "home-weekly", label: home.weekly, issue: findIssue("weekly") },
+      { id: findIssue("monthly")?.id || "home-monthly", slug: findIssue("monthly")?.slug || "home-monthly", label: home.moilanjee, issue: findIssue("monthly") },
+      { id: specialIssue?.id || "home-special", slug: specialIssue?.slug || "home-special", label: specialIssue?.title || home.special, issue: specialIssue },
     ];
-  }, [home.moilanjee, home.weekly, home.yearly, result]);
+  }, [home.moilanjee, home.special, home.weekly, result]);
 
   function hrefFor(slide) {
     const issue = slide.issue;
@@ -62,11 +48,11 @@ export default function LatestDigiPaperCard() {
         <span className="min-w-0">{home.digiPaper}</span><ChevronRight size={15} className="shrink-0" aria-hidden="true" />
       </Link>
     </MobileSectionHeading>
-    <PublicationCarousel snap title={home.digiPaper} items={slides} hrefFor={hrefFor} slideLabel={slideLabel}
+    <PublicationCarousel snap stateKey="home:digipaper" title={home.digiPaper} items={slides} hrefFor={hrefFor} slideLabel={slideLabel}
       linkClass="flex flex-col overflow-hidden rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)]"
-      renderSlide={(slide) => slide.issue ? <>
+      renderSlide={(slide, active) => slide.issue ? <>
         <div className="h-[102px] w-full shrink-0 bg-[var(--mobile-surface-secondary)]">
-          <DigiPaperCover src={slide.issue.coverImageUrl} className="size-full" frame={false} />
+          <DigiPaperCover src={slide.issue.coverImageUrl} className="size-full" frame={false} eager={active} defer={!active} optimized sizes="(max-width: 390px) 42vw, 164px" />
         </div>
         <div className="min-h-0 flex-1 px-2.5 pt-2">
           <h3 className="line-clamp-2 text-[13px] font-semibold leading-[18px] text-[var(--mobile-text)]">{slide.label}</h3>
@@ -76,7 +62,7 @@ export default function LatestDigiPaperCard() {
         <div className="grid h-[102px] w-full shrink-0 place-items-center bg-[var(--mobile-surface-secondary)] text-[var(--mobile-brand)]"><Newspaper size={24} aria-hidden="true" /></div>
         <div className="min-h-0 flex-1 px-2.5 pt-2">
           <h3 className="line-clamp-2 text-[13px] font-semibold leading-[18px] text-[var(--mobile-text)]">{slide.label}</h3>
-          <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-[var(--mobile-text-muted)]">{slide.unavailable ? home.yearlyUnavailable : status}</p>
+          <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-[var(--mobile-text-muted)]">{status}</p>
         </div>
       </>} />
   </section>;

@@ -4,7 +4,7 @@ import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 
 export function MobileScreenHeader({ title, leading, actions, className = "" }) {
-  return <header className={`flex min-h-14 items-center gap-3 bg-[var(--mobile-header)] px-4 py-2 text-[var(--mobile-on-header)] ${className}`}>
+  return <header className={`mobile-screen-header flex min-h-14 items-center gap-3 bg-[var(--mobile-header)] px-4 pb-2 pt-[calc(var(--mobile-safe-top)+8px)] text-[var(--mobile-on-header)] ${className}`}>
     {leading}
     <h1 className="min-w-0 flex-1 truncate text-xl font-semibold leading-7">{title}</h1>
     {actions}

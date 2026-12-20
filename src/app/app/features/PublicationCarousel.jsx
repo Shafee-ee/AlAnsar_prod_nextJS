@@ -2,32 +2,51 @@
 
 import Link from "next/link";
 import { Pause, Play } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { homeCardClass, PublicationOrnament } from "./HomePublicationCard";
+import { useHomeSnapshotStore } from "./home/HomeSnapshotProvider";
 
 export default function PublicationCarousel(props) {
   return props.snap ? <SnapPublicationCarousel {...props} /> : <LegacyPublicationCarousel {...props} />;
 }
 
-function SnapPublicationCarousel({ title, items, hrefFor, linkClass = "", renderSlide, fallback, slideLabel, className = "" }) {
-  const [activeSlug, setActiveSlug] = useState(null);
+function SnapPublicationCarousel({ title, items, hrefFor, linkClass = "", renderSlide, fallback, slideLabel, className = "", viewportClassName = "h-[176px]", stateKey }) {
+  const store = useHomeSnapshotStore();
+  const [activeSlug, setActiveSlug] = useState(() => stateKey ? store.getUiState(stateKey, null) : null);
   const viewport = useRef(null);
   const frame = useRef(0);
   const touchStart = useRef(null);
   const suppressClickUntil = useRef(0);
   const requestedIndex = useRef(null);
+  const restoreLock = useRef(false);
   const active = Math.max(0, items.findIndex(({ slug }) => slug === activeSlug));
   const sequence = JSON.stringify(items.map(({ slug }) => slug));
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = viewport.current;
     if (!element || !items.length) return;
     const current = items.findIndex(({ slug }) => slug === activeSlug);
-    const index = current >= 0 ? current : 0;
-    if (items[index].slug !== activeSlug) setActiveSlug(items[index].slug);
+    const saved = stateKey ? store.getUiState(stateKey, null) : null;
+    const savedIndex = saved ? items.findIndex(({ slug }) => slug === saved) : -1;
+    const index = current >= 0 ? current : savedIndex >= 0 ? savedIndex : 0;
+    const selected = items[index].slug;
+    requestedIndex.current = index;
+    restoreLock.current = true;
+    if (selected !== activeSlug) setActiveSlug(selected);
+    if (stateKey) store.setUiState(stateKey, selected);
     const target = index * element.clientWidth;
     if (Math.abs(element.scrollLeft - target) > 1) element.scrollLeft = target;
-  }, [sequence, activeSlug]);
+    let secondFrame = 0;
+    const frameId = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => {
+        requestedIndex.current = null;
+        restoreLock.current = false;
+      });
+    });
+    return () => { window.cancelAnimationFrame(frameId); window.cancelAnimationFrame(secondFrame); };
+  // Active slide changes are handled by goTo()/scroll events; only restore when item identities change.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sequence, stateKey, store]);
 
   useEffect(() => () => window.cancelAnimationFrame(frame.current), []);
 
@@ -37,10 +56,12 @@ function SnapPublicationCarousel({ title, items, hrefFor, linkClass = "", render
     if (!element || !items[bounded]) return;
     requestedIndex.current = bounded;
     setActiveSlug(items[bounded].slug);
+    if (stateKey) store.setUiState(stateKey, items[bounded].slug);
     element.scrollTo({ left: bounded * element.clientWidth, behavior: "smooth" });
   }
 
   function updateActive() {
+    if (restoreLock.current) return;
     if (frame.current) window.cancelAnimationFrame(frame.current);
     frame.current = window.requestAnimationFrame(() => {
       const element = viewport.current;
@@ -55,6 +76,7 @@ function SnapPublicationCarousel({ title, items, hrefFor, linkClass = "", render
         }
       }
       setActiveSlug(items[index].slug);
+      if (stateKey) store.setUiState(stateKey, items[index].slug);
     });
   }
 
@@ -83,7 +105,7 @@ function SnapPublicationCarousel({ title, items, hrefFor, linkClass = "", render
         else if (event.key === "Home") { event.preventDefault(); goTo(0); }
         else if (event.key === "End") { event.preventDefault(); goTo(items.length - 1); }
       }}
-      className="no-scrollbar flex h-[176px] min-w-0 snap-x snap-mandatory overflow-x-auto overscroll-x-contain scroll-smooth rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)] motion-reduce:scroll-auto">
+      className={`no-scrollbar flex ${viewportClassName} min-w-0 snap-x snap-mandatory overflow-x-auto overscroll-x-contain scroll-smooth rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)] motion-reduce:scroll-auto`}>
       {items.length ? items.map((item, index) => <Link key={item.id} href={hrefFor(item)} prefetch={false}
         role="group" aria-roledescription="slide" aria-label={slideLabel(index + 1, items.length)} aria-hidden={index !== active}
         tabIndex={index === active ? 0 : -1} inert={index !== active}

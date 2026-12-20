@@ -17,8 +17,8 @@ export default function DigiPaperReader({ slug, title, filters }) {
   });
 
   return (
-    <main className="flex h-dvh w-full flex-col bg-[#F3F7FB] pb-[env(safe-area-inset-bottom)]">
-      <header className="shrink-0 bg-[#0B477F] px-4 pb-2 pt-[env(safe-area-inset-top)] text-white">
+    <main className="flex h-dvh w-full flex-col bg-[#F3F7FB] pb-[var(--mobile-safe-bottom)]">
+      <header className="shrink-0 bg-[#0B477F] px-4 pb-2 pt-[var(--mobile-safe-top)] text-white">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link href={`${archivePath}?${query}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold">
             <ChevronLeft size={18} aria-hidden="true" />{t.back}

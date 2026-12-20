@@ -8,6 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+import { quranSurahBookmarkId } from "../src/lib/contentIdentifiers.js";
 
 const projectId = "demo-stage24";
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -1900,6 +1901,82 @@ test(
       (await personalRequest("/api/workflow/submitted", outsider)).status,
       401,
     );
+  },
+);
+
+test(
+  "whole-Surah bookmarks use distinct IDs, are idempotent and resolve alongside Ayah bookmarks",
+  settings,
+  async () => {
+    const uid = "quran-whole-surah-bookmarks";
+    const email = await seed(uid);
+    const token = await signInToken(email);
+    const surahId = quranSurahBookmarkId(36);
+    const ayahId = "quran:036:001";
+    const save = (id) => personalRequest("/api/bookmarks", token, "PUT", { type: "quran", id });
+    const list = () => personalRequest("/api/bookmarks?type=quran&lang=en", token);
+    const remove = (id) => personalRequest(`/api/bookmarks?${new URLSearchParams({ type: "quran", id })}`, token, "DELETE");
+
+    assert.equal((await save(surahId)).status, 200);
+    assert.equal((await save(surahId)).status, 200);
+    assert.equal((await save(ayahId)).status, 200);
+    assert.equal((await save("quran-surah:115")).status, 400);
+
+    const collection = db.collection("users").doc(uid).collection("bookmarks");
+    const stored = await collection.get();
+    assert.equal(stored.size, 2);
+    assert.equal(stored.docs.filter((document) => document.data().contentId === surahId).length, 1);
+    assert.ok(stored.docs.some((document) => document.data().contentId === ayahId));
+
+    const items = (await (await list()).json()).items;
+    assert.equal(items.length, 2);
+    assert.deepEqual(items.find((item) => item.id === surahId), {
+      type: "quran", id: surahId, contentKind: "surah", surahNumber: 36,
+      title: "Ya-Sin", href: "/app/quran?surah=36&ayah=1",
+    });
+    assert.equal(items.find((item) => item.id === ayahId)?.contentKind, "ayah");
+    assert.equal(items.find((item) => item.id === ayahId)?.href, "/app/quran?surah=36&ayah=1");
+    assert.equal((await remove(surahId)).status, 200);
+    assert.deepEqual((await (await list()).json()).items.map((item) => item.id), [ayahId]);
+    assert.equal((await collection.get()).size, 1);
+  },
+);
+
+test(
+  "whole-Surah bookmarks use distinct IDs, are idempotent and resolve alongside Ayah bookmarks",
+  settings,
+  async () => {
+    const email = await seed("quran-whole-surah-bookmarks");
+    const token = await signInToken(email);
+    const surahId = quranSurahBookmarkId(36);
+    const ayahId = "quran:036:001";
+    const save = (id) => personalRequest("/api/bookmarks", token, "PUT", { type: "quran", id });
+    const list = () => personalRequest("/api/bookmarks?type=quran&lang=en", token);
+    const remove = (id) => personalRequest(`/api/bookmarks?${new URLSearchParams({ type: "quran", id })}`, token, "DELETE");
+
+    assert.equal((await save(surahId)).status, 200);
+    assert.equal((await save(surahId)).status, 200);
+    assert.equal((await save(ayahId)).status, 200);
+    assert.equal((await save("quran-surah:115")).status, 400);
+
+    const collection = db.collection("users").doc("quran-whole-surah-bookmarks").collection("bookmarks");
+    const stored = await collection.get();
+    assert.equal(stored.size, 2);
+    assert.equal(stored.docs.filter((document) => document.data().contentId === surahId).length, 1);
+    assert.equal(stored.docs.some((document) => document.data().contentId === "quran:036:001" && document.data().contentId === surahId), false);
+
+    const items = (await (await list()).json()).items;
+    assert.equal(items.length, 2);
+    assert.deepEqual(items.find((item) => item.id === surahId), {
+      type: "quran", id: surahId, contentKind: "surah", surahNumber: 36,
+      title: "Ya-Sin", href: "/app/quran?surah=36&ayah=1",
+    });
+    assert.equal(items.find((item) => item.id === ayahId)?.contentKind, "ayah");
+    assert.equal(items.find((item) => item.id === ayahId)?.href, "/app/quran?surah=36&ayah=1");
+    assert.equal((await remove(surahId)).status, 200);
+    const remaining = (await (await list()).json()).items;
+    assert.deepEqual(remaining.map((item) => item.id), [ayahId]);
+    assert.equal((await collection.get()).size, 1);
   },
 );
 

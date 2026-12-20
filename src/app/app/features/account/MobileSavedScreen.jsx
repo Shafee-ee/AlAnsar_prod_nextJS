@@ -9,6 +9,7 @@ import BookmarkButton from "./BookmarkButton";
 import MobileAccountGate from "./MobileAccountGate";
 import { mobileLibraryCopy } from "./mobileLibraryCopy";
 import PersonalPages from "./PersonalPages";
+import SurahArtwork from "../quran/SurahArtwork";
 
 function SavedLibrary({ user, language, t }) {
   const [filter, setFilter] = useState("all");
@@ -29,11 +30,14 @@ function SavedLibrary({ user, language, t }) {
       items.length ? <ul className="space-y-3">
         {items.map((item) => (
           <li key={`${item.type}:${item.id}`} className="rounded-xl border border-[#DCE4ED] bg-white p-3">
-            <p className="text-xs font-semibold text-[#42566E]">{t.filters[item.type]}</p>
-            <Link href={item.href} prefetch={false} lang={item.language}
+            <p className="text-xs font-semibold text-[#42566E]">{item.type === "quran" ? (item.contentKind === "surah" ? t.savedSurah : t.savedAyah) : t.filters[item.type]}</p>
+            {item.type === "quran" && item.contentKind === "surah" ? <div className="flex items-center gap-3">
+              <SurahArtwork metadata={{ number: item.surahNumber, canonicalName: item.title, arabicName: item.arabicName || "" }} />
+              <Link href={item.href} prefetch={false} className="flex min-h-11 min-w-0 flex-1 items-center py-1 text-sm font-semibold leading-5 text-[#104B84] underline-offset-2 [overflow-wrap:anywhere] hover:underline">{item.title}</Link>
+            </div> : <Link href={item.href} prefetch={false} lang={item.language}
               className="flex min-h-11 items-center py-1 text-sm font-semibold leading-5 text-[#104B84] underline-offset-2 [overflow-wrap:anywhere] hover:underline">
               {item.title || t.filters[item.type]}
-            </Link>
+            </Link>}
             <BookmarkButton type={item.type} id={item.id} onRemove={refresh} />
           </li>
         ))}

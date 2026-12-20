@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { normalizeQuranSearch, readLocalQuran, readQuranState, validateQuranDataset, writeLocalQuran, writeQuranState } from "../../../../lib/quranLocalStore";
+import { buildQuranSurahMetadata } from "../../../../lib/quranSurahMetadata.js";
+import { quranAyahContentId, searchQuran } from "../../../../lib/quranSearch.js";
+import { readLocalQuran, readQuranState, validateQuranDataset, writeLocalQuran, writeQuranState } from "../../../../lib/quranLocalStore";
 
-function entryId(surah, ayah) { return `quran:${String(surah).padStart(3, "0")}:${String(ayah).padStart(3, "0")}`; }
+const entryId = quranAyahContentId;
 
 export function useQuranReader() {
   const [dataset, setDataset] = useState(null);
@@ -30,17 +32,18 @@ export function useQuranReader() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
-  const entries = useMemo(() => (dataset?.surahs || []).flatMap((surah) => surah.ayahs.map((ayah) => ({
-    ...ayah, surah: surah.number, surahNameAr: surah.nameAr, surahNameEn: surah.nameEn, surahNameTransliterated: surah.nameTransliterated,
-    contentId: entryId(surah.number, ayah.number), headingEn: `${surah.nameEn} ${ayah.number}`, headingKn: `${surah.nameTransliterated} ${ayah.number}`,
-    textArabic: ayah.text, sourceReference: `${surah.nameEn} ${surah.number}:${ayah.number}`,
-  }))), [dataset]);
+  const surahMetadata = useMemo(() => buildQuranSurahMetadata(dataset?.surahs || []), [dataset]);
+  const entries = useMemo(() => (dataset?.surahs || []).flatMap((surah) => {
+    const metadata = surahMetadata[surah.number - 1];
+    return surah.ayahs.map((ayah) => ({
+      ...ayah, surah: surah.number, surahNameAr: metadata.arabicName, surahNameEn: metadata.canonicalName,
+      surahNameTransliterated: metadata.canonicalName, surahMeaning: metadata.translatedMeaning,
+      contentId: entryId(surah.number, ayah.number), headingEn: `${metadata.canonicalName} ${ayah.number}`, headingKn: `${metadata.canonicalName} ${ayah.number}`,
+      textArabic: ayah.text, sourceReference: `${metadata.canonicalName} ${surah.number}:${ayah.number}`,
+    }));
+  }), [dataset, surahMetadata]);
   const updateState = useCallback(async (changes) => { const next = { ...state, ...changes }; setState(next); await writeQuranState(next).catch(() => {}); }, [state]);
-  return { dataset, entries, state, status, updateState, reload: load, entryId };
+  return { dataset, entries, surahMetadata, state, status, updateState, reload: load, entryId };
 }
 
-export function searchQuran(dataset, query) {
-  const normalized = normalizeQuranSearch(query);
-  if (!normalized) return [];
-  return (dataset?.surahs || []).flatMap((surah) => surah.ayahs.map((ayah) => ({ surah: surah.number, ayah: ayah.number, nameEn: surah.nameEn, nameKn: surah.nameTransliterated, text: ayah.text, contentId: entryId(surah.number, ayah.number), searchText: normalizeQuranSearch(ayah.text) }))).filter((item) => item.searchText.includes(normalized) || normalizeQuranSearch(item.nameEn).includes(normalized) || String(item.surah) === normalized);
-}
+export { searchQuran };

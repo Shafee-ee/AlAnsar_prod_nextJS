@@ -1,6 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useHomeSnapshot } from "../home/HomeSnapshotProvider";
+
+export function useHomeArticles(query) {
+  const snapshot = useHomeSnapshot(`articles:${query}`, async () => {
+    const response = await fetch(`/api/articles/mobile?${query}`, { cache: "no-store" });
+    if (response.status === 404) return {};
+    if (!response.ok) throw new Error("Articles unavailable");
+    return response.json();
+  }, { freshForMs: 60_000, refreshInterval: 60_000, refreshOnFocus: true });
+  return {
+    data: snapshot.hasData ? snapshot.data : null,
+    loading: !snapshot.hasData && snapshot.loading,
+    error: !snapshot.hasData && Boolean(snapshot.error),
+    retry: () => snapshot.refresh(true),
+  };
+}
 
 export function useArticles(query, refresh = false) {
   const [state, setState] = useState(null);

@@ -2,20 +2,31 @@
 
 import { ArrowLeft, BookOpen, LoaderCircle } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 import { useState } from "react";
 import { articleDate, safeImageUrl } from "@/lib/mobileArticleData";
 
-export function ArticleCover({ src, className = "", eager = false, contain = false, branded = false, neutralFallback = false }) {
-  const [failed, setFailed] = useState(null);
+export function ArticleCover({ src, className = "", eager = false, defer = false, optimized = false, sizes, contain = false, branded = false, neutralFallback = false }) {
+  const [state, setState] = useState({ url: null, loaded: false, failed: false });
   const url = safeImageUrl(src);
+  const isLoaded = state.url === url && state.loaded;
+  const isFailed = state.url === url && state.failed;
+  const useOptimizer = optimized && url && new URL(url, "https://app.alansarweekly.com").origin === "https://firebasestorage.googleapis.com";
+  const showLoadTreatment = optimized || defer;
   return (
     <div className={`relative isolate overflow-hidden ${contain ? "" : "bg-[#17466F]"} ${className}`}>
-      {url && failed !== url ? (
+      {defer ? <div className="absolute inset-0 bg-[var(--mobile-surface-secondary)]" aria-hidden="true" /> : url && !isFailed ? <>
+        {showLoadTreatment && !isLoaded && <div className="absolute inset-0 animate-pulse bg-[var(--mobile-surface-secondary)]" aria-hidden="true" />}
+        {useOptimizer ? <Image src={url} alt="" fill sizes={sizes || "100vw"} quality={70} priority={eager} loading={eager ? "eager" : "lazy"} draggable={false}
+          onLoad={() => setState({ url, loaded: true, failed: false })} onError={() => setState({ url, loaded: false, failed: true })}
+          className={`absolute inset-0 size-full ${contain ? "object-contain" : "object-cover"} ${showLoadTreatment && !isLoaded ? "opacity-0" : "opacity-100"} ${showLoadTreatment ? "transition-opacity duration-150" : ""}`} /> : (
         // The existing article store can contain external image URLs.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" loading={eager ? "eager" : "lazy"} decoding="async" draggable={false}
-          onError={() => setFailed(url)} className={`absolute inset-0 size-full ${contain ? "object-contain" : "object-cover"}`} />
-      ) : neutralFallback ? (
+        <img src={url} alt="" loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} decoding="async" draggable={false}
+          onLoad={() => setState({ url, loaded: true, failed: false })} onError={() => setState({ url, loaded: false, failed: true })}
+          className={`absolute inset-0 size-full ${contain ? "object-contain" : "object-cover"} ${showLoadTreatment && !isLoaded ? "opacity-0" : "opacity-100"} ${showLoadTreatment ? "transition-opacity duration-150" : ""}`} />
+        )}
+      </> : neutralFallback ? (
         <div className="absolute inset-0 grid place-items-center bg-[var(--mobile-surface-secondary)] text-[var(--mobile-brand)]" aria-hidden="true"><BookOpen size={28} /></div>
       ) : branded ? (
         <div aria-hidden="true" className="absolute inset-0 bg-[#123A61] bg-[url('/ornaments/top-right-corner.png')] bg-contain bg-right-top bg-no-repeat">

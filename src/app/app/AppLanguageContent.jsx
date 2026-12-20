@@ -9,11 +9,13 @@ import ProfileSetupPrompt from "@/components/ProfileSetupPrompt";
 import { useEffect } from "react";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
-import { AudioProvider } from "./features/audio/AudioPlayerContext";
+import { AudioPlayerHost, AudioProvider } from "./features/audio/AudioPlayerContext";
 import { usePrayerAdjustmentPreferences } from "./features/prayer/usePrayerAdjustmentPreferences.js";
 import { prayerLocationPreferenceKey } from "../../lib/prayerAdjustmentPreferences.js";
 import PrayerReminderCoordinator from "./features/prayer/PrayerReminderCoordinator.jsx";
 import { useAppearance } from "./AppearanceContext";
+import SystemBarAppearance from "./SystemBarAppearance";
+import { HomeSnapshotProvider } from "./features/home/HomeSnapshotProvider";
 
 function PrayerAdjustmentInitializer() {
   const { language } = useAppLanguage();
@@ -30,6 +32,10 @@ function NativeBackHandler() {
       if (!active) return;
       const nativeSheet = document.querySelector("[data-mobile-sheet=\"true\"]");
       if (nativeSheet) {
+        window.dispatchEvent(new CustomEvent("alansar:mobile-sheet-back"));
+        return;
+      }
+      if (document.querySelector("[data-expanded-audio-player=\"true\"]")) {
         window.dispatchEvent(new CustomEvent("alansar:mobile-sheet-back"));
         return;
       }
@@ -60,11 +66,12 @@ export default function AppLanguageContent({ children }) {
     <PrayerReminderCoordinator />
     <NativeBackHandler />
     <NativePushProvider>
-      <AudioProvider><div className="app-container min-h-screen" data-mobile-theme={theme}>
+      <AudioProvider><HomeSnapshotProvider><SystemBarAppearance /><div className="app-container min-h-screen" data-mobile-theme={theme}>
         <ProfileSetupPrompt language={language} />
         <AppHeader />
         <AppNavigation>{children}</AppNavigation>
-      </div></AudioProvider>
+        <AudioPlayerHost />
+      </div></HomeSnapshotProvider></AudioProvider>
     </NativePushProvider>
   </AppLocationProvider>;
 }

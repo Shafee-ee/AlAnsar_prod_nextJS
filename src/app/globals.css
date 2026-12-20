@@ -140,7 +140,7 @@ body {
 
 :root {
   --app-nav-height: 64px;
-  --app-nav-clearance: calc(var(--app-nav-height) + env(safe-area-inset-bottom, 0px) + 12px);
+  --app-nav-clearance: calc(var(--app-nav-height) + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 12px);
 }
 
 .app-bottom-nav {
@@ -148,7 +148,7 @@ body {
   bottom: 0;
   width: min(100vw, var(--app-container-max));
   min-height: var(--app-nav-height);
-  padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px));
+  padding: 4px 8px calc(4px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
   border: 0;
   border-top: 1px solid var(--mobile-border);
   border-radius: 0;
@@ -164,8 +164,8 @@ html:has(.app-bottom-nav) {
   scroll-padding-bottom: var(--app-nav-clearance);
 }
 
-.app-container:has(.app-compact-header) { padding-top: env(safe-area-inset-top, 0px); }
-.app-compact-header { padding-top: 8px; }
+.app-container:has(.app-compact-header) { padding-top: 0; }
+.app-compact-header { padding-top: calc(8px + var(--mobile-safe-top)); }
 .app-home { background: var(--mobile-page); }
 
 .app-container:has(.app-home) {
@@ -242,6 +242,7 @@ input[type="submit"] {
   --mobile-text-secondary: #536A7E;
   --mobile-text-muted: #687C8D;
   --mobile-border: #DCE4ED;
+  --mobile-border-strong: #B9C9D8;
   --mobile-divider: #E9EDF0;
   --mobile-focus: #0C5598;
   --mobile-selected: #E8F2FC;
@@ -276,8 +277,8 @@ input[type="submit"] {
   --mobile-motion-fast: 120ms;
   --mobile-motion-standard: 200ms;
   --mobile-motion-emphasis: 300ms;
-  --mobile-safe-top: env(safe-area-inset-top, 0px);
-  --mobile-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --mobile-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --mobile-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   background: var(--mobile-page);
   color: var(--mobile-text);
   font-family: var(--mobile-font-sans);
@@ -300,6 +301,7 @@ html[data-mobile-theme="dark"] .app-container,
   --mobile-text-secondary: #C1CDD6;
   --mobile-text-muted: #A5B5C2;
   --mobile-border: #354B5C;
+  --mobile-border-strong: #4B6578;
   --mobile-divider: #2A4051;
   --mobile-focus: #9DD2FF;
   --mobile-selected: #203E55;

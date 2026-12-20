@@ -66,5 +66,6 @@ export async function writeQuranState(state) {
 }
 
 export function normalizeQuranSearch(value) {
-  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed]/g, "").replace(/[ـ\u0640]/g, "").replace(/\s+/g, " ").trim().toLocaleLowerCase();
+  return String(value || "").normalize("NFKD").replace(/\p{M}+/gu, "").replace(/[ـ\u0640]/g, "")
+    .replace(/[\-'’‘'`´‐‑‒–—―−]/g, " ").replace(/\s+/g, " ").trim().toLocaleLowerCase();
 }

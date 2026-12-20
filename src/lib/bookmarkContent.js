@@ -4,6 +4,7 @@ import { visibleTranslation } from "./mobileArticleData.js";
 import { hasPublicContentVisibility } from "./contentVisibility.js";
 import { localizedQna, readReleasedQna } from "./releasedQna.js";
 import { DEVOTIONAL_CATALOG_COLLECTION, DEVOTIONAL_CATALOG_CURRENT_ID, DEVOTIONAL_RELEASE_COLLECTION } from "./devotionalPublication.js";
+import { resolveQuranBookmark } from "./quranBookmarkContent.js";
 
 export async function resolveBookmarkContent(type, id, lang, read = (ref) => ref.get()) {
   if (!BOOKMARK_TYPES.includes(type) || !isContentId(id)) return null;
@@ -30,9 +31,7 @@ export async function resolveBookmarkContent(type, id, lang, read = (ref) => ref
   }
 
   if (type === "quran") {
-    const match = /^quran:(\d{3}):(\d{3})$/.exec(id);
-    if (!match || Number(match[1]) < 1 || Number(match[1]) > 114 || Number(match[2]) < 1) return null;
-    return { type, id, title: `Quran ${Number(match[1])}:${Number(match[2])}`, href: `/app/quran?surah=${Number(match[1])}&ayah=${Number(match[2])}` };
+    return resolveQuranBookmark(id);
   }
 
   const ref = adminDB.collection("articles").doc(id);

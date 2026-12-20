@@ -4,7 +4,6 @@ import Link from "next/link";
 import { CalendarDays, MapPin } from "lucide-react";
 import { useMemo, useState } from "react";
 import { LOCATION_ID } from "@/lib/namazTimetable";
-import { usePublicHijriDates } from "@/hooks/usePublicHijriDates";
 import { hijriDateLabel } from "@/lib/hijriDateLabel";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { useAppLocation } from "../location/LocationContext";
@@ -12,6 +11,7 @@ import LocationPicker, { locationName } from "../location/LocationPicker";
 import { buildCalendarRoute } from "../calendar/calendarNavigation";
 import { MobileIconButton } from "../../components/MobilePrimitives";
 import { homeCopy } from "./homeCopy";
+import { useHomeHijriDates } from "./useHomeHijriDates";
 
 export default function HomeHijriLocationRow() {
   const { language } = useAppLanguage();
@@ -19,7 +19,7 @@ export default function HomeHijriLocationRow() {
   const { location } = useAppLocation();
   const [showLocation, setShowLocation] = useState(false);
   const cityId = LOCATION_ID.test(location.id) ? location.id : undefined;
-  const { cities, status } = usePublicHijriDates(cityId);
+  const { cities, status } = useHomeHijriDates(cityId);
   const city = useMemo(() => cities.find((item) => item.id === location.id)
     || cities.find((item) => item.name.toLocaleLowerCase() === location.city.toLocaleLowerCase()), [cities, location.city, location.id]);
   const label = city?.date ? hijriDateLabel(city.date, language)

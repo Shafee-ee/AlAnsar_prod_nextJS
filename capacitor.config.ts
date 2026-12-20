@@ -9,6 +9,11 @@ url: process.env.CAPACITOR_APP_URL || 'https://www.alansarweekly.com/app',
  cleartext: false
   },
   plugins: {
+    SystemBars: {
+      style: 'DARK',
+      insetsHandling: 'css',
+      initialViewportFitValueHint: 'cover',
+    },
     FirebaseAuthentication: {
       providers: ['google.com'],
     },

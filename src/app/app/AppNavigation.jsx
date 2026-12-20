@@ -24,6 +24,7 @@ import { hasVerifiedMobileProfile } from "./features/auth/MobileAuthUI";
 import { mobileAccountPaths } from "./features/auth/mobileAuthNavigation";
 import { useInboxRefresh } from "./features/notifications/useInboxRefresh";
 import { mobileNotificationCopy } from "./features/notifications/mobileNotificationCopy";
+import { useHomeSnapshotStore } from "./features/home/HomeSnapshotProvider";
 
 const home = { href: "/app", icon: House, en: "Home", kn: "ಮುಖಪುಟ" };
 const profile = {
@@ -82,6 +83,7 @@ export default function AppNavigation({ children }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const { language } = useAppLanguage();
+  const snapshots = useHomeSnapshotStore();
   const session = useAuth();
   const staff = isStaffPath(pathname);
   const article =
@@ -151,6 +153,12 @@ export default function AppNavigation({ children }) {
               <Link
                 key={href}
                 href={destination}
+                onClick={href === home.href ? () => {
+                  snapshots.setUiState(`home:scroll:${language}`, 0);
+                  try { sessionStorage.setItem(`alansar-home-scroll:${language}`, "0"); } catch {}
+                  const homeScroller = document.querySelector(".app-home");
+                  if (homeScroller) homeScroller.scrollTop = 0;
+                } : undefined}
                 aria-current={
                   current
                     ? pathname === href

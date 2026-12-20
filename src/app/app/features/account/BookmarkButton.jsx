@@ -12,7 +12,7 @@ import { mobileAuthHref } from "../auth/mobileAuthNavigation";
 import { mobileLibraryCopy } from "./mobileLibraryCopy";
 import { usePersonalContent } from "./usePersonalContent";
 
-function SignedInBookmark({ user, type, id, language, t, onRemove }) {
+function SignedInBookmark({ user, type, id, language, t, onRemove, mobileAppearance }) {
   const params = new URLSearchParams({ type, id, lang: language });
   const url = `/api/bookmarks?${params}`;
   const state = usePersonalContent(user, onRemove ? null : url);
@@ -49,7 +49,7 @@ function SignedInBookmark({ user, type, id, language, t, onRemove }) {
   if (!onRemove && state.data?.available === false && !state.data.saved) return <p className="text-xs text-[#42566E]">{t.unavailable}</p>;
 
   return <div>
-    <button type="button" className={secondaryButton + " gap-1.5 bg-white"}
+    <button type="button" className={mobileAppearance ? "mobile-button-secondary inline-flex items-center justify-center gap-1.5 px-3 text-sm" : secondaryButton + " gap-1.5 bg-white"}
       aria-label={onRemove ? t.remove : t.save}
       aria-pressed={onRemove ? undefined : saved}
       disabled={busy || (!onRemove && state.loading)} onClick={change}>
@@ -60,7 +60,7 @@ function SignedInBookmark({ user, type, id, language, t, onRemove }) {
   </div>;
 }
 
-export default function BookmarkButton({ type, id, returnTo, onRemove }) {
+export default function BookmarkButton({ type, id, returnTo, onRemove, mobileAppearance = false }) {
   const session = useAuth();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -69,10 +69,10 @@ export default function BookmarkButton({ type, id, returnTo, onRemove }) {
   if (!id || !session.authReady) return null;
   if (!hasVerifiedMobileProfile(session)) {
     const destination = returnTo || pathname + (search.size ? `?${search}` : "");
-    return <Link href={mobileAuthHref("login", destination)} className={secondaryButton + " gap-1.5 bg-white"}>
+    return <Link href={mobileAuthHref("login", destination)} className={mobileAppearance ? "mobile-button-secondary inline-flex items-center justify-center gap-1.5 px-3 text-sm" : secondaryButton + " gap-1.5 bg-white"}>
       <Bookmark size={17} aria-hidden="true" />{t.signIn}
     </Link>;
   }
   return <SignedInBookmark key={`${session.user.uid}:${type}:${id}`} user={session.user}
-    type={type} id={id} language={language} t={t} onRemove={onRemove} />;
+    type={type} id={id} language={language} t={t} onRemove={onRemove} mobileAppearance={mobileAppearance} />;
 }

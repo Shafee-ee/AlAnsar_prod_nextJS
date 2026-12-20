@@ -3,27 +3,30 @@
 import { ArrowLeft, BookOpen, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import ImageLoadingSurface from "../ImageLoadingSurface";
 import { articleDate, safeImageUrl } from "@/lib/mobileArticleData";
 
 export function ArticleCover({ src, className = "", eager = false, defer = false, optimized = false, sizes, contain = false, branded = false, neutralFallback = false }) {
   const [state, setState] = useState({ url: null, loaded: false, failed: false });
   const url = safeImageUrl(src);
+  const currentUrl = useRef(url);
+  useLayoutEffect(() => { currentUrl.current = url; }, [url]);
   const isLoaded = state.url === url && state.loaded;
   const isFailed = state.url === url && state.failed;
   const useOptimizer = optimized && url && new URL(url, "https://app.alansarweekly.com").origin === "https://firebasestorage.googleapis.com";
   const showLoadTreatment = optimized || defer;
   return (
     <div className={`relative isolate overflow-hidden ${contain ? "" : "bg-[#17466F]"} ${className}`}>
-      {defer ? <div className="absolute inset-0 bg-[var(--mobile-surface-secondary)]" aria-hidden="true" /> : url && !isFailed ? <>
-        {showLoadTreatment && !isLoaded && <div className="absolute inset-0 animate-pulse bg-[var(--mobile-surface-secondary)]" aria-hidden="true" />}
-        {useOptimizer ? <Image src={url} alt="" fill sizes={sizes || "100vw"} quality={70} priority={eager} loading={eager ? "eager" : "lazy"} draggable={false}
-          onLoad={() => setState({ url, loaded: true, failed: false })} onError={() => setState({ url, loaded: false, failed: true })}
+      {defer ? <ImageLoadingSurface /> : url && !isFailed ? <>
+        {showLoadTreatment && !isLoaded && <ImageLoadingSurface />}
+        {useOptimizer ? <Image src={url} alt="" fill sizes={sizes || "100vw"} quality={70} priority={eager} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "low"} decoding="async" draggable={false}
+          onLoad={() => { if (currentUrl.current === url) setState({ url, loaded: true, failed: false }); }} onError={() => { if (currentUrl.current === url) setState({ url, loaded: false, failed: true }); }}
           className={`absolute inset-0 size-full ${contain ? "object-contain" : "object-cover"} ${showLoadTreatment && !isLoaded ? "opacity-0" : "opacity-100"} ${showLoadTreatment ? "transition-opacity duration-150" : ""}`} /> : (
         // The existing article store can contain external image URLs.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} decoding="async" draggable={false}
-          onLoad={() => setState({ url, loaded: true, failed: false })} onError={() => setState({ url, loaded: false, failed: true })}
+        <img src={url} alt="" loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : defer ? "auto" : "low"} decoding="async" draggable={false}
+          onLoad={() => { if (currentUrl.current === url) setState({ url, loaded: true, failed: false }); }} onError={() => { if (currentUrl.current === url) setState({ url, loaded: false, failed: true }); }}
           className={`absolute inset-0 size-full ${contain ? "object-contain" : "object-cover"} ${showLoadTreatment && !isLoaded ? "opacity-0" : "opacity-100"} ${showLoadTreatment ? "transition-opacity duration-150" : ""}`} />
         )}
       </> : neutralFallback ? (

@@ -693,18 +693,10 @@ test(
 );
 
 test(
-  "public mobile browsing and anonymous submission remain available without authentication",
+  "public mobile browsing remains available while question drafts require sign-in",
   settings,
   async (t) => {
     const { page } = await pageFor(t, 390);
-    await page.route("**/api/qna/user-submission", (route) => {
-      assert.equal(route.request().headers().authorization, undefined);
-      assert.equal(
-        route.request().postDataJSON().question,
-        "An anonymous mobile verification question.",
-      );
-      return route.fulfill({ json: { success: true } });
-    });
     await page.goto(origin + "/app/articles");
     await page
       .getByRole("heading", { name: "Articles", exact: true })
@@ -715,16 +707,24 @@ test(
         parseFloat(getComputedStyle(element).paddingBottom),
       );
     assert.ok(articleClearance >= 84);
-    await page.goto(origin + "/app/qna/submit");
+    const draft = "A mobile question draft preserved through sign in.";
+    await page.goto(origin + `/app/qna/submit?question=${encodeURIComponent(draft)}`);
     await page
       .getByPlaceholder("Type your question…")
-      .fill("An anonymous mobile verification question.");
+      .fill(draft);
     await page.getByPlaceholder("Your name").fill("Fixture");
     await page.getByPlaceholder("Your email").fill("guest@example.invalid");
-    const submitted = page.waitForResponse("**/api/qna/user-submission");
-    await page.getByRole("button", { name: "Submit your question" }).click();
-    assert.equal((await submitted).status(), 200);
-    assert.equal(new URL(page.url()).pathname, "/app/qna/submit");
+    assert.equal(await page.getByRole("button", { name: "Submit your question", exact: true }).count(), 0);
+    const signIn = page.getByRole("link", { name: "Sign in to submit your question", exact: true });
+    assert.match(await signIn.getAttribute("href"), /returnTo=.*qna%2Fsubmit/);
+    const email = await seed("stage33-search-first-draft");
+    await signIn.click();
+    await page.waitForURL((url) => url.pathname === "/app/login");
+    assert.equal(new URL(page.url()).searchParams.get("returnTo"), "/app/qna/submit");
+    await mobileLogin(page, email);
+    await page.waitForURL((url) => url.pathname === "/app/qna/submit");
+    assert.equal(await page.getByPlaceholder("Type your question…").inputValue(), draft);
+    assert.equal(await page.getByRole("button", { name: "Submit your question", exact: true }).count(), 1);
 
     await page.goto(
       origin +
@@ -742,10 +742,19 @@ test(
   async (t) => {
     const { page } = await pageFor(t, 390);
     const searches = [];
+    let networkFailures = 0;
+    let submissionSearchFailures = 0;
+    const submissionRequests = [];
+    await page.route("**/api/qna/user-submission", (route) => {
+      submissionRequests.push(route.request().postDataJSON());
+      return route.fulfill({ status: 500, json: { error: "isolated fixture" } });
+    });
     await page.route("**/api/qa-search", (route) => {
       const body = route.request().postDataJSON();
       searches.push(body);
-      if (body.query === "network failure")
+      if (body.query === "network failure" && networkFailures++ === 0)
+        return route.fulfill({ status: 503, json: { success: false } });
+      if (body.query === "submission search failure" && submissionSearchFailures++ === 0)
         return route.fulfill({ status: 503, json: { success: false } });
       if (body.query === "no match")
         return route.fulfill({ json: { success: true, noMatch: true } });
@@ -806,7 +815,7 @@ test(
     assert.equal(searches.at(-1).query, "How can I help my neighbour?");
     assert.equal(
       await page
-        .getByText("Submit your question to our scholars.", { exact: true })
+        .getByText("Didn't find the answer you were looking for?", { exact: true })
         .count(),
       1,
     );
@@ -864,6 +873,18 @@ test(
       await page.getByText("No matching answers", { exact: true }).count(),
       0,
     );
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    await page.getByText("Offer support with kindness.", { exact: true }).waitFor();
+
+    const submitterEmail = await seed("stage33-search-first-failure");
+    await loginForStaffPage(page, submitterEmail, "/app/qna/submit?question=submission%20search%20failure");
+    const submit = page.getByRole("button", { name: "Submit your question", exact: true });
+    await submit.click();
+    await page.getByRole("alert").filter({ hasText: "We couldn’t complete a verified Q&A archive search." }).waitFor();
+    assert.equal(submissionRequests.length, 0);
+    await submit.click();
+    await page.getByRole("heading", { name: "Similar published answers", exact: true }).waitFor();
+    assert.equal(submissionRequests.length, 0);
 
     await page.locator(".app-masthead select").selectOption("kn");
     await page
@@ -3474,12 +3495,22 @@ test(
       .update({ displayName: "Second Fixture Ustaad" });
 
     const intakeQuestion = `Stage 32 fixture submission. ${longKannada}`;
+    const archiveSearch = await fetch(origin + "/api/qa-search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: intakeQuestion, lang: "kn" }),
+    });
+    assert.equal(archiveSearch.status, 200);
+    const { searchReceipt } = await archiveSearch.json();
+    assert.equal(typeof searchReceipt, "string");
     const intake = await personalRequest(
       "/api/qna/user-submission",
       owner,
       "POST",
       {
         question: intakeQuestion,
+        lang: "kn",
+        searchReceipt,
         name: "Fixture Owner",
         requestId: "stage32-workflow-intake-request",
         deliveryPreference: "email",
@@ -4157,9 +4188,18 @@ test(
       await submit.isEnabled(),
       "The signed-in fixture has a valid name, email and question.",
     );
+    const searchResponse = submitter.waitForResponse("**/api/qa-search");
+    await submit.click();
+    assert.equal((await searchResponse).status(), 200);
+    const noMatches = submitter.getByRole("status").filter({ hasText: "No relevant published answers were found." });
+    let submitAction = submitter.getByRole("button", { name: /Submit anyway/i });
+    try {
+      await noMatches.waitFor({ timeout: 3000 });
+      submitAction = submit;
+    } catch { /* A relevant answer is displayed with a discreet submit-anyway action. */ }
     const [intake] = await Promise.all([
       submitter.waitForResponse("**/api/qna/user-submission"),
-      submit.click(),
+      submitAction.click(),
     ]);
     assert.equal(intake.status(), 200);
     const { id } = await intake.json();

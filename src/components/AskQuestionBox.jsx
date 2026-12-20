@@ -9,6 +9,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/components/AuthProvider";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { clientUuid } from "@/lib/clientUuid";
+import { mobileAuthHref } from "@/app/app/features/auth/mobileAuthNavigation.js";
 
 export default function AskQuestionBox({
   initialQuestion = "",
@@ -26,13 +27,20 @@ export default function AskQuestionBox({
   const [phone, setPhone] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [similarQuestions, setSimilarQuestions] = useState([]);
+  const [archiveSearchCompleted, setArchiveSearchCompleted] = useState(false);
   const [checkingSimilar, setCheckingSimilar] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
   const qnaInputRef = useRef(null);
   const submissionRequestRef = useRef(null);
+  const searchReceiptRef = useRef(null);
   const draftKey = "alansar:qna-submission-draft:v1";
   const pathname = usePathname();
   const mobile = pathname?.startsWith("/app");
+  const formTextClass = mobile ? "text-[var(--mobile-text)]" : "text-[#142C54]";
+  const formMutedClass = mobile ? "text-[var(--mobile-text-muted)]" : "text-[#42566E]";
+  const formFieldClass = mobile
+    ? "border-[var(--mobile-border)] bg-[var(--mobile-surface-secondary)] text-[var(--mobile-text)] placeholder:text-[var(--mobile-text-muted)]"
+    : "border-[#B9C7D6] bg-white text-[#142C54] placeholder:text-[#64748B]";
 
   const emailIsValid =
     email.trim() === "" || /^\S+@\S+\.\S+$/.test(email.trim());
@@ -60,7 +68,15 @@ export default function AskQuestionBox({
     setName("");
     setIsAnonymous(false);
     setSubmitError("");
+    setArchiveSearchCompleted(false);
+    searchReceiptRef.current = null;
     onClose?.();
+  };
+
+  const persistDraft = () => {
+    try {
+      window.sessionStorage.setItem(draftKey, JSON.stringify({ question, email, name, phone, country, isAnonymous }));
+    } catch { /* Session storage is optional. */ }
   };
 
   const AnonMessage = {
@@ -114,6 +130,10 @@ export default function AskQuestionBox({
       guestEmail: "A valid email address is required for guest submissions.",
       answerDelivery: "We will deliver the answer to you by email.",
       country: "Country",
+      searchFailed: "We couldn’t complete a verified Q&A archive search. Please retry before submitting.",
+      signInToSubmit: "Sign in to submit your question",
+      signInRequired: "Sign in before submitting. Your draft will be kept while you sign in.",
+      noArchiveMatches: "No relevant published answers were found. Review your question, then submit if you still need help.",
     },
     kn: {
       prompt: "ನಿಮಗೆ ಉತ್ತರ ಬೇಕಾದ ಯಾವುದೇ ಪ್ರಶ್ನೆಗಳಿವೆಯೇ?",
@@ -131,6 +151,10 @@ export default function AskQuestionBox({
       guestEmail: "ಅತಿಥಿ ಸಲ್ಲಿಕೆಗಳಿಗೆ ಮಾನ್ಯ ಇಮೇಲ್ ವಿಳಾಸ ಅಗತ್ಯವಿದೆ.",
       answerDelivery: "ನಾವು ಉತ್ತರವನ್ನು ಇಮೇಲ್ ಮೂಲಕ ನಿಮಗೆ ಕಳುಹಿಸುತ್ತೇವೆ.",
       country: "ದೇಶ",
+      searchFailed: "ಪ್ರಕಟಿತ ಪ್ರಶ್ನೋತ್ತರ ಸಂಗ್ರಹದ ಪರಿಶೀಲನೆಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಸಲ್ಲಿಸುವ ಮೊದಲು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      signInToSubmit: "ಪ್ರಶ್ನೆ ಸಲ್ಲಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
+      signInRequired: "ಪ್ರಶ್ನೆ ಸಲ್ಲಿಸುವ ಮೊದಲು ಸೈನ್ ಇನ್ ಮಾಡಿ. ಸೈನ್ ಇನ್ ಮಾಡುವಾಗ ನಿಮ್ಮ ಕರಡು ಉಳಿಸಲಾಗುತ್ತದೆ.",
+      noArchiveMatches: "ಸಂಬಂಧಿತ ಪ್ರಕಟಿತ ಉತ್ತರಗಳು ಕಂಡುಬಂದಿಲ್ಲ. ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಪರಿಶೀಲಿಸಿ, ಇನ್ನೂ ಸಹಾಯ ಬೇಕಿದ್ದರೆ ಸಲ್ಲಿಸಿ.",
     },
   }[lang];
 
@@ -153,6 +177,7 @@ export default function AskQuestionBox({
     if (!draftReady) return;
     try {
       if (question.trim() || email.trim() || name.trim() || phone.trim()) window.sessionStorage.setItem(draftKey, JSON.stringify({ question, email, name, phone, country, isAnonymous }));
+      else window.sessionStorage.removeItem(draftKey);
     } catch { /* Session storage is optional. */ }
   }, [country, draftReady, email, isAnonymous, name, phone, question]);
 
@@ -173,6 +198,7 @@ export default function AskQuestionBox({
 
   const submitQuestion = async (isAnonymousChoice, suggestedQnaIds = []) => {
     try {
+      if (!user || !searchReceiptRef.current) return;
       setSubmitError("");
       setLoading(true);
       if (!submissionRequestRef.current)
@@ -185,6 +211,8 @@ export default function AskQuestionBox({
         },
         body: JSON.stringify({
           question,
+          lang,
+          searchReceipt: searchReceiptRef.current,
           requestId: submissionRequestRef.current,
           isAnonymous: isAnonymousChoice,
           email: email.trim(),
@@ -203,12 +231,16 @@ export default function AskQuestionBox({
       const data = await res.json();
 
       if (!res.ok) {
-        setSubmitError(formCopy.submissionError);
+        setSubmitError(data?.error || formCopy.submissionError);
+        searchReceiptRef.current = null;
+        setArchiveSearchCompleted(false);
         setLoading(false);
         return;
       }
       setMode("success");
       submissionRequestRef.current = null;
+      searchReceiptRef.current = null;
+      setArchiveSearchCompleted(false);
       setQuestion("");
       setEmail("");
       setPhone("");
@@ -225,20 +257,34 @@ export default function AskQuestionBox({
   };
 
   const prepareSubmission = async (isAnonymousChoice) => {
-    if (loading || checkingSimilar) return;
+    if (!user || loading || checkingSimilar) return;
+    if (archiveSearchCompleted && searchReceiptRef.current) {
+      void submitQuestion(isAnonymousChoice, []);
+      return;
+    }
     setSubmitError("");
+    setArchiveSearchCompleted(false);
+    searchReceiptRef.current = null;
     setCheckingSimilar(true);
     try {
       const response = await fetch("/api/qa-search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: question.trim(), lang }) });
       const data = await response.json();
+      if (!response.ok || data?.success === false || typeof data?.searchReceipt !== "string") {
+        setSubmitError(formCopy.searchFailed);
+        return;
+      }
+      searchReceiptRef.current = data.searchReceipt;
       const suggestions = Array.isArray(data?.suggestions) ? data.suggestions.slice(0, 3) : [];
       if (response.ok && suggestions.length) {
         setSimilarQuestions(suggestions);
         return;
       }
-    } catch { /* Search is advisory; submission remains available. */ }
+      setArchiveSearchCompleted(true);
+    } catch {
+      setSubmitError(formCopy.searchFailed);
+    }
     finally { setCheckingSimilar(false); }
-    void submitQuestion(isAnonymousChoice, []);
+    if (searchReceiptRef.current) void submitQuestion(isAnonymousChoice, []);
   };
 
   const submitAnyway = () => {
@@ -261,10 +307,10 @@ export default function AskQuestionBox({
 
   return (
     <div className="w-full flex justify-center px-4 py-5 sm:px-0">
-      <div className="w-full max-w-2xl rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#DCE4ED] sm:p-6">
+      <div className={`w-full max-w-2xl rounded-2xl p-4 shadow-sm ring-1 sm:p-6 ${mobile ? "bg-[var(--mobile-surface)] ring-[var(--mobile-border)]" : "bg-white ring-[#DCE4ED]"}`}>
         {mode === "collapsed" && (
           <div className="space-y-5 text-center">
-            <p className="text-lg font-medium text-[#142C54]">
+            <p className={`text-lg font-medium ${formTextClass}`}>
               {formCopy.prompt}
             </p>
 
@@ -290,7 +336,7 @@ export default function AskQuestionBox({
             <div className="space-y-1.5">
               <label
                 htmlFor="qna-question"
-                className="block text-sm font-semibold text-[#142C54]"
+                className={`block text-sm font-semibold ${formTextClass}`}
               >
                 {formCopy.question}
               </label>
@@ -300,13 +346,18 @@ export default function AskQuestionBox({
                 enterKeyHint="next"
                 maxLength={5000}
                 value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                className="min-h-32 w-full resize-y rounded-xl border border-[#B9C7D6] bg-white p-4 text-base leading-6 text-[#142C54] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0C5598]"
+                onChange={(e) => {
+                  setQuestion(e.target.value);
+                  setArchiveSearchCompleted(false);
+                  setSimilarQuestions([]);
+                  searchReceiptRef.current = null;
+                }}
+                className={`min-h-32 w-full resize-y rounded-xl border p-4 text-base leading-6 focus:outline-none focus:ring-2 focus:ring-[#0C5598] ${formFieldClass}`}
                 rows={4}
               />
             </div>
 
-            <label className="flex min-h-11 items-center gap-2 text-sm text-[#42566E]">
+            <label className={`flex min-h-11 items-center gap-2 text-sm ${formMutedClass}`}>
               <input
                 type="checkbox"
                 checked={isAnonymous}
@@ -328,7 +379,7 @@ export default function AskQuestionBox({
               <div className="space-y-1.5">
                 <label
                   htmlFor="qna-name"
-                  className="block text-sm font-semibold text-[#142C54]"
+                  className={`block text-sm font-semibold ${formTextClass}`}
                 >
                   {formCopy.name}
                 </label>
@@ -338,14 +389,14 @@ export default function AskQuestionBox({
                   placeholder={formCopy.name}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className={`min-h-11 w-full rounded-xl border border-[#B9C7D6] p-3 text-base text-[#142C54] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0C5598] ${isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""}`}
+                  className={`min-h-11 w-full rounded-xl border p-3 text-base focus:outline-none focus:ring-2 focus:ring-[#0C5598] ${formFieldClass} ${isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""}`}
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label
                   htmlFor="qna-email"
-                  className="block text-sm font-semibold text-[#142C54]"
+                  className={`block text-sm font-semibold ${formTextClass}`}
                 >
                   {formCopy.email}
                 </label>
@@ -355,11 +406,11 @@ export default function AskQuestionBox({
                   placeholder={formCopy.email}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className={`min-h-11 w-full rounded-xl border border-[#B9C7D6] p-3 text-base text-[#142C54] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0C5598] ${isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""}`}
+                  className={`min-h-11 w-full rounded-xl border p-3 text-base focus:outline-none focus:ring-2 focus:ring-[#0C5598] ${formFieldClass} ${isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""}`}
                 />
               </div>
               {email.trim() && (
-                <p className="text-xs text-[#42566E]">
+                <p className={`text-xs ${formMutedClass}`}>
                   {formCopy.answerDelivery}
                 </p>
               )}
@@ -373,7 +424,7 @@ export default function AskQuestionBox({
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
                   aria-label={formCopy.country}
-                  className={`w-[105px] min-w-0 max-w-[105px] shrink-0 rounded-xl border border-[#B9C7D6] bg-white px-3 py-3 text-sm text-[#142C54] focus:outline-none focus:ring-2 focus:ring-[#0C5598] ${
+                  className={`w-[105px] min-w-0 max-w-[105px] shrink-0 rounded-xl border px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0C5598] ${formFieldClass} ${
                     isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""
                   }`}
                 >
@@ -399,7 +450,7 @@ export default function AskQuestionBox({
                       .slice(0, 15);
                     setPhone(value);
                   }}
-                  className={`min-h-11 min-w-0 flex-1 rounded-xl border border-[#B9C7D6] p-3 text-base text-[#142C54] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0C5598] ${
+                  className={`min-h-11 min-w-0 flex-1 rounded-xl border p-3 text-base focus:outline-none focus:ring-2 focus:ring-[#0C5598] ${formFieldClass} ${
                     isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""
                   }`}
                 />
@@ -408,7 +459,7 @@ export default function AskQuestionBox({
                 <p className="text-xs text-amber-700">{formCopy.guestEmail}</p>
               )}
             </div>
-            {!hasContact && (
+            {!hasContact && user && (
               <p className="text-sm text-[#9B5A00]" role="alert">
                 {ValidationMessage[lang].contact}
               </p>
@@ -435,14 +486,15 @@ export default function AskQuestionBox({
               </p>
             )}
             {similarQuestions.length > 0 && (
-              <section aria-labelledby="similar-questions-heading" className="rounded-xl border border-[#B9CADD] bg-[#F5F9FD] p-4">
-                <h3 id="similar-questions-heading" className="font-semibold text-[#142C54]">{lang === "kn" ? "ಇದೇ ರೀತಿಯ ಪ್ರಕಟಿತ ಉತ್ತರಗಳು" : "Similar published answers"}</h3>
-                <p className="mt-1 text-sm text-[#42566E]">{lang === "kn" ? "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸುವ ಮೊದಲು ಇವುಗಳನ್ನು ಪರಿಶೀಲಿಸಿ." : "Review these before submitting your question."}</p>
-                <div className="mt-3 space-y-2">{similarQuestions.map((item) => <a key={item.id} href={mobile ? `/app/qna?answer=${encodeURIComponent(item.id)}` : `/qna/${encodeURIComponent(item.id)}?lang=${lang}`} target="_blank" rel="noreferrer" className="block rounded-lg bg-white p-3 text-sm font-semibold text-[#104B84] underline">{item.question}</a>)}</div>
-                <div className="mt-3 flex flex-wrap items-center gap-3"><button type="button" onClick={submitAnyway} className="min-h-11 rounded-xl bg-[#0C5598] px-4 py-2 font-semibold text-white">{lang === "kn" ? "ಆದರೂ ಸಲ್ಲಿಸಿ" : "Submit Anyway"}</button>{!user && <a href={mobile ? "/app/login?returnTo=/app/qna/submit" : "/login"} className="text-sm font-semibold text-[#104B84] underline">{lang === "kn" ? "ಸೈನ್ ಇನ್ ಮಾಡಿ" : "Sign in to track your question"}</a>}{user && <a href={mobile ? "/app/submitted" : "/dashboard"} className="text-sm font-semibold text-[#104B84] underline">{lang === "kn" ? "ನಿಮ್ಮ ಪ್ರಶ್ನೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ" : "Track your questions"}</a>}</div>
+              <section aria-labelledby="similar-questions-heading" className={`rounded-xl border p-4 ${mobile ? "border-[var(--mobile-border)] bg-[var(--mobile-surface-secondary)]" : "border-[#B9CADD] bg-[#F5F9FD]"}`}>
+                <h3 id="similar-questions-heading" className={`font-semibold ${formTextClass}`}>{lang === "kn" ? "ಇದೇ ರೀತಿಯ ಪ್ರಕಟಿತ ಉತ್ತರಗಳು" : "Similar published answers"}</h3>
+                <p className={`mt-1 text-sm ${formMutedClass}`}>{lang === "kn" ? "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸುವ ಮೊದಲು ಇವುಗಳನ್ನು ಪರಿಶೀಲಿಸಿ." : "Review these before submitting your question."}</p>
+                <div className="mt-3 space-y-2">{similarQuestions.map((item) => <a key={item.id} href={mobile ? `/app/qna?answer=${encodeURIComponent(item.id)}` : `/qna/${encodeURIComponent(item.id)}?lang=${lang}`} target="_blank" rel="noreferrer" className={`block rounded-lg p-3 text-sm font-semibold underline ${mobile ? "bg-[var(--mobile-surface)] text-[var(--mobile-interactive)]" : "bg-white text-[#104B84]"}`}>{item.question}</a>)}</div>
+                <div className="mt-3 flex flex-wrap items-center gap-3"><button type="button" onClick={submitAnyway} className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-[#104B84] underline underline-offset-2">{lang === "kn" ? "ಉತ್ತರ ಸಿಗಲಿಲ್ಲವೇ? ಆದರೂ ಸಲ್ಲಿಸಿ" : "Didn’t find your answer? Submit anyway"}</button><a href={mobile ? "/app/submitted" : "/dashboard"} className="text-sm font-semibold text-[#104B84] underline">{lang === "kn" ? "ನಿಮ್ಮ ಪ್ರಶ್ನೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ" : "Track your questions"}</a></div>
               </section>
             )}
-            <p className="text-right text-xs text-[#42566E]">{user ? <a href={mobile ? "/app/submitted" : "/dashboard"} className="font-semibold text-[#104B84] underline">{lang === "kn" ? "ನಿಮ್ಮ ಸಲ್ಲಿಸಿದ ಪ್ರಶ್ನೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ" : "Track submitted questions"}</a> : <a href={mobile ? "/app/login?returnTo=/app/qna/submit" : "/login"} className="font-semibold text-[#104B84] underline">{lang === "kn" ? "ಸೈನ್ ಇನ್ ಮಾಡಿ ಮತ್ತು ಪ್ರಶ್ನೆಗಳನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ" : "Sign in to track your questions"}</a>}</p>
+            {archiveSearchCompleted && similarQuestions.length === 0 && <p role="status" className={`rounded-xl border px-3 py-2.5 text-sm leading-5 ${mobile ? "border-[var(--mobile-border)] bg-[var(--mobile-surface-secondary)] text-[var(--mobile-text-muted)]" : "border-[#C8D9E8] bg-[#F5F9FD] text-[#42566E]"}`}>{formCopy.noArchiveMatches}</p>}
+            <p className={`text-right text-xs ${formMutedClass}`}>{user ? <a href={mobile ? "/app/submitted" : "/dashboard"} className="font-semibold text-[#104B84] underline">{lang === "kn" ? "ನಿಮ್ಮ ಸಲ್ಲಿಸಿದ ಪ್ರಶ್ನೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ" : "Track submitted questions"}</a> : <a onClick={persistDraft} href={mobile ? mobileAuthHref("login", "/app/qna/submit") : `/login?returnTo=${encodeURIComponent("/qna/submit")}`} className="font-semibold text-[#104B84] underline">{lang === "kn" ? "ಸೈನ್ ಇನ್ ಮಾಡಿ ಮತ್ತು ಪ್ರಶ್ನೆಗಳನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ" : "Sign in to track your questions"}</a>}</p>
             <div className="flex flex-wrap justify-end gap-3">
               <button
                 type="button"
@@ -452,25 +504,32 @@ export default function AskQuestionBox({
                 {formCopy.cancel}
               </button>
 
-              <button
+              {user ? <button
                 type="submit"
                 disabled={loading || checkingSimilar || !isFormValid}
                 className="min-h-11 rounded-xl bg-[#0C5598] px-4 py-2 font-semibold text-white hover:bg-[#104B84] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {checkingSimilar ? (lang === "kn" ? "ಹೋಲಿಕೆಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…" : "Checking similar answers…") : loading ? formCopy.submitting : formCopy.submit}
-              </button>
+              </button> : <a
+                href={mobile
+                  ? mobileAuthHref("login", "/app/qna/submit")
+                  : `/login?returnTo=${encodeURIComponent("/qna/submit")}`}
+                onClick={persistDraft}
+                className="inline-flex min-h-11 items-center rounded-xl bg-[#0C5598] px-4 py-2 font-semibold text-white hover:bg-[#104B84]"
+              >{formCopy.signInToSubmit}</a>}
             </div>
+            {!user && <p className={`text-sm ${formMutedClass}`} role="status">{formCopy.signInRequired}</p>}
           </form>
         )}
 
         {mode === "success" && (
           <div className="text-center space-y-6">
             <div className="space-y-4">
-              <h3 className="text-xl font-semibold text-gray-900">
+              <h3 className={`text-xl font-semibold ${formTextClass}`}>
                 {SuccessMessage[lang].title}
               </h3>
 
-              <p className="text-sm text-gray-600">
+              <p className={`text-sm ${formMutedClass}`}>
                 {SuccessMessage[lang].text}
               </p>
 

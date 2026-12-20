@@ -13,6 +13,7 @@ export default function PublicationCarousel(props) {
 function SnapPublicationCarousel({ title, items, hrefFor, linkClass = "", renderSlide, fallback, slideLabel, className = "", viewportClassName = "h-[176px]", stateKey }) {
   const store = useHomeSnapshotStore();
   const [activeSlug, setActiveSlug] = useState(() => stateKey ? store.getUiState(stateKey, null) : null);
+  const [preparationDirection, setPreparationDirection] = useState(1);
   const viewport = useRef(null);
   const frame = useRef(0);
   const touchStart = useRef(null);
@@ -20,6 +21,13 @@ function SnapPublicationCarousel({ title, items, hrefFor, linkClass = "", render
   const requestedIndex = useRef(null);
   const restoreLock = useRef(false);
   const active = Math.max(0, items.findIndex(({ slug }) => slug === activeSlug));
+  const preferredAdjacent = active + preparationDirection;
+  const fallbackAdjacent = active - preparationDirection;
+  const adjacent = items.length < 2
+    ? -1
+    : preferredAdjacent >= 0 && preferredAdjacent < items.length
+      ? preferredAdjacent
+      : Math.max(0, Math.min(fallbackAdjacent, items.length - 1));
   const sequence = JSON.stringify(items.map(({ slug }) => slug));
 
   useLayoutEffect(() => {
@@ -54,6 +62,7 @@ function SnapPublicationCarousel({ title, items, hrefFor, linkClass = "", render
     const element = viewport.current;
     const bounded = Math.max(0, Math.min(index, items.length - 1));
     if (!element || !items[bounded]) return;
+    if (bounded !== active) setPreparationDirection(bounded > active ? 1 : -1);
     requestedIndex.current = bounded;
     setActiveSlug(items[bounded].slug);
     if (stateKey) store.setUiState(stateKey, items[bounded].slug);
@@ -75,6 +84,7 @@ function SnapPublicationCarousel({ title, items, hrefFor, linkClass = "", render
           return;
         }
       }
+      if (index !== active) setPreparationDirection(index > active ? 1 : -1);
       setActiveSlug(items[index].slug);
       if (stateKey) store.setUiState(stateKey, items[index].slug);
     });
@@ -111,7 +121,7 @@ function SnapPublicationCarousel({ title, items, hrefFor, linkClass = "", render
         tabIndex={index === active ? 0 : -1} inert={index !== active}
         onClick={(event) => { if (Date.now() < suppressClickUntil.current) event.preventDefault(); }}
         className={`h-full w-full shrink-0 snap-start ${linkClass}`}>
-        {renderSlide(item, index === active)}
+        {renderSlide(item, index === active, index === active || index === adjacent)}
       </Link>) : <div className="h-full w-full shrink-0">{fallback}</div>}
     </div>
     <div className="flex h-7 items-center justify-center gap-1" aria-label={title}>

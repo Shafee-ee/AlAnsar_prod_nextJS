@@ -11,6 +11,22 @@ import { prayerLocationPreferenceKey } from "../../../../lib/prayerAdjustmentPre
 import { usePrayerAdjustmentPreferences } from "./usePrayerAdjustmentPreferences.js";
 import PrayerCalculationSettings, { usePrayerCalculationSettings } from "./PrayerCalculationSettings.jsx";
 import { prayerProgressBetween } from "./namazDashboard.js";
+import { resolveCelestialPrayerSky } from "./celestialPrayerSky.js";
+
+const CELESTIAL_SKY_STATES = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
+
+function CelestialDecor({ state }) {
+  return <svg viewBox="0 0 120 88" className="celestial-prayer-decor" data-sky={state} aria-hidden="true">
+    <g className="celestial-prayer-stars" fill="white">
+      <circle cx="24" cy="19" r="1"/><circle cx="48" cy="11" r="1.2"/><circle cx="101" cy="27" r="1"/><circle cx="34" cy="39" r=".8"/>
+    </g>
+    <path className="celestial-prayer-moon" d="M82 12a13 13 0 1 0 12 20 11 11 0 0 1-12-20Z" fill="#F8E7BC" />
+    <circle className="celestial-prayer-sun celestial-sun-sunrise" cx="79" cy="65" r="11" fill="#FFE0A0" />
+    <circle className="celestial-prayer-sun celestial-sun-dhuhr" cx="83" cy="20" r="12" fill="#FFE39F" />
+    <circle className="celestial-prayer-sun celestial-sun-asr" cx="87" cy="42" r="11" fill="#F8D393" />
+    <circle className="celestial-prayer-sun celestial-sun-maghrib" cx="78" cy="69" r="10" fill="#FFC17A" />
+  </svg>;
+}
 
 const text = {
   en: { title: "Prayer Times", next: "Next prayer", qibla: "Qibla", facing: "Direction to Kaaba", settings: "Prayer calculation settings", loading: "Loading…", unavailable: "Prayer times unavailable", noNext: "Next prayer unavailable", date: (date, zone, compact = false) => new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "short", day: "numeric", month: "short", ...(compact ? {} : { year: "numeric" }) }).format(date) },
@@ -35,16 +51,23 @@ export default function PrayerAndQiblaCard({ compact = false }) {
   const [showSettings, setShowSettings] = useState(false);
   const { method, school, updateMethod, updateSchool } = usePrayerCalculationSettings();
   const [now, setNow] = useState(Date.now());
+  const [yesterdayRecord, setYesterdayRecord] = useState(null);
   const [todayRecord, setTodayRecord] = useState(null);
   const [tomorrowRecord, setTomorrowRecord] = useState(null);
+  const [celestialVisible, setCelestialVisible] = useState(false);
   const [error, setError] = useState(false);
   const watchersRef = useRef([]);
+  const celestialCardRef = useRef(null);
   const date = useMemo(() => dateInTimeZone(new Date(now), location.timeZone), [now, location.timeZone]);
+  const yesterdayDate = shiftDate(date, -1);
+  const yesterdayKey = useMemo(() => prayerRequestKey(location, yesterdayDate, method, school), [location, yesterdayDate, method, school]);
   const todayKey = useMemo(() => prayerRequestKey(location, date, method, school), [location, date, method, school]);
   const tomorrowDate = shiftDate(date, 1);
   const tomorrowKey = useMemo(() => prayerRequestKey(location, tomorrowDate, method, school), [location, tomorrowDate, method, school]);
+  const yesterdayData = yesterdayRecord?.key === yesterdayKey ? yesterdayRecord.value : null;
   const todayData = todayRecord?.key === todayKey ? todayRecord.value : null;
   const tomorrowData = tomorrowRecord?.key === tomorrowKey ? tomorrowRecord.value : null;
+  const celestialSky = useMemo(() => resolveCelestialPrayerSky({ now, yesterday: yesterdayData, today: todayData, tomorrow: tomorrowData }), [now, yesterdayData, todayData, tomorrowData]);
   const locationKey = useMemo(() => prayerLocationPreferenceKey(location), [location]);
   const validateAdjustment = useCallback((key, offsets) => {
     if (key !== locationKey) return false;
@@ -57,12 +80,33 @@ export default function PrayerAndQiblaCard({ compact = false }) {
 
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(id); }, []);
   useEffect(() => {
+    if (!compact) return undefined;
+    const node = celestialCardRef.current;
+    let inViewport = false;
+    const syncVisibility = () => setCelestialVisible(inViewport && !document.hidden);
+    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
+      inViewport = Boolean(entry?.isIntersecting);
+      syncVisibility();
+    }, { threshold: 0.01 });
+    if (observer && node) observer.observe(node);
+    else inViewport = true;
+    document.addEventListener("visibilitychange", syncVisibility);
+    syncVisibility();
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", syncVisibility);
+    };
+  }, [compact]);
+  useEffect(() => {
     if (!ready) return;
     let current = true;
     async function refresh() {
       watchersRef.current.forEach((watcher) => watcher.cancel());
       if (!current) return;
       watchersRef.current = [
+        watchEffectivePrayerTimes(location, yesterdayDate, method, school, adjustment.offsetsMinutes, (value) => {
+          if (current) setYesterdayRecord({ key: yesterdayKey, value });
+        }),
         watchEffectivePrayerTimes(location, date, method, school, adjustment.offsetsMinutes, (value) => {
           if (!current) return;
           if (location.source === "device" && value.timeZone && value.timeZone !== location.timeZone) {
@@ -80,7 +124,7 @@ export default function PrayerAndQiblaCard({ compact = false }) {
     refresh();
     const interval = window.setInterval(refresh, 5 * 60 * 1000);
     return () => { current = false; window.clearInterval(interval); watchersRef.current.forEach((watcher) => watcher.cancel()); watchersRef.current = []; };
-  }, [ready, location, date, tomorrowDate, method, school, todayKey, tomorrowKey, selectLocation]);
+  }, [ready, location, yesterdayDate, date, tomorrowDate, method, school, yesterdayKey, todayKey, tomorrowKey, selectLocation]);
 
   useEffect(() => {
     watchersRef.current.forEach((watcher) => watcher.setOffsets(adjustment.offsetsMinutes));
@@ -95,26 +139,33 @@ export default function PrayerAndQiblaCard({ compact = false }) {
     tomorrowFajrDate: tomorrowData?.occurrenceDates.Fajr,
     tomorrowFajrAt: tomorrowData?.occurrenceEpochs.Fajr,
   }, date, todayData.timeZone || location.timeZone, now) : null;
-  const progress = prayerProgressBetween([todayData], upcoming, now);
+  const progress = prayerProgressBetween([yesterdayData, todayData], upcoming, now);
   const bearing = bearingToKaaba(location.latitude, location.longitude);
   const cityName = location.city + (location.country && location.country !== "India" ? `, ${location.country}` : "");
   const prayerNames = { en: PRAYER_NAMES, kn: ["ಫಜ್ರ್", "ದುಹರ್", "ಅಸರ್", "ಮಗ್ರಿಬ್", "ಇಶಾ"] };
   const nextName = upcoming ? prayerNames[language][PRAYER_NAMES.indexOf(upcoming.name)] : "—";
 
   if (compact) {
-    return <Link href="/app/namaz" aria-label={`${t.next}: ${nextName}`} className="block rounded-[18px] bg-[var(--mobile-header)] px-4 py-3 text-[var(--mobile-on-header)] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)]">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-white/80">{t.next}</p>
-          <h2 className="mt-0.5 truncate text-xl font-semibold leading-7">{upcoming ? nextName : error ? t.unavailable : t.loading}</h2>
-          <p className="mt-0.5 text-sm font-medium tabular-nums text-white/90">{upcoming ? timeLabel(upcoming.time) : "—"}</p>
-        </div>
-        <time dateTime={upcoming ? new Date(upcoming.at).toISOString() : undefined} className="shrink-0 pt-1 text-right font-mono text-[22px] font-bold leading-7 tabular-nums tracking-tight sm:text-2xl">{upcoming ? formatCountdown(upcoming.at - now) : "--:--:--"}</time>
-      </div>
-      {progress && <div className="mt-2.5" aria-label={t.next}>
-        <div className="flex items-center justify-between gap-2 text-[10px] leading-4 text-white/80"><span className="truncate">{progress.previous ? prayerNames[language][PRAYER_NAMES.indexOf(progress.previous.name)] : "—"}</span><span className="shrink-0">{nextName}</span></div>
-        <div role="progressbar" aria-label={t.next} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.fraction * 100)} className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-[var(--mobile-prayer-progress)] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.round(progress.fraction * 100)}%` }} /></div>
-      </div>}
+    return <Link ref={celestialCardRef} href="/app/namaz" aria-label={`${t.next}: ${nextName}`} data-celestial-active={celestialVisible ? "true" : "false"} className="celestial-prayer-card relative isolate block overflow-hidden rounded-[18px] px-4 py-3 text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)]">
+      {celestialSky && <span className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
+        {CELESTIAL_SKY_STATES.map((state) => <span key={state} className={`celestial-prayer-sky-layer celestial-prayer-sky-${state}${state === celestialSky ? " is-current" : ""}`} />)}
+        <span className="celestial-prayer-scrim" />
+        <CelestialDecor state={celestialSky} />
+      </span>}
+      <span className="relative z-10 block">
+        <span className="flex items-start justify-between gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-medium text-white">{t.next}</span>
+            <span className="mt-0.5 block truncate text-xl font-semibold leading-7">{upcoming ? nextName : error ? t.unavailable : t.loading}</span>
+            <span className="mt-0.5 block text-sm font-medium tabular-nums text-white">{upcoming ? timeLabel(upcoming.time) : "—"}</span>
+          </span>
+          <time dateTime={upcoming ? new Date(upcoming.at).toISOString() : undefined} className="shrink-0 pt-1 text-right font-mono text-[22px] font-bold leading-7 tabular-nums tracking-tight sm:text-2xl">{upcoming ? formatCountdown(upcoming.at - now) : "--:--:--"}</time>
+        </span>
+        {progress && <span className="mt-2.5 block" aria-label={t.next}>
+          <span className="flex items-center justify-between gap-2 text-[10px] leading-4 text-white"><span className="truncate">{progress.previous ? prayerNames[language][PRAYER_NAMES.indexOf(progress.previous.name)] : "—"}</span><span className="shrink-0">{nextName}</span></span>
+          <span role="progressbar" aria-label={t.next} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.fraction * 100)} className="mt-1 block h-1.5 overflow-hidden rounded-full bg-white/30"><span className="block h-full rounded-full bg-[var(--mobile-prayer-progress)] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.round(progress.fraction * 100)}%` }} /></span>
+        </span>}
+      </span>
     </Link>;
   }
 

@@ -27,8 +27,8 @@ export function HomeHadithSection() {
       hrefFor={(article) => articleCarouselHref(article.slug, HADITH_CATEGORY)}
       slideLabel={slideLabel} viewportClassName="h-[256px] min-[360px]:h-[290px]"
       linkClass="flex flex-col overflow-hidden rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)]"
-      renderSlide={(article, active) => <>
-        <ArticleCover src={article.coverImage} className="aspect-[16/8] w-full shrink-0" eager={active} defer={!active} optimized sizes="(max-width: 390px) 92vw, 360px" neutralFallback />
+      renderSlide={(article, active, prepared) => <>
+        <ArticleCover src={article.coverImage} className="aspect-[16/8] w-full shrink-0" eager={active} defer={!prepared} optimized sizes="(max-width: 390px) 92vw, 360px" neutralFallback />
         <div className="min-h-0 flex-1 overflow-hidden px-3 pt-2" lang={article.language}>
           <h3 className="line-clamp-2 h-10 text-[15px] font-semibold leading-5 text-[var(--mobile-text)]">{article.title}</h3>
           <p className="mt-1 line-clamp-2 h-[38px] text-[13px] leading-[19px] text-[var(--mobile-text-secondary)]">{article.excerpt}</p>
@@ -53,8 +53,8 @@ export function HomeLatestArticlesSection() {
     </MobileSectionHeading>
     <PublicationCarousel snap stateKey={`home:articles:${language}`} title={t.articles} items={articles} hrefFor={(article) => articleDetailHref(article.slug, new URLSearchParams())}
       slideLabel={slideLabel} linkClass="flex flex-col overflow-hidden rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)]"
-      renderSlide={(article, active) => <>
-        <ArticleCover src={article.coverImage} className="h-[102px] w-full shrink-0" neutralFallback eager={active} defer={!active} optimized sizes="(max-width: 390px) 42vw, 164px" />
+      renderSlide={(article, active, prepared) => <>
+        <ArticleCover src={article.coverImage} className="h-[102px] w-full shrink-0" neutralFallback eager={active} defer={!prepared} optimized sizes="(max-width: 390px) 42vw, 164px" />
         <h3 lang={article.language} className="line-clamp-3 min-h-0 px-2.5 pt-2 text-[13px] font-semibold leading-[18px] text-[var(--mobile-text)]">{article.title}</h3>
       </>}
       fallback={<ArticleStatus label={result.loading ? t.articleLoading : result.error ? t.articleError : t.articlesEmpty} />} />

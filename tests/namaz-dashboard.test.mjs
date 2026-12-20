@@ -60,3 +60,43 @@ test("before today's Fajr, the previous day's Isha anchors prayer progress", () 
   assert.equal(progress.next.name, "Fajr");
   assert.ok(progress.fraction > 0 && progress.fraction < 1);
 });
+
+test("yesterday Isha keeps the interval continuous at and after midnight", () => {
+  const yesterday = source("2026-04-10");
+  const today = source("2026-04-11");
+  const next = { name: "Fajr", at: today.occurrenceEpochs.Fajr };
+
+  const atMidnight = prayerProgressBetween([yesterday, today], next, today.occurrenceEpochs.Fajr - 5 * 60 * 60_000);
+  const halfPastMidnight = prayerProgressBetween([yesterday, today], next, today.occurrenceEpochs.Fajr - 4.5 * 60 * 60_000);
+  assert.equal(atMidnight.previous.name, "Isha");
+  assert.ok(atMidnight.fraction > 0);
+  assert.equal(halfPastMidnight.previous.name, "Isha");
+  assert.ok(halfPastMidnight.fraction > atMidnight.fraction);
+
+  const atFajr = prayerProgressBetween([yesterday, today], next, today.occurrenceEpochs.Fajr);
+  assert.equal(atFajr.previous.name, "Fajr");
+  assert.equal(atFajr.fraction, 0);
+});
+
+test("missing yesterday timing keeps the truthful no-previous fallback", () => {
+  const today = source("2026-04-11");
+  const progress = prayerProgressBetween([null, today], {
+    name: "Fajr", at: today.occurrenceEpochs.Fajr,
+  }, today.occurrenceEpochs.Fajr - 4 * 60 * 60_000);
+  assert.equal(progress.previous, null);
+  assert.equal(progress.fraction, 0);
+});
+
+test("adjusted Isha crossing midnight anchors the next Fajr interval at its effective instant", () => {
+  const late = { ...timings, Maghrib: "23:40", Isha: "23:55" };
+  const yesterday = source("2026-04-10", late, { Isha: 15 });
+  const today = source("2026-04-11");
+  assert.equal(yesterday.occurrenceDates.Isha, "2026-04-11");
+  const now = yesterday.occurrenceEpochs.Isha + 20 * 60_000;
+  const progress = prayerProgressBetween([yesterday, today], {
+    name: "Fajr", at: today.occurrenceEpochs.Fajr,
+  }, now);
+  assert.equal(progress.previous.name, "Isha");
+  assert.equal(progress.previous.at, yesterday.occurrenceEpochs.Isha);
+  assert.ok(progress.fraction > 0 && progress.fraction < 1);
+});

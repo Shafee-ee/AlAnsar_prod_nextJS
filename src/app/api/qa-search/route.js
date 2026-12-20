@@ -3,6 +3,7 @@ import { adminDB } from "@/lib/firebaseAdmin";
 import { generateEmbedding } from "@/lib/vertexEmbedding";
 import { geminiTranslate } from "@/lib/geminiTranslate";
 import { readRankedReleasedQna } from "@/lib/releasedQna";
+import { createQnaSearchReceipt } from "@/lib/qnaSearchReceipt";
 
 let cachedItems = null;
 let lastLoadTime = 0;
@@ -10,6 +11,15 @@ let cachedCount = null;
 let lastCountCheck = 0;
 
 const embeddingCache = new Map();
+
+function searchResponse(data, query) {
+  try {
+    return NextResponse.json({ ...data, searchReceipt: createQnaSearchReceipt(query) });
+  } catch (error) {
+    console.error("Q&A search completed but submission proof could not be issued:", error?.message);
+    return NextResponse.json({ ...data, searchReceipt: null });
+  }
+}
 
 async function loadEmbeddingsIfNeeded() {
   const now = Date.now();
@@ -163,14 +173,14 @@ export async function POST(req) {
   const isKeywordQuery = normalize(query).split(" ").length === 1;
 
   if (lang === "en" && !isKeywordQuery && !hasValidIntent(query)) {
-    return NextResponse.json({ success: true, noMatch: true, reason: "invalid_intent" });
+    return searchResponse({ success: true, noMatch: true, reason: "invalid_intent" }, query);
   }
 
   const items = await loadEmbeddingsIfNeeded();
   if (selectedId) {
     const exact = items.filter((item) => normalize(item.question_en || "") === qNorm);
     const [match] = await readRankedReleasedQna(exact, 1);
-    if (match) return NextResponse.json({ success: true, bestMatch: bestMatch(match, lang, 1), related: [] });
+    if (match) return searchResponse({ success: true, bestMatch: bestMatch(match, lang, 1), related: [] }, query);
   }
 
   let queryEmbedding = embeddingCache.get(qNorm);
@@ -189,12 +199,12 @@ export async function POST(req) {
 
   if (isKeywordQuery) {
     const rows = await readRankedReleasedQna(scored.filter((item) => item.score > 0.25), 10);
-    return NextResponse.json({ success: true, mode: "explore", results: rows.map((row) => publicResult(row, lang)) });
+    return searchResponse({ success: true, mode: "explore", results: rows.map((row) => publicResult(row, lang)) }, query);
   }
 
   if (!selectedId) {
     const rows = await readRankedReleasedQna(scored.filter((item) => item.score >= 0.5), 5);
-    if (!rows.length) return NextResponse.json({ success: true, noMatch: true });
+    if (!rows.length) return searchResponse({ success: true, noMatch: true }, query);
     const suggestions = rows.map((row, rank) => ({
       ...publicResult(row, lang),
       answer: row.data[`answer_${lang}`],
@@ -205,7 +215,7 @@ export async function POST(req) {
       sanchike: row.data.sanchike || "",
       sourceTitle: row.data.source_title || "",
     }));
-    return NextResponse.json({ success: true, mode: "suggestions", suggestions });
+    return searchResponse({ success: true, mode: "suggestions", suggestions }, query);
   }
 
   const threshold = qNorm.length > 80 ? 0.23 : 0.25;
@@ -220,8 +230,8 @@ export async function POST(req) {
       || tokenOverlapScore(item.question_kn || "", normalizedQuery) >= 0.7,
     );
     const [match] = await readRankedReleasedQna(fuzzy, 1);
-    if (match) return NextResponse.json({ success: true, bestMatch: bestMatch(match, lang, 0.75), related: [] });
-    return NextResponse.json({ success: true, noMatch: true, reason: "low_confidence" });
+    if (match) return searchResponse({ success: true, bestMatch: bestMatch(match, lang, 0.75), related: [] }, query);
+    return searchResponse({ success: true, noMatch: true, reason: "low_confidence" }, query);
   }
 
   const related = rows.slice(1)
@@ -229,5 +239,5 @@ export async function POST(req) {
     .map((row) => publicResult(row, lang))
     .filter((row) => row.question)
     .slice(0, 3);
-  return NextResponse.json({ success: true, bestMatch: bestMatch(best, lang, score), related });
+  return searchResponse({ success: true, bestMatch: bestMatch(best, lang, score), related }, query);
 }

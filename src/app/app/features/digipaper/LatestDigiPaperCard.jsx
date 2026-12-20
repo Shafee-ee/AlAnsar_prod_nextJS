@@ -50,9 +50,9 @@ export default function LatestDigiPaperCard() {
     </MobileSectionHeading>
     <PublicationCarousel snap stateKey="home:digipaper" title={home.digiPaper} items={slides} hrefFor={hrefFor} slideLabel={slideLabel}
       linkClass="flex flex-col overflow-hidden rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)]"
-      renderSlide={(slide, active) => slide.issue ? <>
+      renderSlide={(slide, active, prepared) => slide.issue ? <>
         <div className="h-[102px] w-full shrink-0 bg-[var(--mobile-surface-secondary)]">
-          <DigiPaperCover src={slide.issue.coverImageUrl} className="size-full" frame={false} eager={active} defer={!active} optimized sizes="(max-width: 390px) 42vw, 164px" />
+          <DigiPaperCover src={slide.issue.coverImageUrl} className="size-full" frame={false} eager={active} defer={!prepared} optimized sizes="(max-width: 390px) 42vw, 164px" />
         </div>
         <div className="min-h-0 flex-1 px-2.5 pt-2">
           <h3 className="line-clamp-2 text-[13px] font-semibold leading-[18px] text-[var(--mobile-text)]">{slide.label}</h3>

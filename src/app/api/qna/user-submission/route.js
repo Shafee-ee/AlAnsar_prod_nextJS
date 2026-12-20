@@ -8,19 +8,29 @@ import { qnaNotification, createQnaNotification } from "@/lib/qnaNotificationEve
 import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { hasPublicContentVisibility } from "@/lib/contentVisibility";
+import { verifyQnaSearchReceipt } from "@/lib/qnaSearchReceipt";
 
 const MAX_QUESTION_LENGTH = 5000;
-const WINDOW_MS = 60 * 60 * 1000;
-const MAX_SUBMISSIONS = 20;
+const WINDOW_MS = 24 * 60 * 60 * 1000;
+const MAX_SUBMISSIONS = 3;
+const IP_WINDOW_MS = 60 * 60 * 1000;
+const MAX_IP_SUBMISSIONS = 20;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const rateLimitMessage = {
+  en: "You have reached the limit of 3 question submissions in 24 hours. Please try again later.",
+  kn: "24 ಗಂಟೆಗಳಲ್ಲಿ 3 ಪ್ರಶ್ನೆಗಳನ್ನು ಸಲ್ಲಿಸುವ ಮಿತಿಯನ್ನು ನೀವು ತಲುಪಿದ್ದೀರಿ. ದಯವಿಟ್ಟು ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+};
 
 function stableId(value) {
   return createHash("sha256").update(String(value)).digest("hex");
 }
 
 export async function POST(req) {
+  let requestLanguage = "en";
   try {
     const body = await req.json();
+    requestLanguage = languageFor(body);
     const { question, isAnonymous, email, countryCode, phone, name } = body;
     const trimmedQuestion = typeof question === "string" ? question.trim() : "";
     if (trimmedQuestion.length < 10 || trimmedQuestion.length > MAX_QUESTION_LENGTH) {
@@ -30,14 +40,11 @@ export async function POST(req) {
       );
     }
 
-    let identity = null;
-    const authorization = req.headers.get("authorization");
-    if (authorization) {
-      try { identity = await authorizeRequest(req); }
-      catch (error) {
-        if (error instanceof AuthorizationError) return authorizationErrorResponse(error);
-        throw error;
-      }
+    let identity;
+    try { identity = await authorizeRequest(req); }
+    catch (error) {
+      if (error instanceof AuthorizationError) return authorizationErrorResponse(error);
+      throw error;
     }
     const contactEmail = String(email || identity?.profile?.email || "").trim().toLowerCase();
     const contactPhone = phone || (!contactEmail ? identity?.profile?.phoneNumber : "") || "";
@@ -73,6 +80,10 @@ export async function POST(req) {
       normalizedPhone = phoneNumber.number;
     }
     const originalQuestion = question;
+    const searchReceipt = verifyQnaSearchReceipt(body.searchReceipt, trimmedQuestion);
+    if (!searchReceipt) {
+      return NextResponse.json({ error: languageFor(body) === "kn" ? "ದಯವಿಟ್ಟು ಈ ಪ್ರಶ್ನೆಯನ್ನು ಮೊದಲು ಕೇಳಿ ನೋಡಿ ಹುಡುಕಾಟದಲ್ಲಿ ಪರಿಶೀಲಿಸಿ." : "Search the Q&A archive for this question before submitting it.", code: "search-required" }, { status: 428 });
+    }
     const suggestedIds = Array.isArray(body.suggestedQnaIds)
       ? [...new Set(body.suggestedQnaIds.filter((id) => typeof id === "string" && /^[A-Za-z0-9._~-]{1,128}$/.test(id)))].slice(0, 3)
       : [];
@@ -136,23 +147,46 @@ export async function POST(req) {
     const forwarded = req.headers.get("x-vercel-forwarded-for") || req.headers.get("x-forwarded-for") || "";
     const candidateIp = forwarded.split(",")[0].trim();
     const ip = isIP(candidateIp) ? candidateIp : "unknown";
-    const rateRef = adminDB.collection("submission_rate_limits").doc(stableId(ip));
+    const rates = adminDB.collection("submission_rate_limits");
+    const ipRateRef = rates.doc(stableId(ip));
+    const accountRateRef = rates.doc(`user_${stableId(identity.uid)}`);
     const now = Date.now();
     const created = await adminDB.runTransaction(async (transaction) => {
       const existing = await transaction.get(submissionRef);
       if (existing.exists) return false;
-      if (identity) {
-        const profile = (await transaction.get(adminDB.collection("users").doc(identity.uid))).data();
-        if (!profile) await assertAccountNotDeleted(identity.uid, (ref) => transaction.get(ref));
-        assertActiveSession(profile, identity.authTime);
+      const profileSnapshot = await transaction.get(adminDB.collection("users").doc(identity.uid));
+      const profile = profileSnapshot.data();
+      if (!profile) await assertAccountNotDeleted(identity.uid, (ref) => transaction.get(ref));
+      assertActiveSession(profile, identity.authTime);
+
+      const [accountRateSnapshot, ipRateSnapshot] = await Promise.all([
+        transaction.get(accountRateRef),
+        transaction.get(ipRateRef),
+      ]);
+      const accountRate = accountRateSnapshot.data() || {};
+      const successfulAt = (Array.isArray(accountRate.successfulAt) ? accountRate.successfulAt : [])
+        .filter((timestamp) => Number.isFinite(timestamp) && timestamp > now - WINDOW_MS);
+      const usedSearchReceipts = (Array.isArray(accountRate.usedSearchReceipts) ? accountRate.usedSearchReceipts : [])
+        .filter((entry) => entry && typeof entry.nonce === "string" && Number.isFinite(entry.expiresAt) && entry.expiresAt > now);
+      if (usedSearchReceipts.some((entry) => entry.nonce === searchReceipt.nonce)) {
+        throw Object.assign(new Error("SEARCH_RECEIPT_USED"), { code: "QNA_SEARCH_RECEIPT_USED" });
       }
-      const rateSnapshot = await transaction.get(rateRef);
-      const rate = rateSnapshot.data() || {};
-      const windowStart = Number(rate.windowStart) || now;
-      const withinWindow = now - windowStart < WINDOW_MS;
-      const count = withinWindow ? Number(rate.count) || 0 : 0;
-      if (count >= MAX_SUBMISSIONS) throw Object.assign(new Error("RATE_LIMIT"), { code: "QNA_RATE_LIMIT" });
-      transaction.set(rateRef, { count: count + 1, windowStart: withinWindow ? windowStart : now, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      if (successfulAt.length >= MAX_SUBMISSIONS) {
+        throw Object.assign(new Error("ACCOUNT_RATE_LIMIT"), { code: "QNA_ACCOUNT_RATE_LIMIT" });
+      }
+
+      const ipRate = ipRateSnapshot.data() || {};
+      const ipWindowStart = Number(ipRate.windowStart) || now;
+      const ipWithinWindow = now - ipWindowStart < IP_WINDOW_MS;
+      const ipCount = ipWithinWindow ? Number(ipRate.count) || 0 : 0;
+      if (ipCount >= MAX_IP_SUBMISSIONS) throw Object.assign(new Error("IP_RATE_LIMIT"), { code: "QNA_IP_RATE_LIMIT" });
+
+      transaction.set(accountRateRef, {
+        successfulAt: [...successfulAt, now],
+        usedSearchReceipts: [...usedSearchReceipts, { nonce: searchReceipt.nonce, expiresAt: searchReceipt.expiresAt }],
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      transaction.set(ipRateRef, { count: ipCount + 1, windowStart: ipWithinWindow ? ipWindowStart : now, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       transaction.create(submissionRef, submission);
       transaction.create(submissionRef.collection("history").doc("submitted"), {
         event: "question_submitted", actorUid: identity?.uid || null,
@@ -168,9 +202,17 @@ export async function POST(req) {
 
     return NextResponse.json({ success: true, id: submissionRef.id, duplicate: !created });
   } catch (err) {
-    if (err?.code === "QNA_RATE_LIMIT") return NextResponse.json({ error: "Too many submissions. Try again later." }, { status: 429 });
+    if (err?.code === "QNA_ACCOUNT_RATE_LIMIT") {
+      return NextResponse.json({ error: rateLimitMessage[requestLanguage], code: "submission-limit" }, { status: 429 });
+    }
+    if (err?.code === "QNA_IP_RATE_LIMIT") return NextResponse.json({ error: "Too many submissions. Try again later.", code: "rate-limited" }, { status: 429 });
+    if (err?.code === "QNA_SEARCH_RECEIPT_USED") return NextResponse.json({ error: requestLanguage === "kn" ? "ಈ ಹುಡುಕಾಟವನ್ನು ಈಗಾಗಲೇ ಸಲ್ಲಿಕೆಗೆ ಬಳಸಲಾಗಿದೆ. ಮತ್ತೆ ಹುಡುಕಿ ಪ್ರಯತ್ನಿಸಿ." : "This search was already used for a submission. Search again before submitting.", code: "search-required" }, { status: 428 });
     if (err instanceof AuthorizationError) return authorizationErrorResponse(err);
     console.error("Submission error:", err);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
+}
+
+function languageFor(body) {
+  return body?.lang === "kn" ? "kn" : "en";
 }

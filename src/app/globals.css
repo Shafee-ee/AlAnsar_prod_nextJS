@@ -432,3 +432,126 @@ html[lang="kn"] .app-container {
     animation-iteration-count: 1 !important;
   }
 }
+
+.keli-nodi-ocean {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(125deg, #092D50, #104B80 52%, #197D86);
+  box-shadow: 0 8px 22px rgb(6 29 52 / 18%);
+}
+
+.keli-nodi-glass {
+  -webkit-backdrop-filter: brightness(0.8);
+  backdrop-filter: brightness(0.8);
+}
+
+.keli-nodi-ocean::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background-image: linear-gradient(115deg, transparent 44%, #FFFFFF12 49%, #FFFFFF20 50%, transparent 56%);
+  background-position: 130% 0;
+  background-size: 220% 100%;
+  content: "";
+  pointer-events: none;
+  animation: keli-nodi-ocean-reflection 9s ease-in-out infinite;
+}
+
+.celestial-prayer-card {
+  background-color: var(--mobile-header);
+}
+
+.celestial-prayer-sky-layer,
+.celestial-prayer-scrim {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.celestial-prayer-sky-layer {
+  opacity: 0;
+}
+
+.celestial-prayer-sky-layer.is-current {
+  opacity: 1;
+}
+
+.celestial-prayer-sky-fajr {
+  background: linear-gradient(135deg, #172443, #555B91, #D89B87);
+}
+
+.celestial-prayer-sky-sunrise {
+  background: linear-gradient(135deg, #526F9B, #D59A91, #F5C582);
+}
+
+.celestial-prayer-sky-dhuhr {
+  background: linear-gradient(135deg, #17629A, #368FC1, #8CCDDD);
+}
+
+.celestial-prayer-sky-asr {
+  background: linear-gradient(135deg, #245B91, #6B9CB5, #DCB97C);
+}
+
+.celestial-prayer-sky-maghrib {
+  background: linear-gradient(135deg, #353C70, #A96372, #F2AC69);
+}
+
+.celestial-prayer-sky-isha {
+  background: linear-gradient(135deg, #0B1835, #172F54, #345B79);
+}
+
+.celestial-prayer-scrim {
+  background: rgb(3 23 44 / 48%);
+}
+
+.celestial-prayer-decor {
+  position: absolute;
+  top: -4px;
+  right: -1px;
+  width: 104px;
+  height: 78px;
+  opacity: 0.5;
+}
+
+.celestial-prayer-stars,
+.celestial-prayer-moon,
+.celestial-prayer-sun {
+  opacity: 0;
+}
+
+.celestial-prayer-decor[data-sky="fajr"] .celestial-prayer-stars { opacity: 0.28; }
+.celestial-prayer-decor[data-sky="isha"] .celestial-prayer-stars { opacity: 0.7; }
+.celestial-prayer-decor[data-sky="fajr"] .celestial-prayer-moon,
+.celestial-prayer-decor[data-sky="isha"] .celestial-prayer-moon { opacity: 0.82; }
+.celestial-prayer-decor[data-sky="sunrise"] .celestial-sun-sunrise,
+.celestial-prayer-decor[data-sky="dhuhr"] .celestial-sun-dhuhr,
+.celestial-prayer-decor[data-sky="asr"] .celestial-sun-asr,
+.celestial-prayer-decor[data-sky="maghrib"] .celestial-sun-maghrib { opacity: 0.88; }
+
+.celestial-prayer-card[data-celestial-active="true"] .celestial-prayer-sky-layer,
+.celestial-prayer-card[data-celestial-active="true"] .celestial-prayer-sun,
+.celestial-prayer-card[data-celestial-active="true"] .celestial-prayer-moon,
+.celestial-prayer-card[data-celestial-active="true"] .celestial-prayer-stars {
+  transition: opacity 1.4s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celestial-prayer-card .celestial-prayer-sky-layer,
+  .celestial-prayer-card .celestial-prayer-sun,
+  .celestial-prayer-card .celestial-prayer-moon,
+  .celestial-prayer-card .celestial-prayer-stars {
+    transition: none !important;
+  }
+}
+
+@keyframes keli-nodi-ocean-reflection {
+  0%, 62% { background-position: 130% 0; }
+  97%, 100% { background-position: -30% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .keli-nodi-ocean::before {
+    display: none;
+    animation: none;
+  }
+}

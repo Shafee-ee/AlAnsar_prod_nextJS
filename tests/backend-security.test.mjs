@@ -34,7 +34,7 @@ const routeNames = [
   "articles/update-featured", "articles/upload-image", "articles/related", "articles/by-id", "articles/by-slug",
   "articles/translations/list", "articles/translations/create", "articles/translations/update", "articles/mobile", "articles/og-image",
   "articles/view", "articles/like", "ads", "ads/upload", "calendar/upload", "calendar/dua", "calendar/delete",
-  "webhooks/resend", "translate", "qna/audit", "qna/export-html", "qna/export", "embed", "is-admin", "qa-search",
+  "webhooks/resend", "translate", "qna/audit", "qna/export-html", "qna/export", "embed", "is-admin", "qa-search", "qna/user-submission",
 ];
 
 before(async () => {
@@ -59,6 +59,9 @@ before(async () => {
       if (specifier === "@/lib/vertexEmbedding" && context.parentURL?.endsWith("/api/qa-search/route.js")) {
         return { url: "data:text/javascript,export const generateEmbedding=async()=>[1,0]", shortCircuit: true };
       }
+      if (specifier === "@/lib/geminiTranslate" && context.parentURL?.endsWith("/api/qna/user-submission/route.js")) {
+        return { url: "data:text/javascript,export const geminiTranslate=async(text)=>text", shortCircuit: true };
+      }
       if (specifier === "@/lib/firebaseAdmin") return {
         url: 'data:text/javascript,export const adminDB=globalThis[Symbol.for("stage22-backend-security")].db;export const adminStorage=globalThis[Symbol.for("stage22-backend-security")].storage',
         shortCircuit: true,
@@ -72,6 +75,7 @@ before(async () => {
   process.env.RESEND_WEBHOOK_SECRET = webhookSecret;
   process.env.RESEND_LEGACY_QNA_SENDERS = mailbox;
   process.env.GOOGLE_API_KEY = "fixture-only";
+  process.env.REGISTRATION_OTP_SECRET = Buffer.alloc(32, 29).toString("hex");
   process.env.NEXT_PUBLIC_SITE_URL = "https://app.fixture.invalid";
   delete process.env.ADMIN_UIDS;
   delete process.env.SUPERADMIN_UIDS;
@@ -316,6 +320,55 @@ test("public semantic search rechecks release state after warming its ranking ca
   assert.equal(ranked.bestMatch.id, publicId);
   assert.deepEqual(ranked.related, []);
   assert.doesNotMatch(JSON.stringify([keyword, suggestions, ranked]), /Private draft|Withdrawn answer/);
+});
+
+test("question submissions require signed archive searches and enforce an atomic account rolling limit", fixtures, async () => {
+  const question = (index) => `Isolated submission fixture ${index} for account quota?`;
+  const getReceipt = async (value) => {
+    const result = await (await call("qa-search", "POST", { body: { query: value, lang: "en" } })).json();
+    assert.equal(result.success, true);
+    assert.equal(typeof result.searchReceipt, "string");
+    return result.searchReceipt;
+  };
+  const submit = (value, requestId, actor = "regular", searchReceipt, lang = "en") => call("qna/user-submission", "POST", {
+    actor,
+    body: { question: value, name: "Fixture User", email: "regular@example.invalid", lang, requestId, searchReceipt },
+  });
+
+  const unauthenticated = await call("qna/user-submission", "POST", {
+    body: { question: question("anonymous"), name: "Guest", email: "guest@example.invalid", lang: "en", requestId: "fixture-anonymous-0001" },
+  });
+  assert.equal(unauthenticated.status, 401);
+
+  const firstQuestion = question("first");
+  const firstReceipt = await getReceipt(firstQuestion);
+  const missingProof = await submit(question("missing proof"), "fixture-missing-proof-0001");
+  assert.equal(missingProof.status, 428);
+  const mismatchedProof = await submit(question("changed text"), "fixture-mismatch-proof-0001", "regular", firstReceipt);
+  assert.equal(mismatchedProof.status, 428);
+
+  const firstRequestId = "fixture-valid-submission-0001";
+  const first = await submit(firstQuestion, firstRequestId, "regular", firstReceipt);
+  assert.equal(first.status, 200);
+  const duplicate = await submit(firstQuestion, firstRequestId, "regular", firstReceipt);
+  assert.equal(duplicate.status, 200);
+  assert.equal((await duplicate.json()).duplicate, true);
+  const reusedProof = await submit(firstQuestion, "fixture-reused-proof-0001", "regular", firstReceipt);
+  assert.equal(reusedProof.status, 428);
+
+  const concurrent = await Promise.all(["a", "b", "c", "d"].map(async (suffix) => {
+    const value = question(`parallel-${suffix}`);
+    return submit(value, `fixture-parallel-${suffix}-0001`, "regular", await getReceipt(value));
+  }));
+  assert.equal(concurrent.filter((response) => response.status === 200).length, 2);
+  assert.equal(concurrent.filter((response) => response.status === 429).length, 2);
+  const limitedBody = await concurrent.find((response) => response.status === 429).json();
+  assert.equal(limitedBody.code, "submission-limit");
+  assert.match(limitedBody.error, /3/);
+  const kannadaQuestion = question("limit-kn");
+  const localizedLimit = await submit(kannadaQuestion, "fixture-parallel-limit-kn-0001", "regular", await getReceipt(kannadaQuestion), "kn");
+  assert.equal(localizedLimit.status, 429);
+  assert.match((await localizedLimit.json()).error, /24 ಗಂಟೆಗಳಲ್ಲಿ/);
 });
 
 test("central authorization rejects an expired emulator ID token", fixtures, async () => {

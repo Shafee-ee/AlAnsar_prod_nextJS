@@ -28,19 +28,19 @@ export default function QnaSubmitScreen() {
   const initialQuestion = searchParams.get("question") || "";
 
   return (
-    <main className="min-h-[calc(100dvh-68px)] w-full min-w-0 px-4 pb-8 pt-5 text-slate-700 sm:px-6">
+    <main className="min-h-[calc(100dvh-68px)] w-full min-w-0 px-4 pb-8 pt-5 text-[var(--mobile-text)] sm:px-6">
       <Link
         href={`/app/qna${initialQuestion ? `?query=${encodeURIComponent(initialQuestion)}` : ""}`}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0B477F] px-3 text-sm font-semibold text-white underline underline-offset-4 decoration-white/80 active:bg-[#104B84]"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[var(--mobile-interactive)] px-3 text-sm font-semibold text-[var(--mobile-on-brand)] underline underline-offset-4 decoration-current active:bg-[var(--mobile-interactive-hover)]"
       >
         <ArrowLeft size={17} aria-hidden="true" />
         {t.back}
       </Link>
-      <section className="mt-3 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/80 sm:p-6">
-        <h1 className="text-xl font-semibold tracking-tight text-[#142C54]">
+      <section className="mt-3 rounded-2xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] p-5 shadow-sm sm:p-6">
+        <h1 className="text-xl font-semibold tracking-tight text-[var(--mobile-text)]">
           {t.title}
         </h1>
-        <p className="mt-2 text-sm leading-6 text-slate-600">{t.intro}</p>
+        <p className="mt-2 text-sm leading-6 text-[var(--mobile-text-muted)]">{t.intro}</p>
       </section>
       <div className="-mx-4 mt-1 sm:mx-0">
         <AskQuestionBox

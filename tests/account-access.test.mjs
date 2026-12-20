@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+import { createQnaSearchReceipt } from "../src/lib/qnaSearchReceipt.js";
 
 const projectId = "demo-stage23";
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -26,6 +27,7 @@ before(async () => {
   process.env.ADMIN_UIDS = "target,legacy-only";
   process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON = "{}";
   process.env.RESEND_API_KEY = "fixture-only";
+  process.env.REGISTRATION_OTP_SECRET = Buffer.alloc(32, 53).toString("hex");
   app = initializeApp({ projectId });
   auth = getAuth(app);
   db = getFirestore(app);
@@ -230,6 +232,7 @@ test("Q&A submission keeps signed-in ownership and routes notices only to active
     email: "fixture@example.invalid",
     name: "Fixture User",
     requestId: "isolated-stage23-question",
+    searchReceipt: createQnaSearchReceipt("An isolated workflow submission"),
   } });
   assert.equal(response.status, 200);
   const { id } = await response.json();

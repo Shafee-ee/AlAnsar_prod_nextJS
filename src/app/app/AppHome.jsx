@@ -94,7 +94,6 @@ const copy = {
     ],
     askQuestion: "Submit your question",
     didntFind: "Didn't find the answer you were looking for?",
-    submitToScholars: "Submit your question to our scholars.",
     askQuestionPrompt: "Didn't find your answer? Submit a question",
     nav: ["Home", "Explore", "Saved", "Profile"],
     navAria: "Main navigation",
@@ -157,7 +156,6 @@ const copy = {
     ],
     askQuestion: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸಿ",
     didntFind: "ನೀವು ಹುಡುಕುತ್ತಿದ್ದ ಉತ್ತರ ಸಿಗಲಿಲ್ಲವೇ?",
-    submitToScholars: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ನಮ್ಮ ವಿದ್ವಾಂಸರಿಗೆ ಸಲ್ಲಿಸಿ.",
     askQuestionPrompt: "ನಿಮ್ಮ ಉತ್ತರ ಸಿಗಲಿಲ್ಲವೇ? ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸಿ",
     nav: ["ಮುಖಪುಟ", "ಅನ್ವೇಷಿಸಿ", "ಉಳಿಸಿದವು", "ಪ್ರೊಫೈಲ್"],
     navAria: "ಮುಖ್ಯ ನ್ಯಾವಿಗೇಶನ್",
@@ -732,21 +730,10 @@ export default function AppHome() {
               </div>
             </section>
           )}
-          <section
-            className="mt-6 rounded-2xl border border-[#DCE4ED] bg-[#EEF5FC] p-4 text-center"
-            aria-label={t.askQuestionPrompt}
-          >
-            <p className="text-sm font-semibold text-[#142C54]">
-              {t.didntFind}
-            </p>
-            <p className="mt-1 text-sm text-[#42566E]">{t.submitToScholars}</p>
-            <Link
-              href={`/app/qna/submit?question=${encodeURIComponent(submittedQuery || selectedResult.question || "")}`}
-              className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#142C54] px-4 py-2 text-sm font-semibold text-white active:bg-[#203D6A]"
-            >
-              {t.askQuestion}
-            </Link>
-          </section>
+          <p className="mt-5 text-center text-xs leading-5 text-[#64748B]" aria-label={t.askQuestionPrompt}>
+            {t.didntFind} {" "}
+            <Link href={`/app/qna/submit?question=${encodeURIComponent(submittedQuery || selectedResult.question || "")}`} className="font-semibold text-[#142C54] underline underline-offset-2">{t.askQuestion}</Link>
+          </p>
         </section>
       ) : openingResult ? (
         <section className="pt-8" aria-label={t.answerAria}>
@@ -986,20 +973,10 @@ export default function AppHome() {
                 {status === "done" &&
                   discoveryType === "search" &&
                   (bestResult || results.length > 0) && (
-                    <section className="mt-3 rounded-2xl border border-[#DCE4ED] bg-[#EEF5FC] p-4 text-center">
-                      <p className="text-sm font-semibold text-[#142C54]">
-                        {t.didntFind}
-                      </p>
-                      <p className="mt-1 text-sm text-[#42566E]">
-                        {t.submitToScholars}
-                      </p>
-                      <Link
-                        href={`/app/qna/submit?question=${encodeURIComponent(submittedQuery)}`}
-                        className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#142C54] px-4 py-2 text-sm font-semibold text-white active:bg-[#203D6A]"
-                      >
-                        {t.askQuestion}
-                      </Link>
-                    </section>
+                    <p className="mt-4 text-center text-xs leading-5 text-[#64748B]">
+                      {t.didntFind} {" "}
+                      <Link href={`/app/qna/submit?question=${encodeURIComponent(submittedQuery)}`} className="font-semibold text-[#142C54] underline underline-offset-2">{t.askQuestion}</Link>
+                    </p>
                   )}
               </div>
             )}

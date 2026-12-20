@@ -6129,7 +6129,7 @@ Likely implementation files: `src/app/app/AppLanguageContent.jsx` (mount shared 
 #### Image delivery and loading
 
 - `next.config.mjs` already allowed the Firebase Storage origin for Next Image. Homepage Article, Hadith and DigiPaper covers now use that optimizer for published Firebase URLs at quality 70 with card-specific responsive `sizes`; non-Firebase published article images keep the existing safe direct-image path. Full issue readers and source cover URLs are unchanged. No new optimizer endpoint, remote pattern, dependency or Firebase asset was added.
-- Only the active slide mounts its cover image and gets eager/high-priority loading. Inactive slides keep a stable neutral frame and load when selected; this prevents the browser from eagerly pulling the full set of carousel images. Existing stable image dimensions, image-above-text layout, natural publication-cover proportions and failure fallbacks remain.
+- The initial PERF-001 implementation loaded only the active slide. The later bounded-preparation correction below mounts the active slide plus at most one direction-aware adjacent cover per carousel; active is eager/high priority and adjacent is lazy/low priority. Other slides keep a stable neutral frame with no image request. Existing stable dimensions, image-above-text layout, natural publication-cover proportions and failure fallbacks remain.
 - The current published DigiPaper variants returned HTTP 200 as WebP at 384px request width and quality 70: Weekly **50,808 bytes**, Moilanjee **30,990 bytes**, Special/Meelad **33,698 bytes**. Their original sources in the Stage audit were approximately **5.90 MB**, **2.61 MB** and **7.83 MB** respectively. Together, those covers went from about **16.34 MB** of direct originals to about **115.5 KB** of optimized variants (about **99.3% less encoded data**). The previously missing third cover decoded successfully at a rendered size of **163 × 229px**.
 - Observed active Hadith/Article optimizer variants were approximately **17–22 KB** for the captured 384px variants; the 750px Hadith variant was about **17 KB**. Inactive slide variants were not intentionally requested. These are local development-server observations, not production CDN measurements. The local Next development optimizer returned `Cache-Control: public, max-age=0, must-revalidate`; production optimizer/cache headers still need release-environment verification.
 - Optimizer requests were based only on actual images returned by the existing public Question/Article/DigiPaper content routes. No private account data or private Firebase paths were added to the homepage cache or exposed from a new proxy. The installed Next 15.3.6 optimizer uses a default minimum image cache TTL of 60 seconds in production; its development responses explicitly use `max-age=0`, so this dev session can re-request the same optimized URL after a route remount. Production browser-cache behavior must be confirmed after release.
@@ -6160,3 +6160,269 @@ Likely implementation files: `src/app/app/AppLanguageContent.jsx` (mount shared 
 - The memory snapshot cache deliberately does not survive a cold app process/document start; normal browser image caching may still serve unchanged image URLs. Recheck startup and image cache headers in the production deployment.
 - Because public articles/Hadith/DigiPaper snapshots can remain visible for up to 60 seconds, verify that publication withdrawal/update propagation meets the editorial service expectation. The server endpoints still apply their existing public/published rules on every refresh.
 - Repeat the route and 320/360/390 matrix against a production-like build and Android WebView, including constrained mobile networking, device-density variants and image decode behavior. An authenticated isolated account is required for the Profile path. Do not infer production bandwidth or cache gains from the local Next development server.
+
+## PERF-002 — Production homepage image loading investigation — 21 December 2026
+
+**Status:** Implemented with focused local browser verification. Production investigation confirmed the PERF-001 optimized delivery and identified first-use waits for active-only slide images. The homepage now prepares only one direction-aware adjacent image per carousel; production deployment and physical Android verification remain outstanding.
+
+### Deployment confirmation and method
+
+- Tested the deployed `https://www.alansarweekly.com/app` route in Chromium with a 390 × 844 mobile viewport and device scale factor 2. The production document returned HTTP 200 through Vercel (`x-vercel-cache: HIT`, `x-vercel-id` present). Homepage Hadith, Articles and DigiPaper image URLs were `/_next/image?...&q=70` variants whose nested source was a published Firebase Storage URL. The delivered type was WebP. These are direct runtime signs that the PERF-001 image optimization change is deployed.
+- The returned Home route showed populated Question of the Day, editorial content and image cards with no section loading placeholders; the three already viewed active image URLs caused no additional image requests on the measured Home → Quran → Home return. This is consistent with the deployed shared homepage snapshot/provider and normal browser image cache. It is one production route cycle, not a full five-route request-count audit; the separate JSON API request count was not captured for this probe.
+- The cold observation used a fresh browser context with the normal HTTP cache enabled. A second fresh context used Chrome’s controlled cellular profile of 150 ms latency, 1.6 Mbps down and 750 Kbps up, also with ordinary caching enabled. It exercised the active slide, one forward slide change in each carousel, return to the prior slide, then Home → Quran → Home. This is a desktop Chromium mobile emulation, not production telemetry or an Android WebView. Browser console/page exceptions were absent.
+
+### Measured source and optimizer responses
+
+The public production APIs selected the following published items. Original assets were fetched directly from the exact Firebase URLs returned by those APIs. Optimized response byte counts below are the actual production browser responses, not estimates from local development.
+
+| Section and sampled item | Firebase original response | Homepage optimizer response | Cold/warm observations |
+| --- | --- | --- | --- |
+| Hadith — “Caution... are you troubling your parents?” | 1,205,129 bytes, JPEG, 1600 × 900; `Cache-Control: private, max-age=0`, strong ETag, no `Age` header | WebP, `w=750`, `q=70`; 11,762-byte body (`Content-Length`; 11,929 encoded bytes in Chromium). Aspect ratio remains 16:9. | Selecting this previously unseen card took 4.39 s for its image request in the first browser run. A follow-up request for the exact same optimizer URL was a Vercel HIT (`Age: 370`), completed in 187 ms and returned the same 11,762-byte WebP. A later visit in the original browser context made no image request. |
+| Latest Articles — “Part 14: Two sides of the poem” | 2,813,841 bytes, JPEG, 1600 × 900; `Cache-Control: private, max-age=0`, strong ETag, no `Age` header | WebP, `w=384`, `q=70`; 17,294-byte body (17,580 encoded bytes). Aspect ratio remains 16:9. | Initial image response: 3.50 s, `x-vercel-cache: MISS`, `Age: 0`. In the throttled context the same variant was a CDN HIT and completed in about 0.24 s. |
+| DigiPaper — latest Weekly issue, “2026 September 14–27 Volume 36 Issue 04” | 5,899,178 bytes, JPEG, 3181 × 4226 despite a `.webp` object path; `Cache-Control: private, max-age=0`, strong ETag, no `Age` header | WebP, `w=384`, `q=70`; 50,808-byte body (51,023 encoded bytes), portrait aspect retained. | Initial response: 4.02 s, `x-vercel-cache: MISS`, `Age: 0`. On the throttled CDN-hit run it completed in about 0.47 s. Swiping to Moilanjee caused one new optimizer request (about 3.33 s in the first run; about 0.30 s on CDN HIT); returning to Weekly caused no request. |
+
+Direct original Firebase GETs completed in 6.59–7.98 seconds in this unthrottled probe; these are source-fetch observations, not the browser’s optimized-image timings. Original Firebase responses were private/revalidation-only and supplied no CDN `Age` or cache-status header. Production optimizer variants returned `Content-Type: image/webp`, `Cache-Control: public, max-age=3600, must-revalidate`, `Vary: Accept`, and `x-vercel-cache` MISS or HIT. The sampled Next optimizer output reduced each original by about 99% or more. Vercel HITs were verified from response headers; Chromium did not report disk-cache reuse on the separate warm-context request because those responses came through the edge. Repeated display within the same browser context generated no second request for a variant already loaded.
+
+### Root cause assessment
+
+- **Confirmed for unseen carousel slides:** `PublicationCarousel` keeps slide shells in the carousel, but `HomeEditorialSections.jsx` and `LatestDigiPaperCard.jsx` pass `defer={!active}` to the image components. `ArticleCover` and `DigiPaperCover` render only a neutral surface while deferred, with no image request. Selecting an unseen slide mounts/enables its optimized image, which then waits for a request, possible optimizer work, transfer and decode. In the cold probe, a newly selected Hadith image remained unresolved at the 2.5-second observation point; the matching optimized request later completed at 4.39 seconds. An Article card similarly required a fresh variant and returned after 5.08 seconds in the first swipe observation. No failed response or image decode exception was seen.
+- **Why the blank region is prominent:** the image frame reserves its final height and the image is kept transparent until `onLoad`; the neutral blue-grey treatment occupies that whole frame while the image is pending. This avoids layout shifts but reads as an empty card. The current logic has no lightweight progress indication or adjacent-slide preparation.
+- **Original file size is no longer the user transfer size after optimization:** Hadith, Article and Weekly variants were about 11.8 KB, 17.3 KB and 50.8 KB. Most of the delay on the first sampled requests therefore came from the cold optimizer/source path and request/decode wait rather than delivering the multi-megabyte original to the handset. On Vercel edge HITs under the controlled network profile the same variants completed in roughly 0.24–0.47 seconds. This points to optimizer cache miss variance and active-only mounting as the measured bottleneck.
+- **Carousel and navigation reuse:** an already loaded variant was not fetched again when its card was revisited or when returning Home in the same browser context. A never-before-loaded slide still incurred its first request. Production image URLs are stable for the sampled published records; source cover paths include Firebase media tokens, while sanitized optimizer variants are stable per source URL, requested width and format negotiation.
+- **BUG-004 is not currently reproduced as a broken third image:** the Weekly/DigiPaper cover and the other sampled covers loaded and decoded from production optimizer responses. No production 404, network error, or decode error occurred. The prior audit’s third-slide direct-original delay was reduced by the deployed optimizer. User-visible blank time can still occur on a cold/uncached selected variant.
+
+### Proposed smallest correction for approval
+
+Add **bounded adjacent-slide preparation** to the existing carousel/image path: keep the active slide plus at most one neighboring image per carousel eligible for loading, and retain the immediately visited image as loaded while it remains in that small window. Keep the active image eager/high priority, use `loading="lazy"` for the one adjacent candidate, and continue to leave every other slide image-free. On a direction change, move the bounded window with the carousel; do not fetch all slide assets. Preserve current stable image dimensions and show a small neutral loading indicator in the image frame until decode completes. Existing browser and Vercel caches already reuse loaded variants, so no new storage, API cache, remote proxy, Firebase metadata, or prayer/cache change is indicated.
+
+The likely touched files are `src/app/app/features/PublicationCarousel.jsx`, `src/app/app/features/home/HomeEditorialSections.jsx`, `src/app/app/features/articles/ArticleUI.jsx`, `src/app/app/features/digipaper/LatestDigiPaperCard.jsx`, and `src/app/app/features/digipaper/DigiPaperCover.jsx`. Keep data selection and the shared homepage snapshot/provider unchanged. A follow-up should measure first slide, forward/back swipe, and the first swipe after Home return with a fresh browser cache plus an existing edge HIT, and ensure only the active and one adjacent image per carousel are requested. The proposed change requires an application deployment to reach the hosted web app; it does not itself require Firebase or CDN configuration changes.
+
+### Verification boundaries
+
+- These are production browser measurements from one date and one desktop Chromium session per network profile. CDN cache entries can change, and timing is not a population benchmark. The cache-hit sample used the configured throttling profile but Vercel already had the exact image variants; cold-miss latency is not a reliable representation of every user’s first visit.
+- No actual Android phone/WebView was used. Android cache persistence, WebView image scheduling, rendering/decode timing, device memory pressure and radio/network behavior remain to be checked on physical devices before attributing all reported slowness to this browser result.
+- No application source, production configuration/data, Git state, deployment, dependencies or APK were changed. Only this PERF-002 documentation record was added.
+
+### Implementation record — bounded carousel preparation
+
+- `PublicationCarousel.jsx` now calculates one adjacent slide from the active item and last navigation direction. It defaults to the next slide, uses the previous slide at the end boundary, and reverses the prepared side when navigation moves backward. Each slide renderer receives an additional `prepared` flag while retaining the existing active boolean argument, so the legacy carousel interface remains compatible.
+- The homepage Hadith, Latest Articles and DigiPaper renderers only enable an image in the active or adjacent slide. Each widget therefore mounts at most two image elements: active uses eager/high priority; the adjacent candidate uses lazy/low priority. All other slide images remain unmounted. Stable item-keyed cover components retain their successful-load state when a slide leaves and later re-enters the two-slide window; the browser’s normal image cache remains available as well.
+- Smooth-dot navigation now keeps the requested direction while intermediate scroll positions settle. A scroll event cannot overwrite that direction until the requested destination is reached, preventing an old scroll position from reversing adjacent preparation during rapid navigation. Native swipe direction is derived from the active index change. Image load/error callbacks are guarded against a stale source URL replacing the current cover’s state. Each carousel has one adjacent candidate; in the measured rapid sequence the image requests did not overlap (maximum one concurrent optimizer request in that carousel interaction).
+- Added `ImageLoadingSurface.jsx` and used it in `ArticleCover` and `DigiPaperCover`. The neutral surface now has a compact skeleton shape and motion-safe pulse; `motion-reduce:animate-none` removes animation for reduced-motion users. Existing frame sizes, aspect ratios, optimizer URLs, widths, quality 70 and original Firebase source URLs are unchanged. Existing book/newspaper fallbacks remain for genuine missing or failed images. Active and adjacent image decode is asynchronous; the adjacent image uses low fetch priority.
+
+### Focused local verification
+
+- Actual local `/app` routes were exercised in Chromium with normal HTTP caching. On initial settled Home, each carousel had exactly two mounted image elements. The active image was eager/high priority and the one adjacent image was lazy/low priority. Across the three widgets, six actual cover variants (active plus adjacent) were fetched, not every slide. Their combined encoded transfer was **149,290 bytes** (Hadith 26,862; Articles 40,030; DigiPaper 82,398). The observed `PerformanceResourceTiming` page total also contained a 34,020-byte optimized logo transfer.
+- Forward dot navigation advanced each widget independently and issued one request for the newly prepared next neighbor per widget; backward navigation returned to the already prepared image with **zero** additional image requests. A rapid Hadith sequence ended on slide 6 with only slide 6 active and slide 7 adjacent (two images mounted); the adjacent side stayed forward after the smooth scroll completed. A real reverse touch swipe selected slide 5 and prepared slide 4. Already visited Hadith content reused with zero requests. Home → Quran → Home restored the carousel to its saved first item and issued zero new image requests in this normal-cache run.
+- A 150 ms latency / 1.6 Mbps down / 750 Kbps up Chromium profile was applied to a previously unseen Article slide while normal browser caching remained enabled. Its local Next development optimizer response was **13,406 encoded bytes in 212 ms**. Returning to a previously loaded Article slide caused one local development revalidation request; local dev image responses use development cache behavior and this is not a production CDN cache result. The prior PERF-002 production HIT/MISS measurements remain the production comparison baseline; no deployment was performed for this implementation.
+- English and Kannada in Light and Dark were checked at **320, 360 and 390 px**. All 12 cases had no horizontal overflow, no page/console errors, and exactly two mounted images per populated carousel. The reduced-motion check returned `animation-name: none` for the skeleton. Fixed carousel/image frames remained stable while the optimized images loaded; no visible layout jump was observed.
+- The focused browser route compiled the changed source and completed the interaction checks. The installed ESLint CLI reported that these source files were ignored because no matching lint configuration was supplied, so this invocation did not provide a lint result. No full build or APK rebuild was run.
+- After adding the stale-source callback guard, a final actual-route smoke check in Kannada Dark confirmed two mounted images per carousel, correct priority ordering, rapid independent slide changes, reduced-motion animation disabled, no horizontal overflow and no browser errors.
+
+### Changed files
+
+- `src/app/app/features/PublicationCarousel.jsx`
+- `src/app/app/features/ImageLoadingSurface.jsx`
+- `src/app/app/features/home/HomeEditorialSections.jsx`
+- `src/app/app/features/articles/ArticleUI.jsx`
+- `src/app/app/features/digipaper/LatestDigiPaperCard.jsx`
+- `src/app/app/features/digipaper/DigiPaperCover.jsx`
+- `docs/REMAINING_WORK.md`
+
+### Remaining production and Android verification
+
+- The code is not deployed. Confirm the active-plus-one-adjacent request bound, production Vercel MISS/HIT behavior, bytes and swipe timing after the approved web deployment. Do not treat local Next development timings or cache behavior as production measurements.
+- No physical Android WebView was tested. Verify low-priority adjacent scheduling, cache reuse, decoding, motion settings, rapid swipes and memory/network behavior on representative Android devices. The existing Next optimizer and CDN remain responsible for source retrieval and edge cache misses; bounded preparation reduces the visible wait but cannot remove a cold upstream optimizer miss.
+
+## BUG-005 — Homepage prayer interval progress across midnight — 21 December 2026
+
+**Status:** Implemented and focused regression-tested. The homepage now provides yesterday’s effective timings to the same interval-progress resolver used by the Namaz dashboard. Midnight progress can continue from yesterday’s effective Isha through today’s Fajr.
+
+### Confirmed root cause
+
+- `PrayerAndQiblaCard.jsx` derives `date` in the selected location timezone and creates exact-date request keys for today and tomorrow. Its timing effect subscribes through `watchEffectivePrayerTimes()` only for those two dates. `getUpcomingPrayer()` receives today’s effective occurrence instants plus tomorrow’s effective Fajr instant, so after midnight it can correctly select today’s Fajr.
+- The progress call is `prayerProgressBetween([todayData], upcoming, now)`. At midnight, the component’s today key changes. The previous `todayRecord` no longer qualifies as `todayData`, and the card has no yesterday subscription/record. Once the new day’s timings arrive, all five of today’s prayer instants are still in the future before Fajr. `prayerProgressBetween()` therefore returns no previous prayer and a zero fraction. The UI renders the dash and empty bar from that result.
+- This is a missing previous-date input, not an incorrect countdown, timezone rollover or interval formula. At 23:59, today’s Isha is present and anchors the interval to tomorrow’s Fajr. After midnight, yesterday’s Isha would be the correct preceding occurrence, but it is not passed to the homepage resolver. No cached value is fabricated or substituted.
+
+### Existing engine, cache and dashboard behavior
+
+- `NamazDashboardScreen.jsx` already computes `yesterdayDate = shiftDate(date, -1)`, starts an exact-date `watchEffectivePrayerTimes()` watcher for yesterday, and passes `[yesterdayData, todayData]` to the same `prayerProgressBetween()` function. With yesterday’s record available, Isha remains the preceding occurrence from midnight until Fajr. If yesterday data is unavailable, the dashboard also gets the safe no-previous/zero-progress result.
+- `watchEffectivePrayerTimes()` reads and emits only an exact location/date/method/school source cache entry, then uses the established source order for online refresh. Its emitted value includes effective `occurrenceEpochs` and `occurrenceDates`, so previous-prayer resolution respects the selected location timezone and stored prayer adjustments, including adjustments that cross local midnight. It does not substitute a date or manufacture an occurrence.
+- The homepage’s existing today/tomorrow watchers already use the same location, selected method, Asr school and `adjustment.offsetsMinutes`. A yesterday watcher with the same arguments can reuse an exact yesterday cache record when present and preserve manual → regional → AlAdhan precedence. The prayer timing engine and its cache do not need a new calculation path.
+
+### Boundary verification
+
+A deterministic Asia/Kolkata fixture used effective source records for 10 and 11 April 2026 and the existing `getUpcomingPrayer()` and `prayerProgressBetween()` functions:
+
+| Local point | Upcoming prayer | Homepage inputs `[today]` | Namaz inputs `[yesterday, today]` |
+| --- | --- | --- | --- |
+| 23:59, 10 April | 11 April Fajr | Previous Isha; progress 44.3% | Previous Isha; progress 44.3% |
+| 00:00, 11 April | Fajr | No previous prayer; 0% | Previous Isha; progress 44.4% |
+| 00:30, 11 April | Fajr | No previous prayer; 0% | Previous Isha; progress 50.0% |
+| Exactly at 05:00 Fajr | Dhuhr | Previous Fajr; 0% | Previous Fajr; 0% |
+
+The exact values depend on the fixture timings; they show the date-input discontinuity and correct reset when Fajr itself becomes the preceding prayer. `node tests/namaz-dashboard.test.mjs` passed **4/4**, including its check that previous-day Isha anchors progress before today’s Fajr and a check that an adjusted Isha crossing midnight retains its effective occurrence date. No live clock/device route was modified or used to simulate midnight.
+
+### Implemented correction
+
+`PrayerAndQiblaCard.jsx` now computes the previous local date with `shiftDate(date, -1)`, watches its exact `prayerRequestKey(location, yesterdayDate, method, school)`, and stores the emitted record with that key. It passes `[yesterdayData, todayData]` to the existing `prayerProgressBetween()` helper. The watcher uses the same selected location, timezone, calculation method, school and saved adjustment offsets as the existing today/tomorrow watchers. It is included in the existing watcher cancellation, refresh and offset-update lifecycle, so date rollover and location/calculation changes replace the watched records through the shared engine.
+
+Upcoming prayer resolution is unchanged: it still uses today’s effective timings and tomorrow’s effective Fajr. No prayer calculation, progress formula, cache, source precedence, reminder, notification or dashboard implementation was changed. If yesterday’s exact timing record is unavailable, the helper continues to return no previous prayer and zero progress rather than inventing a time.
+
+### Implementation verification
+
+- `tests/namaz-dashboard.test.mjs`: **7/7 passed**. Added coverage for midnight continuity and progress increase after midnight, reset when Fajr begins, unavailable yesterday timing fallback, and adjusted Isha crossing midnight using its effective occurrence instant.
+- `tests/prayer-timing-engine.test.mjs`: **15/15 passed**. Existing source precedence, cache identity, exact-date cache, offset and adjusted countdown behavior remain covered.
+- `tests/prayer-adjustment-preferences.test.mjs`: **10/10 passed**, including offset-only watcher updates without another source request and conflict validation.
+- Local Next development server returned HTTP 200 for `/app` and `/app/namaz`; `/app` compiled successfully. This confirms the changed client route bundles compile. No browser automation or Chromium is available in this environment, so actual rendered homepage/dashboard checks, the full English/Kannada × Light/Dark/System matrix, browser exceptions, and visual progress-bar checks were not performed.
+- Deterministic helper coverage includes immediately before Fajr and exactly at Fajr. The implementation reuses effective records for location timezone and adjustments, including Isha whose effective occurrence date crosses midnight. Missing-yesterday behavior is covered directly.
+- Native Android behavior and physical-device checks remain outstanding. No APK was rebuilt.
+
+### Changed files
+
+- `src/app/app/features/prayer/PrayerAndQiblaCard.jsx` — yesterday exact-date watcher/record and shared progress input.
+- `tests/namaz-dashboard.test.mjs` — focused midnight, missing-data and adjusted-Isha regression cases.
+- `docs/REMAINING_WORK.md` — this implementation and verification record.
+
+
+---
+
+## UX-001 — Search-first question submission — 21 December 2026
+
+**Status:** Implemented. Public Q&A search and reading remain available. New submissions now require a signed-in account, a successful archive search for the same question, and an atomic account quota check.
+
+### Workflow changes
+
+- Removed the direct Ask a question link from the homepage Keli Nodi card. Its search field, Search action, and published Question of the Day remain in place.
+- Kept a prominent submission link after a completed search returns no relevant answers. When results exist, the follow-up is a compact “Didn't find your answer?” link. Search failures remain errors with retry and never render as a no-results state.
+- The mobile and website submission forms retain the original question. The shared form performs a published Q&A archive check before posting; failures stop the submission and show a localized retry message. A no-match result asks the user to confirm submission; matching published answers retain the existing duplicate suggestion list and a discreet Submit anyway action.
+- The mobile form and new website `/qna/submit` route direct guests to sign-in. The complete draft is written to tab session storage before navigation and restored on return. Signed-in submissions retain the existing confirmation, anonymous-display option, contact delivery, and moderation handoff.
+- Mobile submission and form surfaces use the shared semantic appearance tokens. No Keli Nodi visual redesign was included.
+
+### Server enforcement
+
+- `/api/qa-search` attaches a short-lived, HMAC-signed receipt to successful archive results, including successful no-match responses. The receipt binds to a normalized query and expires after 30 minutes. A failed search produces no receipt.
+- `/api/qna/user-submission` now requires a valid active authenticated session and a receipt matching the submitted question. The receipt nonce is consumed in the same Firestore transaction as the submission and rate update. A reused receipt with a new request ID is rejected; an idempotent duplicate retry returns its existing result before counters are touched.
+- The authenticated account limit is three successfully created submissions in a rolling 24-hour period. Successful timestamps and consumed receipt nonces share a hashed account document in the existing `submission_rate_limits` collection. The existing per-IP 20/hour guard remains. Validation failures, search-proof failures, quota rejections, transaction failures, and duplicate retries do not add successful timestamps.
+- Existing anonymous submission documents and moderation history were not migrated or modified. New anonymous submissions are blocked because authentication is required; the existing anonymous display option remains available to an authenticated submitter.
+- Search receipt signing reuses the existing `REGISTRATION_OTP_SECRET`; no new secret or other environment variable was introduced. If the existing secret is unavailable, search results still return, but no submission receipt is issued and submission remains blocked with a retry message.
+
+No Firestore index, security-rule, or production configuration change is required by this implementation. Rate and submission writes use the existing Admin SDK transaction path; the signed search proof is stateless until consumed in the account rate document.
+
+### Changed files
+
+- `src/app/app/features/home/HomeQuestionSearch.jsx` — removed direct submission entry.
+- `src/app/app/features/home/homeCopy.js` — removed the unused homepage submission label.
+- `src/app/app/AppHome.jsx` — retained a prominent no-result action and made the results follow-up discreet.
+- `src/components/AskQuestionBox.jsx` — sign-in gate, draft restoration, successful-search proof, duplicate suggestions, failure handling and mobile semantic surfaces.
+- `src/app/app/qna/submit/QnaSubmitScreen.jsx` — shared appearance tokens for mobile submission context.
+- `src/app/qna/submit/page.jsx` — website submission return route.
+- `src/app/api/qa-search/route.js` — signs successful search receipts without changing search ranking or result selection.
+- `src/app/api/qna/user-submission/route.js` — authentication, receipt validation, atomic rolling account limit and localized limit response.
+- `src/lib/qnaSearchReceipt.js` — query-bound short-lived receipt creation and validation.
+- `tests/qna-search-receipt.test.mjs` — receipt normalization, expiry and tampering tests.
+- `tests/account-access.test.mjs`, `tests/backend-security.test.mjs`, and `tests/mobile-auth.browser.mjs` — updated isolated submission, limit/concurrency, sign-in draft, search failure and retry coverage.
+
+### Verification and remaining checks
+
+- `tests/qna-search-receipt.test.mjs`: **2/2 passed**.
+- `tests/account-access.test.mjs` and `tests/backend-security.test.mjs` loaded successfully, but their Firebase-backed cases were skipped because loopback Auth and Firestore emulators were not available. The added end-to-end account quota, concurrent request, duplicate retry and localized-limit tests therefore remain unexecuted here.
+- Focused ESLint checks on the changed API and utility JavaScript files reported no errors. The installed lint configuration ignored the JSX component files; Next development compilation is the syntax check for those changes.
+- Local Next development routes `/app`, `/app/qna?query=prayer`, `/app/qna/submit?question=…` and `/qna/submit?question=…` returned HTTP 200 and compiled. No submission API was invoked against production data.
+- Browser interaction tests were updated but not run: this environment has no configured Firebase emulator or browser runtime. The 320/360/390 px English/Kannada appearance matrix, Light/Dark/System checks, search-result interactions, and complete sign-in round trip still need isolated browser verification.
+- The production deployment must retain the already-used `REGISTRATION_OTP_SECRET`. No production configuration was inspected or modified, and no deployment or APK rebuild was performed.
+
+## UI-012 — Ocean Keli Nodi design — 21 December 2026
+
+**Status:** Implemented; browser visual approval remains pending.
+
+### Presentation changes
+
+- Replaced the Keli Nodi outer surface with the approved Ocean gradient, `linear-gradient(125deg, #092D50, #104B80 52%, #197D86)`, a 20px radius and a restrained outer shadow. The same CSS is used in Light, Dark and System appearance because the component does not branch on theme.
+- Added the English subtitle “Explore answers. Deepen your understanding.” and localized it in Kannada. The white heading retains its conversation icon. The search control is a white rounded field with a dark-blue Search button; its existing disabled state and search handler remain intact.
+- Kept Question of the Day dynamic, fully wrapping and linked to the existing answer route. Its surface uses `#FFFFFF13`, the `#FFFFFF30` border, 13px radius, gold star/label `#F4DB9E`, white question and Read answer action. Loading, unavailable and error/retry states remain connected to the existing snapshot provider. A subtle backdrop brightness filter improves white-text contrast over the translucent surface without changing its specified fill or border.
+- Added the specified glossy reflection as a CSS pseudo-element using `linear-gradient(115deg, transparent 44%, #FFFFFF12 49%, #FFFFFF20 50%, transparent 56%)`. It moves on a nine-second cycle with a resting period, sits behind the content and is disabled when reduced motion is requested.
+- UX-001 search-first submission remains unchanged: no direct Ask a question link was added, and no search or submission backend was modified.
+
+### Changed files
+
+- `src/app/app/features/home/HomeQuestionSearch.jsx` — Ocean card structure and localized subtitle use; existing data, search and navigation handlers retained.
+- `src/app/app/features/home/homeCopy.js` — English and Kannada subtitle copy.
+- `src/app/globals.css` — scoped Ocean, glass and reduced-motion reflection styles.
+
+### Verification and remaining checks
+
+- Local Next.js development compilation succeeded for `/app` and the route returned HTTP 200. This is a route compilation check, not a full application build.
+- Checked the required Ocean gradient/reflection declarations, full-wrap question classes, reduced-motion rule and retained search/Q&A handlers in source. A contrast calculation showed that the unfiltered white/glass combination at the teal endpoint can be below 4.5:1; the glass surface now darkens its backdrop slightly. Browser pixel-level contrast and reflection animation were not measurable in this environment.
+- Chromium, Playwright and Puppeteer are unavailable here. The English/Kannada × Light/Dark/System matrix at 320/360/390px, search/loading/error interaction checks, reduced-motion browser emulation, horizontal overflow/layout-shift checks and visual screenshots could not be performed. No screenshots are attached; visual approval and these browser checks remain outstanding.
+- No dependency, API/backend, production, Git, deployment or APK changes were made.
+
+## UI-013 — Dynamic celestial prayer card — 21 December 2026
+
+**Status:** Implemented; browser visual approval and device checks remain pending.
+
+### Implementation
+
+- The compact homepage prayer card resolves six symbolic states from the existing effective `occurrenceEpochs`: Fajr, Sunrise, Dhuhr, Asr, Maghrib and Isha. It selects the most recent effective event at or before the existing `now` value. The exact-date yesterday/today/tomorrow records already watched by `PrayerAndQiblaCard` supply the intervals, so location timezone, timing source and effective adjustments remain authoritative.
+- Yesterday's events are considered through midnight, including an Isha adjustment that moves its effective instant across the date boundary. After yesterday's Isha and before today's Fajr, the sky remains Isha/night. If yesterday's timing is missing, today's known future Fajr still gives a night visual state; no prayer time is inferred or displayed from that fallback. Without today's effective record the card retains its existing theme header background until timing data arrives.
+- Added the six supplied color families as local CSS gradients and restrained inline SVG sun, crescent and star shapes. A translucent navy scrim keeps white card text readable over the bright sunrise/day gradients. The card uses opacity transitions between pre-rendered gradient layers; it adds no network request, timer, canvas, asset or animation dependency.
+- An `IntersectionObserver` and document visibility listener enable transitions only while the card is onscreen and the document is visible. The sky decoration is static between state changes, and `prefers-reduced-motion` disables the transitions. The selected gradient is independent of Light, Dark or System appearance.
+- Existing prayer names, effective time, countdown, previous/next labels, progress markup, navigation and loading/unavailable copy remain. No Namaz dashboard, prayer engine, cache, adjustment, reminder or notification code was changed.
+
+### Changed files
+
+- `src/app/app/features/prayer/PrayerAndQiblaCard.jsx` — homepage compact card layering, effective-record state selection and visibility gating.
+- `src/app/app/features/prayer/celestialPrayerSky.js` — pure resolver using effective event epochs only.
+- `src/app/globals.css` — six gradient families, scrim, SVG visibility and reduced-motion-aware transitions.
+- `tests/celestial-prayer-sky.test.mjs` — controlled intervals, midnight, adjusted Isha, unavailable yesterday and timezone-derived effective epochs.
+
+### Verification and remaining checks
+
+- `node tests/celestial-prayer-sky.test.mjs`: **4/4 passed**, covering all six states and exact transitions, adjusted Isha crossing midnight, missing-yesterday night fallback and distinct UTC/Los Angeles effective boundaries.
+- `node tests/namaz-dashboard.test.mjs`: **7/7 passed**, including existing countdown/progress, exact midnight and adjusted-Isha continuity coverage.
+- Local Next development compilation succeeded for `/app` and returned HTTP 200. This was a focused route check, not a full build.
+- Source-level review confirms no additional timing request or JavaScript animation loop. Browser rendering, pixel-level contrast, reduced-motion emulation, offscreen/background suspend-resume behavior, and 320/360/390px English/Kannada Light/Dark/System screenshots could not be verified because Chromium and browser automation are unavailable here. No screenshots are attached. Physical Android appearance and lifecycle checks also remain outstanding.
+- No full build, APK rebuild, deployment, dependency or Git operation was performed.
+
+## Consolidated pre-deployment review — 21 December 2026
+
+**Recommendation: NO-GO pending the gates below.** This review was read-only for application code; only this documentation and the PERF-002 implementation wording above were updated.
+
+### Pending change review
+
+- Git status contains 19 modified tracked files and six untracked files. They map to the five requested workstreams: carousel preparation/image surfaces (PERF-002); effective previous-day prayer data plus tests (BUG-005); receipt/auth/quota routes, shared submission form and website route (UX-001); Keli Nodi and copy (UI-012); celestial sky resolver, homepage prayer card and tests (UI-013). The untracked files are the new image loading surface, celestial resolver, website submission route, receipt utility and two focused test files.
+- No unrelated application changes, temporary diagnostic files, `.env` files, Android source changes or conflict markers were found in the pending status. No credential value appeared in the reviewed application diff. The Vercel environment query below returned only a filtered presence result; the secret value was not requested or displayed.
+- No cross-workstream behavior conflict was found in the combined files. The prayer card retains BUG-005's effective timing/progress input while UI-013 reads the same records for visuals. The shared global CSS additions are class-scoped. PERF-002's implementation record has been corrected to say active plus one adjacent image, rather than active-only.
+- `git diff --check` reports trailing whitespace on added lines in `src/app/api/qna/user-submission/route.js`; the file has CRLF line endings, and the checker flags the carriage returns. No formatting change was made during this read-only review. Resolve the line-ending/diff-check issue before a merge or release gate that requires a clean `git diff --check`.
+
+### UX-001 production readiness
+
+- A read-only Vercel **production** environment listing confirmed that `REGISTRATION_OTP_SECRET` is configured by name. Its value was not retrieved or exposed. The implementation requires at least 32 characters; the configured value's length/validity was not checked. Before deployment, verify that requirement privately and retain the same secret so already-issued receipts remain verifiable during rollout. If the value is shorter than 32 characters or absent in a runtime deployment target, receipt creation returns null and the server rejects new submissions.
+- Receipts contain a random nonce, SHA-256 hash of the normalized question and a 30-minute expiry, signed with HMAC-SHA256 using a purpose-prefixed payload. Verification checks signature with `timingSafeEqual`, expiry and normalized query equality. Search errors/empty invalid request responses do not issue a receipt; successful result and no-result searches do.
+- Submission calls `authorizeRequest` before creating data and validates the receipt against the submitted question. Receipt nonce consumption, the hashed-UID rolling 24-hour success timestamps, request-id-keyed submission, existing IP guard, moderation history and notification write are in one Firestore transaction. The transaction serializes concurrent account quota updates. Existing request-ID retries return the already-created result before adding timestamps or consuming the receipt again; reusing the same receipt under a new request ID is rejected.
+- Mobile and website use the shared `AskQuestionBox` and the same endpoint. The website `/qna/submit` route is present; both surfaces retain the draft through sign-in navigation and do the archive search before a new submission. Existing suggestions/“submit anyway” and submission confirmation remain in the shared form.
+- No Firestore index, security rule, schema migration or new environment variable is required. The existing Admin SDK transaction writes direct document references. Production configuration work is limited to verifying the existing secret is valid in every active runtime target; no configuration mutation was performed.
+- Review finding: the account three-per-24-hour response is localized, but the existing IP guard's 429 response is English-only. If “localized limit messages” includes that guard (especially for Kannada users), correct it before release; it was not changed during this review.
+- The receipt unit tests passed **2/2**. `tests/account-access.test.mjs` (**11 tests**) and `tests/backend-security.test.mjs` (**8 tests**, including auth/search/quota/concurrency/replay) were loaded but all Firebase-backed cases skipped because loopback Auth and Firestore emulators were unavailable. These are a deployment blocker until run against isolated emulators. No production submission was made.
+
+### Regression review
+
+- Focused reruns passed: receipt **2/2**, celestial resolver **4/4**, and Namaz timing/progress **7/7**. Those cover receipt expiry/binding/tampering; all six celestial intervals, adjusted Isha and timezone-derived effective epochs; and BUG-005 continuity/countdown regressions.
+- Static review confirms carousel eligibility remains bounded to the active image and one direction-aware adjacent image per widget, with eager/high-priority active and lazy/low-priority adjacent loading. The PERF-002 implementation record previously documents the local browser request-count, language/theme/width and reduced-motion checks; these expensive browser checks were not repeated. There is no browser runtime in this review environment, so carousel behavior was not independently replayed here.
+- UI-012 retains the exact approved Ocean values and no direct Ask link; UI-013 uses effective location-zoned occurrence epochs. The existing test records cover BUG-005 and celestial boundaries. This review did not visually validate either UI design or run English/Kannada appearance matrices because Chromium/browser automation is unavailable.
+- Focused ESLint reported no errors in files covered by the configuration; it ignored 12 JSX files because no matching lint configuration was supplied. Prior Next dev route checks are recorded in the individual stage entries; no full build was run.
+
+### Native and deployment sequence
+
+- The pending changes contain no Android or Capacitor configuration edits. `capacitor.config.ts` points the installed Capacitor app at the hosted `/app` URL, so these five web-source changes can reach that WebView after the hosted web deployment without an APK rebuild.
+- Separately, UI-004 changed `capacitor.config.ts`, generated native Capacitor config and `MainActivity.java`; its own record explicitly says an APK rebuild is required to deliver those SystemBars/edge-to-edge startup changes to an installed package. This review cannot establish whether the client's current APK was rebuilt after UI-004. If native system-bar correction is part of this release acceptance, build and install a new APK after explicit authorization, then check it on physical Android. Hosted deployment alone does not update those embedded native settings.
+- Recommended sequence: (1) confirm the production secret is at least 32 characters without displaying it and keep it stable; (2) resolve the CRLF diff-check finding; (3) run the UX-001 Auth/Firestore emulator tests with isolated fixtures; (4) complete the browser matrix/screenshots for UI-012/UI-013 and the language/theme/width regression set; (5) after approval, deploy the web application and perform production smoke checks without creating test submissions; (6) if UI-004 native behavior is in scope, obtain the separate APK rebuild authorization and perform physical-device verification.
+
+### Physical-device acceptance checklist
+
+- **PERF-002:** Cold and cached Home; swipe forward/back quickly in all three carousels; verify only active plus one adjacent image per carousel, reused covers, complete third DigiPaper cover, no horizontal scroll and no loading/layout jump.
+- **BUG-005:** Before midnight, at/after midnight, immediately before/at Fajr, adjusted Isha crossing midnight, unavailable yesterday data, and location/timezone/calculation-setting changes; verify interval continuity and unchanged next prayer/countdown.
+- **UX-001:** Anonymous archive search/read; strong, weak/no-match and search failure/retry; preserve draft through sign-in; successful signed-in submit; fourth-in-24-hours and concurrent limit; same-request retry and replay rejection; confirm pending moderation compatibility in isolated data.
+- **UI-012:** English and Kannada at 320/360/390px in Light/Dark/System; exact Ocean gradient/glass, long untruncated question, search and answer navigation, loading/error states, reduced motion and no overflow.
+- **UI-013:** All six local-time sky periods including midnight rollover and adjusted timings; check white text contrast, transitions only while visible/foregrounded, reduced motion and stable compact card layout.
+- **Native UI-004:** On the release APK, verify status/navigation icon contrast and safe areas on Home, Namaz, Qibla, Quran, Profile, player and sheets; test gesture and three-button navigation, keyboard, background/resume, cutouts and supported Android versions.

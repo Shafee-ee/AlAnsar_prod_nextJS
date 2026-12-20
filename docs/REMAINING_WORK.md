@@ -5660,3 +5660,54 @@ On a physical Android device, verify:
 - Physical-device checks above are outstanding; this is the blocker before claiming reliable native delivery. Request an APK rebuild only after review of this local implementation. No production deployment or APK rebuild was performed.
 - Native delivery is currently enabled only on Android. For future iOS support, add/verify iOS notification authorization and scheduling limits, bundle approved custom sounds in the iOS app target, map the sound/silent modes without Android channel IDs, handle pending-notification limits and time/location changes, and repeat physical-device tests. The current UI can retain local preferences on iOS but does not schedule reminders there.
 - Stage 5 Salah tracking/history/streaks remain deferred. Native widgets remain a separate future stage.
+
+## Mobile Homepage — Stage 3 Redesign — 20 December 2026
+
+**Status:** The homepage redesign and directly related shared-shell changes are implemented locally. It is ready for visual approval. No public website route, prayer calculation, notification behavior, editorial workflow or data source was changed.
+
+### Approved layout and architecture
+
+- The homepage now follows this order: compact Al Ansar Weekly/language header; selected prayer location and authoritative public Hijri date; compact next-prayer card; Keli Nodi search and Question of the Day; four quick links; Hadith of the Day; Latest Articles; weekly and Moilanjee publication covers; compact Islamic Library grid; anchored bottom navigation.
+- The previous decorative masthead, ornament/background treatment, large question panel, full prayer timetable/Qibla preview and featured carousels were removed from the homepage. No feature screen is mounted as a hidden child.
+- Homepage sections live in focused components under `src/app/app/features/home/`. They use the Stage 2 appearance provider, semantic variables and existing mobile primitives. The app uses its existing Tailwind/CSS architecture; no second styling system or dependency was added.
+- Keli Nodi retains its published Question of the Day request and Q&A search route, with a direct submit-question link. The selected location still opens the existing `LocationPicker`. Hijri display and calendar navigation use `usePublicHijriDates`, `hijriDateLabel` and `buildCalendarRoute`; no new date calculation was introduced.
+- The prayer card uses `PrayerAndQiblaCard`'s compact presentation and its existing effective timing watcher, calculation settings, location preference and offset application. It opens `/app/namaz` and reports the next prayer, effective time, countdown and progress only.
+- Hadith and article lists reuse `useArticles` and the existing published `hadees` and `home-featured` scopes, preserving focus refresh, one-minute refresh and stale content on request failure. Actual cover-image URLs come from those published responses. Article navigation retains the existing article library routes.
+- DigiPaper makes one request to `/api/digipaper/latest`, keeps visibility refresh and stale content behavior, and shows the returned weekly and monthly issue covers. It links to the same archive with the selected issue type/year/language query.
+- The library grid links directly to existing category routes and uses the existing custom SVG category assets. Quran Read & Listen navigates to `/app/quran`; its adjacent play/pause control uses the existing `AudioProvider`. The home grid imports category metadata/icons only and did not request the complete devotional or Quran datasets.
+- The existing role-aware navigation destinations, active location, notification badge and authentication gating remain in `AppNavigation`. Its surface is docked beneath the homepage's dedicated scroll region, with a top divider and safe-area inset; the initial viewport no longer places content behind the bar.
+
+### Shared segmented control
+
+- `MobileSegmentedControl` was added to `MobilePrimitives.jsx`. It uses a muted semantic surface track and selected semantic surface, compact sans-serif labels, 44px total track height, 38px segment buttons, horizontal overflow, and keyboard arrows/Home/End. It exposes a labelled radio group with `aria-checked` and one tab stop. It respects reduced-motion behavior through shared motion tokens.
+- The homepage has no mutually exclusive topic filter or view selector: its library links are independent destinations and must remain multi-destination shortcuts. The segmented control is therefore available for the subsequent application-wide migration; no unrelated or multi-select control was converted in Stage 3.
+
+### Changed files
+
+- `src/app/app/AppShell.jsx` — compact application header and ordered homepage composition; preserves language URL synchronization.
+- `src/app/app/AppNavigation.jsx`, `src/app/globals.css` — docked safe-area-aware bottom navigation, homepage canvas and shared segmented-control styling; removed obsolete masthead CSS after confirming no remaining app use.
+- `src/app/app/components/MobilePrimitives.jsx` — reusable `MobileSegmentedControl`.
+- `src/app/app/features/home/homeCopy.js`, `HomeHijriLocationRow.jsx`, `HomeQuestionSearch.jsx`, `HomeQuickAccess.jsx`, `HomeEditorialSections.jsx`, `HomeLibraryGrid.jsx` — localized, modular homepage content.
+- `src/app/app/features/prayer/PrayerAndQiblaCard.jsx` — compact homepage variant while preserving the existing full card behavior for any other consumer.
+- `src/app/app/features/digipaper/LatestDigiPaperCard.jsx`, `src/app/app/features/articles/ArticleUI.jsx` — weekly/monthly cover presentation from the existing latest-issues endpoint and neutral homepage-only missing-image fallback.
+- `src/app/app/features/devotionals/LibraryIcons.jsx` — optional icon sizing for the compact home grid; default size is unchanged.
+- `docs/REMAINING_WORK.md` — this Stage 3 record.
+
+### Verification
+
+- Local Chromium opened the real `/app` route in English and Kannada, Light and Dark appearance, at **320px and 390px** widths and a **640px** viewport height. The Keli Nodi search input remained fully within the initial viewport in all eight combinations (observed lower edge 314.5–350.5px); document width equalled viewport width; the bottom navigation sat beneath the scroll region without covering initial content; no browser console errors or page exceptions were reported.
+- The published Question of the Day and actual published Hadith/Latest Article titles were rendered in the local route. The local APIs returned Firebase Storage URLs for article covers and weekly/monthly DigiPaper covers. The UI reserves stable image ratios and renders API image URLs directly. Most remote images did not load in local browser captures (0–2 successfully decoded remote images per tested combination); one Kannada Hadith cover rendered in the reviewed full-page capture. Visual confirmation of the entire image set remains outstanding in the review environment.
+- Prayer data resolved through the existing manual timing API, the next prayer/countdown/progress rendered, and the page made no request matching devotional/Quran datasets. The inspected route links point directly to Namaz, Qibla, Calendar, DigiPaper, article library, existing devotional category routes and Quran. No horizontal overflow was found.
+- Screenshots: initial viewport at `/tmp/alansar-stage3-home-{en,kn}-{light,dark}-{320,390}-viewport.png`; full-page captures at `/tmp/alansar-stage3-home-{en,kn}-{light,dark}-390-full.png`.
+- Focused tests passed: `tests/namaz-dashboard.test.mjs`, `tests/prayer-timing-engine.test.mjs`, `tests/prayer-adjustment-preferences.test.mjs`, `tests/hijri-calendar-public.test.mjs`, and `tests/digipaper-widgets.test.mjs` (**5/5 test files**). `tests/mobile-articles.test.mjs` has 3 passing subtests and one existing fixture failure: its publish request expects HTTP 200 but `update-status` returns 403 for `fixture-admin` at line 166. That test failure is independent of the presentation changes. Targeted ESLint was not a useful check because the current ESLint config ignored the selected mobile JSX files.
+- Re-ran the Stage 2 actual-route browser matrix for Namaz and Qibla in English/Kannada, Light/Dark, 320px/390px; it reported **no failures**, including Namaz adjustment controls and Qibla aligned/unaligned appearance.
+- System appearance was checked on `/app`: the stored `system` preference followed an emulated OS change from Light to Dark without being replaced.
+- No full application build, Git operation, deployment, production change, dependency install or APK rebuild was performed.
+
+### Limitations and migration work
+
+- Browser screenshots may show solid fallback fields instead of remote cover imagery when Firebase Storage image requests cannot complete in the local browser environment. The published records do include their cover URLs, and the page renders them as `<img>` elements; repeat image delivery checks in the approved visual-review environment.
+- Native Android status/navigation bars still depend on the existing Capacitor bridge and device WebView behavior. This stage changed only web safe-area CSS; no native dependency/configuration or APK change was made. Physical-device verification remains outstanding.
+- Appearance selection/persistence and system-change behavior remain owned by the Stage 2 provider. The home route consumes its root semantic variables and does not add Firebase synchronization or another theme state.
+- The responsive screenshots verify the search remains above the bottom-navigation boundary at 640px height. Shorter devices, browser chrome changes and physical Android safe-area insets still need device review.
+- Application-wide replacement of remaining component-local colors, typography and decorative elements remains later migration work. The Namaz/Qibla dashboard screens were regression-checked but not redesigned. Q&A workflow recovery, Azaan licensing/native notification reliability, scroll preservation across remaining routes and APK rebuild/device checks remain outstanding as previously recorded.

@@ -10,6 +10,7 @@ import { applyPrayerOffsets, bearingToKaaba, dateInTimeZone, formatCountdown, ge
 import { prayerLocationPreferenceKey } from "../../../../lib/prayerAdjustmentPreferences.js";
 import { usePrayerAdjustmentPreferences } from "./usePrayerAdjustmentPreferences.js";
 import PrayerCalculationSettings, { usePrayerCalculationSettings } from "./PrayerCalculationSettings.jsx";
+import { prayerProgressBetween } from "./namazDashboard.js";
 
 const text = {
   en: { title: "Prayer Times", next: "Next prayer", qibla: "Qibla", facing: "Direction to Kaaba", settings: "Prayer calculation settings", loading: "Loading…", unavailable: "Prayer times unavailable", noNext: "Next prayer unavailable", date: (date, zone, compact = false) => new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "short", day: "numeric", month: "short", ...(compact ? {} : { year: "numeric" }) }).format(date) },
@@ -26,7 +27,7 @@ function timeLabel(value) {
   return `${hour || 12}:${match[2]}${match[3] && match[3] !== "00" ? `:${match[3]}` : ""} ${suffix}`;
 }
 
-export default function PrayerAndQiblaCard() {
+export default function PrayerAndQiblaCard({ compact = false }) {
   const { language } = useAppLanguage();
   const t = text[language];
   const { location, ready, selectLocation } = useAppLocation();
@@ -94,10 +95,28 @@ export default function PrayerAndQiblaCard() {
     tomorrowFajrDate: tomorrowData?.occurrenceDates.Fajr,
     tomorrowFajrAt: tomorrowData?.occurrenceEpochs.Fajr,
   }, date, todayData.timeZone || location.timeZone, now) : null;
+  const progress = prayerProgressBetween([todayData], upcoming, now);
   const bearing = bearingToKaaba(location.latitude, location.longitude);
   const cityName = location.city + (location.country && location.country !== "India" ? `, ${location.country}` : "");
   const prayerNames = { en: PRAYER_NAMES, kn: ["ಫಜ್ರ್", "ದುಹರ್", "ಅಸರ್", "ಮಗ್ರಿಬ್", "ಇಶಾ"] };
   const nextName = upcoming ? prayerNames[language][PRAYER_NAMES.indexOf(upcoming.name)] : "—";
+
+  if (compact) {
+    return <Link href="/app/namaz" aria-label={`${t.next}: ${nextName}`} className="block rounded-[18px] bg-[var(--mobile-header)] px-4 py-3 text-[var(--mobile-on-header)] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium text-white/80">{t.next}</p>
+          <h2 className="mt-0.5 truncate text-xl font-semibold leading-7">{upcoming ? nextName : error ? t.unavailable : t.loading}</h2>
+          <p className="mt-0.5 text-sm font-medium tabular-nums text-white/90">{upcoming ? timeLabel(upcoming.time) : "—"}</p>
+        </div>
+        <time dateTime={upcoming ? new Date(upcoming.at).toISOString() : undefined} className="shrink-0 pt-1 text-right font-mono text-[22px] font-bold leading-7 tabular-nums tracking-tight sm:text-2xl">{upcoming ? formatCountdown(upcoming.at - now) : "--:--:--"}</time>
+      </div>
+      {progress && <div className="mt-2.5" aria-label={t.next}>
+        <div className="flex items-center justify-between gap-2 text-[10px] leading-4 text-white/80"><span className="truncate">{progress.previous ? prayerNames[language][PRAYER_NAMES.indexOf(progress.previous.name)] : "—"}</span><span className="shrink-0">{nextName}</span></div>
+        <div role="progressbar" aria-label={t.next} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.fraction * 100)} className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-[var(--mobile-prayer-progress)] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.round(progress.fraction * 100)}%` }} /></div>
+      </div>}
+    </Link>;
+  }
 
   return <>
     <section aria-label={t.title} className="relative overflow-hidden rounded-[1.6rem] border border-[#E4E8ED] bg-[var(--mobile-surface)] shadow-[0_8px_24px_rgba(20,44,84,0.06)]">

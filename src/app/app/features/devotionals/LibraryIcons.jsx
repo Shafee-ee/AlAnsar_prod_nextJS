@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-export default function LibraryIcon({ file, label }) {
+export default function LibraryIcon({ file, label, className = "size-10" }) {
   const [content, setContent] = useState("");
   useEffect(() => {
     let active = true;
@@ -12,7 +12,7 @@ export default function LibraryIcon({ file, label }) {
     }).catch(() => {});
     return () => { active = false; };
   }, [file]);
-  return <svg viewBox="0 0 64 64" role="img" aria-label={label} className="size-10 shrink-0" focusable="false" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: content }} />;
+  return <svg viewBox="0 0 64 64" role="img" aria-label={label} className={`shrink-0 ${className}`} focusable="false" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: content }} />;
 }
 
 export const libraryIconById = Object.freeze({

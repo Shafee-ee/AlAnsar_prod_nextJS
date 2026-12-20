@@ -139,17 +139,21 @@ body {
 }
 
 :root {
-  --app-nav-height: 58px;
-  --app-nav-gap: 10px;
-  --app-nav-clearance: calc(var(--app-nav-height) + var(--app-nav-gap) + env(safe-area-inset-bottom, 0px) + 16px);
+  --app-nav-height: 64px;
+  --app-nav-clearance: calc(var(--app-nav-height) + env(safe-area-inset-bottom, 0px) + 12px);
 }
 
 .app-bottom-nav {
-  left: 50%;
-  bottom: calc(var(--app-nav-gap) + env(safe-area-inset-bottom, 0px));
-  width: calc(min(100vw, var(--app-container-max)) - 28px);
+  inset-inline: 0;
+  bottom: 0;
+  width: min(100vw, var(--app-container-max));
   min-height: var(--app-nav-height);
-  transform: translateX(-50%);
+  padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-top: 1px solid var(--mobile-border);
+  border-radius: 0;
+  background: var(--mobile-nav-surface);
+  box-shadow: 0 -2px 12px rgb(20 44 84 / 8%);
 }
 
 .app-with-bottom-nav > :first-child:not(.app-bottom-nav) {
@@ -160,23 +164,22 @@ html:has(.app-bottom-nav) {
   scroll-padding-bottom: var(--app-nav-clearance);
 }
 
-.app-container:has(.app-masthead) { padding-top: env(safe-area-inset-top, 0px); }
-.app-masthead { height: 155px; }
-.app-home { box-shadow: 0 0 0 100vmax #0B477F; }
+.app-container:has(.app-compact-header) { padding-top: env(safe-area-inset-top, 0px); }
+.app-compact-header { padding-top: 8px; }
+.app-home { background: var(--mobile-page); }
 
-@media (max-width: 640px) {
-  html:has(.app-container),
-  body:has(.app-container) {
-    background: #F2F5F7;
-  }
+.app-container:has(.app-home) {
+  display: flex;
+  height: 100dvh;
+  min-height: 0;
+  flex-direction: column;
 }
 
-@media (max-width: 640px) {
-  html[data-mobile-theme="dark"]:has(.app-container),
-  html[data-mobile-theme="dark"]:has(.app-container) body {
-    background: #0D1B27;
-  }
-}
+.app-container:has(.app-home) > .app-compact-header { flex-shrink: 0; }
+.app-container:has(.app-home) .app-with-bottom-nav { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+.app-container:has(.app-home) .app-with-bottom-nav > .app-home { min-height: 0; flex: 1; overflow-y: auto; padding-bottom: 12px; }
+.app-container:has(.app-home) .app-bottom-nav { position: relative; inset: auto; bottom: auto; width: 100%; flex-shrink: 0; transform: none; }
+
 
 .app-article-title {
   display: -webkit-box;
@@ -194,7 +197,6 @@ html:has(.app-bottom-nav) {
   .prayer-time-value { font-size: 8px; }
   .prayer-date-full { display: none; }
   .prayer-date-compact { display: inline; font-size: 9px; }
-  .app-masthead { height: 150px; }
 }
 
 button,
@@ -268,6 +270,7 @@ input[type="submit"] {
   --mobile-radius-md: 12px;
   --mobile-radius-lg: 20px;
   --mobile-radius-xl: 22px;
+  --mobile-radius-pill: 999px;
   --mobile-shadow-card: 0 2px 10px rgb(20 44 84 / 7%);
   --mobile-shadow-overlay: 0 12px 36px rgb(10 28 48 / 22%);
   --mobile-motion-fast: 120ms;
@@ -387,17 +390,35 @@ html[lang="kn"] .app-container {
   background: var(--mobile-overlay);
 }
 
-/* Keep the current homepage canvas intact until its dedicated redesign stage. */
-.app-container:has(.app-masthead) {
-  background: #0B477F;
+.mobile-segment-track {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  gap: 3px;
+  overflow-x: auto;
+  border-radius: var(--mobile-radius-pill);
+  background: var(--mobile-surface-secondary);
+  padding: 3px;
 }
 
-@media (max-width: 640px) {
-  html:has(.app-masthead),
-  body:has(.app-masthead) {
-    background: #0B477F;
-  }
+.mobile-segment-option {
+  min-height: 38px;
+  flex: 1 0 auto;
+  border-radius: var(--mobile-radius-pill);
+  padding-inline: 12px;
+  color: var(--mobile-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color var(--mobile-motion-fast) ease, color var(--mobile-motion-fast) ease, box-shadow var(--mobile-motion-fast) ease;
 }
+
+.mobile-segment-option[aria-checked="true"] {
+  background: var(--mobile-surface);
+  color: var(--mobile-brand);
+  box-shadow: var(--mobile-shadow-card);
+}
+
+.mobile-segment-option:focus-visible { outline: 2px solid var(--mobile-focus); outline-offset: 1px; }
 
 @media (prefers-reduced-motion: reduce) {
   .app-container *,

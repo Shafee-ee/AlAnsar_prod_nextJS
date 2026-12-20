@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { articleDate, safeImageUrl } from "@/lib/mobileArticleData";
 
-export function ArticleCover({ src, className = "", eager = false, contain = false, branded = false }) {
+export function ArticleCover({ src, className = "", eager = false, contain = false, branded = false, neutralFallback = false }) {
   const [failed, setFailed] = useState(null);
   const url = safeImageUrl(src);
   return (
@@ -15,6 +15,8 @@ export function ArticleCover({ src, className = "", eager = false, contain = fal
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" loading={eager ? "eager" : "lazy"} decoding="async" draggable={false}
           onError={() => setFailed(url)} className={`absolute inset-0 size-full ${contain ? "object-contain" : "object-cover"}`} />
+      ) : neutralFallback ? (
+        <div className="absolute inset-0 grid place-items-center bg-[var(--mobile-surface-secondary)] text-[var(--mobile-brand)]" aria-hidden="true"><BookOpen size={28} /></div>
       ) : branded ? (
         <div aria-hidden="true" className="absolute inset-0 bg-[#123A61] bg-[url('/ornaments/top-right-corner.png')] bg-contain bg-right-top bg-no-repeat">
           <span className="absolute bottom-7 right-4 size-9 bg-[url('/favicon-32x32.png')] bg-contain bg-no-repeat" />

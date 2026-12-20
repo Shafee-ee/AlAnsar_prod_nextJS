@@ -84,3 +84,21 @@ export function MobileLoadingPlaceholder({ lines = 3, label = "Loading" }) {
     {Array.from({ length: lines }, (_, index) => <span key={index} aria-hidden="true" className={`block h-4 rounded bg-[var(--mobile-surface-secondary)] ${index === lines - 1 ? "w-2/3" : "w-full"}`} />)}
   </div>;
 }
+
+export function MobileSegmentedControl({ items, value, onChange, label, className = "" }) {
+  const refs = useRef([]);
+  function move(event, index) {
+    let next = index;
+    if (event.key === "ArrowRight") next = (index + 1) % items.length;
+    else if (event.key === "ArrowLeft") next = (index - 1 + items.length) % items.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = items.length - 1;
+    else return;
+    event.preventDefault();
+    onChange(items[next].value);
+    refs.current[next]?.focus();
+  }
+  return <div role="radiogroup" aria-label={label} className={`mobile-segment-track no-scrollbar ${className}`}>
+    {items.map((item, index) => <button key={item.value} ref={(element) => { refs.current[index] = element; }} type="button" role="radio" aria-checked={item.value === value} tabIndex={item.value === value ? 0 : -1} onClick={() => onChange(item.value)} onKeyDown={(event) => move(event, index)} className="mobile-segment-option">{item.label}</button>)}
+  </div>;
+}

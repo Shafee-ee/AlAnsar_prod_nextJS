@@ -137,7 +137,7 @@ export default function AppNavigation({ children }) {
       {session.authReady && (
         <nav
           aria-label={language === "kn" ? "ಮುಖ್ಯ ನ್ಯಾವಿಗೇಶನ್" : "Primary"}
-          className="app-bottom-nav fixed z-40 flex gap-1 rounded-full border border-[#DDE7F0] bg-white p-1 shadow-[0_4px_20px_rgba(20,44,84,0.14)]"
+          className="app-bottom-nav fixed z-40 flex gap-1"
         >
           {items.map(({ href, icon: Icon, ...labels }) => {
             const current = href === active;
@@ -158,7 +158,7 @@ export default function AppNavigation({ children }) {
                       : "location"
                     : undefined
                 }
-                className={`flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-0.5 text-center text-[12px] font-semibold leading-tight transition focus-visible:outline-2 focus-visible:outline-[#0C5598] ${current ? "bg-[#E8F2FC] text-[#104B84]" : "text-[#42566E] hover:bg-[#F3F7FB] active:bg-[#E8F2FC]"}`}
+                className={`flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-0.5 text-center text-[12px] font-semibold leading-tight transition focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)] ${current ? "bg-[var(--mobile-selected)] text-[var(--mobile-brand)]" : "text-[var(--mobile-nav-text)] hover:bg-[var(--mobile-surface-secondary)] active:bg-[var(--mobile-selected)]"}`}
               >
                 <Icon
                   size={19}

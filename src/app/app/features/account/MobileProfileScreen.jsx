@@ -10,6 +10,7 @@ import {
   LogOut,
   MapPin,
   Pencil,
+  Monitor,
 } from "lucide-react";
 import { accountSecurityCopy } from "@/lib/accountSecurityCopy";
 import {
@@ -32,6 +33,7 @@ import { useAppLocation } from "../location/LocationContext";
 import LocationPicker, { locationName } from "../location/LocationPicker";
 import MobileAccountGate, { hasMobileStaffRole } from "./MobileAccountGate";
 import { mobileAccountCopy } from "./mobileAccountCopy";
+import { useAppearance } from "../../AppearanceContext";
 import {
   SettingsLink,
   SettingsRowContent,
@@ -58,6 +60,7 @@ function initials(name, email) {
 function ProfileDetails({ session, t }) {
   const { user, profile, role, saveDisplayName } = session;
   const { language, setLanguage } = useAppLanguage();
+  const { preference, setPreference } = useAppearance();
   const { location } = useAppLocation();
   const { busy, run } = useAuthAction();
   const [editing, setEditing] = useState(false);
@@ -234,6 +237,28 @@ function ProfileDetails({ session, t }) {
               <option value="kn" lang="kn">
                 ಕನ್ನಡ
               </option>
+            </select>
+          </label>
+          <label
+            className={
+              settingsRow +
+              " relative focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--mobile-focus)]"
+            }
+          >
+            <SettingsRowContent
+              icon={Monitor}
+              label={t.appearance}
+              value={t[`appearance${preference[0].toUpperCase()}${preference.slice(1)}`]}
+            />
+            <select
+              aria-label={t.appearance}
+              value={preference}
+              onChange={(event) => setPreference(event.target.value)}
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
+            >
+              <option value="light">{t.appearanceLight}</option>
+              <option value="dark">{t.appearanceDark}</option>
+              <option value="system">{t.appearanceSystem}</option>
             </select>
           </label>
           <button

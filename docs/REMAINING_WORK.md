@@ -1,5 +1,167 @@
 # AlAnsarWeekly remaining work
 
+## Application-wide design consolidation and homepage redesign — Stage 1 investigation
+
+**Status:** Read-only investigation completed on 20 December 2026. This stage authorizes documentation only; no application source, dependency, build, APK, Git, deployment or production infrastructure changes were made.
+
+### Repository instructions and scope
+
+- No `AGENTS.md` file was found under the repository's parent directory. There are no repository-local agent instructions to apply.
+- The approved mobile visual references are `/app/namaz` and `/app/qibla`. Preserve their current functionality and approved appearance while extracting reusable patterns. Any later visual change to these two screens needs explicit review against those baselines.
+- Preserve existing business logic, Firebase/API contracts, published content, location and prayer preferences, and role-aware navigation during the design migration.
+
+### Findings by area
+
+#### Global styling and theme
+
+- `src/app/globals.css` is the global stylesheet and imports Tailwind CSS. It defines base page colors, the 430px mobile container, app bottom-navigation geometry, safe-area clearance, a few responsive prayer rules, Arabic font-face, and isolated devotional-library variables. It also retains homepage-era masthead and blue-background rules (`.app-masthead`, `.app-home`, and `:has(.app-container)`), which encode the superseded decorative shell.
+- `tailwind.config.js` only sets source scanning and an empty `theme.extend`; there is no existing Tailwind token palette or component plugin to preserve.
+- There is no application-wide appearance context/provider. The root layout is `src/app/layout.js`; the hosted mobile app's provider/layout boundary is `src/app/app/layout.jsx` plus `src/app/app/AppLanguageContent.jsx`.
+- The devotional library has a partial, separate theme in `globals.css` (`--library-*`, `.al-library-shell`) but `DevotionalLibrary.jsx` and both library route screens currently force `data-theme="light"`. This is duplicated/local styling, not complete Light/Dark/System support.
+- Qibla defines its own CSS custom properties and transitions inside `src/app/app/features/qibla/QiblaCompassScreen.jsx`; the aligned state changes those colors locally. It has no shared appearance selection and should migrate by mapping its current approved colors/states to shared tokens, preserving alignment contrast and compass status colors.
+- Many mobile components use literal Tailwind colors, arbitrary values, one-off borders/shadows/radii, and embedded styles. Examples include `AppShell.jsx`, `PrayerAndQiblaCard.jsx`, `HijriDatesCard.jsx`, `AppNavigation.jsx`, `NamazDashboardScreen.jsx`, `QiblaCompassScreen.jsx`, `MobileAuthUI.jsx`, article/digipaper cards and library screens. Repeated blue, neutral, border, surface and focus values are strong token candidates; feature-specific status colors and data visualization should stay semantic and explicit.
+
+#### Mobile shell, route layouts, navigation and safe areas
+
+- `src/app/app/AppLanguageContent.jsx` mounts shared location, prayer-adjustment initialization, prayer-reminder coordinator, native back handling, native push, audio, profile prompt, header and navigation. It is the natural integration point for one appearance provider, but provider ordering and initialization must avoid changing current startup/auth behavior.
+- `src/app/app/AppShell.jsx` owns `AppHeader`, `AppHomeScreen` and generic feature placeholders. `AppHeader` is currently a 155px arch/geometry SVG masthead with a tagline and language selector. `AppHomeScreen` owns the homepage structure and current cards.
+- `src/app/app/AppNavigation.jsx` implements role-aware bottom navigation and hides it on library/Quran routes and unsupported route groups. Existing route eligibility and role rules must remain unchanged. `src/app/globals.css` owns the fixed bar dimensions and bottom clearance; navigation styling is separately hardcoded in `AppNavigation.jsx`.
+- The mobile route tree is under `src/app/app/**`; important route adapters include `page.jsx`, `namaz/page.jsx`, `qibla/page.jsx`, `library/page.jsx`, `quran/page.jsx`, articles, calendar and DigiPaper routes. Route-specific layouts also exist at `src/app/digipaper/layout.jsx` and `src/app/admin/layout.js` and should not be swept into a mobile-only pass without review.
+- Safe-area support is split among global CSS (`env(safe-area-inset-bottom)` and app top inset), the mobile viewport (`viewportFit: "cover"` in `src/app/app/layout.jsx`), and feature-local inline Tailwind/CSS in Namaz, Qibla, DigiPaper, dialogs and library screens. Consolidation should centralize shared shell insets while retaining full-screen reader and sheet exceptions.
+
+#### Appearance support
+
+- Current behavior is effectively Light for the main mobile app. The library has unused local Dark variables; no persisted `light | dark | system` preference, system media listener, effective-theme resolution or app-level theme attribute was found.
+- Recommended model: store the user preference (`light`, `dark`, `system`) through the existing mobile preference helpers in `src/app/app/mobilePreferences.js`; resolve `system` using `prefers-color-scheme`; publish both the preference and effective theme from a single `AppearanceProvider` under `src/app/app/`; set a stable `data-theme` on the mobile app root; and keep the selected preference separate from the effective theme.
+- Introduce semantic CSS custom properties in `src/app/globals.css` for page/canvas, surface/elevated surface, primary/on-primary, text/muted text, border/divider, focus, selected, success/warning/error, overlay and navigation. Keep the approved Namaz Light palette as the initial Light mapping and define Dark mappings deliberately. Map existing library and Qibla variables to these shared semantics rather than maintaining parallel palettes.
+
+#### Fonts and language
+
+- `src/app/globals.css` registers `/fonts/NotoNaskhArabic[wght].ttf` as `Noto Naskh Arabic`; `.quran-arabic` uses it. Arabic text elsewhere inconsistently relies on `font-serif` or platform fallback.
+- English and Kannada do not have a dedicated web font configured. `@theme inline` refers to Geist variables, but the root layout does not load Geist; `body` explicitly uses Arial/Helvetica. Kannada currently depends on the device/browser fallback, which should be reviewed on Android and supported browsers before selecting/bundling a Kannada font.
+- The mobile `AppLanguageContext` currently supports English and Kannada only, persists through `mobilePreferences.js`, and sets document language. Arabic UI is not a third app-language option; Arabic content should receive explicit `lang="ar"`, `dir="rtl"` and the Arabic text token/font where rendered.
+- Keep language and appearance independent. The compact selector requirement concerns the existing English/Kannada selector; no language expansion is implied by this stage.
+
+#### Approved Namaz and Qibla visual patterns
+
+- Namaz reference: `src/app/app/features/prayer/NamazDashboardScreen.jsx` has a compact blue header with safe-area padding, neutral page canvas, stacked white cards, thin dividers, restrained rounded corners, clear hierarchy, readable countdown, progress bar and explicit loading/error states. It includes location/settings actions and reminder affordances. Keep prayer math, timings, location selection, calculation settings, adjustments, reminder links and fallback states unchanged.
+- Homepage prayer data currently comes from `src/app/app/features/prayer/PrayerAndQiblaCard.jsx`, which uses shared prayer timing/location logic and links its body to `/app/namaz`; it is a compact preview but still has ornament/hardcoded colors. The approved homepage next-prayer card should open `/app/namaz` and retain its timing source/adjustment semantics.
+- Qibla reference: `src/app/app/features/qibla/QiblaCompassScreen.jsx`, `qiblaVisuals.js`, `qiblaAlignment.js`, `qiblaHaptics.js` and `qiblaLifecycle.js`. Qibla uses its own full-screen, minimal compass layout and aligned state. Keep sensor permissions, compass lifecycle, bearing, calibration/accuracy feedback, Kaaba marker, orientation and haptic state transitions unchanged. Extract stable color values only; do not redesign the compass as part of a broad token sweep.
+- Reusable styling infrastructure is the global CSS safe-area/container/nav geometry, shared `MobileSelect`, publication carousel/card primitives in `features/PublicationCarousel.jsx` and `features/HomePublicationCard.jsx`, and feature interaction/data hooks. Duplicated styling includes literal semantic colors and repeated control/card recipes across screens. Obsolete homepage styling includes the decorative SVG masthead, tagline, geometry pattern, gradient canvas and ornament overlays; removal belongs to the homepage/shell implementation stage.
+
+#### Native Android bars
+
+- `capacitor.config.ts` configures the hosted Capacitor app and Firebase Authentication, but no StatusBar or NavigationBar appearance call or bar-color preference was found in application source. `android/app/src/main/res/values/styles.xml` supplies `AppTheme` and `AppTheme.NoActionBar` / launch themes, but contains no explicit coordinated light/dark system-bar icon policy. Native generated assets/config also exist under `android/app/src/main`.
+- Native bars are therefore a separate integration dependency for theme parity. A later stage should inspect the installed Capacitor version/plugins and Android API behavior before choosing whether app-side plugin calls, native theme resources or both own status/navigation bar colors and icon contrast. Do not infer runtime behavior solely from the XML theme or change native configuration during CSS migration without device review.
+
+#### Homepage content, fetching and lazy-loading
+
+- Current homepage is `src/app/app/AppShell.jsx` composed with `PrayerAndQiblaCard.jsx`, `HijriDatesCard.jsx`, `features/articles/FeaturedCarousel.jsx`, `features/digipaper/LatestDigiPaperCard.jsx`, `features/PublicationCarousel.jsx`, `features/HomePublicationCard.jsx`, and `features/HijriDatesCard.jsx`. It currently places prayer preview before Hijri dates, then Q&A search/question of day, a generic Library link, Hadith/featured articles and DigiPaper cards.
+- Prayer timings are sourced by the existing shared prayer timing engine and local cache (`features/prayer/prayerLogic.js`, `prayerTimingEngine.js`, `prayerSources.js`) and reused across the homepage and Namaz dashboard. Do not add a second fetch/calculation path for the countdown.
+- `HijriDatesCard.jsx` uses `usePublicHijriDates` (`src/hooks/usePublicHijriDates.js`), refreshing on visibility and on a five-minute/next-rollover schedule. It must keep its city selection separate from the prayer location and preserve estimate/status labels.
+- Question of the Day currently fetches `/api/question-of-day?lang=...` with `cache: "no-store"`, cancellation and retry state in `AppShell.jsx`. The search submits to `/app/qna?query=...`; preserve this route and query behavior while keeping search visible without scrolling on small English and Kannada screens.
+- `FeaturedCarousel.jsx` uses `useArticles` (`features/articles/useArticles.js`) for published Hadith and featured articles. The hook retains existing response data during refresh/error, refreshes on focus and every minute while visible. `ArticleCover` renders actual published cover imagery. The homepage should use published imagery/thumbnails and retain empty, loading, retry/error and navigation behavior.
+- `LatestDigiPaperCard.jsx` requests `/api/digipaper/latest` with `cache: "no-store"`, keeps previously loaded issues on failure, and refreshes when the app becomes visible. `PublicationCarousel.jsx` and `DigiPaperCover` render actual publication covers. Al Ansar Weekly and Moilanjee covers should use the existing publication APIs/components and actual published assets, not decorative placeholders.
+- Direct library routes currently avoid the bottom nav. `DevotionalLibrary.jsx` invokes `useDevotionalLibrary()` on mount, which reads IndexedDB then may fetch the full active devotional snapshot/manifest; `/app/quran` mounts `useQuranReader()`, which loads the full Quran JSON into memory/IndexedDB. Homepage/library shortcuts must link directly to their intended content screens, and must not mount either dataset loader on the homepage or preload the complete devotional/Quran collection. The library has custom SVG category icons in `public/icons/library/` and the mapping in `features/devotionals/LibraryIcons.jsx`; Quran read-and-listen should remain a direct Quran content entry with its playback control.
+- The requested homepage sequence is: (1) compact app name/language selector, (2) location/Hijri date, (3) next-prayer countdown/progress opening Namaz, (4) Keli Nodi search/Question of the Day, (5) Namaz/Qibla/Hijri/DigiPaper quick access, (6) Hadith with published imagery, (7) Latest Articles with actual thumbnails, (8) Al Ansar Weekly and Moilanjee covers, (9) compact Islamic Library grid using existing custom SVGs including Quran read-and-listen, (10) anchored bottom navigation. Existing bottom-nav route and role conditions remain authoritative.
+
+### Shared design-system recommendation
+
+Build one small design layer inside the existing Next/Tailwind/CSS architecture: semantic CSS custom properties in `src/app/globals.css`, resolved by one mobile `AppearanceProvider` integrated at `AppLanguageContent.jsx`, and thin reusable React primitives under `src/app/app/components/` for page headers, cards, buttons/icon buttons, dividers, bottom sheets, confirmation dialogs, and loading/empty/error states. Continue using Tailwind for layout and responsive composition, but route semantic colors, focus/selection, borders, surfaces, and elevation through those tokens. Do not add a second component framework, styling runtime, or competing theme system.
+
+Treat the Namaz screen as the primary palette/spacing/control reference. Keep Qibla's own compact full-screen composition and its approved aligned state, mapping its color variables onto shared semantic tokens where the mapping is sound. Retain feature-specific geometry and status meaning. Use component primitives only where interaction semantics and visual treatment truly repeat; avoid forcing publication cards, the compass, readers and admin workflows into a single generic card pattern.
+
+### Staged implementation plan
+
+1. **Stage 0 — Baseline and inventory:** record current screenshots/interaction behavior for `/app`, `/app/namaz`, `/app/qibla`, library, Quran, sheets/dialogs, navigation and Android system bars at representative narrow sizes, languages and Light/Dark/System device settings. Capture existing network requests and route/data-loading boundaries. Do not alter approved benchmark behavior.
+2. **Stage 1 — Shared tokens and appearance:** add the semantic token map, preference/effective-theme provider, persisted Light/Dark/System selection and browser system-change handling. Initially map Light tokens to the approved Namaz values and migrate only shell-level page/surface/text/divider/focus styles. Add explicit Arabic font/language utilities; assess Kannada glyph coverage before bundling any font. Verify all three appearance modes and first-render hydration behavior before continuing.
+3. **Stage 2 — Shared mobile primitives:** implement and adopt consistent button/icon-button, card, divider, sheet, confirmation dialog, focus, loading/empty/error and safe-area primitives. Migrate location picker, mobile selects, prayer settings/reminders and notification controls as bounded pilot surfaces. Preserve keyboard/back handling and existing state/data operations.
+4. **Stage 3 — Homepage structure:** replace the oversized masthead, tagline, geometric background and decorative overlays with a compact blue title/language header and neutral canvas. Reorder existing and new links/cards to the approved sequence. Keep Keli Nodi search visible above the fold at small widths in English and Kannada. Use the shared prayer engine for countdown/progress, existing API clients/hooks for published content and real publication/feature imagery. Ensure all shortcuts navigate directly and do not mount eager devotional/Quran dataset loaders.
+5. **Stage 4 — Incremental mobile route migration:** migrate mobile route groups in reviewable slices (calendar, articles, Q&A/account, library/Quran/DigiPaper, then staff/admin-in-mobile) to shared tokens/primitives. Preserve route behavior, role visibility, offline/cached content, saved state, media playback, scroll position and existing content publication contracts. Keep desktop/admin surfaces out of scope unless separately approved.
+6. **Stage 5 — Native integration and release verification:** align Android status/navigation bars with effective theme using the verified Capacitor/native mechanism; check contrast, edge-to-edge insets, splash-to-web transition and OS theme changes. Run targeted browser and native regression checks, then physical-device verification. Rebuild the APK only after the web/native changes are approved and the hosted-web delivery dependency is resolved.
+
+### Additional outstanding work to track
+
+- Redesign prayer reminder settings as compact rows with per-prayer sound-selection bottom sheets and working previews. Keep existing reminder preference/scheduling behavior. Resolve native scheduling reliability through the physical-device matrix already documented under **Namaz — Stage 6: Native Prayer Reminders and Short Azaan Sounds**.
+- Source and approve short licensed Azaan recordings, with documented redistribution rights and religious-content approval, before enabling those options. Do not fabricate or substitute unlicensed recordings.
+- Recover the Q&A review workflow for accidentally approved questions: provide a safe reject/return-to-pending path, preserve audit/history and assignment/publication invariants, and verify role authorization. Related completed lifecycle evidence and processor blocker remain in the existing SC-007 record below.
+- Standardize navigation transitions, cached content behavior, scroll preservation, and loading/empty/error states across mobile routes without invalidating existing cache freshness, visibility refresh or retry policies.
+- Complete the application-wide design migration using the shared system above.
+- Perform physical-device verification for appearance/system bars, safe areas, navigation, reminders, Qibla, audio, and hosted content; rebuild/install the APK only after approved changes and required web release are available.
+
+### Migration risks and dependencies
+
+- **Approved visuals:** token extraction can subtly change Namaz/Qibla contrast, spacing, progress/status colors or alignment states. Use baseline comparisons and keep both screens protected from incidental redesign.
+- **Theme propagation:** theme preference, effective system theme, SSR/hydration and local preference reads can cause flashes, mismatched bars or forced-Light subtrees. Resolve preference once, define deterministic initial rendering, and keep user preference distinct from effective theme.
+- **Native bars and hosted app:** Capacitor loads the hosted `/app`; native system-bar work depends on actual plugin/runtime versions and an approved web release plus APK rebuild. Local web source alone cannot prove installed-device behavior.
+- **Homepage viewport:** Kannada labels and accessibility text can increase card height. Validate the search is still visible above the fold on small devices with large text/display scaling and system insets.
+- **Data and cache behavior:** Q&A, Hijri, article, DigiPaper and prayer sources have different refresh/cancellation/stale-data semantics. Reuse existing hooks and avoid adding duplicate fetches or changing publication visibility.
+- **Dataset eagerness and memory:** a generic library link or shared wrapper must not mount `useDevotionalLibrary()` or `useQuranReader()` on the homepage. Keep category and Quran entry points direct and load content only after navigation.
+- **Navigation and state:** route grouping, role-based nav, hidden-nav reader routes, browser history, Android back, portal sheets, scroll restoration, audio player and notification badge behavior can regress when shell components move.
+- **Fonts/localization:** a new Kannada font may alter line wrapping and above-fold layout; a global Arabic font could unintentionally affect Latin/Kannada text. Scope fonts by language/script and verify bundled font licensing, file size and Android rendering.
+- **Scope/dependencies:** this documentation stage does not choose new dependencies. The recommended design system needs no styling framework dependency; Android bar integration may require a compatible existing Capacitor plugin or native resource change after version inspection.
+
+---
+
+## Stage 2 — Shared Design System and Appearance Infrastructure
+
+**Status:** Implemented locally on 20 December 2026; visual approval is pending. No new dependencies, deployment, production change, Git operation, full build or APK rebuild was performed.
+
+### Design tokens and appearance architecture
+
+- Added semantic mobile CSS variables in src/app/globals.css, scoped to .app-container so the public website keeps its existing styles. Token groups cover page/surfaces, brand and interactive colors, text, borders/dividers, focus/selection, success/warning/error, disabled states, overlays, navigation, typography, spacing, radii, shadows, motion and safe-area insets.
+- Light retains the approved Namaz blue (#104B80), neutral page (#F2F5F7) and white surfaces. Dark uses a deep neutral page (#0D1B27), slate surfaces (#152736 / #1B3041), a deep blue header (#123D5C), light blue interaction colors (#83C5FF) and light neutral text. Qibla aligned/unaligned states have distinct shared semantic palettes in both modes.
+- Added AppearanceProvider / useAppearance in src/app/app/AppearanceContext.jsx. It defaults to system, persists only to localStorage key alansar-app-appearance, follows prefers-color-scheme changes, and exposes both preference and resolved theme. No Firebase/account synchronization is used.
+- The mobile app layout runs a small early bootstrap in src/app/app/layout.jsx to resolve the saved preference or system mode before the app surface paints. Its theme attribute affects only the mobile application container; src/app/layout.js uses suppressHydrationWarning on the root element for that pre-hydration attribute mutation. The website's visual CSS remains outside the mobile token scope.
+- Homepage markup and content order were not changed. Its current blue canvas is explicitly preserved until the separate homepage redesign stage.
+- The existing Kannada variable font was already present at public/fonts/NotoSansKannada-VariableFont_wdth,wght.ttf; it is registered and used for Kannada mobile interface text. The bundled Noto Naskh Arabic font remains available for explicit Arabic script/direction content. No font asset or dependency was added.
+- Existing library CSS variables now alias the shared mobile tokens, and the library/category screens no longer force Light mode.
+
+### Shared component inventory
+
+- Added src/app/app/components/MobilePrimitives.jsx with compact screen headers, primary/secondary buttons, icon buttons, content surfaces, section headings, bottom sheets, confirmation dialogs and loading placeholders. Controls use 44px minimum touch targets and visible focus styling; sheets support Escape, focus trapping/restoration and the existing Android Back event.
+- Existing MobileSettingsRows, MobileSelect, LocationPicker, and ConfirmationDialog remain in place where their established row, portal, focus, or workflow behavior already serves the same role; a duplicate generic settings-row primitive was removed.
+- The Namaz timing surface and section heading now consume the shared surface/heading primitives. Existing layout and control geometry are retained.
+
+### Pilot migration and changed files
+
+- AGENTS.md — restored the requested repository working restrictions.
+- src/app/globals.css — shared mobile tokens, Kannada font registration, reusable primitive styles, reduced-motion behavior and mobile page theme handling.
+- src/app/app/AppearanceContext.jsx, src/app/app/mobilePreferences.js, src/app/app/layout.jsx, src/app/app/AppLanguageContent.jsx, src/app/layout.js — provider, persisted preference, early theme bootstrapping, mobile scope and hydration handling.
+- src/app/app/components/MobilePrimitives.jsx — shared mobile component primitives.
+- src/app/app/features/account/MobileProfileScreen.jsx and mobileAccountCopy.js — Light/Dark/System selection under existing Profile → Preferences.
+- src/app/app/features/prayer/NamazDashboardScreen.jsx and PrayerAndQiblaCard.jsx — semantic color migration for dashboard/page surfaces and controls; timing calculations, source selection, offsets, countdown and reminder behavior remain unchanged.
+- src/app/app/features/qibla/QiblaCompassScreen.jsx — component-local palette now references shared tokens; typography and safe-area spacing use the shared system. Compass sensor handling, alignment transitions, haptics and lifecycle logic were not changed.
+- src/app/app/features/devotionals/DevotionalLibrary.jsx and src/app/app/library/category/[categoryId]/page.jsx — removed forced Light marker and connected library surface variables to the shared tokens.
+
+### Verification
+
+- Focused logic suites passed: tests/namaz-dashboard.test.mjs (4/4), tests/prayer-timing-engine.test.mjs (15/15), tests/prayer-adjustment-preferences.test.mjs (10/10) and tests/qibla-alignment.test.mjs (13/13).
+- Browser verification used the actual local /app/namaz and /app/qibla routes at 320px and 390px in English and Kannada with Light and Dark preferences (16 route/viewport/language/theme combinations). The checks covered resolved theme/language, text/surface contrast, horizontal overflow, browser console errors and page exceptions. System mode was changed from Light to Dark at runtime; a missing preference resolved to System/Light without writing a forced preference. No failures were reported.
+- Namaz adjustment controls were opened and dismissed without saving. Existing timing source requests returned successfully during route checks. No prayer preference or calculation behavior was edited.
+- Screenshots for visual review (390px, English):
+  - Namaz — Light: /tmp/alansar-stage2-namaz-light.png
+  - Namaz — Dark: /tmp/alansar-stage2-namaz-dark.png
+  - Qibla unaligned — Light: /tmp/alansar-stage2-qibla-unaligned-light.png
+  - Qibla unaligned — Dark: /tmp/alansar-stage2-qibla-unaligned-dark.png
+  - Qibla aligned palette — Light: /tmp/alansar-stage2-qibla-aligned-light.png
+  - Qibla aligned palette — Dark: /tmp/alansar-stage2-qibla-aligned-dark.png
+- The aligned-state screenshots applied the existing aligned CSS state to the rendered screen for visual inspection; they do not claim physical compass alignment verification. Browser runtime tests confirm existing Qibla alignment logic separately.
+- Targeted ESLint invocation completed with no reported source errors, but the repository configuration ignored the mobile JSX paths because no matching configuration was supplied. A production build was not run.
+
+### Native appearance limitation
+
+- No StatusBar/NavigationBar plugin calls or explicit Android light/dark icon policy were present. No native plugin or Android resource was introduced in this stage. Web content follows Light/Dark/System; Android system bar colors/icons, splash handoff and edge-to-edge appearance still need a compatible Capacitor/native implementation review and physical-device verification. APK rebuild remains unauthorized and outstanding.
+
+### Remaining migration work and risks
+
+- Shared appearance infrastructure is mounted above all mobile routes, but the pilot does not replace every existing literal style across the entire mobile route tree. Calendar, articles, Q&A/account, staff, DigiPaper, Quran and other settings surfaces still need incremental token migration; visual consistency on those unconverted screens is not yet claimed.
+- Verify the appearance selector interaction in an authenticated Profile session; the route matrix exercised persisted preferences through local bootstrap, while the browser fixture did not sign into Profile.
+- Migrate repeated controls to the new primitives where useful, while retaining established portal, focus, dialog and back behavior. Avoid forcing domain-specific readers or publication cards into generic surfaces.
+- Review native Android system-bar integration and device behavior separately; no Android runtime appearance claim is made here.
+- Capture remaining localized/device-scale states and physical-device screenshots after the route migration. Preserve the current Namaz and Qibla Light screenshots as visual approval baselines.
+
+## SC-007 Batch D — Qibla compass redesign and intelligent startup
 ## SC-007 Batch D — Qibla compass redesign and intelligent startup
 
 Implemented on 17 December 2026. No deployment, production-data change or Android rebuild was performed.

@@ -100,21 +100,21 @@ export default function PrayerAndQiblaCard() {
   const nextName = upcoming ? prayerNames[language][PRAYER_NAMES.indexOf(upcoming.name)] : "—";
 
   return <>
-    <section aria-label={t.title} className="relative overflow-hidden rounded-[1.6rem] border border-[#E4E8ED] bg-white shadow-[0_8px_24px_rgba(20,44,84,0.06)]">
+    <section aria-label={t.title} className="relative overflow-hidden rounded-[1.6rem] border border-[#E4E8ED] bg-[var(--mobile-surface)] shadow-[0_8px_24px_rgba(20,44,84,0.06)]">
       <span className="pointer-events-none absolute right-0 top-0 z-0 h-[76px] w-[76px] bg-[url('/ornaments/top-right-corner.png')] bg-contain bg-top bg-no-repeat opacity-45" aria-hidden="true" />
       <div className="prayer-qibla-grid relative z-10 grid">
         <div className="min-w-0 p-[10px]">
-          <h1 className="font-serif text-[21px] font-bold leading-7 text-[#104B84]"><Link href="/app/namaz" className="inline-flex items-center gap-2 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#104B84]"><Landmark size={25} className="shrink-0 text-[#15558C]" aria-hidden="true"/>{t.title}</Link></h1>
+          <h1 className="font-serif text-[21px] font-bold leading-7 text-[var(--mobile-brand)]"><Link href="/app/namaz" className="inline-flex items-center gap-2 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-brand)]"><Landmark size={25} className="shrink-0 text-[#15558C]" aria-hidden="true"/>{t.title}</Link></h1>
           <div className="mt-2 flex items-center justify-between gap-1.5 text-[12px] text-[#172E51]">
             <button type="button" onClick={() => setShowLocation(true)} className="flex min-w-0 items-center gap-1 text-left underline-offset-2 hover:underline" aria-label={`${cityName}. Change location`}><MapPin size={16} className="shrink-0 text-[#15558C]" aria-hidden="true"/><span className="truncate">{cityName}</span></button>
             <span className="shrink-0 text-[11px] text-[#172E51]" aria-label={t.date(new Date(now), todayData?.timeZone || location.timeZone)}><span className="prayer-date-full">{t.date(new Date(now), todayData?.timeZone || location.timeZone)}</span><span className="prayer-date-compact">{t.date(new Date(now), todayData?.timeZone || location.timeZone, true)}</span></span>
             <button type="button" onClick={() => setShowSettings(true)} aria-label={t.settings} title={t.settings} className="shrink-0 rounded p-1 text-[#15558C] active:bg-[#EAF3FB]"><Settings2 size={15}/></button>
           </div>
-          <Link href="/app/namaz" aria-label={`${t.title}, ${cityName}`} className="mt-2 block rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#104B84]">
+          <Link href="/app/namaz" aria-label={`${t.title}, ${cityName}`} className="mt-2 block rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-brand)]">
             <div className="grid grid-cols-5 divide-x divide-[#C9CED4] border-y border-[#D4D8DC] py-1">
-              {PRAYER_NAMES.map((name, index) => { const tomorrowFajr = upcoming?.name === "Fajr" && upcoming.date !== date && name === "Fajr"; return <div key={name} aria-current={upcoming?.name === name ? "time" : undefined} className={`min-w-0 px-0 py-1.5 text-center ${upcoming?.name === name ? "rounded-[4px] bg-[#DFEDF9] font-semibold text-[#104B84]" : "text-[#132C51]"}`}><span className="prayer-time-name block text-[10px] font-medium">{prayerLabels[language][index]}</span><span className="prayer-time-value mt-0.5 block whitespace-nowrap text-[9px] font-semibold tabular-nums">{todayData ? timeLabel(tomorrowFajr ? tomorrowData?.timings.Fajr : todayData.timings[name]) : "—"}</span></div>; })}
+              {PRAYER_NAMES.map((name, index) => { const tomorrowFajr = upcoming?.name === "Fajr" && upcoming.date !== date && name === "Fajr"; return <div key={name} aria-current={upcoming?.name === name ? "time" : undefined} className={`min-w-0 px-0 py-1.5 text-center ${upcoming?.name === name ? "rounded-[4px] bg-[#DFEDF9] font-semibold text-[var(--mobile-brand)]" : "text-[#132C51]"}`}><span className="prayer-time-name block text-[10px] font-medium">{prayerLabels[language][index]}</span><span className="prayer-time-value mt-0.5 block whitespace-nowrap text-[9px] font-semibold tabular-nums">{todayData ? timeLabel(tomorrowFajr ? tomorrowData?.timings.Fajr : todayData.timings[name]) : "—"}</span></div>; })}
             </div>
-            <div className="mt-2 flex items-center gap-1.5 text-[10px] text-[#142C54]"><Clock3 size={16} className="shrink-0 text-[#15558C]" aria-hidden="true"/><span>{t.next}: <strong className="font-semibold text-[#142C54]">{error ? t.unavailable : upcoming ? `${nextName} · ${formatCountdown(upcoming.at - now)}` : todayData ? t.noNext : t.loading}</strong></span></div>
+            <div className="mt-2 flex items-center gap-1.5 text-[10px] text-[var(--mobile-text)]"><Clock3 size={16} className="shrink-0 text-[#15558C]" aria-hidden="true"/><span>{t.next}: <strong className="font-semibold text-[var(--mobile-text)]">{error ? t.unavailable : upcoming ? `${nextName} · ${formatCountdown(upcoming.at - now)}` : todayData ? t.noNext : t.loading}</strong></span></div>
           </Link>
           {todayData?.source && (
             <p className="mt-1 text-[10px] text-[#36516C]">
@@ -135,16 +135,16 @@ export default function PrayerAndQiblaCard() {
           )}
           {error && <span className="sr-only" role="status">{t.unavailable}</span>}
         </div>
-        <Link href="/app/qibla" aria-label={`${t.qibla}: ${t.facing}`} className="flex min-w-0 flex-col items-center border-l border-[#D9DEE6] bg-white px-2 py-2 transition active:bg-[#F2F7FB] sm:px-3 sm:py-3">
-          <h2 className="self-start flex items-center gap-1.5 font-serif text-[19px] font-bold text-[#104B84]"><Compass size={23}/>{t.qibla}</h2>
+        <Link href="/app/qibla" aria-label={`${t.qibla}: ${t.facing}`} className="flex min-w-0 flex-col items-center border-l border-[#D9DEE6] bg-[var(--mobile-surface)] px-2 py-2 transition active:bg-[#F2F7FB] sm:px-3 sm:py-3">
+          <h2 className="self-start flex items-center gap-1.5 font-serif text-[19px] font-bold text-[var(--mobile-brand)]"><Compass size={23}/>{t.qibla}</h2>
           <div className="mt-2 flex aspect-square w-full max-w-[104px] items-center justify-center">
             <svg viewBox="0 0 140 140" className="h-full w-full" aria-hidden="true">
-              <circle cx="70" cy="70" r="58" fill="#FFFFFF" stroke="#2677AE" strokeWidth="3"/><circle cx="70" cy="70" r="48" fill="#F7FAFC" stroke="#B8D0DF" strokeWidth="1"/><circle cx="70" cy="70" r="39" fill="none" stroke="#B5C9D7" strokeDasharray="2 3"/>
-              <text x="70" y="21" textAnchor="middle" fontSize="9" fontWeight="700" fill="#142C54">N</text><text x="119" y="73" textAnchor="middle" fontSize="9" fontWeight="700" fill="#142C54">E</text><text x="70" y="128" textAnchor="middle" fontSize="9" fontWeight="700" fill="#142C54">S</text><text x="21" y="73" textAnchor="middle" fontSize="9" fontWeight="700" fill="#142C54">W</text>
-              <g transform={`rotate(${bearing} 70 70)`}><path d="M70 31 83 74 70 68 57 74Z" fill="#1763A0"/><path d="m70 31 0 37-13 6Z" fill="#77B5D5"/></g><circle cx="70" cy="70" r="5" fill="#1763A0" stroke="#FFFFFF" strokeWidth="2"/>
+              <circle cx="70" cy="70" r="58" fill="var(--mobile-surface)" stroke="#2677AE" strokeWidth="3"/><circle cx="70" cy="70" r="48" fill="#F7FAFC" stroke="#B8D0DF" strokeWidth="1"/><circle cx="70" cy="70" r="39" fill="none" stroke="#B5C9D7" strokeDasharray="2 3"/>
+              <text x="70" y="21" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--mobile-text)">N</text><text x="119" y="73" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--mobile-text)">E</text><text x="70" y="128" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--mobile-text)">S</text><text x="21" y="73" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--mobile-text)">W</text>
+              <g transform={`rotate(${bearing} 70 70)`}><path d="M70 31 83 74 70 68 57 74Z" fill="#1763A0"/><path d="m70 31 0 37-13 6Z" fill="#77B5D5"/></g><circle cx="70" cy="70" r="5" fill="#1763A0" stroke="var(--mobile-surface)" strokeWidth="2"/>
             </svg>
           </div>
-          <span className="mt-0.5 text-center text-[10px] font-medium text-[#142C54]">{t.facing} · {Math.round(bearing)}°</span>
+          <span className="mt-0.5 text-center text-[10px] font-medium text-[var(--mobile-text)]">{t.facing} · {Math.round(bearing)}°</span>
         </Link>
       </div>
     </section>

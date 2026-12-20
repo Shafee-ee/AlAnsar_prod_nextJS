@@ -295,16 +295,16 @@ export default function QiblaCompassScreen() {
     </section>
     <style jsx>{`
       .qibla-screen{
-        --qibla-bg:#fff;--qibla-text:#103D64;--qibla-text-muted:#687C8D;--qibla-dial:#F8FAFC;--qibla-border:#D5DEE6;--qibla-markings:#8192A2;--qibla-arrow:#104B80;--qibla-aim:#104B80;--qibla-status:#8B939C;--qibla-accent:#86E3A5;
-        position:fixed;inset:0;z-index:60;min-height:100dvh;background:var(--qibla-bg);color:var(--qibla-text);padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom);display:flex;flex-direction:column;transition:background-color 300ms,color 300ms;overflow:auto
+        --qibla-bg:var(--mobile-surface);--qibla-text:var(--mobile-text);--qibla-text-muted:var(--mobile-text-muted);--qibla-dial:var(--mobile-surface-secondary);--qibla-border:var(--mobile-border);--qibla-markings:var(--mobile-text-muted);--qibla-arrow:var(--mobile-brand);--qibla-aim:var(--mobile-brand);--qibla-status:var(--mobile-text-muted);--qibla-accent:var(--mobile-qibla-aligned-accent);
+        position:fixed;inset:0;z-index:60;min-height:100dvh;background:var(--qibla-bg);color:var(--qibla-text);padding:var(--mobile-safe-top) 20px var(--mobile-safe-bottom);display:flex;flex-direction:column;transition:background-color var(--mobile-motion-emphasis) ease,color var(--mobile-motion-emphasis) ease;overflow:auto
       }
-      .qibla-aligned{--qibla-bg:#104B80;--qibla-text:#fff;--qibla-text-muted:#E0EAF4;--qibla-dial:#0C3C68;--qibla-border:#7896B2;--qibla-markings:#A5B7C8;--qibla-arrow:#86E3A5;--qibla-aim:#86E3A5}
+      .qibla-aligned{--qibla-bg:var(--mobile-qibla-aligned);--qibla-text:var(--mobile-on-header);--qibla-text-muted:#E0EAF4;--qibla-dial:var(--mobile-qibla-aligned-surface);--qibla-border:var(--mobile-border);--qibla-markings:var(--mobile-text-muted);--qibla-arrow:var(--mobile-qibla-aligned-accent);--qibla-aim:var(--mobile-qibla-aligned-accent)}
       .qibla-header{height:54px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;flex:none}
       .qibla-header h1{font-size:16px;font-weight:600}
       .qibla-back{height:40px;width:40px;display:grid;place-items:center;border-radius:50%;color:inherit}
       .qibla-header-spacer{width:44px}
       .qibla-content{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(10px,2vh,20px) 0 8px}
-      .qibla-content h2{font-family:var(--font-serif,Georgia,serif);font-size:clamp(27px,7vw,38px);font-weight:600;line-height:1.12;margin:0}
+      .qibla-content h2{font-family:var(--mobile-font-sans);font-size:clamp(27px,7vw,38px);font-weight:600;line-height:1.18;margin:0}
       .qibla-support{color:var(--qibla-text-muted);font-size:16px;margin:7px 0 0;transition:color 300ms}
       .qibla-status-icon{height:58px;width:48px;flex:none;position:relative;display:grid;place-items:center;margin-top:5px}
       .qibla-status-icon svg{position:absolute;width:42px;height:42px;overflow:visible;transition:opacity 300ms ease,transform 300ms ease}
@@ -330,7 +330,7 @@ export default function QiblaCompassScreen() {
       .qibla-readings{display:flex;justify-content:center;gap:24px;color:var(--qibla-text-muted);font-size:12px;padding:8px 0 4px;transition:color 300ms}
       .qibla-readings b{color:var(--qibla-text);margin-left:3px}
       .qibla-start{display:flex;align-items:center;gap:8px;margin:6px auto 0;padding:9px 18px;border:1px solid var(--qibla-border);border-radius:999px;color:var(--qibla-text);font-weight:600}
-      .qibla-error{color:#b5473e;font-size:13px;margin:6px 0}
+      .qibla-error{color:var(--mobile-error);font-size:13px;margin:6px 0}
       .qibla-aligned .qibla-error{color:#ffe6df}
       @media(prefers-reduced-motion:reduce){
         .qibla-screen,.qibla-guidance,.qibla-readings,.qibla-support,.qibla-status-icon svg{transition:none}

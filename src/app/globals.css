@@ -8,6 +8,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Noto Sans Kannada";
+  src: url("/fonts/NotoSansKannada-VariableFont_wdth,wght.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 .quran-arabic {
   font-family: "Noto Naskh Arabic", serif;
 }
@@ -41,13 +49,13 @@
 }
 
 .al-library-shell {
-  --library-background: #FAF8F3;
-  --library-surface: #F0EDE7;
-  --library-primary: #103D64;
-  --library-accent: #B89B62;
-  --library-muted: #66727A;
-  --library-rule: #DED8CE;
-  --library-on-primary: #F5F1E8;
+  --library-background: var(--mobile-page);
+  --library-surface: var(--mobile-surface-secondary);
+  --library-primary: var(--mobile-text);
+  --library-accent: var(--mobile-brand);
+  --library-muted: var(--mobile-text-muted);
+  --library-rule: var(--mobile-border);
+  --library-on-primary: var(--mobile-on-brand);
   background: var(--library-background);
   color: var(--library-primary);
 }
@@ -159,7 +167,14 @@ html:has(.app-bottom-nav) {
 @media (max-width: 640px) {
   html:has(.app-container),
   body:has(.app-container) {
-    background: #0B477F;
+    background: #F2F5F7;
+  }
+}
+
+@media (max-width: 640px) {
+  html[data-mobile-theme="dark"]:has(.app-container),
+  html[data-mobile-theme="dark"]:has(.app-container) body {
+    background: #0D1B27;
   }
 }
 
@@ -206,4 +221,191 @@ input[type="submit"] {
   -webkit-user-select: none !important;
   -moz-user-select: none !important;
   pointer-events: none !important;
+}
+
+/* Mobile application design tokens. Kept below the global website rules and
+   scoped to .app-container so the public site retains its existing palette. */
+.app-container {
+  --mobile-page: #F2F5F7;
+  --mobile-surface: #FFFFFF;
+  --mobile-surface-secondary: #F8FAFB;
+  --mobile-brand: #104B80;
+  --mobile-header: #104B80;
+  --mobile-on-header: #FFFFFF;
+  --mobile-brand-strong: #0C5598;
+  --mobile-interactive: #0C5598;
+  --mobile-interactive-hover: #104B84;
+  --mobile-on-brand: #FFFFFF;
+  --mobile-text: #142C54;
+  --mobile-text-secondary: #536A7E;
+  --mobile-text-muted: #687C8D;
+  --mobile-border: #DCE4ED;
+  --mobile-divider: #E9EDF0;
+  --mobile-focus: #0C5598;
+  --mobile-selected: #E8F2FC;
+  --mobile-success: #285B41;
+  --mobile-prayer-progress: #86E3A5;
+  --mobile-qibla-aligned: #104B80;
+  --mobile-qibla-aligned-surface: #0C3C68;
+  --mobile-qibla-aligned-accent: #86E3A5;
+  --mobile-success-surface: #F0F8F3;
+  --mobile-warning: #79520A;
+  --mobile-warning-surface: #FFF7E6;
+  --mobile-error: #873C3C;
+  --mobile-error-surface: #FFF7F7;
+  --mobile-disabled: #AAB5C0;
+  --mobile-overlay: rgb(8 22 36 / 52%);
+  --mobile-nav-surface: #FFFFFF;
+  --mobile-nav-text: #42566E;
+  --mobile-font-sans: Arial, "Noto Sans Kannada", Helvetica, sans-serif;
+  --mobile-font-arabic: "Noto Naskh Arabic", serif;
+  --mobile-space-1: 4px;
+  --mobile-space-2: 8px;
+  --mobile-space-3: 12px;
+  --mobile-space-4: 16px;
+  --mobile-space-5: 20px;
+  --mobile-radius-sm: 8px;
+  --mobile-radius-md: 12px;
+  --mobile-radius-lg: 20px;
+  --mobile-radius-xl: 22px;
+  --mobile-shadow-card: 0 2px 10px rgb(20 44 84 / 7%);
+  --mobile-shadow-overlay: 0 12px 36px rgb(10 28 48 / 22%);
+  --mobile-motion-fast: 120ms;
+  --mobile-motion-standard: 200ms;
+  --mobile-motion-emphasis: 300ms;
+  --mobile-safe-top: env(safe-area-inset-top, 0px);
+  --mobile-safe-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--mobile-page);
+  color: var(--mobile-text);
+  font-family: var(--mobile-font-sans);
+}
+
+html[data-mobile-theme="dark"] .app-container,
+.app-container[data-mobile-theme="dark"] {
+  color-scheme: dark;
+  --mobile-page: #0D1B27;
+  --mobile-surface: #152736;
+  --mobile-surface-secondary: #1B3041;
+  --mobile-brand: #80B8E5;
+  --mobile-header: #123D5C;
+  --mobile-on-header: #FFFFFF;
+  --mobile-brand-strong: #83C5FF;
+  --mobile-interactive: #83C5FF;
+  --mobile-interactive-hover: #B1D9F7;
+  --mobile-on-brand: #071A29;
+  --mobile-text: #F1F5F8;
+  --mobile-text-secondary: #C1CDD6;
+  --mobile-text-muted: #A5B5C2;
+  --mobile-border: #354B5C;
+  --mobile-divider: #2A4051;
+  --mobile-focus: #9DD2FF;
+  --mobile-selected: #203E55;
+  --mobile-success: #A9E2BC;
+  --mobile-prayer-progress: #78D99C;
+  --mobile-qibla-aligned: #174D70;
+  --mobile-qibla-aligned-surface: #0D2C40;
+  --mobile-qibla-aligned-accent: #78D99C;
+  --mobile-success-surface: #173A2B;
+  --mobile-warning: #F2CD83;
+  --mobile-warning-surface: #3B3019;
+  --mobile-error: #FFB4AB;
+  --mobile-error-surface: #402421;
+  --mobile-disabled: #708190;
+  --mobile-overlay: rgb(0 0 0 / 68%);
+  --mobile-nav-surface: #152736;
+  --mobile-nav-text: #C1CDD6;
+  --mobile-shadow-card: 0 2px 14px rgb(0 0 0 / 20%);
+  --mobile-shadow-overlay: 0 12px 36px rgb(0 0 0 / 48%);
+}
+
+.app-container [lang="kn"] {
+  font-family: "Noto Sans Kannada", var(--mobile-font-sans);
+  line-height: 1.55;
+}
+
+html[lang="kn"] .app-container {
+  font-family: "Noto Sans Kannada", Arial, Helvetica, sans-serif;
+}
+
+.app-container [lang="ar"],
+.app-container [dir="rtl"] {
+  font-family: var(--mobile-font-arabic);
+}
+
+.mobile-surface {
+  border: 1px solid var(--mobile-border);
+  border-radius: var(--mobile-radius-lg);
+  background: var(--mobile-surface);
+  color: var(--mobile-text);
+  box-shadow: var(--mobile-shadow-card);
+}
+
+.mobile-section-heading {
+  color: var(--mobile-brand);
+  font-family: var(--mobile-font-sans);
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.mobile-button-primary,
+.mobile-button-secondary,
+.mobile-icon-button {
+  min-height: 44px;
+  border-radius: var(--mobile-radius-md);
+  font-family: var(--mobile-font-sans);
+  font-weight: 600;
+  transition: background-color var(--mobile-motion-fast) ease, color var(--mobile-motion-fast) ease, border-color var(--mobile-motion-fast) ease;
+}
+
+.mobile-button-primary {
+  background: var(--mobile-brand);
+  color: var(--mobile-on-brand);
+}
+
+.mobile-button-secondary,
+.mobile-icon-button {
+  border: 1px solid var(--mobile-border);
+  background: var(--mobile-surface);
+  color: var(--mobile-brand);
+}
+
+.mobile-button-primary:focus-visible,
+.mobile-button-secondary:focus-visible,
+.mobile-icon-button:focus-visible {
+  outline: 2px solid var(--mobile-focus);
+  outline-offset: 2px;
+}
+
+.mobile-button-primary:disabled,
+.mobile-button-secondary:disabled,
+.mobile-icon-button:disabled {
+  color: var(--mobile-disabled);
+  cursor: not-allowed;
+}
+
+.mobile-scrim {
+  background: var(--mobile-overlay);
+}
+
+/* Keep the current homepage canvas intact until its dedicated redesign stage. */
+.app-container:has(.app-masthead) {
+  background: #0B477F;
+}
+
+@media (max-width: 640px) {
+  html:has(.app-masthead),
+  body:has(.app-masthead) {
+    background: #0B477F;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-container *,
+  .app-container *::before,
+  .app-container *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

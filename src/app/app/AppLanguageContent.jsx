@@ -13,6 +13,7 @@ import { AudioProvider } from "./features/audio/AudioPlayerContext";
 import { usePrayerAdjustmentPreferences } from "./features/prayer/usePrayerAdjustmentPreferences.js";
 import { prayerLocationPreferenceKey } from "../../lib/prayerAdjustmentPreferences.js";
 import PrayerReminderCoordinator from "./features/prayer/PrayerReminderCoordinator.jsx";
+import { useAppearance } from "./AppearanceContext";
 
 function PrayerAdjustmentInitializer() {
   const { language } = useAppLanguage();
@@ -53,12 +54,13 @@ function NativeBackHandler() {
 
 export default function AppLanguageContent({ children }) {
   const { language } = useAppLanguage();
+  const { theme } = useAppearance();
   return <AppLocationProvider>
     <PrayerAdjustmentInitializer />
     <PrayerReminderCoordinator />
     <NativeBackHandler />
     <NativePushProvider>
-      <AudioProvider><div className="app-container min-h-screen bg-[#0B477F]">
+      <AudioProvider><div className="app-container min-h-screen" data-mobile-theme={theme}>
         <ProfileSetupPrompt language={language} />
         <AppHeader />
         <AppNavigation>{children}</AppNavigation>

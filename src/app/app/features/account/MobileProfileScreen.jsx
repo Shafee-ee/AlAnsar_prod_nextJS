@@ -111,7 +111,7 @@ function ProfileDetails({ session, t }) {
       <section aria-label={t.identity} className="mt-3 flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="grid size-11 shrink-0 place-items-center rounded-full border border-[#CCDFEF] bg-[#E8F2FC] font-serif text-lg font-bold text-[#104B84]"
+          className="grid size-11 shrink-0 place-items-center rounded-full border border-[#CCDFEF] bg-[var(--mobile-selected)] font-serif text-lg font-bold text-[var(--mobile-brand)]"
         >
           {initials(name, email)}
         </span>
@@ -124,7 +124,7 @@ function ProfileDetails({ session, t }) {
             {email}
           </p>
           {hasMobileStaffRole(role) && (
-            <p className="mt-0.5 text-xs font-semibold text-[#104B84]">
+            <p className="mt-0.5 text-xs font-semibold text-[var(--mobile-brand)]">
               {t.roles[role]}
             </p>
           )}
@@ -134,7 +134,7 @@ function ProfileDetails({ session, t }) {
             type="button"
             onClick={edit}
             aria-label={t.edit}
-            className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#EEF5FC] text-[#104B84] hover:bg-[#E8F2FC] focus-visible:outline-2 focus-visible:outline-[#0C5598]"
+            className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--mobile-brand-tint)] text-[var(--mobile-brand)] hover:bg-[var(--mobile-selected)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]"
           >
             <Pencil size={17} aria-hidden="true" />
           </button>
@@ -190,7 +190,7 @@ function ProfileDetails({ session, t }) {
       <section className="mt-4" aria-labelledby="mobile-activity">
         <h2
           id="mobile-activity"
-          className="font-serif text-lg font-semibold text-[#104B84]"
+          className="font-serif text-lg font-semibold text-[var(--mobile-brand)]"
         >
           {t.activity}
         </h2>
@@ -211,7 +211,7 @@ function ProfileDetails({ session, t }) {
       <section className="mt-4" aria-labelledby="mobile-preferences">
         <h2
           id="mobile-preferences"
-          className="font-serif text-lg font-semibold text-[#104B84]"
+          className="font-serif text-lg font-semibold text-[var(--mobile-brand)]"
         >
           {t.preferences}
         </h2>
@@ -219,7 +219,7 @@ function ProfileDetails({ session, t }) {
           <label
             className={
               settingsRow +
-              " relative focus-within:ring-2 focus-within:ring-inset focus-within:ring-[#0C5598]"
+              " relative focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--mobile-focus)]"
             }
           >
             <SettingsRowContent
@@ -284,7 +284,7 @@ function ProfileDetails({ session, t }) {
       <section className="mt-4" aria-labelledby="mobile-account">
         <h2
           id="mobile-account"
-          className="font-serif text-lg font-semibold text-[#104B84]"
+          className="font-serif text-lg font-semibold text-[var(--mobile-brand)]"
         >
           {accountSecurityCopy[language].account}
         </h2>

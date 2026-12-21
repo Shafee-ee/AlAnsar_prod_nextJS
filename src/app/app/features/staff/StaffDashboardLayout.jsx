@@ -23,7 +23,7 @@ export default function StaffDashboardLayout({ title, destination = staffPaths.h
         <ArrowLeft size={17} aria-hidden="true" />{backLabel ?? t.backDashboard}
       </Link>}
       <div className="rounded-[23px] border border-[#DCE4ED] border-t-[#E8C77D] bg-[#FCFCFD] p-4 shadow-[0_9px_24px_rgba(20,44,84,0.16)]">
-        <h1 id="staff-dashboard-heading" className="font-serif text-[28px] font-semibold leading-tight text-[#104B84]">{title ?? account.staffTitle[session.role]}</h1>
+        <h1 id="staff-dashboard-heading" className="font-serif text-[28px] font-semibold leading-tight text-[var(--mobile-brand)]">{title ?? account.staffTitle[session.role]}</h1>
         <div className="mt-4 space-y-4">
           {adminOnly && !isAdminRole(session.role) || ustaadOnly && session.role !== ROLE.USTAAD
             ? <p role="status">{ustaadOnly ? t.ustaadDenied : t.denied}</p> : children(session, t, language)}

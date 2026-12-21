@@ -88,9 +88,9 @@ function Preferences({ user, t }) {
         const Icon = icons[category];
         return <button type="button" role="switch" key={category} aria-checked={enabled} className={settingsRow}
           disabled={busy} onClick={() => change(category, !enabled)}>
-          <Icon size={19} aria-hidden="true" className="shrink-0 text-[#0C5598]" />
+          <Icon size={19} aria-hidden="true" className="shrink-0 text-[var(--mobile-interactive)]" />
           <span className="min-w-0 flex-1">{t[category]}</span>
-          <span aria-hidden="true" className={`flex h-6 w-11 shrink-0 items-center rounded-full p-1 ${enabled ? "justify-end bg-[#0C5598]" : "bg-[#718399]"}`}>
+          <span aria-hidden="true" className={`flex h-6 w-11 shrink-0 items-center rounded-full p-1 ${enabled ? "justify-end bg-[var(--mobile-interactive)]" : "bg-[#718399]"}`}>
             <span className="size-4 rounded-full bg-white" />
           </span>
         </button>;

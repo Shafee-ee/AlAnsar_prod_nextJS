@@ -41,8 +41,8 @@ export default function HijriDatesCard({ language }) {
   return (
     <section aria-labelledby="hijri-heading" className="rounded-[22px] border border-[#E4E8ED] bg-[#FCFCFD] p-[10px] shadow-[0_6px_18px_rgba(20,44,84,0.11)]">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="hijri-heading" className="flex items-center gap-2 font-serif text-[21px] font-bold text-[#104B84]">
-          <CalendarDays size={24} className="shrink-0 text-[#15558C]" aria-hidden="true" />{t.heading}
+        <h2 id="hijri-heading" className="flex items-center gap-2 font-serif text-[21px] font-bold text-[var(--mobile-brand)]">
+          <CalendarDays size={24} className="shrink-0 text-[var(--mobile-brand)]" aria-hidden="true" />{t.heading}
         </h2>
         <div className="flex min-w-0 items-center gap-1 text-[11px] font-medium text-[#142C54]">
           <MapPin size={15} aria-hidden="true" />
@@ -53,11 +53,11 @@ export default function HijriDatesCard({ language }) {
       <div aria-live="polite">
         <div className="mt-2 grid grid-cols-4">
           {featured.map(({ id, name, date, source }) => (
-            <Link key={id} href={buildCalendarRoute({ cityId: id })} aria-label={`${t.open} ${name}`} className={`group relative flex min-w-0 flex-col items-center border-r border-[#D8E0E8] px-1 py-1.5 pr-6 text-center outline-none last:border-r-0 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[#0C5598] ${activeId === id ? "bg-[#F3F7FB]" : ""}`}>
-              <span className="block min-w-0 max-w-full break-words text-[11px] font-bold text-[#104B84]">{name}</span>
-              <span className="mt-1 min-w-0 max-w-full text-[9px] tabular-nums text-[#243957] group-active:text-[#0C5598]">{dateLabel(date)}</span>
+            <Link key={id} href={buildCalendarRoute({ cityId: id })} aria-label={`${t.open} ${name}`} className={`group relative flex min-w-0 flex-col items-center border-r border-[#D8E0E8] px-1 py-1.5 pr-6 text-center outline-none last:border-r-0 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-[var(--mobile-focus)] ${activeId === id ? "bg-[#F3F7FB]" : ""}`}>
+              <span className="block min-w-0 max-w-full break-words text-[11px] font-bold text-[var(--mobile-brand)]">{name}</span>
+              <span className="mt-1 min-w-0 max-w-full text-[9px] tabular-nums text-[#243957] group-active:text-[var(--mobile-interactive)]">{dateLabel(date)}</span>
               {date && source === "estimated" && <span className="min-w-0 max-w-full text-[9px] font-medium text-[#435D76]">{estimate.label}</span>}
-              <span className={`absolute bottom-1 left-1/2 flex h-[7px] w-12 -translate-x-1/2 items-center justify-center border-b-2 ${activeId === id ? "border-[#0C5598]" : "border-transparent"}`} aria-hidden="true"><span className="h-px w-3 bg-[#9FB2C4] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" /></span>
+              <span className={`absolute bottom-1 left-1/2 flex h-[7px] w-12 -translate-x-1/2 items-center justify-center border-b-2 ${activeId === id ? "border-[var(--mobile-interactive)]" : "border-transparent"}`} aria-hidden="true"><span className="h-px w-3 bg-[#9FB2C4] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" /></span>
               <ChevronRight size={12} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#6F8BA4] opacity-70 transition-transform group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5" aria-hidden="true" />
             </Link>
           ))}

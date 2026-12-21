@@ -211,7 +211,7 @@ function LegacyPublicationCarousel({
         )}
       </div>
       {items.length > 1 && (
-        <div className={`pointer-events-none absolute inset-x-2.5 bottom-1 flex h-6 items-center justify-start gap-px ${onDark ? "text-white" : "text-[#104B84]"}`}>
+        <div className={`pointer-events-none absolute inset-x-2.5 bottom-1 flex h-6 items-center justify-start gap-px ${onDark ? "text-white" : "text-[var(--mobile-brand)]"}`}>
           {items.map((item, index) => (
             <button type="button" key={item.id} onClick={() => setActiveSlug(item.slug)}
               aria-label={slideLabel(index + 1, items.length)}

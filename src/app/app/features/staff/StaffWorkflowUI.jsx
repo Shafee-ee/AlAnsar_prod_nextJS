@@ -10,8 +10,8 @@ import { staffPaths } from "./staffPaths";
 
 export const staffPanel = "min-w-0 rounded-2xl border border-[#DCE4ED] bg-white p-3.5";
 export const staffInput = "mt-1 block min-h-12 w-full min-w-0 rounded-xl border border-[#B9CADD] bg-white px-3 py-2 text-base text-[#142C54]";
-export const staffPrimary = "inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0C5598] px-4 py-2 text-center text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
-export const queueShortcut = "flex h-full min-h-14 min-w-0 items-center gap-1.5 rounded-xl bg-[#EEF5FC] text-[#104B84] hover:bg-[#E1EFFC] active:bg-[#D6E9FA] focus-visible:outline-2 focus-visible:outline-[#0C5598]";
+export const staffPrimary = "inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--mobile-interactive)] px-4 py-2 text-center text-sm font-semibold text-[var(--mobile-on-brand)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
+export const queueShortcut = "flex h-full min-h-14 min-w-0 items-center gap-1.5 rounded-xl bg-[var(--mobile-brand-tint)] text-[var(--mobile-brand)] hover:bg-[#E1EFFC] active:bg-[#D6E9FA] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]";
 
 export async function workflowRequest(user, options, query = "", view = "staff") {
   const response = await authenticatedFetch(`/api/workflow?view=${view}&${query}`, options, user);
@@ -86,7 +86,7 @@ export function QueueCounts({ counts, t }) {
 }
 
 export function StatusLabel({ q, t }) {
-  return <span className="inline-block rounded-lg bg-[#E8F2FC] px-2 py-1 text-xs font-semibold text-[#104B84]">
+  return <span className="inline-block rounded-lg bg-[var(--mobile-selected)] px-2 py-1 text-xs font-semibold text-[var(--mobile-brand)]">
     {isRejectedAnswer(q) ? t.rejectedAnswer : (t.statuses[q.status] ?? t.all)}
   </span>;
 }

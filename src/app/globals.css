@@ -231,26 +231,21 @@ input[type="submit"] {
   --mobile-page: #F2F5F7;
   --mobile-surface: #FFFFFF;
   --mobile-surface-secondary: #F8FAFB;
-  --mobile-brand: #104B80;
-  --mobile-header: #104B80;
   --mobile-on-header: #FFFFFF;
-  --mobile-brand-strong: #0C5598;
-  --mobile-interactive: #0C5598;
-  --mobile-interactive-hover: #104B84;
-  --mobile-on-brand: #FFFFFF;
   --mobile-text: #142C54;
   --mobile-text-secondary: #536A7E;
   --mobile-text-muted: #687C8D;
   --mobile-border: #DCE4ED;
   --mobile-border-strong: #B9C9D8;
   --mobile-divider: #E9EDF0;
-  --mobile-focus: #0C5598;
-  --mobile-selected: #E8F2FC;
   --mobile-success: #285B41;
   --mobile-prayer-progress: #86E3A5;
   --mobile-qibla-aligned: #104B80;
   --mobile-qibla-aligned-surface: #0C3C68;
   --mobile-qibla-aligned-accent: #86E3A5;
+  --mobile-qibla-brand: #104B80;
+  --mobile-quran-accent: #104B80;
+  --mobile-audio-accent: #104B80;
   --mobile-success-surface: #F0F8F3;
   --mobile-warning: #79520A;
   --mobile-warning-surface: #FFF7E6;
@@ -290,26 +285,21 @@ html[data-mobile-theme="dark"] .app-container,
   --mobile-page: #0D1B27;
   --mobile-surface: #152736;
   --mobile-surface-secondary: #1B3041;
-  --mobile-brand: #80B8E5;
-  --mobile-header: #123D5C;
   --mobile-on-header: #FFFFFF;
-  --mobile-brand-strong: #83C5FF;
-  --mobile-interactive: #83C5FF;
-  --mobile-interactive-hover: #B1D9F7;
-  --mobile-on-brand: #071A29;
   --mobile-text: #F1F5F8;
   --mobile-text-secondary: #C1CDD6;
   --mobile-text-muted: #A5B5C2;
   --mobile-border: #354B5C;
   --mobile-border-strong: #4B6578;
   --mobile-divider: #2A4051;
-  --mobile-focus: #9DD2FF;
-  --mobile-selected: #203E55;
   --mobile-success: #A9E2BC;
   --mobile-prayer-progress: #78D99C;
   --mobile-qibla-aligned: #174D70;
   --mobile-qibla-aligned-surface: #0D2C40;
   --mobile-qibla-aligned-accent: #78D99C;
+  --mobile-qibla-brand: #80B8E5;
+  --mobile-quran-accent: #80B8E5;
+  --mobile-audio-accent: #80B8E5;
   --mobile-success-surface: #173A2B;
   --mobile-warning: #F2CD83;
   --mobile-warning-surface: #3B3019;
@@ -321,6 +311,32 @@ html[data-mobile-theme="dark"] .app-container,
   --mobile-nav-text: #C1CDD6;
   --mobile-shadow-card: 0 2px 14px rgb(0 0 0 / 20%);
   --mobile-shadow-overlay: 0 12px 36px rgb(0 0 0 / 48%);
+}
+
+/* Register independent colour palettes here. Appearance mode remains owned
+   by AppearanceProvider and selects each palette's light/dark values. */
+.app-container[data-mobile-color-theme="al-ansar-blue"] {
+  --mobile-brand: #013783;
+  --mobile-header: #013783;
+  --mobile-brand-strong: #0C5598;
+  --mobile-interactive: #0C5598;
+  --mobile-interactive-hover: #104B84;
+  --mobile-on-brand: #FFFFFF;
+  --mobile-focus: #0C5598;
+  --mobile-brand-tint: #EAF1FB;
+  --mobile-selected: var(--mobile-brand-tint);
+}
+
+html[data-mobile-theme="dark"] .app-container[data-mobile-color-theme="al-ansar-blue"] {
+  --mobile-brand: #80B8E5;
+  --mobile-header: #123D5C;
+  --mobile-brand-strong: #83C5FF;
+  --mobile-interactive: #83C5FF;
+  --mobile-interactive-hover: #B1D9F7;
+  --mobile-on-brand: #071A29;
+  --mobile-focus: #9DD2FF;
+  --mobile-brand-tint: #203E55;
+  --mobile-selected: var(--mobile-brand-tint);
 }
 
 .app-container [lang="kn"] {
@@ -506,11 +522,15 @@ html[lang="kn"] .app-container {
 
 .celestial-prayer-decor {
   position: absolute;
-  top: -4px;
-  right: -1px;
-  width: 104px;
-  height: 78px;
-  opacity: 0.5;
+  z-index: 1;
+  top: 53%;
+  right: 12%;
+  left: 12%;
+  width: 76%;
+  height: 22%;
+  margin-inline: auto;
+  overflow: visible;
+  opacity: 0.72;
 }
 
 .celestial-prayer-stars,
@@ -527,6 +547,16 @@ html[lang="kn"] .app-container {
 .celestial-prayer-decor[data-sky="dhuhr"] .celestial-sun-dhuhr,
 .celestial-prayer-decor[data-sky="asr"] .celestial-sun-asr,
 .celestial-prayer-decor[data-sky="maghrib"] .celestial-sun-maghrib { opacity: 0.88; }
+
+@media (max-width: 380px) {
+  .celestial-prayer-decor {
+    right: 15%;
+    left: 15%;
+    width: 70%;
+    height: 20%;
+    top: 55%;
+  }
+}
 
 .celestial-prayer-card[data-celestial-active="true"] .celestial-prayer-sky-layer,
 .celestial-prayer-card[data-celestial-active="true"] .celestial-prayer-sun,

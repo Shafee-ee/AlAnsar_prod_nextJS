@@ -64,7 +64,7 @@ export function AppHeader() {
         const homeScroller = document.querySelector(".app-home");
         if (homeScroller) homeScroller.scrollTop = 0;
       }} className="flex min-w-0 items-center gap-1.5">
-        <span aria-hidden="true" className="relative size-[34px] shrink-0 overflow-hidden">
+        <span aria-hidden="true" className="relative size-[34px] shrink-0 overflow-hidden rounded-md bg-[#013783]">
           <Image src="/al-ansar-logo.png" alt="" width={1312} height={1199} priority
             className="absolute left-1/2 top-1/2 h-auto w-[45px] max-w-none -translate-x-1/2 -translate-y-1/2" />
         </span>

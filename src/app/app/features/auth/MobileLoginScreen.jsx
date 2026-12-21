@@ -80,7 +80,7 @@ export default function MobileLoginScreen() {
         <button type="submit" className={primaryButton} disabled={busy}>{busy ? t.signingIn : t.signIn}</button>
       </form>
       <Link href={mobileAuthHref("forgot-password", destination)}
-        className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[#104B84] underline underline-offset-4">
+        className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--mobile-brand)] underline underline-offset-4">
         {accountSecurityCopy[language].forgot}
       </Link>
       <div className="mt-5 border-t border-[#DCE4ED] pt-4 text-sm text-[#344B63]">

@@ -64,14 +64,14 @@ export default function MobileSelect({ label, value, options, onChange, classNam
   }
 
   const triggerStyle = compact
-    ? "flex min-h-11 w-full items-center justify-between gap-1 rounded-full border border-[#D6E3EF] bg-white px-2 text-left text-xs font-semibold text-[#104B84] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-60"
-    : "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-[#B9CADD] bg-white px-3 text-left text-sm font-medium text-[#142C54] focus-visible:outline-2 focus-visible:outline-[#0C5598] disabled:cursor-not-allowed disabled:opacity-60";
+    ? "flex min-h-11 w-full items-center justify-between gap-1 rounded-full border border-[#D6E3EF] bg-white px-2 text-left text-xs font-semibold text-[var(--mobile-brand)] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-60"
+    : "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-[#B9CADD] bg-white px-3 text-left text-sm font-medium text-[#142C54] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)] disabled:cursor-not-allowed disabled:opacity-60";
 
   const compactMenu = compact && open && portalReady && menuPosition && createPortal(
     <div className="fixed inset-0 z-[130] bg-transparent" data-mobile-sheet="true" onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
-      <div ref={sheet} role="listbox" aria-label={label} className="fixed rounded-xl border border-[#D6E3EF] bg-white p-1 text-[#104B84] shadow-lg" style={{ top: menuPosition.top, left: menuPosition.left, width: menuPosition.width }}>
+      <div ref={sheet} role="listbox" aria-label={label} className="fixed rounded-xl border border-[#D6E3EF] bg-white p-1 text-[var(--mobile-brand)] shadow-lg" style={{ top: menuPosition.top, left: menuPosition.left, width: menuPosition.width }}>
         {options.map((option) => <button type="button" role="option" aria-selected={option.value === value} key={option.value} onClick={() => selectOption(option)}
-          className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-[#0C5598] active:bg-[#EAF2F8] ${option.value === value ? "bg-[#F0F6FB] font-semibold text-[#104B84]" : "text-[#27364A]"}`}>
+          className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)] active:bg-[var(--mobile-brand-tint)] ${option.value === value ? "bg-[var(--mobile-brand-tint)] font-semibold text-[var(--mobile-brand)]" : "text-[#27364A]"}`}>
           <span>{option.label}</span>{option.value === value && <Check size={17} aria-hidden="true" />}
         </button>)}
       </div>
@@ -83,13 +83,13 @@ export default function MobileSelect({ label, value, options, onChange, classNam
       <section ref={sheet} role="dialog" aria-modal="true" aria-labelledby={titleId} data-mobile-sheet="true"
         className="max-h-[85dvh] w-full max-w-[430px] overflow-y-auto rounded-2xl border border-[#DCE4ED] border-t-[#E8C77D] bg-[#FCFCFD] p-4 text-[#142C54] shadow-2xl">
         <div className="flex items-center justify-between gap-3">
-          <h2 id={titleId} className="font-serif text-lg font-bold text-[#104B84]">{label}</h2>
-          <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="rounded-full p-2 text-[#36516C] focus-visible:outline-2 focus-visible:outline-[#0C5598]"><X size={19} aria-hidden="true" /></button>
+          <h2 id={titleId} className="font-serif text-lg font-bold text-[var(--mobile-brand)]">{label}</h2>
+          <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="rounded-full p-2 text-[#36516C] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]"><X size={19} aria-hidden="true" /></button>
         </div>
         <div className="mt-3 space-y-1" role="listbox" aria-label={label}>
           {options.map((option) => <button type="button" role="option" aria-selected={option.value === value} key={option.value}
             onClick={() => selectOption(option)}
-            className={`flex min-h-12 w-full items-center justify-between rounded-xl px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-[#0C5598] ${option.value === value ? "bg-[#E8F2FC] font-semibold text-[#0C5598]" : "text-[#27364A] active:bg-[#F3F7FB]"}`}>
+            className={`flex min-h-12 w-full items-center justify-between rounded-xl px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)] ${option.value === value ? "bg-[var(--mobile-selected)] font-semibold text-[var(--mobile-interactive)]" : "text-[#27364A] active:bg-[#F3F7FB]"}`}>
             <span>{option.label}</span>{option.value === value && <Check size={18} aria-hidden="true" />}
           </button>)}
         </div>

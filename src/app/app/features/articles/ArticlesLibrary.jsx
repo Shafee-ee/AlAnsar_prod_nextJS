@@ -11,7 +11,7 @@ import { articleDetailHref, articleScrollKey } from "./articleNavigation";
 import { ArticleCover, ArticleDate, ArticleFrame, ArticleHeader, ArticleStatus } from "./ArticleUI";
 import { useArticles } from "./useArticles";
 
-const pageButton = "inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#CEDAE6] px-3 text-sm font-semibold text-[#104B84] active:bg-[#E4EDF6] disabled:opacity-40";
+const pageButton = "inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#CEDAE6] px-3 text-sm font-semibold text-[var(--mobile-brand)] active:bg-[#E4EDF6] disabled:opacity-40";
 
 export default function ArticlesLibrary() {
   const { language } = useAppLanguage();
@@ -86,10 +86,10 @@ export default function ArticlesLibrary() {
             <ArticleCover src={selected.coverImage} eager className="aspect-[16/9]" />
             <div className="px-4 pb-5 pt-4">
               <p className="text-xs font-bold text-[#76551E]">{articleCategoryLabel(selected.category, language)}</p>
-              <h2 lang={selected.language} className="mt-1.5 break-words font-serif text-[26px] font-semibold leading-tight text-[#102D50]">{selected.title}</h2>
+              <h2 lang={selected.language} className="mt-1.5 break-words font-serif text-[26px] font-semibold leading-tight text-[var(--mobile-brand)]">{selected.title}</h2>
               {selected.excerpt && <p lang={selected.language} className="mt-2 line-clamp-3 text-sm leading-relaxed text-[#40536C]">{selected.excerpt}</p>}
               <Link href={articleDetailHref(selected.slug, params)} onClick={rememberScroll}
-                className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full bg-[#104B84] px-4 text-sm font-semibold text-white active:bg-[#073768]">
+                className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full bg-[var(--mobile-interactive)] px-4 text-sm font-semibold text-[var(--mobile-on-brand)] active:bg-[var(--mobile-interactive-hover)]">
                 {copy.read}<ArrowRight size={16} aria-hidden="true" />
               </Link>
             </div>
@@ -103,14 +103,14 @@ export default function ArticlesLibrary() {
             const active = value === selectedCategory;
             return (
               <button type="button" key={value} aria-pressed={active} onClick={() => updateList("category", value === "All" ? "" : value)}
-                className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold active:opacity-75 ${active ? "border-[#104B84] bg-[#104B84] text-white" : "border-[#CAD9E6] bg-white text-[#173B61]"}`}>
+                className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold active:opacity-75 ${active ? "border-[var(--mobile-brand)] bg-[var(--mobile-interactive)] text-[var(--mobile-on-brand)]" : "border-[#CAD9E6] bg-white text-[#173B61]"}`}>
                 {label}{data?.counts && <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${active ? "bg-white/20" : "bg-[#E7EFF6]"}`}>{data.counts[value] || 0}</span>}
               </button>
             );
           })}
         </div>
 
-        <label className="mt-2 flex min-h-10 items-center gap-2 rounded-full border border-[#CAD9E6] bg-white px-3 text-[#104B84] focus-within:border-[#104B84]">
+        <label className="mt-2 flex min-h-10 items-center gap-2 rounded-full border border-[#CAD9E6] bg-white px-3 text-[var(--mobile-brand)] focus-within:border-[var(--mobile-brand)]">
           <Search size={17} aria-hidden="true" />
           <input type="search" aria-label={copy.search} placeholder={copy.search} value={searchValue} maxLength={120}
             onChange={(event) => setInput({ from: search, value: event.target.value })}
@@ -130,10 +130,10 @@ export default function ArticlesLibrary() {
                   <ArticleCover src={article.coverImage} className="aspect-[5/4] rounded-md" />
                   <span className="min-w-0">
                     <span className="block text-[11px] font-bold text-[#76551E]">{articleCategoryLabel(article.category, language)}</span>
-                    <span lang={article.language} className="mt-1 line-clamp-2 break-words font-serif text-[17px] font-semibold leading-5 text-[#102D50]">{article.title}</span>
+                    <span lang={article.language} className="mt-1 line-clamp-2 break-words font-serif text-[17px] font-semibold leading-5 text-[var(--mobile-brand)]">{article.title}</span>
                     <span className="mt-1 block text-[11px] text-[#526278]"><ArticleDate article={article} lang={language} /></span>
                   </span>
-                  <ChevronRight size={16} className="text-[#104B84]" aria-hidden="true" />
+                  <ChevronRight size={16} className="text-[var(--mobile-brand)]" aria-hidden="true" />
                 </Link>
               </li>
             ))}

@@ -29,7 +29,7 @@ export default function MobileArticleReader({ slug }) {
           <ArticleCover src={article.coverImage} eager className="aspect-[16/10]" />
           <div className="px-[18px] pb-8 pt-5">
             <p className="text-xs font-bold text-[#76551E]">{articleCategoryLabel(article.category, language)}</p>
-            <h1 lang={article.language} className="mt-2 break-words font-serif text-[32px] font-bold leading-[1.16] text-[#102D50]">{article.title}</h1>
+            <h1 lang={article.language} className="mt-2 break-words font-serif text-[32px] font-bold leading-[1.16] text-[var(--mobile-brand)]">{article.title}</h1>
             <div className="mb-6 mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#E1E8EF] pb-4 text-xs text-[#496077]">
               {article.author && article.author.toLowerCase() !== "unknown" && <span lang={article.language}>{article.author}</span>}
               <ArticleDate article={article} lang={language} />

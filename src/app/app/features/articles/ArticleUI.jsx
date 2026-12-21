@@ -36,7 +36,7 @@ export function ArticleCover({ src, className = "", eager = false, defer = false
           <span className="absolute bottom-7 right-4 size-9 bg-[url('/favicon-32x32.png')] bg-contain bg-no-repeat" />
         </div>
       ) : (
-        contain ? <div className="absolute inset-0 grid place-items-center text-[#15558C]" aria-hidden="true"><BookOpen size={28} /></div> :
+        contain ? <div className="absolute inset-0 grid place-items-center text-[var(--mobile-brand)]" aria-hidden="true"><BookOpen size={28} /></div> :
         <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#0A3865] to-[#245C85]" aria-hidden="true">
           <span className="absolute right-0 top-0 size-20 bg-[url('/ornaments/top-right-corner.png')] bg-contain bg-no-repeat opacity-50" />
           <BookOpen size={30} strokeWidth={1.4} className="text-[#E8C77D]" />
@@ -72,7 +72,7 @@ export function ArticleStatus({ loading, error, empty, copy, retry }) {
     <div className="flex min-h-24 items-center justify-center gap-2 bg-white/90 p-4 text-center text-sm text-[#344B63]" role={error ? "alert" : "status"}>
       {loading && <LoaderCircle size={18} className="motion-safe:animate-spin" aria-hidden="true" />}
       {loading ? copy.loading : error ? copy.error : empty}
-      {error && <button type="button" onClick={retry} className="shrink-0 font-semibold text-[#104B84] underline">{copy.retry}</button>}
+      {error && <button type="button" onClick={retry} className="shrink-0 font-semibold text-[var(--mobile-brand)] underline">{copy.retry}</button>}
     </div>
   );
 }

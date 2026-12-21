@@ -14,7 +14,7 @@ export function DigiPaperCover({ src, className = "", eager = false, defer = fal
   const showLoadTreatment = optimized || defer;
 
   return (
-    <div className={`relative grid place-items-center text-[#15558C] ${frame ? "aspect-[3/4] overflow-hidden rounded-lg bg-[#EAF0F6]" : ""} ${className}`} aria-hidden="true">
+    <div className={`relative grid place-items-center text-[var(--mobile-brand)] ${frame ? "aspect-[3/4] overflow-hidden rounded-lg bg-[#EAF0F6]" : ""} ${className}`} aria-hidden="true">
       {defer ? <ImageLoadingSurface /> : src && src !== failedSrc ? (
         <>
           {showLoadTreatment && loadedSrc !== src && <ImageLoadingSurface />}

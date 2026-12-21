@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, LocateFixed } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
@@ -47,6 +47,8 @@ function CompassGraphic({ language, hasHeading, t, dialRef, labelsRef, kaabaRef,
     </g>
   </svg>;
 }
+
+const MemoCompassGraphic = memo(CompassGraphic);
 
 export default function QiblaCompassScreen() {
   const { language } = useAppLanguage();
@@ -102,9 +104,9 @@ export default function QiblaCompassScreen() {
       visualTimeRef.current = time;
       const delta = shortestAngle(visualHeadingRef.current, target.heading);
       const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      const next = reduceMotion || Math.abs(delta) < 0.12
+      const next = reduceMotion || Math.abs(delta) < 0.15
         ? target.heading
-        : normalize(visualHeadingRef.current + delta * (1 - Math.exp(-elapsed / 32)));
+        : normalize(visualHeadingRef.current + delta * (1 - Math.exp(-elapsed / 16)));
       visualHeadingRef.current = next;
       applyVisualHeading(next);
       if (next === target.heading) {
@@ -133,7 +135,7 @@ export default function QiblaCompassScreen() {
       && Math.abs(next.pitch) <= 15 && Math.abs(next.roll) <= 15
       && Number.isFinite(next.tiltAt) && Date.now() - next.tiltAt < MAX_SENSOR_AGE_MS
       && (accuracyRef.current == null || accuracyRef.current >= 2);
-    if (visualHeadingRef.current != null || initialPoseReliable) queueVisualHeading(next.heading, next.updatedAt);
+    if (visualHeadingRef.current != null || initialPoseReliable) queueVisualHeading(normalize(raw), next.updatedAt);
     setReading(next);
   }, [location.latitude, location.longitude, queueVisualHeading]);
   const consumeTilt = useCallback((event) => {
@@ -161,9 +163,11 @@ export default function QiblaCompassScreen() {
         const compass = await import("@capgo/capacitor-compass"); const permission = await compass.CapgoCompass.requestPermissions();
         if (permission.compass !== "granted") { setMessage(t.permission); return; }
         nativeRef.current = true; sensorRef.current = compass.CapgoCompass;
-        handlesRef.current.push(await compass.CapgoCompass.addListener("headingChange", ({ value }) => consumeHeading(value, Capacitor.getPlatform() === "android" ? "magnetic" : "true")));
+        handlesRef.current.push(await compass.CapgoCompass.addListener("headingChange", ({ value }) => {
+          consumeHeading(value, Capacitor.getPlatform() === "android" ? "magnetic" : "true");
+        }));
         if (Capacitor.getPlatform() === "android") { handlesRef.current.push(await compass.CapgoCompass.addListener("accuracyChange", ({ accuracy: a }) => { accuracyRef.current = a; setAccuracy(a); })); await compass.CapgoCompass.watchAccuracy(); }
-        await compass.CapgoCompass.startListening({ minInterval: 100, minHeadingChange: 1 });
+        await compass.CapgoCompass.startListening({ minInterval: 20, minHeadingChange: 0.5 });
         if (Capacitor.getPlatform() === "android") { try { const nextAccuracy = (await compass.CapgoCompass.getAccuracy()).accuracy; accuracyRef.current = nextAccuracy; setAccuracy(nextAccuracy); } catch {} }
         const tp = window.DeviceOrientationEvent?.requestPermission; if (typeof tp === "function") { try { if (await tp.call(window.DeviceOrientationEvent) !== "granted") setMessage(t.tilt); } catch { setMessage(t.tilt); } }
         window.addEventListener("deviceorientation", handleOrientation, true);
@@ -287,7 +291,7 @@ export default function QiblaCompassScreen() {
         <svg className="qibla-status-x" viewBox="0 0 48 48"><circle cx="24" cy="24" r="16"/><path d="M19 19l10 10m0-10L19 29"/></svg>
         <svg className="qibla-status-tick" viewBox="0 0 48 48"><circle cx="24" cy="24" r="16"/><path d="M16 24l6 6 11-13"/></svg>
       </div>
-      <div className="qibla-dial"><CompassGraphic language={language} hasHeading={visualHeadingRef.current != null} t={t} dialRef={dialRef} labelsRef={labelsRef} kaabaRef={kaabaRef} needleRef={needleRef}/></div>
+      <div className="qibla-dial"><MemoCompassGraphic language={language} hasHeading={visualHeadingRef.current != null} t={t} dialRef={dialRef} labelsRef={labelsRef} kaabaRef={kaabaRef} needleRef={needleRef}/></div>
       <div className="qibla-guidance" aria-live="polite">{aligned ? "\u00a0" : correction != null && reliable ? <>{t.direction} {correction}° {remainingAngle < 0 ? t.left : t.right}</> : !started ? t.calibration : accuracy != null && accuracy < 2 ? t.accuracy : !flat && reading ? t.tilt : t.waiting}</div>
       {message && <p role="status" className="qibla-error">{message}</p>}
       {!started && <button type="button" onClick={startCompass} disabled={starting} className="qibla-start"><LocateFixed size={18}/>{starting ? t.starting : t.start}</button>}
@@ -295,7 +299,7 @@ export default function QiblaCompassScreen() {
     </section>
     <style jsx>{`
       .qibla-screen{
-        --qibla-bg:var(--mobile-surface);--qibla-text:var(--mobile-text);--qibla-text-muted:var(--mobile-text-muted);--qibla-dial:var(--mobile-surface-secondary);--qibla-border:var(--mobile-border);--qibla-markings:var(--mobile-text-muted);--qibla-arrow:var(--mobile-brand);--qibla-aim:var(--mobile-brand);--qibla-status:var(--mobile-text-muted);--qibla-accent:var(--mobile-qibla-aligned-accent);
+        --qibla-bg:var(--mobile-surface);--qibla-text:var(--mobile-text);--qibla-text-muted:var(--mobile-text-muted);--qibla-dial:var(--mobile-surface-secondary);--qibla-border:var(--mobile-border);--qibla-markings:var(--mobile-text-muted);--qibla-arrow:var(--mobile-qibla-brand);--qibla-aim:var(--mobile-qibla-brand);--qibla-status:var(--mobile-text-muted);--qibla-accent:var(--mobile-qibla-aligned-accent);
         position:fixed;inset:0;z-index:60;min-height:100dvh;background:var(--qibla-bg);color:var(--qibla-text);padding:var(--mobile-safe-top) 20px var(--mobile-safe-bottom);display:flex;flex-direction:column;transition:background-color var(--mobile-motion-emphasis) ease,color var(--mobile-motion-emphasis) ease;overflow:auto
       }
       .qibla-aligned{--qibla-bg:var(--mobile-qibla-aligned);--qibla-text:var(--mobile-on-header);--qibla-text-muted:#E0EAF4;--qibla-dial:var(--mobile-qibla-aligned-surface);--qibla-border:var(--mobile-border);--qibla-markings:var(--mobile-text-muted);--qibla-arrow:var(--mobile-qibla-aligned-accent);--qibla-aim:var(--mobile-qibla-aligned-accent)}

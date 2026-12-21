@@ -16,15 +16,15 @@ function AdminEntries({ user, role, t }) {
   const summary = useStaffWorkflow(user, "summary=true");
   return <>
     <section className="rounded-2xl border border-[#DCE4ED] bg-white p-3">
-      <h2><Link href={staffPaths.qa} className="flex min-h-12 items-center gap-2 rounded-lg text-lg font-semibold text-[#104B84] focus-visible:outline-2">
+      <h2><Link href={staffPaths.qa} className="flex min-h-12 items-center gap-2 rounded-lg text-lg font-semibold text-[var(--mobile-brand)] focus-visible:outline-2">
         <ClipboardList size={20} aria-hidden="true" /><span className="flex-1">{t.qa}</span><ChevronRight size={19} aria-hidden="true" />
       </Link></h2>
       <StaffLoad resource={summary} t={t}>{({ counts }) => <QueueCounts counts={counts} t={t} />}</StaffLoad>
     </section>
-    <Link href={staffPaths.moon} className="flex min-h-14 items-center gap-2 rounded-2xl border border-[#DCE4ED] bg-white px-3 text-lg font-semibold text-[#104B84] focus-visible:outline-2">
+    <Link href={staffPaths.moon} className="flex min-h-14 items-center gap-2 rounded-2xl border border-[#DCE4ED] bg-white px-3 text-lg font-semibold text-[var(--mobile-brand)] focus-visible:outline-2">
       <Moon size={20} aria-hidden="true" /><span className="flex-1">{t.moon}</span><ChevronRight size={19} aria-hidden="true" />
     </Link>
-    {role === ROLE.SUPERADMIN && <Link href={staffPaths.accounts} className="flex min-h-14 items-center gap-2 rounded-2xl border border-[#DCE4ED] bg-white px-3 text-lg font-semibold text-[#104B84] focus-visible:outline-2">
+    {role === ROLE.SUPERADMIN && <Link href={staffPaths.accounts} className="flex min-h-14 items-center gap-2 rounded-2xl border border-[#DCE4ED] bg-white px-3 text-lg font-semibold text-[var(--mobile-brand)] focus-visible:outline-2">
       <UsersRound size={20} aria-hidden="true" /><span className="flex-1">{t.accounts}</span><ChevronRight size={19} aria-hidden="true" />
     </Link>}
   </>;

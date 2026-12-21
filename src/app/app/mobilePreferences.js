@@ -3,6 +3,7 @@ export const MOBILE_PREFERENCE_KEYS = Object.freeze({
   location: "alansar-app-location-v1",
   calendarCity: "alansar-app-calendar-city",
   appearance: "alansar-app-appearance",
+  colourTheme: "alansar-app-colour-theme",
 });
 
 export function readMobilePreference(key) {

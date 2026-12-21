@@ -113,18 +113,18 @@ export default function PrayerReminderSettings({ compact = false }) {
 
   return <section aria-labelledby="prayer-reminder-heading" className={`${compact ? "" : "mt-4"} rounded-2xl border border-[#DCE4ED] bg-white p-4`}>
     <header className="flex items-start gap-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#EAF2F8] text-[#104B80]"><Bell size={19} aria-hidden="true"/></span>
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--mobile-brand-tint)] text-[var(--mobile-brand)]"><Bell size={19} aria-hidden="true"/></span>
       <span className="min-w-0 flex-1"><h2 id="prayer-reminder-heading" className="text-[17px] font-semibold leading-6 text-[#142C54]">{t.title}</h2><p className="mt-1 text-sm leading-5 text-[#536A7E]">{t.description}</p></span>
     </header>
     <p className="mt-3 text-xs leading-5 text-[#627789]">{native ? t.local : t.browser}</p>
     <p className="mt-1 text-xs leading-5 text-[#627789]">{t.azaanUnavailable}</p>
     {native && permission.permission !== "granted" && <div className="mt-3 rounded-xl bg-[#F5F8FA] p-3 text-sm leading-5 text-[#344B63]">
       <p role="status">{permission.permission === "denied" ? t.denied : t.permission}</p>
-      {permission.permission !== "denied" && <button type="button" onClick={() => void enableNotifications()} className="mt-2 min-h-11 rounded-lg bg-[#104B80] px-3 text-sm font-semibold text-white active:bg-[#0C3D68]">{t.allow}</button>}
+      {permission.permission !== "denied" && <button type="button" onClick={() => void enableNotifications()} className="mt-2 min-h-11 rounded-lg bg-[var(--mobile-interactive)] px-3 text-sm font-semibold text-[var(--mobile-on-brand)] active:bg-[#0C3D68]">{t.allow}</button>}
     </div>}
     {native && permission.permission === "granted" && permission.exact !== "granted" && permission.exact !== "not-required" && <div className="mt-3 rounded-xl bg-[#F5F8FA] p-3 text-sm leading-5 text-[#344B63]">
       <p>{permission.exact === "denied" ? t.inexact : t.exact}</p>
-      <button type="button" onClick={() => void exactAlarmSettings()} className="mt-2 min-h-11 rounded-lg border border-[#B9CCDB] px-3 text-sm font-semibold text-[#104B80] active:bg-[#EAF2F8]">{t.exactAction}</button>
+      <button type="button" onClick={() => void exactAlarmSettings()} className="mt-2 min-h-11 rounded-lg border border-[#B9CCDB] px-3 text-sm font-semibold text-[var(--mobile-brand)] active:bg-[var(--mobile-brand-tint)]">{t.exactAction}</button>
     </div>}
     <div className="mt-4 space-y-3">
       {PRAYER_REMINDER_PRAYERS.map((prayer) => <fieldset key={prayer} className="min-w-0 border-0 p-0">
@@ -133,14 +133,14 @@ export default function PrayerReminderSettings({ compact = false }) {
           {PRAYER_REMINDER_MODES.map((mode) => {
             const Icon = modeIcons[mode];
             const checked = preferences.prayers[prayer] === mode;
-            return <button key={mode} type="button" role="radio" aria-checked={checked} onClick={() => void changeMode(prayer, mode)} className={`flex min-h-11 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-left text-[13px] font-medium leading-5 transition-colors active:scale-[.99] motion-reduce:transition-none ${checked ? "border-[#104B80] bg-[#EAF2F8] text-[#104B80]" : "border-[#E5E9ED] bg-white text-[#344B63] hover:bg-[#F7F9FA]"}`}>
-              <Icon size={16} className="shrink-0" aria-hidden="true"/><span className="min-w-0 flex-1">{t[mode]}</span>{checked && <span className="size-2 shrink-0 rounded-full bg-[#104B80]" aria-hidden="true"/>}
+            return <button key={mode} type="button" role="radio" aria-checked={checked} onClick={() => void changeMode(prayer, mode)} className={`flex min-h-11 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-left text-[13px] font-medium leading-5 transition-colors active:scale-[.99] motion-reduce:transition-none ${checked ? "border-[var(--mobile-brand)] bg-[var(--mobile-brand-tint)] text-[var(--mobile-brand)]" : "border-[#E5E9ED] bg-white text-[#344B63] hover:bg-[#F7F9FA]"}`}>
+              <Icon size={16} className="shrink-0" aria-hidden="true"/><span className="min-w-0 flex-1">{t[mode]}</span>{checked && <span className="size-2 shrink-0 rounded-full bg-[var(--mobile-brand)]" aria-hidden="true"/>}
             </button>;
           })}
         </div>
       </fieldset>)}
     </div>
-    <button type="button" onClick={previewChime} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#CFDDE8] px-3 text-sm font-semibold text-[#104B80] active:bg-[#F5F9FC]">
+    <button type="button" onClick={previewChime} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#CFDDE8] px-3 text-sm font-semibold text-[var(--mobile-brand)] active:bg-[#F5F9FC]">
       <Play size={16} aria-hidden="true"/>{previewing ? t.playing : t.preview}
     </button>
     {(message || scheduleStatus) && <p role="status" className={`mt-2 text-sm leading-5 ${scheduleStatus === "failed" || scheduleStatus === "permission-denied" ? "text-[#873C3C]" : "text-[#285B41]"}`}>{message || t.scheduleStatus[scheduleStatus]}</p>}

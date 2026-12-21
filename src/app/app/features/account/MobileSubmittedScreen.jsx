@@ -18,7 +18,7 @@ function SubmissionMeta({ item, language, t }) {
     {item.createdAt && <time dateTime={item.createdAt}>
       {t.date} {new Intl.DateTimeFormat(language === "kn" ? "kn-IN" : "en-IN", { dateStyle: "medium" }).format(new Date(item.createdAt))}
     </time>}
-    <span className="rounded-full bg-[#E8F2FC] px-2.5 py-1 font-semibold text-[#104B84]">{t.statuses[item.status]}</span>
+    <span className="rounded-full bg-[var(--mobile-selected)] px-2.5 py-1 font-semibold text-[var(--mobile-brand)]">{t.statuses[item.status]}</span>
   </div>;
 }
 
@@ -36,7 +36,7 @@ function SubmissionDetail({ user, id, language, t }) {
     <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-[15px] leading-6 text-[#142C54]">{item.question || t.defaultQuestion}</p>
     {item.status === "answered" && (
       <section className="border-t border-[#DCE4ED] pt-4">
-        <h2 className="font-serif text-xl font-semibold text-[#104B84]">{t.releasedAnswer}</h2>
+        <h2 className="font-serif text-xl font-semibold text-[var(--mobile-brand)]">{t.releasedAnswer}</h2>
         <p lang={item.answer?.language} className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-6 text-[#27364A]">
           {item.answer?.text || t.unavailableAnswer}
         </p>
@@ -69,7 +69,7 @@ export default function MobileSubmittedScreen({ id }) {
                     <p className="line-clamp-3 [overflow-wrap:anywhere] text-sm font-semibold leading-5">{item.question || t.defaultQuestion}</p>
                     <SubmissionMeta item={item} language={language} t={t} />
                   </div>
-                  <ChevronRight className="shrink-0 text-[#104B84]" size={18} aria-hidden="true" />
+                  <ChevronRight className="shrink-0 text-[var(--mobile-brand)]" size={18} aria-hidden="true" />
                 </Link>
               </li>
             ))}

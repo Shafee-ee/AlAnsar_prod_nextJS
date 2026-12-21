@@ -32,7 +32,7 @@ function usernameCandidates(user) {
   return Array.from({ length: 20 }, (_, index) => `${source}${index ? index + 1 : ""}`.slice(0, 24));
 }
 
-export default function ProfileSetupPrompt({ language = "en" }) {
+export default function ProfileSetupPrompt({ language = "en", mobileAppearance = false }) {
   const { user, needsProfileSetup, saveProfileSetup, setPassword } = useAuth();
   const t = text[language] || text.en;
   const [username, setUsername] = useState("");
@@ -106,14 +106,14 @@ export default function ProfileSetupPrompt({ language = "en" }) {
       <label className="mt-4 block text-sm font-semibold text-[#142C54]">{t.password}
         <div className="mt-1 flex">
           <input type={visible ? "text" : "password"} value={password} onChange={(event) => setPasswordValue(event.target.value)} autoComplete="new-password" maxLength={128} className="min-h-11 min-w-0 flex-1 rounded-l-xl border border-[#B9CADD] px-3 text-base" />
-          <button type="button" onClick={() => setVisible((value) => !value)} className="rounded-r-xl border border-l-0 border-[#B9CADD] px-3 text-sm text-[#104B84]">{visible ? t.hide : t.show}</button>
+          <button type="button" onClick={() => setVisible((value) => !value)} className={`rounded-r-xl border border-l-0 border-[#B9CADD] px-3 text-sm ${mobileAppearance ? "text-[var(--mobile-brand)]" : "text-[#104B84]"}`}>{visible ? t.hide : t.show}</button>
         </div>
       </label>
       <p className="mt-1 text-xs text-[#42566E]">{t.passwordHint}</p>
       {error && <p role="alert" className="mt-3 text-sm text-red-700">{t[error] || t.error}</p>}
       <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <button type="button" disabled={busy} onClick={() => void save({ preventDefault() {} }, true)} className="min-h-11 rounded-xl border border-[#B9CADD] px-4 text-sm font-semibold text-[#104B84]">{t.skip}</button>
-        <button type="submit" disabled={busy || availability === null && Boolean(username)} className="min-h-11 rounded-xl bg-[#0C5598] px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? t.saving : t.save}</button>
+        <button type="button" disabled={busy} onClick={() => void save({ preventDefault() {} }, true)} className={`min-h-11 rounded-xl border border-[#B9CADD] px-4 text-sm font-semibold ${mobileAppearance ? "text-[var(--mobile-brand)]" : "text-[#104B84]"}`}>{t.skip}</button>
+        <button type="submit" disabled={busy || availability === null && Boolean(username)} className={`min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-50 ${mobileAppearance ? "text-[var(--mobile-on-brand)]" : "text-white"} ${mobileAppearance ? "bg-[var(--mobile-interactive)] hover:bg-[var(--mobile-interactive-hover)]" : "bg-[#0C5598]"}`}>{busy ? t.saving : t.save}</button>
       </div>
     </form>
   </div>;

@@ -38,7 +38,7 @@ export default function StartupScreen() {
   const pause = () => { holdRef.current = true; dispatch("pause"); };
   const resume = () => { if (!holdRef.current) return; holdRef.current = false; dispatch("resume"); };
   return (
-    <section className="fixed inset-0 z-[80] flex min-h-screen flex-col justify-between bg-[#0B477F] px-6 py-10 text-white" aria-label="Al Ansar Weekly startup">
+    <section className="fixed inset-0 z-[80] flex min-h-screen flex-col justify-between bg-[var(--mobile-header)] px-6 py-10 text-white" aria-label="Al Ansar Weekly startup">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center text-center">
         <div className="mx-auto mb-8 flex h-20 w-20 items-center justify-center rounded-[28px] border border-white/30 bg-white/10 text-3xl font-serif font-bold shadow-lg">A</div>
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-white/70">Al Ansar Weekly</p>

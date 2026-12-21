@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { Share2 } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { Share } from "@capacitor/share";
@@ -8,6 +9,7 @@ import { Share } from "@capacitor/share";
 export default function QnaShareButton({ id, lang }) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
+  const mobile = usePathname()?.startsWith("/app");
 
   const copy =
     lang === "kn"
@@ -88,7 +90,7 @@ export default function QnaShareButton({ id, lang }) {
       <button
         type="button"
         onClick={handleShare}
-        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0C5598] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#104B84]"
+        className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${mobile ? "text-[var(--mobile-on-brand)]" : "text-white"} ${mobile ? "bg-[var(--mobile-interactive)] hover:bg-[var(--mobile-interactive-hover)]" : "bg-[#0C5598] hover:bg-[#104B84]"}`}
       >
         <Share2 className="h-4 w-4" />
         {copied ? copy.copied : copy.share}

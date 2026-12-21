@@ -60,14 +60,14 @@ function NativeBackHandler() {
 
 export default function AppLanguageContent({ children }) {
   const { language } = useAppLanguage();
-  const { theme } = useAppearance();
+  const { theme, colourTheme } = useAppearance();
   return <AppLocationProvider>
     <PrayerAdjustmentInitializer />
     <PrayerReminderCoordinator />
     <NativeBackHandler />
     <NativePushProvider>
-      <AudioProvider><HomeSnapshotProvider><SystemBarAppearance /><div className="app-container min-h-screen" data-mobile-theme={theme}>
-        <ProfileSetupPrompt language={language} />
+      <AudioProvider><HomeSnapshotProvider><SystemBarAppearance /><div className="app-container min-h-screen" data-mobile-theme={theme} data-mobile-color-theme={colourTheme}>
+        <ProfileSetupPrompt language={language} mobileAppearance />
         <AppHeader />
         <AppNavigation>{children}</AppNavigation>
         <AudioPlayerHost />

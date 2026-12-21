@@ -56,7 +56,7 @@ export function WorkflowHistory({ user, id, language, t, view = "staff" }) {
   const resource = useStaffWorkflow(user, new URLSearchParams({ history: id, page: String(page), pageSize: "12" }).toString(), view);
 
   return <section className={staffPanel} aria-label={t.history}>
-    <h2 className="text-base font-semibold text-[#104B84]">{t.history}</h2>
+    <h2 className="text-base font-semibold text-[var(--mobile-brand)]">{t.history}</h2>
     <StaffLoad resource={resource} t={t}>{({ history, pagination }) => <>
       {!history.length && <p className="mt-2 text-sm" role="status">{t.noHistory}</p>}
       <ul className="divide-y divide-[#DCE4ED]">

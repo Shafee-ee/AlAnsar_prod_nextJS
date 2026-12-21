@@ -21,7 +21,7 @@ function SavedLibrary({ user, language, t }) {
       {Object.entries(t.filters).map(([type, label]) => (
         <button key={type} type="button" onClick={() => setFilter(type)} aria-pressed={filter === type}
           className={`min-h-11 min-w-0 rounded-lg border px-1 text-xs font-semibold leading-4 [overflow-wrap:anywhere] ${filter === type
-            ? "border-[#B9CADD] bg-[#E8F2FC] text-[#0C5598]" : "border-[#DCE4ED] bg-white text-[#42566E]"}`}>
+            ? "border-[#B9CADD] bg-[var(--mobile-selected)] text-[var(--mobile-interactive)]" : "border-[#DCE4ED] bg-white text-[#42566E]"}`}>
           {label}
         </button>
       ))}
@@ -33,9 +33,9 @@ function SavedLibrary({ user, language, t }) {
             <p className="text-xs font-semibold text-[#42566E]">{item.type === "quran" ? (item.contentKind === "surah" ? t.savedSurah : t.savedAyah) : t.filters[item.type]}</p>
             {item.type === "quran" && item.contentKind === "surah" ? <div className="flex items-center gap-3">
               <SurahArtwork metadata={{ number: item.surahNumber, canonicalName: item.title, arabicName: item.arabicName || "" }} />
-              <Link href={item.href} prefetch={false} className="flex min-h-11 min-w-0 flex-1 items-center py-1 text-sm font-semibold leading-5 text-[#104B84] underline-offset-2 [overflow-wrap:anywhere] hover:underline">{item.title}</Link>
+              <Link href={item.href} prefetch={false} className="flex min-h-11 min-w-0 flex-1 items-center py-1 text-sm font-semibold leading-5 text-[var(--mobile-brand)] underline-offset-2 [overflow-wrap:anywhere] hover:underline">{item.title}</Link>
             </div> : <Link href={item.href} prefetch={false} lang={item.language}
-              className="flex min-h-11 items-center py-1 text-sm font-semibold leading-5 text-[#104B84] underline-offset-2 [overflow-wrap:anywhere] hover:underline">
+              className="flex min-h-11 items-center py-1 text-sm font-semibold leading-5 text-[var(--mobile-brand)] underline-offset-2 [overflow-wrap:anywhere] hover:underline">
               {item.title || t.filters[item.type]}
             </Link>}
             <BookmarkButton type={item.type} id={item.id} onRemove={refresh} />

@@ -12,10 +12,10 @@ import MobileSelect from "../../components/MobileSelect";
 function ArchiveFrame({ children, t }) {
   return (
     <main className="min-h-[calc(100dvh-150px)] bg-[#F3F7FB] px-[14px] pb-10 pt-4 text-[#142C54]">
-      <Link href="/app" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#104B84]">
+      <Link href="/app" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--mobile-brand)]">
         <ChevronLeft size={18} aria-hidden="true" />{t.home}
       </Link>
-      <h1 className="mb-4 flex items-center gap-2 font-serif text-2xl font-bold text-[#104B84]">
+      <h1 className="mb-4 flex items-center gap-2 font-serif text-2xl font-bold text-[var(--mobile-brand)]">
         <Newspaper size={25} aria-hidden="true" />{t.heading}
       </h1>
       {children}
@@ -127,7 +127,7 @@ export default function DigiPaperArchive({ filters, result, pageSize }) {
 function PageLink({ href, label, current, children }) {
   return (
     <Link href={href} aria-label={label} aria-current={current ? "page" : undefined} prefetch={false}
-      className={`grid min-h-11 min-w-9 place-items-center rounded-lg border px-2 text-sm font-semibold ${current ? "border-[#104B84] bg-[#104B84] text-white" : "border-[#DCE4ED] bg-white"}`}>
+      className={`grid min-h-11 min-w-9 place-items-center rounded-lg border px-2 text-sm font-semibold ${current ? "border-[var(--mobile-brand)] bg-[var(--mobile-interactive)] text-[var(--mobile-on-brand)]" : "border-[#DCE4ED] bg-white"}`}>
       {children}
     </Link>
   );

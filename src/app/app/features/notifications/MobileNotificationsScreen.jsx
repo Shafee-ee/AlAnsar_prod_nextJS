@@ -59,10 +59,10 @@ function NotificationRows({ items, language, t, busy, act }) {
       <ul className="space-y-2">
         {rows.map((item) => {
           const Icon = Object.hasOwn(icons, item.type) ? icons[item.type] : Bell;
-          return <li key={item.id} className={`flex items-center rounded-xl border border-[#DCE4ED] ${item.read ? "bg-white" : "bg-[#EEF5FC]"}`}>
+          return <li key={item.id} className={`flex items-center rounded-xl border border-[#DCE4ED] ${item.read ? "bg-white" : "bg-[var(--mobile-brand-tint)]"}`}>
             <button type="button" disabled={busy} onClick={() => act("open", item.id)}
-              className="flex min-h-14 min-w-0 flex-1 items-start gap-2.5 rounded-xl px-2.5 py-2 text-left hover:bg-[#E8F2FC] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0C5598]">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#DFEDF9] text-[#104B84]">
+              className="flex min-h-14 min-w-0 flex-1 items-start gap-2.5 rounded-xl px-2.5 py-2 text-left hover:bg-[var(--mobile-selected)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--mobile-focus)]">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--mobile-brand-tint)] text-[var(--mobile-brand)]">
                 <Icon size={17} aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1 break-words text-sm leading-snug">
@@ -74,8 +74,8 @@ function NotificationRows({ items, language, t, busy, act }) {
               <ChevronRight size={16} className="mt-1 shrink-0 text-[#42566E]" aria-hidden="true" />
             </button>
             {!item.read && <button type="button" disabled={busy} aria-label={t.mark(item.title)} onClick={() => act("mark-read", item.id)}
-              className="grid size-11 shrink-0 place-items-center rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0C5598]">
-              <span aria-hidden="true" className="size-2.5 rounded-full bg-[#0C5598]" />
+              className="grid size-11 shrink-0 place-items-center rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--mobile-focus)]">
+              <span aria-hidden="true" className="size-2.5 rounded-full bg-[var(--mobile-interactive)]" />
             </button>}
           </li>;
         })}
@@ -117,11 +117,11 @@ function Inbox({ user, filter, language, t }) {
 
   return <>
     <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-      <nav aria-label={t.heading} className="flex gap-1 rounded-xl bg-[#EEF5FC] p-1">
+      <nav aria-label={t.heading} className="flex gap-1 rounded-xl bg-[var(--mobile-brand-tint)] p-1">
         {["all", "unread"].map((value) => <Link key={value}
           href={mobileAccountPaths.notifications + (value === "unread" ? "?filter=unread" : "")}
           aria-current={filter === value ? "page" : undefined}
-          className={`inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-[#104B84] focus-visible:outline-2 ${filter === value ? "bg-white shadow-sm" : ""}`}>
+          className={`inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-[var(--mobile-brand)] focus-visible:outline-2 ${filter === value ? "bg-white shadow-sm" : ""}`}>
           {t[value]}
         </Link>)}
       </nav>
@@ -133,7 +133,7 @@ function Inbox({ user, filter, language, t }) {
       <button type="button" onClick={resource.refresh} className={secondaryButton + " mt-3"}>{t.retry}</button>
     </> : <>
       {data.notifications.length ? <NotificationRows items={data.notifications} language={language} t={t} busy={busy} act={act} />
-        : <p role="status" className="mt-4 rounded-xl bg-[#EEF5FC] px-3 py-4 text-sm text-[#42566E]">{filter === "unread" ? t.noUnread : t.empty}</p>}
+        : <p role="status" className="mt-4 rounded-xl bg-[var(--mobile-brand-tint)] px-3 py-4 text-sm text-[#42566E]">{filter === "unread" ? t.noUnread : t.empty}</p>}
       {(cursors.length > 1 || data.nextCursor) && <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <button type="button" className={secondaryButton} disabled={busy || cursors.length === 1}
           onClick={() => setCursors(cursors.slice(0, -1))}>{t.previous}</button>

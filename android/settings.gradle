@@ -3,3 +3,6 @@ include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 
 apply from: 'capacitor.settings.gradle'
+
+// Keep the tuned compass implementation in-repository across Capacitor syncs.
+project(':capgo-capacitor-compass').projectDir = new File(settingsDir, 'capgo-capacitor-compass')

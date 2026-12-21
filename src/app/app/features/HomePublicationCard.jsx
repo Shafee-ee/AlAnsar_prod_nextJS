@@ -5,7 +5,7 @@ export const publicationTitleClass = "line-clamp-2 break-words font-serif text-[
 
 export function PublicationHeading({ icon: Icon, children, onDark = false }) {
   return (
-    <h2 className={`flex min-w-0 items-center gap-1.5 font-serif text-[16px] font-bold leading-[22px] ${onDark ? "text-white" : "text-[#104B84]"}`}>
+    <h2 className={`flex min-w-0 items-center gap-1.5 font-serif text-[16px] font-bold leading-[22px] ${onDark ? "text-white" : "text-[var(--mobile-brand)]"}`}>
       <Icon size={18} className="shrink-0" aria-hidden="true" />
       {children}
     </h2>

@@ -176,7 +176,7 @@ export default function OfflinePocReader() {
   return <main className={`min-h-screen p-4 text-slate-900 ${isPaper ? "bg-[#f8f3e8]" : "bg-slate-950 text-slate-100"}`}>
     <div className="mx-auto max-w-3xl space-y-4">
       <header className="rounded-2xl border border-slate-300 bg-white p-5 shadow-sm">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#0C5598]">SC-002 Stage 3B</p>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--mobile-interactive)]">SC-002 Stage 3B</p>
         <h1 className="mt-2 text-2xl font-bold">Offline reader proof of concept</h1>
         <p className="mt-2 text-sm">Synthetic test content only. This isolated route is not part of normal production navigation.</p>
         <p role="status" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-900">{message}</p>
@@ -196,7 +196,7 @@ export default function OfflinePocReader() {
           }).map(([label, value]) => <div key={label} className="rounded-lg bg-slate-50 p-3"><dt className="font-semibold text-slate-600">{label}</dt><dd className="mt-1 break-words">{value}</dd></div>)}
         </dl>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" disabled={busy} onClick={() => void synchronize()} className="min-h-11 rounded-lg bg-[#0C5598] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Synchronize</button>
+          <button type="button" disabled={busy} onClick={() => void synchronize()} className="min-h-11 rounded-lg bg-[var(--mobile-interactive)] px-4 py-2 text-sm font-semibold text-[var(--mobile-on-brand)] disabled:opacity-50">Synchronize</button>
           <button type="button" disabled={busy} onClick={() => void updateServiceWorker()} className="min-h-11 rounded-lg border border-slate-400 px-4 py-2 text-sm font-semibold">Check service-worker update</button>
           <button type="button" disabled={busy} onClick={() => void removeLocalData()} className="min-h-11 rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700">Remove local POC data</button>
         </div>

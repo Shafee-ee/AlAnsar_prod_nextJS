@@ -10,9 +10,9 @@ import { mobileAuthCopy } from "./mobileAuthCopy";
 import { mobileReturnTo } from "./mobileAuthNavigation";
 import { hadMobileSession, rememberMobileSession } from "./mobileSessionHint";
 
-export const primaryButton = "min-h-12 w-full rounded-xl bg-[#0C5598] px-4 py-2.5 text-base font-semibold text-white shadow-sm hover:bg-[#104B84] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0C5598] disabled:opacity-50";
-export const secondaryButton = "inline-flex min-h-11 items-center justify-center rounded-xl border border-[#B9CADD] px-4 py-2 text-center text-sm font-semibold text-[#104B84] hover:bg-[#ECF3F8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0C5598] disabled:opacity-50";
-const inputStyle = "min-h-12 w-full min-w-0 rounded-xl border border-[#B9CADD] bg-white px-3 py-2 text-base text-[#142C54] outline-none focus:border-[#0C5598] focus:ring-2 focus:ring-[#D4E6F3] disabled:bg-[#EFF4F8]";
+export const primaryButton = "min-h-12 w-full rounded-xl bg-[var(--mobile-interactive)] px-4 py-2.5 text-base font-semibold text-[var(--mobile-on-brand)] shadow-sm hover:bg-[var(--mobile-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)] disabled:opacity-50";
+export const secondaryButton = "inline-flex min-h-11 items-center justify-center rounded-xl border border-[#B9CADD] px-4 py-2 text-center text-sm font-semibold text-[var(--mobile-brand)] hover:bg-[#ECF3F8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)] disabled:opacity-50";
+const inputStyle = "min-h-12 w-full min-w-0 rounded-xl border border-[#B9CADD] bg-white px-3 py-2 text-base text-[#142C54] outline-none focus:border-[var(--mobile-focus)] focus:ring-2 focus:ring-[#D4E6F3] disabled:bg-[#EFF4F8]";
 
 export function useMobileAuthCopy() {
   return mobileAuthCopy[useAppLanguage().language];
@@ -69,7 +69,7 @@ export function MobileAuthCard({ title, intro, back, children }) {
         <ArrowLeft size={17} aria-hidden="true" />{destination.label}
       </Link>}
       <section className="min-w-0 overflow-hidden rounded-[23px] border border-[#DCE4ED] border-t-[#E8C77D] bg-[#FCFCFD] px-5 pb-5 pt-5 shadow-[0_9px_24px_rgba(20,44,84,0.16)]">
-        <h1 className="font-serif text-[28px] font-semibold leading-tight text-[#104B84]">{title}</h1>
+        <h1 className="font-serif text-[28px] font-semibold leading-tight text-[var(--mobile-brand)]">{title}</h1>
         {intro && <div className="mt-2 break-words text-sm leading-6 text-[#344B63]">{intro}</div>}
         {children}
       </section>
@@ -116,7 +116,7 @@ export function MobileSignOut({ className = secondaryButton + " mt-4 w-full", ic
   return <>
     <AuthError>{failed && t.errors.logoutFailed}</AuthError>
     <button type="button" className={className} disabled={busy} onClick={signOut}>
-      {Icon && <Icon size={19} className="shrink-0 text-[#0C5598]" aria-hidden="true" />}
+      {Icon && <Icon size={19} className="shrink-0 text-[var(--mobile-interactive)]" aria-hidden="true" />}
       {busy ? t.signingOut : t.logout}
     </button>
   </>;
@@ -141,7 +141,7 @@ export function AuthField({ label, hint, passwordControl = false, className = ""
         {passwordControl && (
           <button type="button" aria-label={visible ? t.hide(label) : t.show(label)} aria-controls={id}
             disabled={input.disabled} onClick={() => setVisible(!visible)}
-            className="absolute inset-y-0 right-0 grid min-w-12 place-items-center rounded-r-xl text-[#104B84] focus-visible:outline-2 focus-visible:outline-[#0C5598]">
+            className="absolute inset-y-0 right-0 grid min-w-12 place-items-center rounded-r-xl text-[var(--mobile-brand)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]">
             {visible ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
           </button>
         )}

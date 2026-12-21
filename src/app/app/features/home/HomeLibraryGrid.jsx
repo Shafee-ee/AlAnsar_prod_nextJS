@@ -35,7 +35,7 @@ export default function HomeLibraryGrid() {
           <LibraryIcon file="quran.svg" label={t.quranReadListen} className="size-7" />
           <span className="min-w-0 flex-1 leading-4">{t.quranReadListen}</span>
         </Link>
-        <button type="button" onClick={() => recitation ? void player.toggle() : router.push("/app/quran")} aria-label={recitation && player.status === "playing" ? (language === "kn" ? "ವಿರಾಮ" : "Pause Quran recitation") : (language === "kn" ? "ಕುರ್‌ಆನ್ ಪಠಣ ಪ್ರಾರಂಭಿಸಿ" : "Open Quran recitation") } className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--mobile-brand)] text-[var(--mobile-on-brand)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)]">
+        <button type="button" onClick={() => recitation ? void player.toggle() : router.push("/app/quran")} aria-label={recitation && player.status === "playing" ? (language === "kn" ? "ವಿರಾಮ" : "Pause Quran recitation") : (language === "kn" ? "ಕುರ್‌ಆನ್ ಪಠಣ ಪ್ರಾರಂಭಿಸಿ" : "Open Quran recitation") } className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--mobile-quran-accent)] text-[var(--mobile-on-brand)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)]">
           {recitation && player.status === "playing" ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
         </button>
       </div>

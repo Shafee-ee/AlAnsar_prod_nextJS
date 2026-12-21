@@ -139,7 +139,7 @@ export default function AssignmentEditor({ q, user, t, u, refresh, local, onDeni
   }
 
   return <section className={`${staffPanel} space-y-3`}>
-    {editable && <h2 className="font-semibold text-[#104B84]">{u.editor}</h2>}
+    {editable && <h2 className="font-semibold text-[var(--mobile-brand)]">{u.editor}</h2>}
     {draft && <p role="status" className="text-sm text-[#42566E]">{u.dirty} {storageFailed ? u.storageUnavailable : u.tabDraft}</p>}
     {error && <AuthError>{u[error] ?? t[error]}</AuthError>}
     {busy && <p role="status" className="text-sm">{u.submitting}</p>}

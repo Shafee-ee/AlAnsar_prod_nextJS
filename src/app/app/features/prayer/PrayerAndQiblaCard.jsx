@@ -16,15 +16,15 @@ import { resolveCelestialPrayerSky } from "./celestialPrayerSky.js";
 const CELESTIAL_SKY_STATES = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
 
 function CelestialDecor({ state }) {
-  return <svg viewBox="0 0 120 88" className="celestial-prayer-decor" data-sky={state} aria-hidden="true">
+  return <svg viewBox="0 0 200 64" preserveAspectRatio="xMidYMid meet" className="celestial-prayer-decor" data-sky={state} aria-hidden="true">
     <g className="celestial-prayer-stars" fill="white">
-      <circle cx="24" cy="19" r="1"/><circle cx="48" cy="11" r="1.2"/><circle cx="101" cy="27" r="1"/><circle cx="34" cy="39" r=".8"/>
+      <circle cx="14" cy="18" r="1.1"/><circle cx="35" cy="44" r="1.2"/><circle cx="57" cy="12" r=".9"/><circle cx="76" cy="52" r="1"/><circle cx="124" cy="13" r="1.1"/><circle cx="146" cy="47" r=".9"/><circle cx="168" cy="20" r="1.2"/><circle cx="188" cy="42" r=".8"/>
     </g>
-    <path className="celestial-prayer-moon" d="M82 12a13 13 0 1 0 12 20 11 11 0 0 1-12-20Z" fill="#F8E7BC" />
-    <circle className="celestial-prayer-sun celestial-sun-sunrise" cx="79" cy="65" r="11" fill="#FFE0A0" />
-    <circle className="celestial-prayer-sun celestial-sun-dhuhr" cx="83" cy="20" r="12" fill="#FFE39F" />
-    <circle className="celestial-prayer-sun celestial-sun-asr" cx="87" cy="42" r="11" fill="#F8D393" />
-    <circle className="celestial-prayer-sun celestial-sun-maghrib" cx="78" cy="69" r="10" fill="#FFC17A" />
+    <path className="celestial-prayer-moon" d="M96 8a22 22 0 1 0 20 34 18 18 0 0 1-20-34Z" fill="#F8E7BC" />
+    <circle className="celestial-prayer-sun celestial-sun-sunrise" cx="100" cy="32" r="20" fill="#FFE0A0" />
+    <circle className="celestial-prayer-sun celestial-sun-dhuhr" cx="100" cy="32" r="21" fill="#FFE39F" />
+    <circle className="celestial-prayer-sun celestial-sun-asr" cx="100" cy="32" r="20" fill="#F8D393" />
+    <circle className="celestial-prayer-sun celestial-sun-maghrib" cx="100" cy="32" r="19" fill="#FFC17A" />
   </svg>;
 }
 
@@ -174,17 +174,17 @@ export default function PrayerAndQiblaCard({ compact = false }) {
       <span className="pointer-events-none absolute right-0 top-0 z-0 h-[76px] w-[76px] bg-[url('/ornaments/top-right-corner.png')] bg-contain bg-top bg-no-repeat opacity-45" aria-hidden="true" />
       <div className="prayer-qibla-grid relative z-10 grid">
         <div className="min-w-0 p-[10px]">
-          <h1 className="font-serif text-[21px] font-bold leading-7 text-[var(--mobile-brand)]"><Link href="/app/namaz" className="inline-flex items-center gap-2 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-brand)]"><Landmark size={25} className="shrink-0 text-[#15558C]" aria-hidden="true"/>{t.title}</Link></h1>
+          <h1 className="font-serif text-[21px] font-bold leading-7 text-[var(--mobile-brand)]"><Link href="/app/namaz" className="inline-flex items-center gap-2 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-brand)]"><Landmark size={25} className="shrink-0 text-[var(--mobile-brand)]" aria-hidden="true"/>{t.title}</Link></h1>
           <div className="mt-2 flex items-center justify-between gap-1.5 text-[12px] text-[#172E51]">
-            <button type="button" onClick={() => setShowLocation(true)} className="flex min-w-0 items-center gap-1 text-left underline-offset-2 hover:underline" aria-label={`${cityName}. Change location`}><MapPin size={16} className="shrink-0 text-[#15558C]" aria-hidden="true"/><span className="truncate">{cityName}</span></button>
+            <button type="button" onClick={() => setShowLocation(true)} className="flex min-w-0 items-center gap-1 text-left underline-offset-2 hover:underline" aria-label={`${cityName}. Change location`}><MapPin size={16} className="shrink-0 text-[var(--mobile-brand)]" aria-hidden="true"/><span className="truncate">{cityName}</span></button>
             <span className="shrink-0 text-[11px] text-[#172E51]" aria-label={t.date(new Date(now), todayData?.timeZone || location.timeZone)}><span className="prayer-date-full">{t.date(new Date(now), todayData?.timeZone || location.timeZone)}</span><span className="prayer-date-compact">{t.date(new Date(now), todayData?.timeZone || location.timeZone, true)}</span></span>
-            <button type="button" onClick={() => setShowSettings(true)} aria-label={t.settings} title={t.settings} className="shrink-0 rounded p-1 text-[#15558C] active:bg-[#EAF3FB]"><Settings2 size={15}/></button>
+            <button type="button" onClick={() => setShowSettings(true)} aria-label={t.settings} title={t.settings} className="shrink-0 rounded p-1 text-[var(--mobile-brand)] active:bg-[var(--mobile-brand-tint)]"><Settings2 size={15}/></button>
           </div>
           <Link href="/app/namaz" aria-label={`${t.title}, ${cityName}`} className="mt-2 block rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-brand)]">
             <div className="grid grid-cols-5 divide-x divide-[#C9CED4] border-y border-[#D4D8DC] py-1">
-              {PRAYER_NAMES.map((name, index) => { const tomorrowFajr = upcoming?.name === "Fajr" && upcoming.date !== date && name === "Fajr"; return <div key={name} aria-current={upcoming?.name === name ? "time" : undefined} className={`min-w-0 px-0 py-1.5 text-center ${upcoming?.name === name ? "rounded-[4px] bg-[#DFEDF9] font-semibold text-[var(--mobile-brand)]" : "text-[#132C51]"}`}><span className="prayer-time-name block text-[10px] font-medium">{prayerLabels[language][index]}</span><span className="prayer-time-value mt-0.5 block whitespace-nowrap text-[9px] font-semibold tabular-nums">{todayData ? timeLabel(tomorrowFajr ? tomorrowData?.timings.Fajr : todayData.timings[name]) : "—"}</span></div>; })}
+              {PRAYER_NAMES.map((name, index) => { const tomorrowFajr = upcoming?.name === "Fajr" && upcoming.date !== date && name === "Fajr"; return <div key={name} aria-current={upcoming?.name === name ? "time" : undefined} className={`min-w-0 px-0 py-1.5 text-center ${upcoming?.name === name ? "rounded-[4px] bg-[var(--mobile-brand-tint)] font-semibold text-[var(--mobile-brand)]" : "text-[#132C51]"}`}><span className="prayer-time-name block text-[10px] font-medium">{prayerLabels[language][index]}</span><span className="prayer-time-value mt-0.5 block whitespace-nowrap text-[9px] font-semibold tabular-nums">{todayData ? timeLabel(tomorrowFajr ? tomorrowData?.timings.Fajr : todayData.timings[name]) : "—"}</span></div>; })}
             </div>
-            <div className="mt-2 flex items-center gap-1.5 text-[10px] text-[var(--mobile-text)]"><Clock3 size={16} className="shrink-0 text-[#15558C]" aria-hidden="true"/><span>{t.next}: <strong className="font-semibold text-[var(--mobile-text)]">{error ? t.unavailable : upcoming ? `${nextName} · ${formatCountdown(upcoming.at - now)}` : todayData ? t.noNext : t.loading}</strong></span></div>
+            <div className="mt-2 flex items-center gap-1.5 text-[10px] text-[var(--mobile-text)]"><Clock3 size={16} className="shrink-0 text-[var(--mobile-brand)]" aria-hidden="true"/><span>{t.next}: <strong className="font-semibold text-[var(--mobile-text)]">{error ? t.unavailable : upcoming ? `${nextName} · ${formatCountdown(upcoming.at - now)}` : todayData ? t.noNext : t.loading}</strong></span></div>
           </Link>
           {todayData?.source && (
             <p className="mt-1 text-[10px] text-[#36516C]">

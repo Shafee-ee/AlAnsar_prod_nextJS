@@ -78,7 +78,7 @@ export default function ArticleBody({ content, language }) {
   const html = blocks.test(text) && typeof DOMParser !== "undefined"
     ? new DOMParser().parseFromString(text, "text/html") : null;
   return (
-    <div lang={language} className="min-w-0 space-y-5 break-words text-[17px] leading-[1.85] text-[#25394E] [&_a]:text-[#104B84] [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-[#D7AD5C] [&_blockquote]:pl-3 [&_h2]:font-serif [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:font-serif [&_h3]:text-xl [&_h3]:font-bold [&_h4]:font-bold [&_h5]:font-bold [&_h6]:font-bold [&_img]:h-auto [&_img]:max-w-full [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&_td]:border [&_td]:p-1 [&_th]:border [&_th]:p-1 [&_table]:block [&_table]:overflow-x-auto">
+    <div lang={language} className="min-w-0 space-y-5 break-words text-[17px] leading-[1.85] text-[#25394E] [&_a]:text-[var(--mobile-brand)] [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-[#D7AD5C] [&_blockquote]:pl-3 [&_h2]:font-serif [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:font-serif [&_h3]:text-xl [&_h3]:font-bold [&_h4]:font-bold [&_h5]:font-bold [&_h6]:font-bold [&_img]:h-auto [&_img]:max-w-full [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&_td]:border [&_td]:p-1 [&_th]:border [&_th]:p-1 [&_table]:block [&_table]:overflow-x-auto">
       {html ? Array.from(html.body.childNodes, (node, index) => renderHtml(node, index)) : renderWrittenContent(text)}
     </div>
   );

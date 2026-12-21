@@ -24,14 +24,14 @@ export default function SurahListRow({ metadata, language, onOpen, onPlay, playb
         </span>
         <ChevronRight size={18} className="mr-1 shrink-0 text-[var(--mobile-text-muted)]" aria-hidden="true" />
       </button>
-      <button type="button" onClick={onPlay} disabled={playback.loading} aria-busy={playback.loading} aria-label={playLabel} title={playLabel} className={`grid size-11 shrink-0 place-items-center rounded-full border border-[var(--mobile-border)] bg-[var(--mobile-surface)] text-[var(--mobile-brand)] transition-colors hover:bg-[var(--mobile-selected)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)] disabled:cursor-wait disabled:opacity-65 ${playback.playing ? "bg-[var(--mobile-selected)]" : ""}`}>
+      <button type="button" onClick={onPlay} disabled={playback.loading} aria-busy={playback.loading} aria-label={playLabel} title={playLabel} className={`grid size-11 shrink-0 place-items-center rounded-full border border-[var(--mobile-border)] bg-[var(--mobile-surface)] text-[var(--mobile-quran-accent)] transition-colors hover:bg-[var(--mobile-selected)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)] disabled:cursor-wait disabled:opacity-65 ${playback.playing ? "bg-[var(--mobile-selected)]" : ""}`}>
         {playback.loading ? <LoaderCircle size={17} className="animate-spin" /> : playback.playing ? <Pause size={17} /> : <Play size={17} className="translate-x-px" />}
       </button>
     </div>
     {detail && <div className="pb-2 pl-[72px] pr-3 text-xs leading-5">
       {detail}
       {playback.loading && <p role="status" className="text-[var(--mobile-text-secondary)]">{kn ? "ಪಠಣ ಲೋಡ್ ಆಗುತ್ತಿದೆ…" : "Loading recitation…"}</p>}
-      {playback.playing && <p role="status" className="text-[var(--mobile-brand)]">{kn ? "ಪಠಣ ನಡೆಯುತ್ತಿದೆ." : "Recitation is playing."}</p>}
+      {playback.playing && <p role="status" className="text-[var(--mobile-quran-accent)]">{kn ? "ಪಠಣ ನಡೆಯುತ್ತಿದೆ." : "Recitation is playing."}</p>}
       {playback.failed && <p role="alert" className="text-[var(--mobile-error)]">{kn ? "ಪಠಣವನ್ನು ಪ್ಲೇ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ." : "Could not play the recitation. Tap to retry."}</p>}
     </div>}
     {footer && <div className="border-t border-[var(--mobile-divider)] px-3 py-2">{footer}</div>}

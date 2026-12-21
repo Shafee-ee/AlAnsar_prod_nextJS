@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Clock3, Compass, Landmark, MapPin, Settings2 } from "lucide-react";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { useAppLocation } from "../location/LocationContext";
@@ -16,15 +16,49 @@ import { resolveCelestialPrayerSky } from "./celestialPrayerSky.js";
 const CELESTIAL_SKY_STATES = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
 
 function CelestialDecor({ state }) {
-  return <svg viewBox="0 0 200 64" preserveAspectRatio="xMidYMid meet" className="celestial-prayer-decor" data-sky={state} aria-hidden="true">
-    <g className="celestial-prayer-stars" fill="white">
-      <circle cx="14" cy="18" r="1.1"/><circle cx="35" cy="44" r="1.2"/><circle cx="57" cy="12" r=".9"/><circle cx="76" cy="52" r="1"/><circle cx="124" cy="13" r="1.1"/><circle cx="146" cy="47" r=".9"/><circle cx="168" cy="20" r="1.2"/><circle cx="188" cy="42" r=".8"/>
+  const gradientId = useId().replace(/:/g, "");
+  return <svg viewBox="0 0 180 140" preserveAspectRatio="xMidYMid meet" className="celestial-prayer-decor" data-sky={state} aria-hidden="true">
+    <defs>
+      <radialGradient id={`${gradientId}-glow`}><stop stopColor="#FFF6D5" stopOpacity=".9"/><stop offset=".48" stopColor="#FFE4A2" stopOpacity=".38"/><stop offset="1" stopColor="#FFE4A2" stopOpacity="0"/></radialGradient>
+      <radialGradient id={`${gradientId}-dawn-glow`}><stop stopColor="#F5C8D0" stopOpacity=".85"/><stop offset="1" stopColor="#F5C8D0" stopOpacity="0"/></radialGradient>
+      <linearGradient id={`${gradientId}-sun-fill`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#FFF3C3"/><stop offset="1" stopColor="#F7C76C"/></linearGradient>
+      <linearGradient id="celestial-moon-fill" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#FFFDF1"/><stop offset="1" stopColor="#E9E8D4"/></linearGradient>
+    </defs>
+    <g className="celestial-scene celestial-scene-fajr">
+      <circle className="celestial-glow celestial-dawn-light" cx="120" cy="120" r="48" fill={`url(#${gradientId}-dawn-glow)`}/>
+      <path d="M0 113 Q48 104 91 113 T180 111 V140 H0Z" fill="#C494A1" opacity=".58"/>
+      <g className="celestial-stars celestial-stars-fading" fill="#FFF1E8"><circle cx="22" cy="28" r="2.1"/><circle cx="52" cy="53" r="1.5"/><circle cx="88" cy="20" r="1.7"/><circle cx="121" cy="42" r="1.3"/><circle cx="158" cy="23" r="2"/></g>
     </g>
-    <path className="celestial-prayer-moon" d="M96 8a22 22 0 1 0 20 34 18 18 0 0 1-20-34Z" fill="#F8E7BC" />
-    <circle className="celestial-prayer-sun celestial-sun-sunrise" cx="100" cy="32" r="20" fill="#FFE0A0" />
-    <circle className="celestial-prayer-sun celestial-sun-dhuhr" cx="100" cy="32" r="21" fill="#FFE39F" />
-    <circle className="celestial-prayer-sun celestial-sun-asr" cx="100" cy="32" r="20" fill="#F8D393" />
-    <circle className="celestial-prayer-sun celestial-sun-maghrib" cx="100" cy="32" r="19" fill="#FFC17A" />
+    <g className="celestial-scene celestial-scene-sunrise">
+      <circle className="celestial-glow" cx="132" cy="99" r="49" fill={`url(#${gradientId}-glow)`}/>
+      <circle cx="132" cy="100" r="37" fill={`url(#${gradientId}-sun-fill)`}/>
+      <path d="M0 111 Q49 94 90 105 T180 101 V140 H0Z" fill="#C88E72" opacity=".9"/>
+      <path d="M0 111 Q49 94 90 105 T180 101" fill="none" stroke="#F1C79D" strokeWidth="2" opacity=".75"/>
+    </g>
+    <g className="celestial-scene celestial-scene-dhuhr">
+      <circle className="celestial-glow" cx="130" cy="49" r="53" fill={`url(#${gradientId}-glow)`}/>
+      <circle cx="130" cy="49" r="37" fill={`url(#${gradientId}-sun-fill)`}/>
+    </g>
+    <g className="celestial-scene celestial-scene-asr">
+      <circle className="celestial-glow" cx="143" cy="91" r="51" fill={`url(#${gradientId}-glow)`}/>
+      <circle cx="143" cy="91" r="37" fill="#F5C474"/>
+      <path d="M0 116 Q46 104 91 112 T180 107 V140 H0Z" fill="#9C755F" opacity=".74"/>
+      <path d="M0 116 Q46 104 91 112 T180 107" fill="none" stroke="#DDB78F" strokeWidth="2" opacity=".8"/>
+    </g>
+    <g className="celestial-scene celestial-scene-maghrib">
+      <circle className="celestial-glow celestial-dawn-light" cx="125" cy="116" r="42" fill={`url(#${gradientId}-dawn-glow)`}/>
+      <g className="celestial-stars celestial-stars-evening" fill="#F8EAF5"><circle cx="30" cy="31" r="1.8"/><circle cx="69" cy="52" r="1.2"/><circle cx="108" cy="23" r="1.5"/><circle cx="157" cy="40" r="1.8"/></g>
+      <path d="M0 111 Q50 100 89 109 T180 105 V140 H0Z" fill="#B36F77" opacity=".75"/>
+      <path d="M0 111 Q50 100 89 109 T180 105" fill="none" stroke="#E6A69A" strokeWidth="2" opacity=".8"/>
+      <path d="M132 24a32 32 0 1 0 29 48 27 27 0 0 1-29-48Z" fill="url(#celestial-moon-fill)"/>
+    </g>
+    <g className="celestial-scene celestial-scene-isha">
+      <g className="celestial-stars celestial-stars-night" fill="#FFF9E9">
+        <circle className="celestial-star-twinkle" cx="18" cy="27" r="1.7"/><circle cx="42" cy="62" r="1.1"/><circle className="celestial-star-twinkle" cx="65" cy="18" r="2"/><circle cx="82" cy="91" r="1.3"/><circle cx="105" cy="39" r="1.2"/><circle className="celestial-star-twinkle" cx="119" cy="81" r="1.8"/><circle cx="153" cy="22" r="1.5"/><circle cx="167" cy="63" r="1.2"/><circle className="celestial-star-twinkle" cx="35" cy="108" r="1.4"/>
+      </g>
+      <circle className="celestial-glow" cx="135" cy="59" r="49" fill={`url(#${gradientId}-glow)`}/>
+      <path d="M137 25a35 35 0 1 0 32 52 29 29 0 0 1-32-52Z" fill="url(#celestial-moon-fill)"/>
+    </g>
   </svg>;
 }
 
@@ -149,23 +183,20 @@ export default function PrayerAndQiblaCard({ compact = false }) {
     return <Link ref={celestialCardRef} href="/app/namaz" aria-label={`${t.next}: ${nextName}`} data-celestial-active={celestialVisible ? "true" : "false"} className="celestial-prayer-card relative isolate block overflow-hidden rounded-[18px] px-4 py-3 text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)]">
       {celestialSky && <span className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
         {CELESTIAL_SKY_STATES.map((state) => <span key={state} className={`celestial-prayer-sky-layer celestial-prayer-sky-${state}${state === celestialSky ? " is-current" : ""}`} />)}
-        <span className="celestial-prayer-scrim" />
-        <CelestialDecor state={celestialSky} />
       </span>}
-      <span className="relative z-10 block">
-        <span className="flex items-start justify-between gap-3">
-          <span className="min-w-0 flex-1">
-            <span className="block text-xs font-medium text-white">{t.next}</span>
-            <span className="mt-0.5 block truncate text-xl font-semibold leading-7">{upcoming ? nextName : error ? t.unavailable : t.loading}</span>
-            <span className="mt-0.5 block text-sm font-medium tabular-nums text-white">{upcoming ? timeLabel(upcoming.time) : "—"}</span>
-          </span>
-          <time dateTime={upcoming ? new Date(upcoming.at).toISOString() : undefined} className="shrink-0 pt-1 text-right font-mono text-[22px] font-bold leading-7 tabular-nums tracking-tight sm:text-2xl">{upcoming ? formatCountdown(upcoming.at - now) : "--:--:--"}</time>
+      <span className="celestial-prayer-top relative z-10 grid">
+        <span className="celestial-prayer-info min-w-0">
+          <span className="block text-xs font-medium text-white/90">{t.next}</span>
+          <span className="mt-0.5 block break-words text-lg font-semibold leading-6">{upcoming ? nextName : error ? t.unavailable : t.loading}</span>
+          <span className="mt-0.5 block text-sm font-medium tabular-nums text-white/95">{upcoming ? timeLabel(upcoming.time) : "—"}</span>
+          <time dateTime={upcoming ? new Date(upcoming.at).toISOString() : undefined} className="mt-1 block font-mono text-[22px] font-bold leading-7 tabular-nums tracking-tight">{upcoming ? formatCountdown(upcoming.at - now) : "--:--:--"}</time>
         </span>
-        {progress && <span className="mt-2.5 block" aria-label={t.next}>
+        <span className="celestial-prayer-art" aria-hidden="true">{celestialSky && <CelestialDecor state={celestialSky} />}</span>
+      </span>
+      {progress && <span className="celestial-prayer-progress relative z-10 mt-2.5 block" aria-label={t.next}>
           <span className="flex items-center justify-between gap-2 text-[10px] leading-4 text-white"><span className="truncate">{progress.previous ? prayerNames[language][PRAYER_NAMES.indexOf(progress.previous.name)] : "—"}</span><span className="shrink-0">{nextName}</span></span>
           <span role="progressbar" aria-label={t.next} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.fraction * 100)} className="mt-1 block h-1.5 overflow-hidden rounded-full bg-white/30"><span className="block h-full rounded-full bg-[var(--mobile-prayer-progress)] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.round(progress.fraction * 100)}%` }} /></span>
-        </span>}
-      </span>
+      </span>}
     </Link>;
   }
 

@@ -83,9 +83,10 @@ before(async () => {
   for (const [uid, role, status] of [
     ["regular", "user", "active"], ["ustaad", "ustaad", "active"], ["admin", "admin", "active"],
     ["superadmin", "superadmin", "active"], ["inactive", "admin", "inactive"], ["disabled", "admin", "active"],
+    ["unverified", "admin", "active"],
   ]) {
     const email = `${uid}@example.invalid`;
-    await getAuth().createUser({ uid, email, password });
+    await getAuth().createUser({ uid, email, password, emailVerified: uid !== "unverified" });
     await db.collection("users").doc(uid).set({ role, status });
     if (uid === "inactive") {
       await db.collection("admins").doc(uid).set({});
@@ -126,7 +127,7 @@ test("management handlers deny guests, regular users, Ustaads, inactive grants a
     ["qna/audit", "GET"], ["qna/export", "GET"], ["qna/export-html", "GET"], ["embed", "POST"],
   ];
   for (const [name, method, query] of managed) {
-    for (const [actor, status] of [[undefined, 401], ["regular", 403], ["ustaad", 403], ["inactive", 403], ["disabled", 401]]) {
+    for (const [actor, status] of [[undefined, 401], ["regular", 403], ["ustaad", 403], ["unverified", 403], ["inactive", 403], ["disabled", 401]]) {
       assert.equal((await call(name, method, { actor, query })).status, status, `${name} ${method} ${actor}`);
     }
   }

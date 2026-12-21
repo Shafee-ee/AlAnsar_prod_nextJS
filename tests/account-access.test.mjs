@@ -7,7 +7,7 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { createQnaSearchReceipt } from "../src/lib/qnaSearchReceipt.js";
 
-const projectId = "demo-stage23";
+const projectId = "demo-stage22";
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
 const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST;
 const storageHost = process.env.FIREBASE_STORAGE_EMULATOR_HOST;
@@ -16,8 +16,8 @@ for (const host of [authHost, firestoreHost, storageHost]) {
 }
 const emulator = Boolean(authHost && firestoreHost);
 const options = { skip: !emulator };
-const password = "Isolated-stage23-password";
-const dbKey = Symbol.for("stage23-firestore");
+const password = "Isolated-stage22-password";
+const dbKey = Symbol.for("stage22-firestore");
 const users = new Map();
 let app, db, auth, hooks, workflow, profile, catalog, submit;
 
@@ -35,7 +35,7 @@ before(async () => {
   hooks = registerHooks({
     resolve(specifier, context, next) {
       if (specifier === "@/lib/firebaseAdmin") {
-        return { url: 'data:text/javascript,export const adminDB=globalThis[Symbol.for("stage23-firestore")];', shortCircuit: true };
+        return { url: 'data:text/javascript,export const adminDB=globalThis[Symbol.for("stage22-firestore")];', shortCircuit: true };
       }
       if (specifier === "@/lib/geminiTranslate") {
         return { url: 'data:text/javascript,export const geminiTranslate=async()=>"Fixture translation";', shortCircuit: true };
@@ -67,7 +67,7 @@ before(async () => {
     ["claim-superadmin", "user", { isSuperAdmin: true }],
     ["allowlisted-superadmin", "user", {}],
   ]) {
-    await auth.createUser({ uid, email: emailFor(uid), password });
+    await auth.createUser({ uid, email: emailFor(uid), password, emailVerified: true });
     if (Object.keys(claims).length) await auth.setCustomUserClaims(uid, claims);
     if (role) await account(uid).set({ role, status: "active" });
     users.set(uid, await signIn(uid));
@@ -222,7 +222,7 @@ test("Ustaad deactivation denies protected APIs and reactivation requires new se
 
 test("Q&A submission keeps signed-in ownership and routes notices only to active staff", options, async () => {
   const revoked = "revoked-intake-admin";
-  await auth.createUser({ uid: revoked, email: emailFor(revoked), password });
+  await auth.createUser({ uid: revoked, email: emailFor(revoked), password, emailVerified: true });
   await account(revoked).set({ role: "admin", status: "active" });
   const old = await signIn(revoked);
   await delay(Math.max(0, (authTime(old.idToken) + 1) * 1000 - Date.now() + 30));
@@ -231,7 +231,7 @@ test("Q&A submission keeps signed-in ownership and routes notices only to active
     question: "An isolated workflow submission",
     email: "fixture@example.invalid",
     name: "Fixture User",
-    requestId: "isolated-stage23-question",
+    requestId: "isolated-stage22-question",
     searchReceipt: createQnaSearchReceipt("An isolated workflow submission"),
   } });
   assert.equal(response.status, 200);
@@ -317,7 +317,7 @@ test("Storage writes use current profile role and session cutoff", { skip: !emul
   const publicRead = await fetch(`http://${storageHost}/v0/b/${projectId}.appspot.com/o/allow-admin?alt=media`);
   assert.equal(publicRead.status, 403);
   const inactiveUid = "inactive-storage-staff";
-  await auth.createUser({ uid: inactiveUid, email: emailFor(inactiveUid), password });
+  await auth.createUser({ uid: inactiveUid, email: emailFor(inactiveUid), password, emailVerified: true });
   await account(inactiveUid).set({ role: "admin", status: "active" });
   const { idToken: inactiveToken } = await signIn(inactiveUid);
   assert.equal((await change("superadmin", "account-status", inactiveUid, { status: "inactive" })).status, 200);
@@ -359,7 +359,7 @@ test("mobile inbox paginates tied timestamps, localizes previews and isolates re
   const inbox = await import("../src/app/api/notifications/route.js");
   const preferences = await import("../src/app/api/notifications/preferences/route.js");
   const uid = "notification-owner";
-  await auth.createUser({ uid, email: emailFor(uid), password });
+  await auth.createUser({ uid, email: emailFor(uid), password, emailVerified: true });
   await account(uid).set({ role: "user", status: "active" });
   const token = (await signIn(uid)).idToken;
   const notices = db.collection("notifications");
@@ -404,7 +404,9 @@ test("mobile inbox paginates tied timestamps, localizes previews and isolates re
   assert.deepEqual(await (await call(inbox.GET, token, { query: "?count=true" })).json(), { unreadCount: 26 });
   assert.equal((await call(preferences.PATCH, token, { method: "PATCH", body: { category: "staffCalendar", enabled: false } })).status, 400);
   const saved = await call(preferences.PATCH, token, { method: "PATCH", body: { category: "qna", enabled: false } });
-  assert.deepEqual(await saved.json(), { preferences: { qna: false, moonSightings: true, occasions: true } });
+  assert.deepEqual(await saved.json(), {
+    preferences: { qna: false, moonSightings: true, occasions: true, digipaper: true, articles: true },
+  });
   const unread = await (await call(inbox.GET, token, { query: "?filter=unread" })).json();
   assert.equal(unread.notifications.length, 20);
   assert.ok(unread.notifications.some(({ id }) => id === "stage42-future"));

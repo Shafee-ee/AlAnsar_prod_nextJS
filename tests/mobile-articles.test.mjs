@@ -63,6 +63,7 @@ test("mobile carousels exclude overlap, backfill translations and reflect public
   storage.set("new-hadees", { ...fixture("new-hadees", 1, "Hadith"), status: "draft", isFeatured: false });
   const translationReads = [];
   const reads = [];
+  const notificationEvents = [];
   const makeDoc = (id, data) => ({ id, exists: Boolean(data), data: () => data });
   function query(filters = [], limit) {
     return {
@@ -83,7 +84,10 @@ test("mobile carousels exclude overlap, backfill translations and reflect public
   }
   const DB = {
     collection(name) {
-      if (name === "users") return { doc: () => ({ get: async () => makeDoc("fixture-admin", { status: "active", role: "admin" }) }) };
+      if (name === "users") return { doc: (uid) => ({ get: async () => makeDoc(uid, {
+        status: "active",
+        role: uid === "fixture-user" ? "user" : "admin",
+      }) }) };
       if (name === "admins") return { doc: () => ({ get: async () => makeDoc("fixture-admin") }) };
       return query();
     },
@@ -102,6 +106,7 @@ test("mobile carousels exclude overlap, backfill translations and reflect public
       return callback({
         get: async ({ id }) => makeDoc(id, storage.get(id)),
         update: ({ id }, updates) => storage.set(id, { ...storage.get(id), ...updates }),
+        create: (ref, data) => notificationEvents.push({ id: ref.id, ...data }),
       });
     },
   };
@@ -114,7 +119,7 @@ test("mobile carousels exclude overlap, backfill translations and reflect public
         shortCircuit: true,
       };
       if (specifier === "firebase-admin/auth") return {
-        url: 'data:text/javascript,export const getAuth=()=>({verifyIdToken:async (uid)=>({uid,auth_time:1})})', shortCircuit: true,
+        url: 'data:text/javascript,export const getAuth=()=>({verifyIdToken:async (uid)=>({uid,auth_time:1,email_verified:uid!=="fixture-unverified-admin"})})', shortCircuit: true,
       };
       if (specifier === "@/lib/authorization") return next(new URL("../src/lib/authorization.js?mobile-article-fixture", import.meta.url).href, context);
       if (specifier.startsWith("@/lib/")) return next(new URL(`../src/${specifier.slice(2)}.js`, import.meta.url).href, context);
@@ -160,11 +165,23 @@ test("mobile carousels exclude overlap, backfill translations and reflect public
   assert.equal(summary.article.title, "en hadees-7");
   assert.equal(summary.article.isFeatured, false);
 
+  for (const actor of ["fixture-unverified-admin", "fixture-user"]) {
+    const denied = await publishing.POST(new Request("http://example.test/publish", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${actor}` },
+      body: JSON.stringify({ articleId: "new", status: "published" }),
+    }));
+    assert.equal(denied.status, 403, `${actor} must not publish articles`);
+    assert.equal(storage.get("new").status, "draft", `${actor} must not change publication state`);
+  }
+
   const response = await publishing.POST(new Request("http://example.test/publish", {
     method: "POST", headers: { Authorization: "Bearer fixture-admin" }, body: JSON.stringify({ articleId: "new", status: "published" }),
   }));
   assert.equal(response.status, 200);
   assert.ok(storage.get("new").publishedAt instanceof Date);
+  assert.equal(notificationEvents.length, 1);
+  assert.equal(notificationEvents[0].type, "content.article-published");
   const second = await get("scope=home-featured&lang=en");
   assert.equal(second.articles[0].id, "new");
   assert.equal(second.articles.at(-1).id, "item-3");
@@ -173,6 +190,7 @@ test("mobile carousels exclude overlap, backfill translations and reflect public
     method: "POST", headers: { Authorization: "Bearer fixture-admin" }, body: JSON.stringify({ articleId: "new-hadees", status: "published" }),
   }));
   assert.equal(publishHadees.status, 200);
+  assert.equal(notificationEvents.length, 2);
   const refreshed = (await get("scope=hadees&lang=kn")).articles;
   assert.equal(refreshed.length, 7);
   assert.equal(refreshed[0].id, "new-hadees");

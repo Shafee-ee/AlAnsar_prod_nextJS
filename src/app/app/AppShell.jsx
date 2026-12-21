@@ -55,6 +55,7 @@ export function AppHeader() {
   if (pathname.startsWith("/app/digipaper/")) return null;
   if (pathname === "/app/library" || pathname.startsWith("/app/library/category/")) return null;
   if (pathname === "/app/namaz" || pathname.startsWith("/app/namaz/")) return null;
+  if (pathname === "/app/tasbih" || pathname.startsWith("/app/tasbih/")) return null;
 
   return (
     <header className="app-compact-header flex min-h-14 items-center justify-between gap-1.5 bg-[var(--mobile-header)] px-3 pb-1 text-[var(--mobile-on-header)]">

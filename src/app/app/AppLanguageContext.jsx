@@ -16,7 +16,7 @@ export function AppLanguageProvider({ children }) {
     const initial = linkedLanguage === "en" || linkedLanguage === "kn" ? linkedLanguage : savedLanguage;
     if (initial === "en" || initial === "kn") {
       setLanguage(initial);
-      writeMobilePreference("language", initial);
+      if (window.location.pathname !== "/app/dev/prayer-card-preview") writeMobilePreference("language", initial);
     }
     setReady(true);
   }, []);

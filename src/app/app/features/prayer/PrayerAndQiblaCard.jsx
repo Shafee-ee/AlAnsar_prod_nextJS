@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Clock3, Compass, Landmark, MapPin, Settings2 } from "lucide-react";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { useAppLocation } from "../location/LocationContext";
@@ -15,16 +15,17 @@ import { resolveCelestialPrayerSky } from "./celestialPrayerSky.js";
 
 function CelestialDecor({ state }) {
   const ivory = "#FFF1D2";
+  const crescentMaskId = useId().replace(/:/g, "");
   const star = (x, y, size) => <path d={`M${x} ${y - size}L${x + size * 0.22} ${y - size * 0.22}L${x + size} ${y}L${x + size * 0.22} ${y + size * 0.22}L${x} ${y + size}L${x - size * 0.22} ${y + size * 0.22}L${x - size} ${y}L${x - size * 0.22} ${y - size * 0.22}Z`} fill={ivory}/>;
   const artwork = {
-    fajr: <><path d="M13 84 Q80 69 147 84" fill="none" stroke={ivory} strokeWidth="2" strokeLinecap="round"/>{star(40, 40, 7)}{star(80, 25, 7)}{star(120, 40, 7)}</>,
-    sunrise: <><path d="M18 82H150" fill="none" stroke={ivory} strokeWidth="2" strokeLinecap="round"/><path d="M82 82A38 38 0 0 1 158 82Z" fill={ivory}/></>,
-    dhuhr: <circle cx="119" cy="42" r="38" fill={ivory}/>,
-    asr: <><path d="M16 101 Q80 87 148 99" fill="none" stroke={ivory} strokeWidth="2" strokeLinecap="round"/><circle cx="125" cy="59" r="34" fill={ivory}/></>,
-    maghrib: <><path d="M18 75H150" fill="none" stroke={ivory} strokeWidth="2" strokeLinecap="round"/><path d="M80 75A38 38 0 0 1 156 75Z" fill={ivory}/><path d="M98 86Q118 86 138 86L132 89H104Z M106 95Q119 95 132 95L128 98H110Z M112 104Q120 104 128 104L125 107H115Z" fill={ivory}/></>,
-    isha: <><path d="M119 18A38 38 0 1 0 145 89A31 31 0 0 1 119 18Z" fill={ivory}/>{star(39, 32, 7)}{star(37, 78, 7)}{star(108, 24, 7)}</>,
+    fajr: <><path d="M2 108Q78 82 158 107" fill="none" stroke={ivory} strokeWidth="2" strokeLinecap="round"/>{star(92, 37, 10)}{star(117, 28, 10)}{star(143, 52, 10)}</>,
+    sunrise: <><path d="M1 99Q82 89 179 99Q82 94 1 99Z" fill={ivory}/><path d="M89 99A34 34 0 0 1 157 99Z" fill={ivory}/><path d="M123 47L125 62L121 62ZM91 59L103 70L100 73ZM155 59L146 73L143 70ZM74 79L96 86L95 90ZM172 79L151 90L150 86Z" fill={ivory}/></>,
+    dhuhr: <><circle cx="116" cy="51" r="30" fill={ivory}/><path d="M116 2V12M116 90V100M67 51H77M155 51H165M82 17L89 24M143 78L150 85M150 17L143 24M89 78L82 85" fill="none" stroke={ivory} strokeWidth="4" strokeLinecap="round"/></>,
+    asr: <><path d="M3 103Q78 76 158 100" fill="none" stroke={ivory} strokeWidth="2" strokeLinecap="round"/><circle cx="126" cy="68" r="30" fill={ivory}/></>,
+    maghrib: <><g fill={ivory} opacity=".9"><circle cx="42" cy="27" r="1.5"/><circle cx="68" cy="45" r="1.1"/><circle cx="148" cy="34" r="1.5"/><circle cx="155" cy="61" r="1"/><circle cx="93" cy="19" r="1.2"/><circle cx="25" cy="57" r="1"/><circle cx="127" cy="17" r="1"/></g><path d="M22 76H151" fill="none" stroke={ivory} strokeWidth="2" strokeLinecap="round"/><path d="M81 76A35 35 0 0 1 151 76Z" fill={ivory}/><path d="M79 84Q116 84 153 84L145 88H87Z M92 93Q116 93 140 93L134 97H98Z M104 102Q116 102 128 102L123 106H109Z" fill={ivory}/></>,
+    isha: <><defs><mask id={crescentMaskId} maskUnits="userSpaceOnUse" x="70" y="10" width="100" height="100"><rect width="180" height="120" fill="white"/><circle cx="102" cy="51" r="33" fill="black"/></mask></defs><circle cx="122" cy="60" r="38" fill={ivory} mask={`url(#${crescentMaskId})`}/>{star(40, 46, 8)}{star(75, 25, 7)}{star(168, 70, 5)}</>,
   };
-  return <svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid meet" className="celestial-prayer-decor" aria-hidden="true">{artwork[state]}</svg>;
+  return <svg viewBox="0 0 180 120" preserveAspectRatio="xMidYMid meet" className="celestial-prayer-decor" aria-hidden="true">{artwork[state]}</svg>;
 }
 
 const text = {
@@ -42,9 +43,10 @@ function timeLabel(value) {
   return `${hour || 12}:${match[2]}${match[3] && match[3] !== "00" ? `:${match[3]}` : ""} ${suffix}`;
 }
 
-export default function PrayerAndQiblaCard({ compact = false }) {
+export default function PrayerAndQiblaCard({ compact = false, preview = null }) {
   const { language } = useAppLanguage();
-  const t = text[language];
+  const activeLanguage = preview?.language || language;
+  const t = text[activeLanguage];
   const { location, ready, selectLocation } = useAppLocation();
   const [showLocation, setShowLocation] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -53,8 +55,10 @@ export default function PrayerAndQiblaCard({ compact = false }) {
   const [yesterdayRecord, setYesterdayRecord] = useState(null);
   const [todayRecord, setTodayRecord] = useState(null);
   const [tomorrowRecord, setTomorrowRecord] = useState(null);
+  const [celestialVisible, setCelestialVisible] = useState(false);
   const [error, setError] = useState(false);
   const watchersRef = useRef([]);
+  const celestialCardRef = useRef(null);
   const date = useMemo(() => dateInTimeZone(new Date(now), location.timeZone), [now, location.timeZone]);
   const yesterdayDate = shiftDate(date, -1);
   const yesterdayKey = useMemo(() => prayerRequestKey(location, yesterdayDate, method, school), [location, yesterdayDate, method, school]);
@@ -64,7 +68,7 @@ export default function PrayerAndQiblaCard({ compact = false }) {
   const yesterdayData = yesterdayRecord?.key === yesterdayKey ? yesterdayRecord.value : null;
   const todayData = todayRecord?.key === todayKey ? todayRecord.value : null;
   const tomorrowData = tomorrowRecord?.key === tomorrowKey ? tomorrowRecord.value : null;
-  const celestialSky = useMemo(() => resolveCelestialPrayerSky({ now, yesterday: yesterdayData, today: todayData, tomorrow: tomorrowData }), [now, yesterdayData, todayData, tomorrowData]);
+  const celestialSky = useMemo(() => preview?.sky || resolveCelestialPrayerSky({ now, yesterday: yesterdayData, today: todayData, tomorrow: tomorrowData }), [preview?.sky, now, yesterdayData, todayData, tomorrowData]);
   const locationKey = useMemo(() => prayerLocationPreferenceKey(location), [location]);
   const validateAdjustment = useCallback((key, offsets) => {
     if (key !== locationKey) return false;
@@ -73,11 +77,33 @@ export default function PrayerAndQiblaCard({ compact = false }) {
       ...source, timings: source.originalTimings || source.timings,
     }, offsets).adjustmentStatus === "applied");
   }, [locationKey, todayData, tomorrowData]);
-  const adjustment = usePrayerAdjustmentPreferences({ locationKey, language, validateOffsets: validateAdjustment });
+  const adjustment = usePrayerAdjustmentPreferences({ locationKey, language, validateOffsets: validateAdjustment, enabled: !preview });
 
-  useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(id); }, []);
   useEffect(() => {
-    if (!ready) return;
+    if (preview) return undefined;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [Boolean(preview)]);
+  useEffect(() => {
+    if (!compact) return undefined;
+    const node = celestialCardRef.current;
+    let inViewport = false;
+    const syncVisibility = () => setCelestialVisible(inViewport && !document.hidden);
+    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
+      inViewport = Boolean(entry?.isIntersecting);
+      syncVisibility();
+    }, { threshold: 0.01 });
+    if (observer && node) observer.observe(node);
+    else inViewport = true;
+    document.addEventListener("visibilitychange", syncVisibility);
+    syncVisibility();
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", syncVisibility);
+    };
+  }, [compact]);
+  useEffect(() => {
+    if (preview || !ready) return undefined;
     let current = true;
     async function refresh() {
       watchersRef.current.forEach((watcher) => watcher.cancel());
@@ -103,7 +129,7 @@ export default function PrayerAndQiblaCard({ compact = false }) {
     refresh();
     const interval = window.setInterval(refresh, 5 * 60 * 1000);
     return () => { current = false; window.clearInterval(interval); watchersRef.current.forEach((watcher) => watcher.cancel()); watchersRef.current = []; };
-  }, [ready, location, yesterdayDate, date, tomorrowDate, method, school, yesterdayKey, todayKey, tomorrowKey, selectLocation]);
+  }, [Boolean(preview), ready, location, yesterdayDate, date, tomorrowDate, method, school, yesterdayKey, todayKey, tomorrowKey, selectLocation]);
 
   useEffect(() => {
     watchersRef.current.forEach((watcher) => watcher.setOffsets(adjustment.offsetsMinutes));
@@ -122,24 +148,28 @@ export default function PrayerAndQiblaCard({ compact = false }) {
   const bearing = bearingToKaaba(location.latitude, location.longitude);
   const cityName = location.city + (location.country && location.country !== "India" ? `, ${location.country}` : "");
   const prayerNames = { en: PRAYER_NAMES, kn: ["ಫಜ್ರ್", "ದುಹರ್", "ಅಸರ್", "ಮಗ್ರಿಬ್", "ಇಶಾ"] };
-  const nextName = upcoming ? prayerNames[language][PRAYER_NAMES.indexOf(upcoming.name)] : "—";
+  const nextName = upcoming ? prayerNames[activeLanguage][PRAYER_NAMES.indexOf(upcoming.name)] : "—";
+  const displayedNextName = preview?.prayerName || nextName;
+  const previousPrayerName = preview?.previousPrayerName || (progress?.previous ? prayerNames[activeLanguage][PRAYER_NAMES.indexOf(progress.previous.name)] : "—");
+  const progressFraction = preview?.progressFraction ?? progress?.fraction;
 
   if (compact) {
-    return <Link href="/app/namaz" aria-label={`${t.next}: ${nextName}`} className="celestial-prayer-card block overflow-hidden rounded-[18px] bg-[var(--mobile-surface)] text-[var(--mobile-text)] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)]">
-      <span className="celestial-prayer-panel grid">
+    return <Link ref={celestialCardRef} href="/app/namaz" aria-label={`${t.next}: ${displayedNextName}`} className="celestial-prayer-card block overflow-hidden rounded-[18px] bg-[var(--mobile-surface)] text-[var(--mobile-text)] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)]">
+      <span className="celestial-prayer-panel grid" data-celestial-active={celestialVisible ? "true" : "false"} data-gloss-replay={preview?.replayGloss ? "true" : "false"}>
+        <svg className="celestial-prayer-flourish" viewBox="0 0 240 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H240C194 30 150 80 0 111Z" fill="#FFFFFF" fillOpacity=".075"/></svg>
         <span className="celestial-prayer-info min-w-0">
-          <span className="block text-xs font-medium text-white/90">{t.next}</span>
-          <span className="mt-0.5 block break-words text-lg font-semibold leading-6">{upcoming ? nextName : error ? t.unavailable : t.loading}</span>
-          <span className="mt-0.5 block text-sm font-medium tabular-nums text-white/95">{upcoming ? timeLabel(upcoming.time) : "—"}</span>
+          <span className="celestial-prayer-next block font-medium text-white/90">{t.next}</span>
+          <span className="celestial-prayer-name mt-0.5 block break-words">{preview?.prayerName || (upcoming ? nextName : error ? t.unavailable : t.loading)}</span>
+          <span className="celestial-prayer-scheduled mt-1 block font-medium tabular-nums text-white/95">{preview?.scheduledTime || (upcoming ? timeLabel(upcoming.time) : "—")}</span>
         </span>
         <span className="celestial-prayer-art" aria-hidden="true">{celestialSky && <CelestialDecor state={celestialSky} />}</span>
       </span>
       <span className="celestial-prayer-details block">
         <span className="block text-xs font-medium text-[var(--mobile-text-secondary)]">{t.countdown}</span>
-        <time dateTime={upcoming ? new Date(upcoming.at).toISOString() : undefined} className="mt-0.5 block font-mono text-[26px] font-bold leading-8 tabular-nums tracking-tight text-[var(--mobile-text)]">{upcoming ? formatCountdown(upcoming.at - now) : "--:--:--"}</time>
-        {progress && <span className="mt-2 block" aria-label={t.countdown}>
-          <span className="flex items-center justify-between gap-2 text-[10px] leading-4 text-[var(--mobile-text-secondary)]"><span className="truncate">{progress.previous ? prayerNames[language][PRAYER_NAMES.indexOf(progress.previous.name)] : "—"}</span><span className="shrink-0">{nextName}</span></span>
-          <span role="progressbar" aria-label={t.countdown} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.fraction * 100)} className="mt-1 block h-1.5 overflow-hidden rounded-full bg-[var(--mobile-border)]"><span className="block h-full rounded-full bg-[var(--mobile-prayer-progress)] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.round(progress.fraction * 100)}%` }} /></span>
+        <time dateTime={preview?.scheduledAt || (upcoming ? new Date(upcoming.at).toISOString() : undefined)} className="mt-0.5 block font-mono text-[26px] font-bold leading-8 tabular-nums tracking-tight text-[var(--mobile-text)]">{preview?.countdown || (upcoming ? formatCountdown(upcoming.at - now) : "--:--:--")}</time>
+        {progressFraction !== undefined && <span className="mt-2 block" aria-label={t.countdown}>
+          <span className="flex items-center justify-between gap-2 text-[10px] leading-4 text-[var(--mobile-text-secondary)]"><span className="truncate">{previousPrayerName}</span><span className="shrink-0">{displayedNextName}</span></span>
+          <span role="progressbar" aria-label={t.countdown} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressFraction * 100)} className="mt-1 block h-1.5 overflow-hidden rounded-full bg-[var(--mobile-border)]"><span className="block h-full rounded-full bg-[var(--mobile-prayer-progress)] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.round(progressFraction * 100)}%` }} /></span>
         </span>}
       </span>
     </Link>;

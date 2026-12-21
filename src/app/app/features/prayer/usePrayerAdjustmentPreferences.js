@@ -9,12 +9,12 @@ import { getSharedPrayerAdjustmentSession, PrayerAdjustmentSession } from "./pra
 let activeAuthUser = null;
 let activeValidator = null;
 
-export function usePrayerAdjustmentPreferences({ locationKey, language = "en", validateOffsets = null } = {}) {
+export function usePrayerAdjustmentPreferences({ locationKey, language = "en", validateOffsets = null, enabled = true } = {}) {
   const { user, profile, authReady } = useAuth();
-  activeAuthUser = user;
+  if (enabled) activeAuthUser = user;
   const validateRef = useRef(validateOffsets);
   validateRef.current = validateOffsets;
-  if (validateOffsets) activeValidator = (...args) => validateRef.current?.(...args) ?? false;
+  if (enabled && validateOffsets) activeValidator = (...args) => validateRef.current?.(...args) ?? false;
   const session = getSharedPrayerAdjustmentSession(() => {
     let storage = null;
     try { storage = typeof window === "undefined" ? null : window.localStorage; } catch { /* Use in-memory defaults. */ }
@@ -40,10 +40,10 @@ export function usePrayerAdjustmentPreferences({ locationKey, language = "en", v
   });
   const [snapshot, setSnapshot] = useState(() => session.snapshot());
 
-  useEffect(() => session.subscribe(setSnapshot), [session]);
-  useEffect(() => { session.setLanguage(language); }, [language, session]);
+  useEffect(() => enabled ? session.subscribe(setSnapshot) : undefined, [enabled, session]);
+  useEffect(() => { if (enabled) session.setLanguage(language); }, [enabled, language, session]);
   useEffect(() => {
-    if (!validateOffsets) return undefined;
+    if (!enabled || !validateOffsets) return undefined;
     activeValidator = (...args) => validateRef.current?.(...args) ?? false;
     session.setValidator((...args) => activeValidator?.(...args) ?? false);
     return () => {
@@ -52,16 +52,17 @@ export function usePrayerAdjustmentPreferences({ locationKey, language = "en", v
         session.setValidator(() => false);
       }
     };
-  }, [validateOffsets, session]);
+  }, [enabled, validateOffsets, session]);
   useEffect(() => {
+    if (!enabled) return undefined;
     if (!authReady) {
       session.deactivate();
       return;
     }
     session.activate(user?.uid || null, profile?.prayerAdjustmentPreferences || null);
-  }, [authReady, user?.uid, profile?.prayerAdjustmentPreferences, session]);
+  }, [enabled, authReady, user?.uid, profile?.prayerAdjustmentPreferences, session]);
   useEffect(() => {
-    if (!authReady) return undefined;
+    if (!enabled || !authReady) return undefined;
     const reload = () => { session.reloadLocal(); session.retrySync(); };
     const onStorage = (event) => {
       if (!event.key || event.key.includes("alansar-prayer-adjustments-v1")) reload();
@@ -74,7 +75,7 @@ export function usePrayerAdjustmentPreferences({ locationKey, language = "en", v
       window.removeEventListener("focus", reload);
       window.removeEventListener("storage", onStorage);
     };
-  }, [authReady, session]);
+  }, [enabled, authReady, session]);
 
   const setOffset = useCallback((prayerName, value) => session.setOffset(locationKey, prayerName, value), [locationKey, session]);
   const setOffsets = useCallback((offsets) => session.setOffsets(locationKey, offsets), [locationKey, session]);

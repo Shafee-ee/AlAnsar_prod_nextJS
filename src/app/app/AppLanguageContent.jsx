@@ -9,6 +9,7 @@ import ProfileSetupPrompt from "@/components/ProfileSetupPrompt";
 import { useEffect } from "react";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
+import { usePathname } from "next/navigation";
 import { AudioPlayerHost, AudioProvider } from "./features/audio/AudioPlayerContext";
 import { usePrayerAdjustmentPreferences } from "./features/prayer/usePrayerAdjustmentPreferences.js";
 import { prayerLocationPreferenceKey } from "../../lib/prayerAdjustmentPreferences.js";
@@ -61,17 +62,21 @@ function NativeBackHandler() {
 export default function AppLanguageContent({ children }) {
   const { language } = useAppLanguage();
   const { theme, colourTheme } = useAppearance();
+  const pathname = usePathname();
+  const prayerPreviewOnly = pathname === "/app/dev/prayer-card-preview";
   return <AppLocationProvider>
-    <PrayerAdjustmentInitializer />
-    <PrayerReminderCoordinator />
-    <NativeBackHandler />
-    <NativePushProvider>
-      <AudioProvider><HomeSnapshotProvider><SystemBarAppearance /><div className="app-container min-h-screen" data-mobile-theme={theme} data-mobile-color-theme={colourTheme}>
-        <ProfileSetupPrompt language={language} mobileAppearance />
-        <AppHeader />
-        <AppNavigation>{children}</AppNavigation>
-        <AudioPlayerHost />
-      </div></HomeSnapshotProvider></AudioProvider>
-    </NativePushProvider>
+    {prayerPreviewOnly ? <div className="app-container min-h-screen" data-mobile-theme={theme} data-mobile-color-theme={colourTheme}>{children}</div> : <>
+      <PrayerAdjustmentInitializer />
+      <PrayerReminderCoordinator />
+      <NativeBackHandler />
+      <NativePushProvider>
+        <AudioProvider><HomeSnapshotProvider><SystemBarAppearance /><div className="app-container min-h-screen" data-mobile-theme={theme} data-mobile-color-theme={colourTheme}>
+          <ProfileSetupPrompt language={language} mobileAppearance />
+          <AppHeader />
+          <AppNavigation>{children}</AppNavigation>
+          <AudioPlayerHost />
+        </div></HomeSnapshotProvider></AudioProvider>
+      </NativePushProvider>
+    </>}
   </AppLocationProvider>;
 }

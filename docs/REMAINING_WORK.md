@@ -1,5 +1,551 @@
 # AlAnsarWeekly remaining work
 
+## Consolidated master backlog and development handover — 21 December 2026
+
+**Purpose:** current status index for continuation. `docs/SCOPE_CREEP.md` remains the locked scope authority; all historical implementation entries below remain intact. This reconciliation separates source implementation from local verification, deployment, physical-device verification, and user/client acceptance.
+
+### Active task
+
+| ID | Parent | Description | Implementation status | Deployment | Evidence | Outstanding acceptance / dependency / next action |
+| --- | --- | --- | --- | --- | --- | --- |
+| UI-013.5 | UI-013 / SC-004 | Reference-driven prayer card and deterministic six-state preview. | Implemented | Not deployed. | Browser screenshots cover EN/KN × Light/Dark × 320/360/390px and a six-state sheet under `docs/design-references/previews/UI-013.5/`. | Await manual user review of all six art states; confirm flat ivory/solid blue treatment despite reference shading. Do not deploy before acceptance. |
+
+Preview: `http://127.0.0.1:3000/app/dev/prayer-card-preview` (development route; run `npm run dev` locally if no server is active). Approved reference: `docs/design-references/prayer-card-six-states.png`. Playwright/Chromium are a temporary installation at `/tmp/ui0135-playwright`, not project dependencies. Permanent visual workflow: obtain approved reference images, store under `docs/design-references/`, implement locally, capture and compare screenshots directly, verify English/Kannada and Light/Dark/System at 320/360/390px, then obtain manual approval before deployment.
+
+### Release blockers
+
+| ID | Parent | Requirement | Status | Deployment / evidence | Acceptance, dependency and next action |
+| --- | --- | --- | --- | --- | --- |
+| REL-001 | SC-001, SC-004, SC-005, SC-006 | Physical Android and iOS acceptance, where platforms exist: language/theme, layout, navigation, safe areas, widgets, offline, compass and notifications. | In progress | No current full device matrix; UI-004 source changed but no APK rebuild is recorded; repository has no iOS project. | Authorization, devices, signed APK, current web deploy and a checklist per feature. Record passes/failures, not source-only inference. |
+| REL-002 | SC-002, SC-003 | Native prayer reminders, Qibla/haptics, Quran audio background/lock screen, reboot/Doze/locked delivery and offline cold start. | In progress | Local tests/browser checks only; the hosted Capacitor shell can fail cold offline start; reminders have a seven-day horizon. | Physical device run covering locked, background, force-stop, reboot, Doze, timezone changes, offline and horizon replenishment. iOS project unavailable. |
+| REL-003 | SC-007.04 / notification processor | Diagnose HTTP 503 and verify queued Q&A/Hijri notification delivery. | Blocked | Docs report production processor 503; sanitized diagnostic route exists only in local/branch context; processor/scheduler availability and FCM delivery are not certified. | Approved staging/Preview route and secret/config checks; isolate cause; keep production scheduler/delivery unchanged until authorized; verify on test devices. |
+| REL-004 | SC-002 / PERF-001 / PERF-002 | Cold/warm homepage and carousel production performance verification. | In progress | PERF-002 has local browser and one production observation; not a complete production/device matrix. | Measure cold/cache-hit, swipe both ways, Home return, active+adjacent bound, image decode, scroll and low-end device; compare with recorded baselines. |
+| REL-005 | BUG-005 / prayer dashboard | Midnight progress continuity and next-day Fajr regression. | Verified | Focused local tests include previous-day Isha and midnight continuity; no current physical-device acceptance. | Keep regression tests; verify midnight screen and countdown on device after release. |
+| REL-006 | SC-004 / UI-004 | Android status/navigation bars, edge-to-edge and safe-area behavior. | In progress | Web tokens and native source are recorded; native changes require an APK rebuild to reach installed app. | Authorized standard APK, then cutout, gesture/three-button, dialogs, keyboard and background-resume checks. |
+| REL-007 | SC-007.10 | Google authentication and account persistence. | In progress | Web Google path and UID-based profile preservation implemented; native Capacitor auth plugin/OAuth credentials not present/approved. | Approve plugin/provider, domains, package fingerprints and account-linking policy; staging physical sign-in and existing-account persistence. |
+| REL-008 | SC-007.04 / push | Automatic push registration and native delivery. | In progress | Registration lifecycle code exists; processor returns 503 in recorded production probe; no native delivery acceptance. | Resolve processor and validate registration, opt-in/out, token renewal, relaunch and delivery in staging/device matrix. |
+| REL-009 | SC-002 | Quran audio background and lock-screen behavior. | In progress | HTML audio/Media Session paths implemented and local browser-tested. | Android service/Media Session behavior and physical audio focus, interruptions, lock screen and offline recovery; consider native layer only if required. |
+| REL-010 | SC-002, SC-003 | Offline cold start and recovery. | Blocked | Isolated `/app/offline-poc` proves a route only; current hosted Capacitor `/app` is not proven cold-offline after force stop. | Decide/approve a packaged local shell or full offline architecture, then test first install, offline relaunch and synchronization recovery. |
+| REL-011 | SC-002 / Firebase test gates | Backend security and integration tests skipped without loopback Auth/Firestore emulators. | Blocked | Recent docs record skipped emulator-backed quota, auth, account and security cases; no evidence those skipped cases passed. | Run focused isolated emulator suites; record test names and counts. Do not use production fixtures. |
+| REL-012 | release operations | Production environment secrets, configuration, Scheduler and notification processor health. | In progress | Records say `REGISTRATION_OTP_SECRET` exists by name but its length was not validated; internal notification routes/Scheduler availability have unresolved evidence. | Privately verify secret length/stability, environment parity, scheduler target/secrets and processor health through approved release process. No production mutation in this task. |
+| REL-013 | Android release | Final APK native plugin inclusion, production signing and Play Store preparation. | In progress | Native reminder plugin/source is present locally; no final APK in this task. Signing/update compatibility, versioning, store disclosures/category are not certified. | Build only with explicit authorization; verify merged manifest/plugin registry, signing identity, install/update, Education store metadata and Play disclosures. |
+| REL-014 | client release | Client demonstration and overall acceptance. | Not started | No current demonstration/acceptance record for the reconciled release. | Prepare an approved demo build and record client acceptance after blockers are closed. |
+
+### Pending functional requirements
+
+| ID | Parent | Requirement | Status | Deployment / evidence | Outstanding acceptance / dependency | Next action |
+| --- | --- | --- | --- | --- | --- | --- |
+| QNA-001 | SC-007 / Q&A lifecycle | Recover accidentally approved questions safely; preserve audit, assignment and publication invariants; valid moderation transitions. | In progress | Emulator lifecycle acceptance passed for normal transitions; a safe accidental-approval recovery path is separately identified in the opening backlog but no criterion-level implementation evidence is recorded. | Rejection/return-to-pending semantics, role access, audit history and already-published behavior need focused acceptance. | Inspect current workflow and add explicit tests only after task approval. |
+| QNA-002 | UX-001 / SC-007.12 | Search-first question submission, sign-in, signed search receipt, account quota and status tracking. | Implemented | Local code and unit tests; no deployment confirmed. Account/security emulator tests skipped. | Run Auth/Firestore emulator cases for concurrency, replay, duplicate retries, quota and roles; validate secret length privately; obtain client acceptance of mandatory auth change. | Resolve test blockers and stage acceptance before deploy. |
+| BUG-007 | SC-002 / Articles | Investigate HTTP 403 from Articles test/API. | Blocked | `tests/mobile-articles.test.mjs` repeatedly records 3/4 passing; publish fixture gets 403 instead of expected 200. | Determine whether fixture identity/authorization or API policy is wrong; do not weaken auth to satisfy a test without evidence. | Reproduce with isolated fixture and inspect auth context, role claims and expected contract. |
+| BUG-001 | SC-002 / DigiPaper | Identify existing intended yearly publication. | Blocked | Read-only query showed no stored `yearly` type; 316 records are weekly/monthly/special; the claimed issue could not be identified from metadata. | Client must identify title, cover or slug; no type migration is authorized. | Ask owner for record identity, then read-only lookup and reuse stored type. |
+| REL-015 | account operations | Verify client administrator account access and role/session persistence. | In progress | Admin/account screens, access API and audit/session protections exist; environment-specific client account validation is not recorded. | Confirm intended accounts and permissions through approved non-production/controlled sign-in. | Verify existing identities and role transitions without production mutation unless separately authorized. |
+| PRIV-001 | account operations | Audit and clean up temporary test accounts. | Blocked | Current records do not establish the exact test account inventory, ownership, retention policy or safe deletion list. | Owner must identify accounts and approve cleanup; preserve audit and avoid accidental real-user deletion. | Read-only inventory first, then request explicit cleanup authorization. |
+| SC-007.04 | SC-007 | Automatic push notification preferences and delivery. | Blocked | Startup registration lifecycle and preferences implemented locally; backend processor unresolved. | Device permission/registration and delivery across relaunch, disable/enable and token renewal. | Follow REL-003/008. |
+| AUDIO-001 | SC-003 / reminders | Short Azaan audio, attribution, per-prayer sound selection and preview. | In progress | UI provides sound choice/preview; only generated non-religious chime/silence assets exist. No licensed Azaan excerpt is bundled. | Client/religious review and documented redistribution rights for 5–10s excerpts; then device/channel audition. | Keep Azaan unavailable until source/license approval; preserve chime preview. |
+| PRAYER-001 | SC-003 | Extend local prayer reminders beyond existing seven-day horizon. | In progress | Seven location-local dates are scheduled and replenished on app resume/reconnect/six-hour active interval; code and unit/browser checks recorded. | User explicitly requests scheduling beyond seven days; platform alarm quotas and future-data cache behavior need design and device evidence. | Decide supported horizon/replenishment semantics, then implement only after approval and physical verification. |
+| QURAN-001 | SC-002 | Saved Surahs, bookmarked Ayahs and listening progress. | Implemented | Stages 10–13 document stable Surah/Ayah bookmarks, saved sections and local listening progress; local browser/emulator tests recorded. | Android cold offline, account restore, audio lifecycle and production behavior remain unverified. | Validate in current deployed build and physical-device matrix. |
+| DEV-001 | SC-002 | Devotional bulk import and first approved publication. | In progress | Importer and admin workflow accepted; stages record test draft import archived. No active public devotional release; the recorded imported test entry is archived. | Content-manager-approved source workbook, review/approval and release activation; production publication is a separate authorized operation. | Obtain content-manager content and publication approval, then use documented admin workflow. |
+| ENG-001 | SC-002 | Editorial likes, comments, moderation and account-deletion cleanup. | Implemented | Shared server-mediated engagement and moderation UI/tests recorded locally. | Production deployment, moderation policy/store acceptance and isolated backend security test pass. | Run focused emulator and staging checks; keep Quran/devotional free of social interactions. |
+| HIJRI-001 | SC-001 | Authority mappings, moon-sighting corrections, rollover and late confirmation policy. | In progress | SC-001 dev accepted; resolver/authority tests and controlled provider checks exist. | Production authority mapping and religious-authority decisions for day-29/30, Maghrib rollover, late confirmation and corrections. | Record client/religious decisions and stage/device verification. |
+
+#### SC-007 numbered requirements
+
+| ID | Requirement | Status | Deployment / evidence | Outstanding acceptance / dependency / next action |
+| --- | --- | --- | --- | --- |
+| SC-007.01 | Education app category and Play Store metadata. | In progress | The invalid Android `appCategory` value was removed; intended Play category is Education. | Play Console category, disclosures and signed release metadata are not confirmed. |
+| SC-007.02 | Authoritative daily Question of the Day, shared site/app, date-keyed, admin override/scheduling, no new Scheduler. | Implemented | API, deterministic selection, 90-day history, admin controls and focused tests documented; no deployment verified. | Final repetition/cooldown and schedule acceptance plus staging data/API checks. |
+| SC-007.03 | Remove redundant authenticated header notification bell; retain bottom Alerts and unread badge. | Implemented | Batch A records local change and source check. | Confirm current deployed shell and unread/navigation behavior after release. |
+| SC-007.04 | Reuse push registration, ledger, processor and FCM; diagnose runtime 503 and verify staging delivery. | Blocked | Production probe recorded HTTP 503; indexes are already READY; diagnostic route is not deployment evidence. | Approved staging diagnosis, targeted fix and device delivery; no new Scheduler without approval. |
+| SC-007.05 | Mobile superadmin Accounts Management using existing API, access checks, audit and session revocation. | Implemented | `/app/staff/accounts`, role confirmation, protected route and focused tests documented; deployment unverified. | Staging role/audit/revocation retry and intended client-admin access verification. |
+| SC-007.06 | Qibla compass visual/response refinement and two-stage non-repeating haptics. | In progress | Existing compass redesign and local haptic state tests; BUG-006 performance correction is recorded. | Preserve accepted smoothness and thresholds; client approval of proposed 15°/3° semantics and physical device acceptance. UI-014 is separately deferred. |
+| SC-007.07 | Articles/DigiPaper card design under wider UI/UX redesign. | Deferred | No isolated card redesign recorded. | Resume only under approved application-wide design work. |
+| SC-007.08 | Intelligent startup with verified verse/translation, background init, Skip/hold-pause and no artificial delay. | Implemented | Startup overlay/state tests and local UI documented. | Translation/licensing/religious review, Android first-frame and cold-process acceptance; deployment unverified. |
+| SC-007.09 | Additional client requirements. | Blocked | No requirement details supplied in the record. | Client must specify each item, classify scope and approve before implementation. |
+| SC-007.10 | Google account selection, profile continuity, duplicate prevention while preserving email auth. | In progress | Web Google path and UID profile preservation implemented. Native Capacitor auth plugin, OAuth credentials and fingerprints are missing/unapproved. | Client/security decision on account linking; staged provider config and physical Android sign-in test. |
+| SC-007.11 | Membership experience. | Deferred | Scope explicitly defers payment/membership. | Benefits, price, restrictions, existing subscriber transition and payment/entitlement approval. |
+| SC-007.12 | Search-first Q&A submission, similar-answer suggestions, preserve draft and tracking. | Implemented | UX-001 adds search receipt, signed-in submission and quota locally. This supersedes the older “mandatory auth is a proposal” note. | Auth/Firestore emulator cases were skipped; verify secret length privately and confirm final client acceptance before deploy. |
+
+### Source-record discrepancies to preserve and resolve
+
+- `AGENTS.md` exists at the repository root and applies. The opening Stage 1 text below incorrectly says no parent/repository `AGENTS.md` exists; that sentence is historical and stale. Current rules prohibit Git state changes without authorization, deployments, production Firebase/Scheduler changes and APK rebuilds without authorization.
+- `SCOPE_CREEP.md` still labels SC-001 and SC-002, SC-003, SC-004, and SC-005 implementation “Not started”; SC-001 development closure, SC-002 Stages 1–14, the Namaz stages, UI-015 and SC-005/BUG-006 records below show later local work. SC-006 “Not started” remains consistent. Keep `SCOPE_CREEP.md` as scope authority; use this dated matrix for current implementation status rather than editing its original locked requirements.
+- The `SCOPE_CREEP.md` scope register near its beginning lists SC-001 only, while full SC-002 through SC-007 sections were later added. The seven sections are all represented in this consolidated backlog.
+- The Q&A lifecycle emulator acceptance record covers ordinary moderation transitions, but does not itself establish safe accidental-approval recovery. UX-001 later implemented signed-in-only submission, superseding the older SC-007.12 proposal that mandatory authentication still required a decision.
+- The preview route’s localhost URL is a developer instruction, not evidence that a server is still running after session cleanup. The production guard was verified as a 307 redirect locally; this is not production deployment evidence.
+
+### UI/design backlog
+
+| ID | Parent | Requirement | Status | Deployment / evidence | Outstanding acceptance / dependencies | Next action |
+| --- | --- | --- | --- | --- | --- | --- |
+| UI-013 | SC-001 / SC-004 | Initial dynamic celestial card concept. | Superseded | Historical implementation retained below. | All UI-013 design iterations are superseded by UI-013.5 reference-driven design. | Do not reopen independently. |
+| UI-013.1 | SC-001 / SC-004 | Brand-blue celestial refinement. | Superseded | Historical implementation retained below. | Superseded by subsequent UI-013 iterations and UI-013.5. | Do not reopen independently. |
+| UI-013.2 | SC-001 / SC-004 | Artwork positioning correction. | Superseded | Historical implementation retained below. | Superseded by subsequent UI-013 iterations and UI-013.5. | Do not reopen independently. |
+| UI-013.3 | SC-001 / SC-004 | Atmospheric two-region card redesign. | Superseded | Historical implementation retained below. | Replaced by minimalist reference direction. | Do not reopen independently. |
+| UI-013.4 | SC-001 / SC-004 | Minimalist prayer card composition. | Superseded | Historical implementation retained below. | Superseded by UI-013.5 authoritative raster/reference workflow. | Do not reopen independently. |
+| UI-013.5 | SC-004 | Reference prayer card and six-state preview. | Implemented | Local browser-verified screenshots, not deployed; see active task. | Manual visual acceptance. | Wait for user approval. |
+| UI-014 | SC-005 | Qibla visual redesign. | Deferred | Current compass presentation/performance is preserved; no approved new visual reference. | Explicit approval and approved reference; keep accepted Qibla smoothness, alignment/haptic behavior. | Do not reopen until visual redesign is requested. |
+| UI-015 | SC-004 | Logo-derived primary blue and extensible independent color-theme architecture. | Implemented | Local source and theme checks in historical log; deployment not verified. | Full migration/contrast/device review still incomplete. | Continue remaining migrations; additional palette requires client approval. |
+| UI-016 | Android release | Launcher icon quality, adaptive icon foreground scale/padding and consistency. | In progress | Android icon-related uncommitted changes are present in current Git status; no final installed APK/Play icon acceptance evidence. | Inspect exported adaptive/legacy icons on launcher masks and multiple densities; preserve brand mark. | Capture launcher/device evidence before release build. |
+| UI-017 | design system | Application-wide premium card standard. | In progress | Stage 1/design-system tokens and primitives exist, but no comprehensive accepted component audit. | Consistent radius, border, elevation, content density, typography, states and responsive behavior across screens. | Define approved reference/examples and migrate in small reviews. |
+| UI-018 | SC-003 | Compact prayer reminder settings. | In progress | Reminder settings and sound preview exist; screen-level compact refinement and native delivery are not accepted. | English/Kannada and theme review; per-prayer choice, permissions and Android delivery acceptance. | Refine only after visual approval; preserve scheduling contract. |
+| UI-019 | UI-012 | Keli Nodi visual refinement and homepage prominence. | In progress | UI-012 ocean card and UI-002/003 prominence are implemented locally and browser checked. | Current reference/manual acceptance and public/home release verification not recorded. | Keep approved gradient/art; review visual consistency with system standard. |
+| UI-020 | SC-004 | Consistent app-wide typography, headers, spacing, surfaces and segmented controls. | In progress | Shared tokens/primitives and selected screen migrations exist. | Audit remaining hardcoded/local treatments, English/Kannada wrapping, contrast and responsive states. | Continue a route-by-route inventory; don't recolor category/semantic artwork. |
+| UI-021 | SC-004 / account | Custom account role-selection bottom sheet. | In progress | Mobile primitives include a general bottom sheet; exact role selector custom interaction/acceptance is not documented as complete. | Confirm role options, admin protections, keyboard/Android Back/focus behavior. | Inspect existing account selectors and scope a targeted review. |
+| UI-022 | SC-004 / notifications | Notification preference screen refinement. | In progress | Preference screen and local reminders exist; visually compact screen accepted? No complete current evidence. | Separate local reminder from account push semantics, theme/language and permission states; keep no-surprise prompts. | Review reference and capture responsive screenshots before implementation. |
+| UI-023 | SC-007.08 | Startup screen review. | Implemented | Startup overlay/state tests exist; not deployed/device-accepted. | Verse/translation approval, pause behavior and native splash first frame remain open. | Verify source/licensing and cold Android startup; do not add delay. |
+| UI-024 | SC-004 | Remaining Light/Dark/System and English/Kannada migrations. | In progress | Provider and UI-015 palette exist; selected screens were verified. | Every applicable mobile route/dialog/error/loading state and public-site isolation. | Maintain a route matrix at 320/360/390, EN/KN and Light/Dark/System. |
+
+### Commercial requirements — separate from implementation authorization
+
+| ID | Parent / source | Requirement | Status | Deployment / evidence | Client dependency / next action |
+| --- | --- | --- | --- | --- | --- |
+| COM-001 | legacy commercial record, DigiPaper | Existing DigiPaper subscriptions and access entitlement continuity. | In progress | Historical records include annual plans; current entitlement source, transaction reconciliation and production access rules are not verified here. | Inventory existing subscribers and verify access without changing entitlements. |
+| COM-002 | product principles | Core application content and utilities remain free. | Implemented | No evidence of gating core Q&A/articles/utilities on payment in current records; enforcement has not been tested as a commercial entitlement policy. | Client to confirm exact “core” boundary; test access policy before monetization. |
+| COM-003 | product proposal | Optional ad-free membership. | Deferred | No paid feature is authorized by this backlog. | Client approval of benefits, duration, pricing and existing subscriber impact. |
+| COM-004 | ads / revenue | AdMob feasibility, consent, placement and policy. | Not started | No approved AdMob integration/configuration decision recorded. | Feasibility/privacy review and client approval; no integration without authorization. |
+| COM-005 | monetization | Payment and entitlement verification. | Not started | No approved provider, purchase validation or entitlement architecture. | Client approval; server-side receipt validation and restore/cancel/refund policy before implementation. |
+| COM-006 | SC-007.11 | Membership benefits and pricing. | Deferred | SC-007.11 explicitly deferred pending approval. | Client decision required; membership is not implementation authority. |
+
+### Client dependencies
+
+- Confirm UI-013.5 visual acceptance and UI-014 reference/scope before any Qibla visual changes.
+- Identify the intended yearly DigiPaper record by title/cover/slug; confirm any store/member access policy.
+- Approve Azaan audio sources and redistribution rights; approve startup Quran translation/licensing and Kannada content review.
+- Decide SC-003 streak/XP qualification, exemption, correction and reward policies; reminder horizon and delivery expectations.
+- Decide additional languages, translation review, palette registry/default and screen coverage; approve Qibla haptic semantics if changed.
+- Confirm Google OAuth account linking, app signing fingerprints and staging credentials.
+- Confirm Q&A accidental approval recovery semantics and submission authentication policy; note UX-001 implements signed-in-only submission while older SC-007.12 called mandatory auth a proposal.
+- Identify temporary test accounts and approve any cleanup; confirm client admin identities.
+- Decide DigiPaper subscription entitlements, ad-free membership benefits/pricing, AdMob, payments and policy disclosures.
+- Supply/approve initial devotional content and publication decisions; no test/draft record implies a public release.
+
+### Deferred features
+
+The following remain part of locked/agreed scope unless explicitly noted in the source; “deferred” is a current sequencing state, not removal from scope:
+
+- SC-003 Salah completion, prayer history/statistics, Qaza management, routines/habits, streaks/XP, Quran/devotional activity links and Tasbih integration.
+- SC-005 nearby mosque discovery, map/Places billing and quota controls, and its integration with the SC-003 tracker.
+- SC-006 Android/iOS home-screen and lock-screen widgets (two initial approved widgets); future iOS work is blocked by no iOS project. Additional widgets outside the two named widgets remain explicitly excluded by SC-006.
+- SC-004 additional languages, content translation, Arabic/Urdu RTL coverage and additional color palettes.
+- SC-007.07 Articles/DigiPaper card redesign is deferred to wider UI/UX work; UI-014 Qibla visual redesign is deferred pending approval; SC-007.11 membership is deferred pending client approval. SC-007.09 client requirements remain unknown.
+- SC-002 full `/app` offline cold-start, Android/iOS audio/device acceptance and actual public devotional release remain incomplete acceptance work, not optional features.
+
+### Physical-device acceptance checklist
+
+- Android: current signed APK/package/signature, native plugin inclusion, permission states, sensor accuracy/calibration, Qibla 359° crossing/smoothness/haptics, status/navigation bars, insets/cutouts, keyboard and bottom sheets.
+- Prayer: local notification delivery under foreground/background/locked/reboot/Doze, exact-alarm denied/granted, sound channel/preview, timezone/clock/location edits, seven-day horizon replenishment, midnight continuity and Fajr transition.
+- Quran: recitation/audio focus, background continuation, lock-screen controls, interruptions, retry/offline; Saved Surahs/Ayah bookmarks and progress restoration; cold-offline launch and recovery.
+- Native push: Android permission, registration/token renewal, preference opt-out/re-enable, processor delivery, tap destination and logout/account switching in staging only.
+- Offline: true `/app` cold launch after force-stop with network off, cached reading, reconnect/sync recovery. Existing isolated POC is not proof of full app offline.
+- Visual: actual device screenshots at 320/360/390-equivalent widths, English/Kannada, Light/Dark/System; verify system bars/safe area, text contrast, overflow, modals and reader controls.
+- iOS checklist items remain blocked until an iOS project, signed build and devices exist; do not report them complete.
+
+### Deployment status
+
+- UI-013.5 and this documentation reconciliation are local/uncommitted. UI-013.5 is not deployed. Its dev-only route has a production middleware redirect; this route-guard test is not a deployment.
+- No current deployment was performed or inspected during this reconciliation. Historical production observations in later sections have their recorded dates and boundaries; they are not blanket evidence for today's release state.
+- Android native changes described in UI-004 and prayer reminders require an authorized APK build/install to reach the device. The previous UI-013.5 session did not rebuild or install an APK.
+- Current Git snapshot at investigation start: branch `main`, HEAD `a04313f` (`namaz timing container monotone`), tracking `origin/main`; recent commits are listed in `docs/HANDOVER.md`. `git status --short` showed pre-existing modified `docs/REMAINING_WORK.md`, five UI-013.5 application files, and untracked `docs/design-references/`, `src/app/app/dev/`, `src/middleware.js`. Final read-only status also showed this new `docs/HANDOVER.md` as untracked. No application source was changed and no Git state-changing command was run in this documentation task.
+
+### Original scope completion matrix
+
+`docs/SCOPE_CREEP.md` retains the full locked requirements. The matrix below assigns a stable `SC-00x-AC-nnn` ID to each original checkbox. Status is the present documented implementation state; deployment and criterion verification are separate. Scope sections without checkboxes, especially SC-007, are represented in the pending functional table above.
+
+### Original scope acceptance matrix — all original SC-001–SC-006 criteria retained
+
+Canonical IDs below refer one-to-one to the unchanged checkboxes in `docs/SCOPE_CREEP.md`. The exact scope wording is copied for handover; changing this matrix does not narrow or rewrite locked scope. Deployment/evidence/next-action cells are deliberately explicit. “Verified” means the documented local/automated/browser evidence only, unless the evidence cell says otherwise; it does not mean production deployment, physical-device verification, or acceptance.
+
+#### SC-001 — Interactive Location-Specific Hijri Calendar
+
+- Deployment: No current deployment proof recorded; production certification is separate.
+- Evidence: REMAINING_WORK § SC-001 Development Closure: owner accepted development; 62 tests pass, Chromium matrix and provider fixtures recorded.
+- Outstanding / next: Run staging authority/city, rollover, cache/rate-limit/observability checks; complete physical Android/iOS and production mapping review.
+
+| Canonical ID | Original acceptance criterion | Implementation status | Deployment status | Verification evidence, outstanding acceptance and next action |
+| --- | --- | --- | --- | --- |
+| SC-001-AC-001 | Every homepage Hijri city entry opens its corresponding calendar page. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-002 | Mangaluru, Delhi and other cities retain their own calendar context. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-003 | Opening a calendar does not change the user's saved location. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-004 | Gregorian and Hijri dates are displayed together. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-005 | Gregorian/Hijri view toggle works correctly. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-006 | The current Islamic month is highlighted across Gregorian month boundaries. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-007 | Today's date is visually distinguishable. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-008 | Previous and next month navigation works in both calendar modes. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-009 | Today button returns to the current month. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-010 | Confirmed and estimated dates are clearly distinguishable. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-011 | A 29-day Islamic month is handled correctly. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-012 | A 30-day Islamic month is handled correctly. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-013 | Moon-sighting confirmation updates the affected calendar automatically. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-014 | Cities sharing an authority receive consistent updates. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-015 | Unrelated authorities remain unaffected. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-016 | Homepage and dedicated calendar dates remain consistent. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-017 | Locations without configured authorities display estimated dates. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-018 | English and Kannada interfaces work correctly. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-019 | Loading and error states work correctly. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-020 | Mobile layout has no horizontal overflow. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-021 | Back navigation works correctly. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-022 | Existing moon-sighting administration remains functional. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+| SC-001-AC-023 | Existing application functionality passes regression testing. | Accepted | Not confirmed | Accepted development record; verify release gate listed above. |
+
+#### SC-002 — Quran, Devotional Library and Content Engagement
+
+- Deployment: No final production release/deployment is recorded; the local admin/content tooling and readers exist.
+- Evidence: REMAINING_WORK § SC-002 Stages 1–14: focused emulator/browser tests, workbook manual acceptance, Quran source validation and local implementation; active production devotional release was not activated.
+- Outstanding / next: Complete active-release offline/device verification, Android/iOS audio and reader checks, content-manager approval, and any remaining per-criterion acceptance; do not infer deployment from build output.
+
+| Canonical ID | Original acceptance criterion | Implementation status | Deployment status | Verification evidence, outstanding acceptance and next action |
+| --- | --- | --- | --- | --- |
+| SC-002-AC-001 | All eleven devotional categories are accessible. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-002 | Category counts reflect actual published content. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-003 | Category pages display entries in administrator-defined order. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-004 | English and Kannada headings switch correctly. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-005 | Original devotional text remains unchanged during language switching. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-006 | Individual entries open correctly. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-007 | Previous and next entry navigation works. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-008 | Local heading search works. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-009 | Saved devotional entries can be reopened. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-010 | No likes or comments appear on devotional entries. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-011 | Excel template is downloadable. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-012 | Template includes all required content fields. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-013 | Category dropdown contains approved categories. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-014 | Multiple Excel files can be imported independently. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-015 | Invalid rows are identified. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-016 | Potential duplicates are identified. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-017 | Import preview works before confirmation. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-018 | Imported entries are initially stored as drafts. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-019 | Administrators can create individual entries. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-020 | Administrators can edit existing entries. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-021 | Administrators can reorder entries. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-022 | Administrators can publish and unpublish entries. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-023 | Arabic text and formatting are preserved. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-024 | Content corrections do not invalidate existing bookmarks. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-025 | Published devotional content is persistently stored locally. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-026 | Existing local content opens without a server request. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-027 | Category browsing works offline. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-028 | Devotional reading works offline. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-029 | Local search works offline. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-030 | Background version checks do not block reading. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-031 | Published corrections synchronize successfully. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-032 | Newly published entries become available. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-033 | Removed or unpublished entries disappear after successful synchronization. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-034 | Interrupted synchronization preserves the last valid library. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-035 | Local content remains available after application restart. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-036 | Verified Quran source and licensing are documented. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-037 | All 114 Surahs are available. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-038 | All 30 Juz are available. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-039 | Surah and Ayah numbering is correct. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-040 | Quran text is available locally. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-041 | Quran reading works offline. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-042 | Surah search works locally. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-043 | Juz navigation opens the correct reading location. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-044 | Commonly recited Surah shortcuts work. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-045 | Last recited position persists across application restarts. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-046 | Quran bookmarks open the correct Ayahs. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-047 | Multiple Quran bookmarks are supported. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-048 | Quran bookmarks remain independent of last recited position. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-049 | No likes or comments appear on Quran content. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-050 | Approved radio provider is documented. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-051 | Radio playback works. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-052 | Radio play and stop controls work. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-053 | Buffering and network errors are handled. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-054 | Approved Quran audio provider is documented. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-055 | Selected Surah audio plays correctly. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-056 | Audio controls work correctly. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-057 | Approved background playback behaviour works on physical devices. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-058 | Audio failures do not affect Quran reading. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-059 | Arabic text renders correctly. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-060 | Diacritics are preserved. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-061 | Font-size controls work. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-062 | Reading background controls work. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-063 | Text-colour controls work. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-064 | Reading preferences persist locally. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-065 | Long devotional passages render correctly. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-066 | No horizontal overflow occurs on supported mobile screens. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-067 | Reading controls work without internet access. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-068 | Quran and devotional readers remain free from social engagement distractions. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-069 | Q&A supports likes and comments. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-070 | Articles support likes and comments. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-071 | DigiPaper supports likes and comments. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-072 | Existing save functionality remains operational. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-073 | Guests can view permitted engagement information. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-074 | Authentication is required to like or comment. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-075 | Duplicate likes are prevented. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-076 | Unlike functionality works. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-077 | Like counts remain consistent. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-078 | Comments are paginated. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-079 | Users can delete their own comments. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-080 | Administrators can remove inappropriate comments. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-081 | Unauthorized comment deletion is prevented. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-082 | Private user information is not exposed. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-083 | Basic spam protection works. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-084 | Required store moderation safeguards are satisfied. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-085 | Engagement failures do not block content reading. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-086 | Existing Q&A semantic search behaviour remains unchanged. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-087 | Existing Articles functionality remains operational. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-088 | Existing DigiPaper functionality remains operational. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-089 | Existing authentication functionality remains operational. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-090 | Existing bookmarks remain operational. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-091 | Existing administrative workflows remain operational. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-092 | Existing account deletion safeguards remain operational. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-093 | Existing Hijri calendar functionality remains operational. | Implemented | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-094 | Android physical device testing is completed. | In progress | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-095 | iOS physical device testing is completed. | In progress | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+| SC-002-AC-096 | Relevant security and regression tests pass. | Verified | Not confirmed | Stage evidence exists; criterion-specific final acceptance and deployment remain open. |
+
+#### SC-003 — Islamic Daily Utilities, Daily Routine, Streaks and XP
+
+- Deployment: Prayer timing/reminder hosted changes and native plugin inclusion are local; no current release/device certification is recorded.
+- Evidence: Namaz Dashboard stages 2–6 in REMAINING_WORK; timing, preference and reminder unit/browser tests. No Salah tracker, Qaza history, habits, personal statistics, genuine streak/XP or Tasbih acceptance record.
+- Outstanding / next: Implement the locked utility scope after authorization; first settle streak/XP and exemption policies. Verify reminder delivery on devices.
+
+| Canonical ID | Original acceptance criterion | Implementation status | Deployment status | Verification evidence, outstanding acceptance and next action |
+| --- | --- | --- | --- | --- |
+| SC-003-AC-001 | Large bottom-positioned tapping area is accessible. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-002 | Every valid tap increments the counter immediately. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-003 | Rapid consecutive taps register correctly. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-004 | Reverse counting works. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-005 | Counter cannot decrement below zero. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-006 | Reset requires confirmation. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-007 | Preset targets work. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-008 | Custom targets work. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-009 | Free counting works. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-010 | Target progress is displayed correctly. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-011 | Target completion feedback works. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-012 | Light haptic feedback works on physical devices. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-013 | Optional tapping sound works. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-014 | Sound and haptics can be controlled independently. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-015 | Multiple named counters can be saved. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-016 | Counter state persists after application restart. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-017 | Counter operates offline. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-018 | Five obligatory prayers are available automatically. | Verified | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-019 | Existing Namaz timings are reused. | Verified | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-020 | Upcoming prayer availability is handled correctly. | Verified | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-021 | Completion popup provides On time and Qaza. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-022 | Prayer completion records persist. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-023 | Historical records can be corrected. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-024 | Duplicate prayer records are prevented. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-025 | Unrecorded prayers are not classified automatically as missed. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-026 | Approved exemption behaviour works. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-027 | Location changes preserve historical records. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-028 | Additional prayers can be created and managed. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-029 | Habits can be created, edited and deleted. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-030 | Daily recurring schedules work. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-031 | Selected weekday schedules work. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-032 | Monthly schedules work. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-033 | One-time tasks work. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-034 | Habits can be marked completed or incomplete. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-035 | Historical completion records remain accurate. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-036 | Quran content can be linked. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-037 | Devotional content can be linked. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-038 | Tasbih counters can be linked. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-039 | Articles can be linked. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-040 | Unavailable linked content is handled gracefully. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-041 | Habit management works offline. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-042 | Optional local reminders can be enabled. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-043 | Reminder permission handling works. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-044 | Recurring reminders follow applicable schedules. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-045 | Editing a habit updates its reminders. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-046 | Deleting a habit cancels its reminders. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-047 | Duplicate reminders are prevented. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-048 | Approved Salah reminder behaviour works. | In progress | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-049 | Timezone and location changes are handled appropriately. | In progress | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-050 | Android physical device reminder testing is completed. | In progress | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-051 | iOS physical device reminder testing is completed. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-052 | Monthly calendar navigation works. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-053 | Historical dates can be selected. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-054 | Salah records are displayed correctly. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-055 | Personal habit records are displayed correctly. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-056 | On-time and Qaza statistics remain separate. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-057 | Exempt prayers are excluded appropriately. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-058 | Future prayers do not distort elapsed-period statistics. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-059 | Individual prayer breakdowns are accurate. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-060 | Habit completion percentages are accurate. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-061 | Historical corrections update statistics. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-062 | Statistics work offline. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-063 | Approved streak qualification rules are implemented. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-064 | Current streak persists locally. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-065 | Missed days are handled correctly. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-066 | Duplicate daily streak increments are prevented. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-067 | Approved XP activities award the correct values. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-068 | Duplicate XP rewards are prevented. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-069 | Historical corrections follow approved reward rules. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-070 | XP totals persist after application restart. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-071 | Homepage displays current streak and XP. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-072 | Indicators open the appropriate progress screen. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-073 | Streak and XP calculations work offline. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-074 | Existing Qibla functionality remains operational. | Verified | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-075 | SC-001 Hijri functionality remains operational. | Verified | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-076 | Existing Q&A search behaviour remains unchanged. | Verified | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-077 | Existing question submission functionality remains operational. | Verified | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-078 | SC-002 Quran and devotional content integration works. | Verified | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-079 | Existing authentication remains operational. | Verified | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-080 | Existing notification functionality does not regress. | Verified | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-081 | English and Kannada interfaces work correctly. | In progress | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-082 | Private routine records are not exposed to other users. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-083 | No unnecessary Firebase requests are introduced. | Not started | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+| SC-003-AC-084 | Relevant security and regression tests pass. | Verified | Not confirmed | Existing prayer timing/reminder evidence does not prove tracker, routine, statistics, streak or XP acceptance. |
+
+#### SC-004 — Language and Appearance Preferences
+
+- Deployment: UI-015 web changes are not confirmed deployed; native system-bar source changes need an APK rebuild.
+- Evidence: REMAINING_WORK § UI-015 and UI-004, theme/browser checks; only scoped combinations have visual evidence.
+- Outstanding / next: Finish application-wide migration; obtain client language/translation/palette decisions; verify Android APK/system bars and iOS where a project exists.
+
+| Canonical ID | Original acceptance criterion | Implementation status | Deployment status | Verification evidence, outstanding acceptance and next action |
+| --- | --- | --- | --- | --- |
+| SC-004-AC-001 | Existing English and Kannada support remains operational. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-002 | Interface translations use a centralized architecture. | In progress | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-003 | Approved additional interface languages are available. | Not started | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-004 | Interface language switching works without translation API requests. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-005 | Independent content language preferences work. | Not started | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-006 | Same as app behaviour works correctly. | Not started | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-007 | Language preferences persist across application restarts. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-008 | Unsupported translations are handled gracefully. | In progress | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-009 | Original approved content remains accessible. | Not started | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-010 | Existing translations are reused. | In progress | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-011 | Outdated translations are identified after source corrections. | Not started | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-012 | Machine-generated translations follow the approved review policy. | Not started | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-013 | Arabic and Urdu right-to-left layouts work correctly. | In progress | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-014 | Additional scripts render without clipping or missing characters. | In progress | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-015 | Existing semantic Q&A search behaviour remains unchanged. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-016 | Approved Quran translation sources are documented. | Not started | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-017 | Quran translation licensing requirements are satisfied. | Not started | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-018 | Translations correspond to the correct Ayahs. | Not started | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-019 | Arabic-only Quran reading remains available. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-020 | Downloaded translations work offline. | Not started | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-021 | Original Arabic Quran text remains unchanged. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-022 | Devotional headings switch correctly. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-023 | Original devotional text remains unchanged. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-024 | Local devotional synchronization supports approved translated headings. | In progress | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-025 | Light mode works. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-026 | Dark mode works. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-027 | System mode follows device appearance. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-028 | Approved theme colour palettes work. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-029 | Theme colour and appearance mode remain independent. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-030 | Appearance changes apply immediately. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-031 | Appearance preferences persist locally. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-032 | All applicable mobile screens support the selected theme. | In progress | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-033 | Dialogs, navigation and forms remain readable. | In progress | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-034 | Loading and error states support all appearance modes. | In progress | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-035 | Reading preferences remain independent of the general theme. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-036 | Original PDFs and media remain unchanged. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-037 | Native system bar appearance is verified. | In progress | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-038 | No significant incorrect-theme flash occurs during startup. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-039 | Theme switching works offline. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-040 | Accessibility and contrast checks pass. | In progress | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-041 | SC-001 interactive Hijri calendar remains operational. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-042 | SC-002 Quran and devotional library remain operational. | In progress | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-043 | SC-003 daily utilities remain operational. | Not started | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-044 | Existing Q&A functionality remains operational. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-045 | Existing Articles and DigiPaper functionality remains operational. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-046 | Existing authentication remains operational. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-047 | Existing administrative workflows remain operational. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-048 | Public website appearance remains unaffected. | Verified | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-049 | Android physical device testing is completed. | Not started | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-050 | iOS physical device testing is completed. | Not started | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+| SC-004-AC-051 | Relevant regression tests pass. | In progress | Not confirmed; native changes require APK | UI-015 evidence is partial; broad screen/platform acceptance remains open. |
+
+#### SC-005 — Qibla Compass Redesign
+
+- Deployment: Qibla web changes are not confirmed deployed; native/sensor acceptance requires installed build/device.
+- Evidence: REMAINING_WORK § SC-005 and BUG-006: algorithm/alignment tests and local browser checks; source investigation and recent correction exist, but no new physical measurements.
+- Outstanding / next: Preserve accepted performance; complete physical movement/alignment/haptics and dashboard feature checks. UI-014 visual redesign remains deferred.
+
+| Canonical ID | Original acceptance criterion | Implementation status | Deployment status | Verification evidence, outstanding acceptance and next action |
+| --- | --- | --- | --- | --- |
+| SC-005-AC-001 | Original bold compass design implemented. | Implemented | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-002 | Custom graphical assets integrated. | Implemented | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-003 | Directional indicator responds smoothly. | Implemented | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-004 | Correct alignment triggers prominent colour feedback. | Implemented | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-005 | Correct alignment triggers haptic feedback. | Implemented | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-006 | Haptic feedback does not repeat continuously. | Implemented | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-007 | Moving away and realigning reactivates feedback. | Implemented | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-008 | Existing Qibla calculations remain accurate. | Implemented | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-009 | Sensor and permission errors are handled correctly. | Implemented | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-010 | Multilingual support works. | Implemented | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-011 | Theme integration works. | Implemented | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-012 | Physical Android device testing completed. | In progress | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-013 | Physical iOS device testing completed. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-014 | Homepage Namaz card opens the dedicated dashboard. | Verified | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-015 | Correct selected city is displayed. | Verified | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-016 | Existing prayer timings are reused. | Verified | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-017 | Next-prayer countdown updates correctly. | Verified | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-018 | Prayer interval progress indicator works. | Verified | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-019 | Next-day Fajr transition works. | Verified | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-020 | All six timetable entries are displayed. | Verified | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-021 | Sunrise is excluded from Salah completion records. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-022 | Location changes update the applicable prayer timings. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-023 | On time and Qaza popup works. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-024 | Records synchronize locally between Namaz and Daily Routine. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-025 | Duplicate prayer records are prevented. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-026 | Individual prayer reminder controls work. | In progress | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-027 | Daily completion overview is accurate. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-028 | Weekly completion overview is accurate. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-029 | Approved Salah streak rules are applied. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-030 | Recorded Qaza count is accurate. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-031 | Personal records remain private and local. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-032 | Nearby mosques are retrieved successfully. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-033 | Mosque markers appear correctly on the map. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-034 | Mosque names and addresses are displayed. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-035 | Distance information is accurate and appropriately labelled. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-036 | Directions open Google Maps. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-037 | Physical location remains independent of the selected prayer city. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-038 | Location permission denial is handled gracefully. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-039 | API failures do not affect prayer functionality. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-040 | Unnecessary API requests are prevented. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-041 | API credentials are appropriately restricted. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-042 | Billing and quota controls are configured. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-043 | Google Maps usage and attribution requirements are satisfied. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-044 | Existing homepage Namaz card remains operational. | Verified | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-045 | Existing Qibla functionality remains operational. | Verified | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-046 | SC-003 Daily Routine integration works. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-047 | SC-004 language and appearance integration works. | In progress | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-048 | Available cached prayer timings remain accessible offline. | Verified | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-049 | Salah recording remains operational offline. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-050 | Android physical device testing completed. | In progress | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-051 | iOS physical device testing completed. | Not started | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+| SC-005-AC-052 | Relevant regression tests pass. | Verified | Not confirmed; device acceptance pending | Current Qibla/dashboard evidence is local; physical acceptance remains open. |
+
+#### SC-006 — Native Home Screen and Lock Screen Widgets
+
+- Deployment: No native widget implementation/deployment.
+- Evidence: SCOPE_CREEP.md SC-006 explicitly says Not started; no widget code or platform tests recorded.
+- Outstanding / next: After authorization and design/architecture decisions, implement only the two approved widgets, then verify Android and iOS devices.
+
+| Canonical ID | Original acceptance criterion | Implementation status | Deployment status | Verification evidence, outstanding acceptance and next action |
+| --- | --- | --- | --- | --- |
+| SC-006-AC-001 | Next Namaz widget can be added to the home screen. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+| SC-006-AC-002 | Correct upcoming prayer and countdown are displayed. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+| SC-006-AC-003 | Prayer transitions work correctly. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+| SC-006-AC-004 | Selected city changes are reflected. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+| SC-006-AC-005 | Hijri date widget can be added to the home screen. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+| SC-006-AC-006 | Correct Hijri day, month and year are displayed. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+| SC-006-AC-007 | Confirmed and estimated dates are distinguishable. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+| SC-006-AC-008 | Moon-sighting updates and corrections are reflected within supported refresh constraints. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+| SC-006-AC-009 | Approved Hijri rollover behaviour is respected. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+| SC-006-AC-010 | Both widgets work with locally cached data. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+| SC-006-AC-011 | Widget taps open the corresponding application pages. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+| SC-006-AC-012 | Supported lock screen configurations work. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+| SC-006-AC-013 | Language and appearance integration works. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+| SC-006-AC-014 | Physical Android device testing completed. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+| SC-006-AC-015 | Physical iOS device testing completed. | Not started | Not deployed | No implementation evidence; design, native architecture and platform verification remain open. |
+
+#### SC-007 — Pre-release App Fixes and Improvements
+
+- Deployment: No release evidence recorded.
+- Evidence: No checkbox-level implementation evidence recorded.
+- Outstanding / next: Review the source and identify evidence before changing this status.
+
+| Canonical ID | Original acceptance criterion | Implementation status | Deployment status | Verification evidence, outstanding acceptance and next action |
+| --- | --- | --- | --- | --- |
+
+
+**Acceptance-check status counts (321 original SC-001–SC-006 checkboxes):** **Accepted: 23**, **Implemented: 104**, **In progress: 23**, **Not started: 123**, **Verified: 48**. These counts concern implementation status only; deployment/device/user acceptance remains separately recorded per scope section.
+
+**Consolidated unique issue-ID counts (all 321 scope acceptance IDs plus named release, functional, UI, commercial and SC-007 issues; duplicate cross-references counted once):** **Accepted: 23**, **Implemented: 116**, **Verified: 49**, **In progress: 50**, **Not started: 126**, **Blocked: 8**, **Deferred: 5**, **Superseded: 5** (**382 total**). A status describes the item’s implementation state; the deployment and evidence columns remain independent.
+
+
 ## Application-wide design consolidation and homepage redesign — Stage 1 investigation
 
 **Status:** Read-only investigation completed on 20 December 2026. This stage authorizes documentation only; no application source, dependency, build, APK, Git, deployment or production infrastructure changes were made.
@@ -6564,3 +7110,17 @@ No Firestore index, security-rule, or production configuration change is require
 - Removed the obsolete atmospheric sky layers, animation/keyframes, offscreen observer state, and reduced-motion animation rules; the card is static now.
 - Verification: `tests/celestial-prayer-sky.test.mjs` 4/4; `tests/prayer-timing-engine.test.mjs` 15/15; `tests/prayer-adjustment-preferences.test.mjs` 10/10; `tests/namaz-dashboard.test.mjs` 7/7; `npm run build` succeeded; `git diff --check` passed.
 - Rendered previews and the requested English/Kannada checks at 320/360/390px are unavailable because Chromium, Playwright, and Puppeteer are not available in this environment. Visual acceptance for artwork scale, clipping, contrast and layout remains pending browser or physical-device review. No deployment, APK rebuild, dependency installation, or Git metadata operation was performed.
+
+
+## UI-013.5 — Reference-driven prayer card refinement — 21 December 2026
+
+**Status:** Implemented; responsive visual checks and focused regressions pass. Local previews are ready for manual approval; no deployment was performed.
+
+- Inspected `docs/design-references/prayer-card-six-states.png` and reproduced its solid theme-aware blue panel, upper-left curved flourish, left aligned prayer hierarchy, and distinct six-state vector scenes. Fajr has three prominent four-point stars and a curved horizon; Sunrise has a rising semicircle, tapered rays, and thin curved horizon; Dhuhr has a high complete sun and rays; Asr has a lower/right sun over a curved horizon; Maghrib has a setting semicircle, flat horizon, subtle stars, and three spaced tapered reflections; Isha has a masked crescent and three four-point stars.
+- Retained the neutral countdown and progress section. The panel uses the centralized header token (`#013783` in Light, `#123D5C` in Dark), and the artwork uses `#FFF1D2`. A subtle 18-second gloss sweep runs only while visible and foregrounded; manual replay is available in the preview. Reduced motion disables it.
+- Added development-only `/app/dev/prayer-card-preview`, rendering six instances of the actual `PrayerAndQiblaCard` with deterministic data. It provides English/Kannada, Light/Dark/System, 320/360/390px viewport-width controls, and gloss replay. The preview route skips app-shell reminder/push, prayer-adjustment initialization, and language persistence. A production middleware matcher redirects this route before rendering; a production-server check returned HTTP 307 to `/app`.
+- Preview URL: `http://127.0.0.1:3000/app/dev/prayer-card-preview` (run `npm run dev` from the repository if the local server is not already running). Preview files are in `docs/design-references/previews/UI-013.5/`: 12 screenshots named `{320,360,390}-{en,kn}-{light,dark}.png` and `six-state-comparison-390-en-light.png`.
+- Browser verification: all six states at exact 320/360/390px card widths in English/Kannada and Light/Dark; no horizontal overflow, information/art column overlap, prayer-name/time overlap, or wrong panel token. System mode followed emulated light/dark changes. Gloss replay, reduced-motion suppression, offscreen suspension, unchanged local preferences, and no browser page errors passed. The final comparison sheet and individual cards were visually inspected, including narrow Kannada Sunrise.
+- Focused regressions: `tests/celestial-prayer-sky.test.mjs` 4/4; `tests/prayer-timing-engine.test.mjs` 15/15; `tests/prayer-adjustment-preferences.test.mjs` 10/10; `tests/namaz-dashboard.test.mjs` 7/7. `npm run build` passed with the production route guard included.
+- Remaining visual difference from the source reference: the six approved vectors are flat warm ivory on the approved solid theme blue, while the source raster has soft ivory shading on some suns and a brighter blue sweep. The implementation keeps the approved single ivory and solid palette; the upper-left flourish and the restrained gloss sweep remain. The long Kannada Sunrise label wraps to two lines at 320px and the panel expands to contain it without overlap.
+- No prayer timing/state/countdown/progress logic changed. No deployment, commit/push, APK rebuild, or project dependency change was performed. Playwright and Chromium were installed only under `/tmp/ui0135-playwright`.

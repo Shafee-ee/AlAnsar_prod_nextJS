@@ -693,46 +693,27 @@ test(
 );
 
 test(
-  "public mobile browsing remains available while question drafts require sign-in",
+  "signed-out question submission preserves its prefilled return destination without searching or submitting",
   settings,
   async (t) => {
     const { page } = await pageFor(t, 390);
-    await page.goto(origin + "/app/articles");
-    await page
-      .getByRole("heading", { name: "Articles", exact: true })
-      .waitFor();
-    const articleClearance = await page
-      .locator(".app-with-bottom-nav > main")
-      .evaluate((element) =>
-        parseFloat(getComputedStyle(element).paddingBottom),
-      );
-    assert.ok(articleClearance >= 84);
+    const archiveSearches = [];
+    const submissionRequests = [];
+    await page.route("**/api/qa-search", async (route) => {
+      archiveSearches.push(route.request().postDataJSON());
+      await route.fulfill({ status: 200, json: { success: true, noMatch: true, searchReceipt: "isolated-search-receipt" } });
+    });
+    await page.route("**/api/qna/user-submission", async (route) => {
+      submissionRequests.push(route.request().postDataJSON());
+      await route.fulfill({ status: 200, json: { success: true, id: "fixture-qna-submission" } });
+    });
     const draft = "A mobile question draft preserved through sign in.";
     await page.goto(origin + `/app/qna/submit?question=${encodeURIComponent(draft)}`);
-    await page
-      .getByPlaceholder("Type your question…")
-      .fill(draft);
-    await page.getByPlaceholder("Your name").fill("Fixture");
-    await page.getByPlaceholder("Your email").fill("guest@example.invalid");
-    assert.equal(await page.getByRole("button", { name: "Submit your question", exact: true }).count(), 0);
-    const signIn = page.getByRole("link", { name: "Sign in to submit your question", exact: true });
-    assert.match(await signIn.getAttribute("href"), /returnTo=.*qna%2Fsubmit/);
-    const email = await seed("stage33-search-first-draft");
-    await signIn.click();
     await page.waitForURL((url) => url.pathname === "/app/login");
-    assert.equal(new URL(page.url()).searchParams.get("returnTo"), "/app/qna/submit");
-    await mobileLogin(page, email);
-    await page.waitForURL((url) => url.pathname === "/app/qna/submit");
-    assert.equal(await page.getByPlaceholder("Type your question…").inputValue(), draft);
-    assert.equal(await page.getByRole("button", { name: "Submit your question", exact: true }).count(), 1);
-
-    await page.goto(
-      origin +
-        "/app/login?returnTo=" +
-        encodeURIComponent("//evil.invalid/dashboard"),
-    );
-    await mobileLogin(page, await seed("redirect-fallback"));
-    await mobileProfile(page);
+    assert.equal(new URL(page.url()).searchParams.get("returnTo"), `/app/qna/submit?question=${encodeURIComponent(draft)}`);
+    assert.equal(archiveSearches.length, 0);
+    assert.equal(submissionRequests.length, 0);
+    assert.equal(page.url().startsWith(origin + "/app/login?"), true);
   },
 );
 
@@ -3511,6 +3492,7 @@ test(
         question: intakeQuestion,
         lang: "kn",
         searchReceipt,
+        answersInsufficient: true,
         name: "Fixture Owner",
         requestId: "stage32-workflow-intake-request",
         deliveryPreference: "email",

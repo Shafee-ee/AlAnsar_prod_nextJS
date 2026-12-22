@@ -5,6 +5,7 @@ import { after, before, test } from "node:test";
 import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+import { createQnaSearchReceipt } from "../src/lib/qnaSearchReceipt.js";
 
 const projectId = "demo-stage22";
 const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST;
@@ -331,9 +332,9 @@ test("question submissions require signed archive searches and enforce an atomic
     assert.equal(typeof result.searchReceipt, "string");
     return result.searchReceipt;
   };
-  const submit = (value, requestId, actor = "regular", searchReceipt, lang = "en") => call("qna/user-submission", "POST", {
+  const submit = (value, requestId, actor = "regular", searchReceipt, lang = "en", answersInsufficient = true) => call("qna/user-submission", "POST", {
     actor,
-    body: { question: value, name: "Fixture User", email: "regular@example.invalid", lang, requestId, searchReceipt },
+    body: { question: value, lang, requestId, searchReceipt, answersInsufficient },
   });
 
   const unauthenticated = await call("qna/user-submission", "POST", {
@@ -343,10 +344,15 @@ test("question submissions require signed archive searches and enforce an atomic
 
   const firstQuestion = question("first");
   const firstReceipt = await getReceipt(firstQuestion);
+  const unconfirmed = await submit(firstQuestion, "fixture-unconfirmed-0001", "regular", firstReceipt, "en", false);
+  assert.equal(unconfirmed.status, 400);
+  assert.equal((await unconfirmed.json()).code, "insufficiency-confirmation-required");
   const missingProof = await submit(question("missing proof"), "fixture-missing-proof-0001");
   assert.equal(missingProof.status, 428);
   const mismatchedProof = await submit(question("changed text"), "fixture-mismatch-proof-0001", "regular", firstReceipt);
   assert.equal(mismatchedProof.status, 428);
+  const expiredProof = await submit(question("expired"), "fixture-expired-proof-0001", "regular", createQnaSearchReceipt(question("expired"), Date.now() - 31 * 60 * 1000));
+  assert.equal(expiredProof.status, 428);
 
   const firstRequestId = "fixture-valid-submission-0001";
   const first = await submit(firstQuestion, firstRequestId, "regular", firstReceipt);

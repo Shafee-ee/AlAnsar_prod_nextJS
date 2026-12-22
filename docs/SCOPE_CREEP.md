@@ -4,6 +4,44 @@
 
 This document records additional requirements agreed upon during the development of the Al Ansar Weekly mobile application.
 
+## Formal scope revision — Client meeting, 22 December 2026
+
+This dated revision records CF-001–CF-008 from the client meeting. The original scope sections and acceptance criteria below are retained as historical requirements. This revision changes current priority/status only where stated; implementation details labelled proposed remain subject to client approval. The consolidated acceptance matrix, dependencies and sequencing are in `REMAINING_WORK.md`.
+
+### CF-001 — Prayer notification audio
+
+**Confirmed:** users may select Azaan audio or simple chimes for prayer notifications. **Clarification required:** whether “30-minute audio duration” means a sound duration or a notification lead/timing rule. Before implementation, investigate Android and iOS sound duration, background delivery, user controls and scheduling limits. Do not infer the 30-minute behavior.
+
+### CF-002 — Tasbih pace calibration
+
+**Confirmed:** client accepts the current simple Tasbih design and requests Set Pace. Calibration measures three completed recitations and automatically increments at the calibrated interval. No microphone or speech recognition is required. **Proposed, pending approval:** start/pause/resume/recalibrate controls and independent persisted pace per saved counter. Define measurable calibration and acceptance behavior before implementation. Preserve existing Tasbih scope/history.
+
+### CF-003 — Search-first question submission
+
+**Confirmed:** make the submission entry point more apparent; require every question to be searched against the existing Q&A archive first; show close matches and existing answers; permit submission only after the user indicates the answers are insufficient. Audit and reuse the existing semantic search-first architecture, signed receipts, quotas and authorization. Existing signed-in policy proposal/behavior is not changed by this feedback; resolve any conflict through the existing client confirmation record.
+
+### CF-004 — Sehri cutoff
+
+**Confirmed:** calculate a recommended Sehri cutoff as Fajr minus 20 minutes, using existing Mangalore regional data and AlAdhan timing sources for the selected date and location. **Approval required:** client approval of wording that clearly distinguishes the recommended precautionary cutoff from the actual Fajr deadline. Reuse current location and prayer timing infrastructure.
+
+### CF-005 — Calendar fasting planner
+
+**Confirmed:** select future fasting dates through the existing Hijri calendar; configure and remove fasting reminders; integrate the recommended Sehri cutoff for each selected date/location. No gamification. Reminder timing, recurrence, permission and platform behavior must be specified in planning against existing notification constraints; do not invent extra reward or streak behavior.
+
+### CF-006 — Scope reduction
+
+**Confirmed:** streaks and XP are unwanted and are removed from the active implementation roadmap. Preserve their historical requirements and evidence; mark them inactive by this dated client revision, not deleted. Daily Routine, general habit tracking and Salah tracking remain pending explicit client confirmation. This does not cancel unrelated requirements or dependencies.
+
+### CF-007 — iPhone compatibility
+
+**Confirmed:** all supported functionality must be compatible with iOS. Audit Capacitor dependencies and identify native iOS requirements; record platform-specific limitations and physical-device acceptance requirements. Android verification alone is not iOS evidence. No iOS project is currently recorded in the handover, so compatibility status remains unverified.
+
+### CF-008 — Design acceptance
+
+**Confirmed:** client likes the current application design. Preserve accepted designs. Further visual changes require necessity or a client request recorded in scope; this does not reopen accepted design work.
+
+---
+
 Only explicitly approved requirements shall be added to this document. It serves as the source of truth for additional development scope.
 
 ### Development rules

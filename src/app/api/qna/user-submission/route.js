@@ -9,6 +9,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { hasPublicContentVisibility } from "@/lib/contentVisibility";
 import { verifyQnaSearchReceipt } from "@/lib/qnaSearchReceipt";
+import { hasQnaSubmissionInsufficiencyConfirmation } from "@/lib/qnaSubmissionSearch";
 
 const MAX_QUESTION_LENGTH = 5000;
 const WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -31,7 +32,7 @@ export async function POST(req) {
   try {
     const body = await req.json();
     requestLanguage = languageFor(body);
-    const { question, isAnonymous, email, countryCode, phone, name } = body;
+    const { question, isAnonymous } = body;
     const trimmedQuestion = typeof question === "string" ? question.trim() : "";
     if (trimmedQuestion.length < 10 || trimmedQuestion.length > MAX_QUESTION_LENGTH) {
       return NextResponse.json(
@@ -39,45 +40,22 @@ export async function POST(req) {
         { status: 400 },
       );
     }
-
     let identity;
     try { identity = await authorizeRequest(req); }
     catch (error) {
       if (error instanceof AuthorizationError) return authorizationErrorResponse(error);
       throw error;
     }
-    const contactEmail = String(email || identity?.profile?.email || "").trim().toLowerCase();
-    const contactPhone = phone || (!contactEmail ? identity?.profile?.phoneNumber : "") || "";
-    if (contactEmail && !EMAIL_PATTERN.test(contactEmail)) {
-      return NextResponse.json({ error: "Please provide a valid email address" }, { status: 400 });
+    if (!hasQnaSubmissionInsufficiencyConfirmation(body)) {
+      return NextResponse.json({ error: languageFor(body) === "kn" ? "ದಯವಿಟ್ಟು ಪ್ರಕಟಿತ ಉತ್ತರಗಳು ನಿಮ್ಮ ಪ್ರಶ್ನೆಗೆ ಉತ್ತರಿಸುವುದಿಲ್ಲವೆಂದು ದೃಢೀಕರಿಸಿ." : "Confirm that the published answers do not answer your question before submitting.", code: "insufficiency-confirmation-required" }, { status: 400 });
     }
-    if (!identity && !EMAIL_PATTERN.test(contactEmail)) {
-      return NextResponse.json({ error: "A valid email address is required for guest submissions" }, { status: 400 });
-    }
-    if (!contactEmail && String(contactPhone).trim().length < 7) {
-      return NextResponse.json({ error: "Please provide a valid email address or phone number" }, { status: 400 });
-    }
-
+    const profileEmail = String(identity.profile?.email || (identity.token?.email_verified ? identity.token.email : "")).trim().toLowerCase();
+    const contactEmail = EMAIL_PATTERN.test(profileEmail) ? profileEmail : "";
+    const contactPhone = String(identity.profile?.phoneNumber || "").trim();
     let normalizedPhone = null;
-
-    if (contactPhone) {
-      if (!String(contactPhone).startsWith("+") && (!countryCode || !/^\+\d{1,4}$/.test(countryCode))) {
-        return NextResponse.json(
-          { error: "Invalid country code" },
-          { status: 400 },
-        );
-      }
-
-      const phoneNumber = parsePhoneNumberFromString(String(contactPhone).startsWith("+") ? String(contactPhone).trim() : `${countryCode || "+91"}${String(contactPhone).trim()}`);
-
-      if (!phoneNumber || !phoneNumber.isValid()) {
-        return NextResponse.json(
-          { error: "Please enter a valid phone number" },
-          { status: 400 },
-        );
-      }
-
-      normalizedPhone = phoneNumber.number;
+    if (contactPhone.startsWith("+")) {
+      const phoneNumber = parsePhoneNumberFromString(contactPhone);
+      if (phoneNumber?.isValid()) normalizedPhone = phoneNumber.number;
     }
     const originalQuestion = question;
     const searchReceipt = verifyQnaSearchReceipt(body.searchReceipt, trimmedQuestion);
@@ -107,10 +85,7 @@ export async function POST(req) {
     }
 
     const anonymous = Boolean(isAnonymous);
-    const submitterName = anonymous ? null : String(name || identity?.profile?.displayName || "").trim() || null;
-    if (!anonymous && (!submitterName || submitterName.length < 2)) {
-      return NextResponse.json({ error: "Please provide your name" }, { status: 400 });
-    }
+    const submitterName = anonymous ? null : String(identity.profile?.displayName || "").trim() || null;
     const submission = {
       question_original: originalQuestion,
       question_original_exact: originalQuestion,
@@ -134,7 +109,7 @@ export async function POST(req) {
       status: "pending_review",
       workflowVersion: 2,
       answer_status: null,
-      deliveryPreference: body.deliveryPreference === "email" && contactEmail ? "email" : "none",
+      deliveryPreference: !anonymous && contactEmail ? "email" : "none",
       workflow_history: [],
       createdAt: FieldValue.serverTimestamp(),
       answeredAt: null,

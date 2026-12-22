@@ -1,559 +1,280 @@
-import { useState, useEffect, useRef } from "react";
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import {
-  getCountries,
-  getCountryCallingCode,
-  isValidPhoneNumber,
-} from "libphonenumber-js";
+import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/components/AuthProvider";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { clientUuid } from "@/lib/clientUuid";
 import { mobileAuthHref } from "@/app/app/features/auth/mobileAuthNavigation.js";
+import { qnaSubmissionMatches } from "@/lib/qnaSubmissionSearch";
 
-export default function AskQuestionBox({
-  initialQuestion = "",
-  forceOpen = false,
-  language,
-  onClose,
-}) {
-  const [mode, setMode] = useState("collapsed");
-  const [question, setQuestion] = useState("");
-  const [email, setEmail] = useState("");
+const copy = {
+  en: {
+    title: "How can we help you?",
+    description: "Ask us a question about Islam. We'll also check whether our scholars have answered it before.",
+    question: "Your question",
+    placeholder: "Type your question…",
+    continue: "Continue",
+    supporting: "Your question will be checked against our published answers.",
+    searching: "Checking published answers…",
+    retry: "Retry search",
+    searchFailed: "We couldn’t check the published answers. Please try again.",
+    previous: "Previously asked questions.",
+    noMatches: "We couldn’t find a similar published answer. You can send your question to our scholars.",
+    still: "Still haven't found your answer?",
+    send: "Send your question to our scholars.",
+    anonymous: "Submit anonymously",
+    submit: "Submit my question",
+    submitting: "Submitting…",
+    back: "Edit my question",
+    readAnswer: "Read published answer",
+    answerUnavailable: "Open the published answer",
+    submittingError: "We couldn’t submit your question. Please try again.",
+    signIn: "Sign in to continue",
+    authLoading: "Checking your sign-in…",
+    successTitle: "Your question has been submitted",
+    successBody: "Our scholars will review your question. You can track its progress from your account.",
+    track: "Track my question",
+    length: "Enter a question between 10 and 5,000 characters.",
+  },
+  kn: {
+    title: "ನಾವು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು?",
+    description: "ಇಸ್ಲಾಂ ಕುರಿತು ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಕೇಳಿ. ನಮ್ಮ ವಿದ್ವಾಂಸರು ಇದಕ್ಕೆ ಈಗಾಗಲೇ ಉತ್ತರಿಸಿದ್ದಾರೆಯೇ ಎಂದು ಪರಿಶೀಲಿಸುತ್ತೇವೆ.",
+    question: "ನಿಮ್ಮ ಪ್ರಶ್ನೆ",
+    placeholder: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಬರೆಯಿರಿ…",
+    continue: "ಮುಂದುವರಿಸಿ",
+    supporting: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ನಮ್ಮ ಪ್ರಕಟಿತ ಉತ್ತರಗಳೊಂದಿಗೆ ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ.",
+    searching: "ಪ್ರಕಟಿತ ಉತ್ತರಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…",
+    retry: "ಮತ್ತೆ ಹುಡುಕಿ",
+    searchFailed: "ಪ್ರಕಟಿತ ಉತ್ತರಗಳನ್ನು ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    previous: "ಈ ಹಿಂದೆ ಕೇಳಲಾದ ಪ್ರಶ್ನೆಗಳು.",
+    noMatches: "ಇದಕ್ಕೆ ಹೋಲುವ ಪ್ರಕಟಿತ ಉತ್ತರ ಕಂಡುಬಂದಿಲ್ಲ. ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ವಿದ್ವಾಂಸರಿಗೆ ಕಳುಹಿಸಬಹುದು.",
+    still: "ಇನ್ನೂ ನಿಮ್ಮ ಉತ್ತರ ಸಿಗಲಿಲ್ಲವೇ?",
+    send: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ನಮ್ಮ ವಿದ್ವಾಂಸರಿಗೆ ಕಳುಹಿಸಿ.",
+    anonymous: "ಅನಾಮಧೇಯವಾಗಿ ಸಲ್ಲಿಸಿ",
+    submit: "ನನ್ನ ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸಿ",
+    submitting: "ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ…",
+    back: "ನನ್ನ ಪ್ರಶ್ನೆಯನ್ನು ತಿದ್ದಿ",
+    readAnswer: "ಪ್ರಕಟಿತ ಉತ್ತರ ಓದಿ",
+    answerUnavailable: "ಪ್ರಕಟಿತ ಉತ್ತರ ತೆರೆಯಿರಿ",
+    submittingError: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    signIn: "ಮುಂದುವರಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
+    authLoading: "ನಿಮ್ಮ ಸೈನ್-ಇನ್ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…",
+    successTitle: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸಲಾಗಿದೆ",
+    successBody: "ನಮ್ಮ ವಿದ್ವಾಂಸರು ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಪರಿಶೀಲಿಸುತ್ತಾರೆ. ನಿಮ್ಮ ಖಾತೆಯಿಂದ ಅದರ ಸ್ಥಿತಿಯನ್ನು ನೋಡಬಹುದು.",
+    track: "ನನ್ನ ಪ್ರಶ್ನೆಯನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ",
+    length: "10 ರಿಂದ 5,000 ಅಕ್ಷರಗಳ ನಡುವಿನ ಪ್ರಶ್ನೆಯನ್ನು ನಮೂದಿಸಿ.",
+  },
+};
+
+function answerText(item) {
+  const answer = item?.answer;
+  if (typeof answer === "string") return answer.trim();
+  if (answer && typeof answer === "object") return String(answer.text || answer.content || answer.answer || "").trim();
+  return "";
+}
+
+function QuestionCard({ item, lang, mobile, palette, text }) {
+  const [answer, setAnswer] = useState(answerText(item));
   const [loading, setLoading] = useState(false);
-  const [name, setName] = useState("");
-  const [isAnonymous, setIsAnonymous] = useState(false);
-  const [country, setCountry] = useState("IN");
-  const [phone, setPhone] = useState("");
-  const [submitError, setSubmitError] = useState("");
-  const [similarQuestions, setSimilarQuestions] = useState([]);
-  const [archiveSearchCompleted, setArchiveSearchCompleted] = useState(false);
-  const [checkingSimilar, setCheckingSimilar] = useState(false);
-  const [draftReady, setDraftReady] = useState(false);
-  const qnaInputRef = useRef(null);
-  const submissionRequestRef = useRef(null);
-  const searchReceiptRef = useRef(null);
-  const draftKey = "alansar:qna-submission-draft:v1";
-  const pathname = usePathname();
-  const mobile = pathname?.startsWith("/app");
-  const formTextClass = mobile ? "text-[var(--mobile-text)]" : "text-[#142C54]";
-  const formMutedClass = mobile ? "text-[var(--mobile-text-muted)]" : "text-[#42566E]";
-  const formBrandClass = mobile ? "text-[var(--mobile-brand)]" : "text-[#104B84]";
-  const formOnBrandClass = mobile ? "text-[var(--mobile-on-brand)]" : "text-white";
-  const formPrimaryClass = mobile ? "bg-[var(--mobile-interactive)] hover:bg-[var(--mobile-interactive-hover)]" : "bg-[#0C5598] hover:bg-[#104B84]";
-  const formFocusClass = mobile ? "focus:ring-[var(--mobile-focus)]" : "focus:ring-[#0C5598]";
-  const formFieldClass = mobile
-    ? "border-[var(--mobile-border)] bg-[var(--mobile-surface-secondary)] text-[var(--mobile-text)] placeholder:text-[var(--mobile-text-muted)]"
-    : "border-[#B9C7D6] bg-white text-[#142C54] placeholder:text-[#64748B]";
-
-  const emailIsValid =
-    email.trim() === "" || /^\S+@\S+\.\S+$/.test(email.trim());
-
-  const phoneIsValid =
-    phone.trim() === "" || isValidPhoneNumber(phone.trim(), country);
-
-  const hasContact = email.trim() !== "" || phone.trim() !== "";
-  const { lang: contextLang } = useLanguage();
-  const lang = language === "en" || language === "kn" ? language : contextLang;
-  const { user, profile } = useAuth();
-  const isFormValid =
-    question.trim().length >= 10 &&
-    question.trim().length <= 5000 &&
-    (user ? hasContact : email.trim() !== "") &&
-    emailIsValid &&
-    phoneIsValid &&
-    (isAnonymous || name.trim().length >= 2);
-
-  const reset = () => {
-    setMode("collapsed");
-    setQuestion("");
-    setEmail("");
-    setPhone("");
-    setName("");
-    setIsAnonymous(false);
-    setSubmitError("");
-    setArchiveSearchCompleted(false);
-    searchReceiptRef.current = null;
-    onClose?.();
-  };
-
-  const persistDraft = () => {
+  const [error, setError] = useState(false);
+  const answerPath = mobile
+    ? `/app/qna?answer=${encodeURIComponent(item.id)}`
+    : `/qna/${encodeURIComponent(item.id)}?lang=${lang}`;
+  const onToggle = async (event) => {
+    if (!event.currentTarget.open || answer || loading || error) return;
+    setLoading(true);
     try {
-      window.sessionStorage.setItem(draftKey, JSON.stringify({ question, email, name, phone, country, isAnonymous }));
-    } catch { /* Session storage is optional. */ }
-  };
-
-  const AnonMessage = {
-    kn: {
-      title: "ದಯವಿಟ್ಟು ಗಮನಿಸಿ:",
-      text: "ಇದು ನಿಮ್ಮ ಹೆಸರನ್ನು ಮಾತ್ರ ಮರೆಮಾಡುತ್ತದೆ; ನಿಮ್ಮ ಖಾತೆಯೊಂದಿಗೆ ಸಲ್ಲಿಕೆ ಸಂಪರ್ಕಿತವಾಗಿರುತ್ತದೆ. ಉತ್ತರಕ್ಕಾಗಿ ಮಾನ್ಯ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ಒದಗಿಸಿ.",
-    },
-    en: {
-      title: "Please note:",
-      text: "This hides your name only; the submission remains linked to your account. Provide a valid email address if you want the answer emailed.",
-    },
-  };
-
-  const ValidationMessage = {
-    kn: {
-      contact: "ದಯವಿಟ್ಟು ಇಮೇಲ್ ವಿಳಾಸ ಅಥವಾ ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ಒದಗಿಸಿ.",
-      email: "ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ.",
-      phone: "ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.",
-    },
-    en: {
-      contact: "Please provide either an email address or phone number.",
-      email: "Please enter a valid email address.",
-      phone: "Please enter a valid phone number.",
-    },
-  };
-
-  const SuccessMessage = {
-    en: {
-      title: "Question submitted",
-      text: "Your question has been submitted. Signed-in users can track it in their account. We will email the answer when a valid email address is provided.",
-    },
-    kn: {
-      title: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಸಲ್ಲಿಸಲಾಗಿದೆ",
-      text: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸಲಾಗಿದೆ. ಖಾತೆಗೆ ಪ್ರವೇಶಿಸಿರುವವರು ಅದರ ಸ್ಥಿತಿಯನ್ನು ಖಾತೆಯಲ್ಲಿ ನೋಡಬಹುದು. ಮಾನ್ಯ ಇಮೇಲ್ ವಿಳಾಸ ನೀಡಿದರೆ ಉತ್ತರವನ್ನು ಇಮೇಲ್ ಮಾಡಲಾಗುತ್ತದೆ.",
-    },
-  };
-
-  const formCopy = {
-    en: {
-      prompt: "Have any questions you would like answered?",
-      submit: "Submit your question",
-      question: "Type your question…",
-      anonymous: "Submit anonymously",
-      name: "Your name",
-      email: "Your email",
-      phone: "Your phone number",
-      cancel: "Back to results",
-      submitting: "Submitting…",
-      another: "Ask another question",
-      submissionError: "We could not submit your question. Please try again.",
-      guestEmail: "A valid email address is required for guest submissions.",
-      answerDelivery: "We will deliver the answer to you by email.",
-      country: "Country",
-      searchFailed: "We couldn’t complete a verified Q&A archive search. Please retry before submitting.",
-      signInToSubmit: "Sign in to submit your question",
-      signInRequired: "Sign in before submitting. Your draft will be kept while you sign in.",
-      noArchiveMatches: "No relevant published answers were found. Review your question, then submit if you still need help.",
-    },
-    kn: {
-      prompt: "ನಿಮಗೆ ಉತ್ತರ ಬೇಕಾದ ಯಾವುದೇ ಪ್ರಶ್ನೆಗಳಿವೆಯೇ?",
-      submit: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸಿ",
-      question: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಬರೆಯಿರಿ…",
-      anonymous: "ಅನಾಮಧೇಯವಾಗಿ ಸಲ್ಲಿಸಿ",
-      name: "ನಿಮ್ಮ ಹೆಸರು",
-      email: "ನಿಮ್ಮ ಇಮೇಲ್",
-      phone: "ನಿಮ್ಮ ಫೋನ್ ಸಂಖ್ಯೆ",
-      cancel: "ಫಲಿತಾಂಶಗಳಿಗೆ ಹಿಂತಿರುಗಿ",
-      submitting: "ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ…",
-      another: "ಮತ್ತೊಂದು ಪ್ರಶ್ನೆ ಕೇಳಿ",
-      submissionError:
-        "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-      guestEmail: "ಅತಿಥಿ ಸಲ್ಲಿಕೆಗಳಿಗೆ ಮಾನ್ಯ ಇಮೇಲ್ ವಿಳಾಸ ಅಗತ್ಯವಿದೆ.",
-      answerDelivery: "ನಾವು ಉತ್ತರವನ್ನು ಇಮೇಲ್ ಮೂಲಕ ನಿಮಗೆ ಕಳುಹಿಸುತ್ತೇವೆ.",
-      country: "ದೇಶ",
-      searchFailed: "ಪ್ರಕಟಿತ ಪ್ರಶ್ನೋತ್ತರ ಸಂಗ್ರಹದ ಪರಿಶೀಲನೆಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಸಲ್ಲಿಸುವ ಮೊದಲು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-      signInToSubmit: "ಪ್ರಶ್ನೆ ಸಲ್ಲಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
-      signInRequired: "ಪ್ರಶ್ನೆ ಸಲ್ಲಿಸುವ ಮೊದಲು ಸೈನ್ ಇನ್ ಮಾಡಿ. ಸೈನ್ ಇನ್ ಮಾಡುವಾಗ ನಿಮ್ಮ ಕರಡು ಉಳಿಸಲಾಗುತ್ತದೆ.",
-      noArchiveMatches: "ಸಂಬಂಧಿತ ಪ್ರಕಟಿತ ಉತ್ತರಗಳು ಕಂಡುಬಂದಿಲ್ಲ. ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಪರಿಶೀಲಿಸಿ, ಇನ್ನೂ ಸಹಾಯ ಬೇಕಿದ್ದರೆ ಸಲ್ಲಿಸಿ.",
-    },
-  }[lang];
-
-  useEffect(() => {
-    try {
-      const draft = JSON.parse(window.sessionStorage.getItem(draftKey) || "null");
-      if (draft && typeof draft === "object") {
-        if (typeof draft.question === "string") setQuestion(draft.question);
-        if (typeof draft.email === "string") setEmail(draft.email);
-        if (typeof draft.name === "string") setName(draft.name);
-        if (typeof draft.phone === "string") setPhone(draft.phone);
-        if (typeof draft.country === "string") setCountry(draft.country);
-        if (typeof draft.isAnonymous === "boolean") setIsAnonymous(draft.isAnonymous);
-      }
-    } catch { /* Session storage is optional. */ }
-    setDraftReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (!draftReady) return;
-    try {
-      if (question.trim() || email.trim() || name.trim() || phone.trim()) window.sessionStorage.setItem(draftKey, JSON.stringify({ question, email, name, phone, country, isAnonymous }));
-      else window.sessionStorage.removeItem(draftKey);
-    } catch { /* Session storage is optional. */ }
-  }, [country, draftReady, email, isAnonymous, name, phone, question]);
-
-  useEffect(() => {
-    if (forceOpen) {
-      setMode("input");
-      if (initialQuestion) {
-        setQuestion(initialQuestion);
-      }
-    }
-  }, [forceOpen, initialQuestion]);
-
-  useEffect(() => {
-    if (!profile) return;
-    setName((current) => current || profile.displayName || "");
-    setEmail((current) => current || profile.email || "");
-  }, [profile]);
-
-  const submitQuestion = async (isAnonymousChoice, suggestedQnaIds = []) => {
-    try {
-      if (!user || !searchReceiptRef.current) return;
-      setSubmitError("");
-      setLoading(true);
-      if (!submissionRequestRef.current)
-        submissionRequestRef.current = clientUuid();
-
-      const options = {
+      const response = await fetch("/api/qa-search", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          question,
-          lang,
-          searchReceipt: searchReceiptRef.current,
-          requestId: submissionRequestRef.current,
-          isAnonymous: isAnonymousChoice,
-          email: email.trim(),
-          deliveryPreference: email.trim() ? "email" : "none",
-          countryCode: countryCallingCode,
-          phone: phone.trim(),
-          name: isAnonymousChoice ? null : name.trim(),
-            suggestedQnaIds,
-        }),
-      };
-      const endpoint = "/api/qna/user-submission";
-      const res = await (user
-        ? authenticatedFetch(endpoint, options, user)
-        : fetch(endpoint, options));
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setSubmitError(data?.error || formCopy.submissionError);
-        searchReceiptRef.current = null;
-        setArchiveSearchCompleted(false);
-        setLoading(false);
-        return;
-      }
-      setMode("success");
-      submissionRequestRef.current = null;
-      searchReceiptRef.current = null;
-      setArchiveSearchCompleted(false);
-      setQuestion("");
-      setEmail("");
-      setPhone("");
-      setName("");
-      setIsAnonymous(false);
-      setSimilarQuestions([]);
-      try { window.sessionStorage.removeItem(draftKey); } catch { /* Session storage is optional. */ }
-    } catch (err) {
-      console.error(err);
-      setSubmitError(formCopy.submissionError);
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: item.question, selectedId: item.id, lang }),
+      });
+      const data = await response.json();
+      const found = [data?.bestMatch, ...(Array.isArray(data?.suggestions) ? data.suggestions : [])]
+        .find((candidate) => candidate?.id === item.id);
+      if (response.ok && found) setAnswer(answerText(found));
+      else setError(true);
+    } catch {
+      setError(true);
     } finally {
       setLoading(false);
     }
   };
 
-  const prepareSubmission = async (isAnonymousChoice) => {
-    if (!user || loading || checkingSimilar) return;
-    if (archiveSearchCompleted && searchReceiptRef.current) {
-      void submitQuestion(isAnonymousChoice, []);
-      return;
-    }
-    setSubmitError("");
-    setArchiveSearchCompleted(false);
-    searchReceiptRef.current = null;
-    setCheckingSimilar(true);
-    try {
-      const response = await fetch("/api/qa-search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: question.trim(), lang }) });
-      const data = await response.json();
-      if (!response.ok || data?.success === false || typeof data?.searchReceipt !== "string") {
-        setSubmitError(formCopy.searchFailed);
-        return;
-      }
-      searchReceiptRef.current = data.searchReceipt;
-      const suggestions = Array.isArray(data?.suggestions) ? data.suggestions.slice(0, 3) : [];
-      if (response.ok && suggestions.length) {
-        setSimilarQuestions(suggestions);
-        return;
-      }
-      setArchiveSearchCompleted(true);
-    } catch {
-      setSubmitError(formCopy.searchFailed);
-    }
-    finally { setCheckingSimilar(false); }
-    if (searchReceiptRef.current) void submitQuestion(isAnonymousChoice, []);
-  };
-
-  const submitAnyway = () => {
-    const ids = similarQuestions.map((item) => item.id).filter(Boolean);
-    setSimilarQuestions([]);
-    void submitQuestion(isAnonymous, ids);
-  };
-
-  const countryOptions = getCountries()
-    .map((code) => ({
-      code,
-      name: new Intl.DisplayNames(["en"], { type: "region" }).of(code) || code,
-      callingCode: `+${getCountryCallingCode(code)}`,
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-
-  const selectedCountry = countryOptions.find((item) => item.code === country);
-
-  const countryCallingCode = selectedCountry?.callingCode || "+91";
-
-  return (
-    <div className="w-full flex justify-center px-4 py-5 sm:px-0">
-      <div className={`w-full max-w-2xl rounded-2xl p-4 shadow-sm ring-1 sm:p-6 ${mobile ? "bg-[var(--mobile-surface)] ring-[var(--mobile-border)]" : "bg-white ring-[#DCE4ED]"}`}>
-        {mode === "collapsed" && (
-          <div className="space-y-5 text-center">
-            <p className={`text-lg font-medium ${formTextClass}`}>
-              {formCopy.prompt}
-            </p>
-
-            <button
-              type="button"
-              onClick={() => setMode("input")}
-              className={`min-h-11 rounded-xl px-5 py-3 font-semibold ${formOnBrandClass} transition ${formPrimaryClass}`}
-            >
-              {formCopy.submit}
-            </button>
-          </div>
-        )}
-
-        {mode === "input" && (
-          <form
-            ref={qnaInputRef}
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (isFormValid && !loading && !checkingSimilar) void prepareSubmission(isAnonymous);
-            }}
-            className="space-y-4"
-          >
-            <div className="space-y-1.5">
-              <label
-                htmlFor="qna-question"
-                className={`block text-sm font-semibold ${formTextClass}`}
-              >
-                {formCopy.question}
-              </label>
-              <textarea
-                id="qna-question"
-                placeholder={formCopy.question}
-                enterKeyHint="next"
-                maxLength={5000}
-                value={question}
-                onChange={(e) => {
-                  setQuestion(e.target.value);
-                  setArchiveSearchCompleted(false);
-                  setSimilarQuestions([]);
-                  searchReceiptRef.current = null;
-                }}
-                className={`min-h-32 w-full resize-y rounded-xl border p-4 text-base leading-6 focus:outline-none focus:ring-2 ${formFocusClass} ${formFieldClass}`}
-                rows={4}
-              />
-            </div>
-
-            <label className={`flex min-h-11 items-center gap-2 text-sm ${formMutedClass}`}>
-              <input
-                type="checkbox"
-                checked={isAnonymous}
-                onChange={(e) => setIsAnonymous(e.target.checked)}
-              />
-              {formCopy.anonymous}
-            </label>
-            {isAnonymous && (
-              <div className="py-2 px-4 text-center">
-                <p className="font-medium text-gray-700 ">
-                  <span className="font-medium text-gray-600">
-                    {AnonMessage[lang].title}
-                  </span>
-                  {AnonMessage[lang].text}
-                </p>
-              </div>
-            )}
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="qna-name"
-                  className={`block text-sm font-semibold ${formTextClass}`}
-                >
-                  {formCopy.name}
-                </label>
-                <input
-                  id="qna-name"
-                  type="text"
-                  placeholder={formCopy.name}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className={`min-h-11 w-full rounded-xl border p-3 text-base focus:outline-none focus:ring-2 ${formFocusClass} ${formFieldClass} ${isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""}`}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="qna-email"
-                  className={`block text-sm font-semibold ${formTextClass}`}
-                >
-                  {formCopy.email}
-                </label>
-                <input
-                  id="qna-email"
-                  type="email"
-                  placeholder={formCopy.email}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className={`min-h-11 w-full rounded-xl border p-3 text-base focus:outline-none focus:ring-2 ${formFocusClass} ${formFieldClass} ${isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""}`}
-                />
-              </div>
-              {email.trim() && (
-                <p className={`text-xs ${formMutedClass}`}>
-                  {formCopy.answerDelivery}
-                </p>
-              )}
-
-              <div className="flex w-full min-w-0 gap-2">
-                <label htmlFor="qna-country" className="sr-only">
-                  {formCopy.country}
-                </label>
-                <select
-                  id="qna-country"
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                  aria-label={formCopy.country}
-                  className={`w-[105px] min-w-0 max-w-[105px] shrink-0 rounded-xl border px-3 py-3 text-sm focus:outline-none focus:ring-2 ${formFocusClass} ${formFieldClass} ${
-                    isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""
-                  }`}
-                >
-                  {countryOptions.map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.name} {item.callingCode}
-                    </option>
-                  ))}
-                </select>
-
-                <label htmlFor="qna-phone" className="sr-only">
-                  {formCopy.phone}
-                </label>
-                <input
-                  id="qna-phone"
-                  type="tel"
-                  inputMode="numeric"
-                  placeholder={formCopy.phone}
-                  value={phone}
-                  onChange={(e) => {
-                    const value = e.target.value
-                      .replace(/\D/g, "")
-                      .slice(0, 15);
-                    setPhone(value);
-                  }}
-                  className={`min-h-11 min-w-0 flex-1 rounded-xl border p-3 text-base focus:outline-none focus:ring-2 ${formFocusClass} ${formFieldClass} ${
-                    isAnonymous ? "bg-gray-100 cursor-not-allowed" : ""
-                  }`}
-                />
-              </div>
-              {!user && !email.trim() && phone.trim() && (
-                <p className="text-xs text-amber-700">{formCopy.guestEmail}</p>
-              )}
-            </div>
-            {!hasContact && user && (
-              <p className="text-sm text-[#9B5A00]" role="alert">
-                {ValidationMessage[lang].contact}
-              </p>
-            )}
-
-            {email.trim() !== "" && !emailIsValid && (
-              <p className="text-sm text-[#9B2525]" role="alert">
-                {ValidationMessage[lang].email}
-              </p>
-            )}
-
-            {phone.trim() !== "" && !phoneIsValid && (
-              <p className="text-sm text-[#9B2525]" role="alert">
-                {ValidationMessage[lang].phone}
-              </p>
-            )}
-
-            {submitError && (
-              <p
-                role="alert"
-                className="rounded-xl bg-[#FFF1F1] px-3 py-2 text-sm text-[#9B2525]"
-              >
-                {submitError}
-              </p>
-            )}
-            {similarQuestions.length > 0 && (
-              <section aria-labelledby="similar-questions-heading" className={`rounded-xl border p-4 ${mobile ? "border-[var(--mobile-border)] bg-[var(--mobile-surface-secondary)]" : "border-[#B9CADD] bg-[#F5F9FD]"}`}>
-                <h3 id="similar-questions-heading" className={`font-semibold ${formTextClass}`}>{lang === "kn" ? "ಇದೇ ರೀತಿಯ ಪ್ರಕಟಿತ ಉತ್ತರಗಳು" : "Similar published answers"}</h3>
-                <p className={`mt-1 text-sm ${formMutedClass}`}>{lang === "kn" ? "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸುವ ಮೊದಲು ಇವುಗಳನ್ನು ಪರಿಶೀಲಿಸಿ." : "Review these before submitting your question."}</p>
-                <div className="mt-3 space-y-2">{similarQuestions.map((item) => <a key={item.id} href={mobile ? `/app/qna?answer=${encodeURIComponent(item.id)}` : `/qna/${encodeURIComponent(item.id)}?lang=${lang}`} target="_blank" rel="noreferrer" className={`block rounded-lg p-3 text-sm font-semibold underline ${mobile ? "bg-[var(--mobile-surface)] text-[var(--mobile-interactive)]" : "bg-white text-[#104B84]"}`}>{item.question}</a>)}</div>
-                <div className="mt-3 flex flex-wrap items-center gap-3"><button type="button" onClick={submitAnyway} className={`inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold underline underline-offset-2 ${formBrandClass}`}>{lang === "kn" ? "ಉತ್ತರ ಸಿಗಲಿಲ್ಲವೇ? ಆದರೂ ಸಲ್ಲಿಸಿ" : "Didn’t find your answer? Submit anyway"}</button><a href={mobile ? "/app/submitted" : "/dashboard"} className={`text-sm font-semibold underline ${formBrandClass}`}>{lang === "kn" ? "ನಿಮ್ಮ ಪ್ರಶ್ನೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ" : "Track your questions"}</a></div>
-              </section>
-            )}
-            {archiveSearchCompleted && similarQuestions.length === 0 && <p role="status" className={`rounded-xl border px-3 py-2.5 text-sm leading-5 ${mobile ? "border-[var(--mobile-border)] bg-[var(--mobile-surface-secondary)] text-[var(--mobile-text-muted)]" : "border-[#C8D9E8] bg-[#F5F9FD] text-[#42566E]"}`}>{formCopy.noArchiveMatches}</p>}
-            <p className={`text-right text-xs ${formMutedClass}`}>{user ? <a href={mobile ? "/app/submitted" : "/dashboard"} className={`font-semibold underline ${formBrandClass}`}>{lang === "kn" ? "ನಿಮ್ಮ ಸಲ್ಲಿಸಿದ ಪ್ರಶ್ನೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ" : "Track submitted questions"}</a> : <a onClick={persistDraft} href={mobile ? mobileAuthHref("login", "/app/qna/submit") : `/login?returnTo=${encodeURIComponent("/qna/submit")}`} className={`font-semibold underline ${formBrandClass}`}>{lang === "kn" ? "ಸೈನ್ ಇನ್ ಮಾಡಿ ಮತ್ತು ಪ್ರಶ್ನೆಗಳನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ" : "Sign in to track your questions"}</a>}</p>
-            <div className="flex flex-wrap justify-end gap-3">
-              <button
-                type="button"
-                onClick={reset}
-                className={`min-h-11 rounded-xl border border-[#B9C7D6] px-4 py-2 font-semibold transition ${mobile ? "text-[var(--mobile-interactive)] hover:bg-[var(--mobile-brand-tint)]" : "text-[#0C5598] hover:bg-[#EEF5FC]"}`}
-              >
-                {formCopy.cancel}
-              </button>
-
-              {user ? <button
-                type="submit"
-                disabled={loading || checkingSimilar || !isFormValid}
-                className={`min-h-11 rounded-xl px-4 py-2 font-semibold ${formOnBrandClass} disabled:cursor-not-allowed disabled:opacity-50 ${formPrimaryClass}`}
-              >
-                {checkingSimilar ? (lang === "kn" ? "ಹೋಲಿಕೆಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…" : "Checking similar answers…") : loading ? formCopy.submitting : formCopy.submit}
-              </button> : <a
-                href={mobile
-                  ? mobileAuthHref("login", "/app/qna/submit")
-                  : `/login?returnTo=${encodeURIComponent("/qna/submit")}`}
-                onClick={persistDraft}
-                className={`inline-flex min-h-11 items-center rounded-xl px-4 py-2 font-semibold ${formOnBrandClass} ${formPrimaryClass}`}
-              >{formCopy.signInToSubmit}</a>}
-            </div>
-            {!user && <p className={`text-sm ${formMutedClass}`} role="status">{formCopy.signInRequired}</p>}
-          </form>
-        )}
-
-        {mode === "success" && (
-          <div className="text-center space-y-6">
-            <div className="space-y-4">
-              <h3 className={`text-xl font-semibold ${formTextClass}`}>
-                {SuccessMessage[lang].title}
-              </h3>
-
-              <p className={`text-sm ${formMutedClass}`}>
-                {SuccessMessage[lang].text}
-              </p>
-
-              <button
-                onClick={() => {
-                  setQuestion("");
-                  setEmail("");
-                  setPhone("");
-                  setName("");
-                  setIsAnonymous(false);
-                  onClose?.();
-                }}
-                className="mt-4 px-5 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700"
-              >
-                {formCopy.another}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+  return <details onToggle={onToggle} className={`group rounded-xl border ${palette.border} ${palette.card}`}>
+    <summary className={`flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold ${palette.text} [&::-webkit-details-marker]:hidden`}>
+      <span>{item.question}</span><span aria-hidden="true" className={`shrink-0 text-lg ${palette.brand}`}>＋</span>
+    </summary>
+    <div className={`border-t ${palette.border} px-4 py-3 text-sm leading-6 ${palette.muted}`}>
+      {loading ? <p role="status">{lang === "kn" ? "ಉತ್ತರವನ್ನು ತೆರೆಯಲಾಗುತ್ತಿದೆ…" : "Loading answer…"}</p> : answer ? <p className="whitespace-pre-line">{answer}</p> : <p>{error ? (lang === "kn" ? "ಉತ್ತರವನ್ನು ಇಲ್ಲಿ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ." : "The answer could not be loaded here.") : text.answerUnavailable}</p>}
+      <Link href={answerPath} className={`mt-2 inline-flex min-h-10 items-center font-semibold underline underline-offset-2 ${palette.brand}`}>{text.readAnswer}</Link>
     </div>
-  );
+  </details>;
+}
+
+export default function AskQuestionBox({ initialQuestion = "", language }) {
+  const pathname = usePathname();
+  const mobile = pathname?.startsWith("/app");
+  const { lang: contextLang } = useLanguage();
+  const lang = language === "en" || language === "kn" ? language : contextLang;
+  const t = copy[lang === "kn" ? "kn" : "en"];
+  const { user, profile, loading: authLoading } = useAuth();
+  const [page, setPage] = useState("question");
+  const [question, setQuestion] = useState(initialQuestion);
+  const [matches, setMatches] = useState([]);
+  const [isAnonymous, setIsAnonymous] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [draftReady, setDraftReady] = useState(false);
+  const searchReceipt = useRef(null);
+  const searchSequence = useRef(0);
+  const submissionRequest = useRef(null);
+  const draftKey = "alansar:qna-submission-draft:v2";
+  const returnTo = `/qna/submit${initialQuestion ? `?question=${encodeURIComponent(initialQuestion)}` : ""}`;
+  const mobileReturnTo = `/app/qna/submit${initialQuestion ? `?question=${encodeURIComponent(initialQuestion)}` : ""}`;
+  const palette = mobile ? {
+    surface: "bg-[var(--mobile-surface)]", card: "bg-[var(--mobile-surface-secondary)]",
+    border: "border-[var(--mobile-border)]", text: "text-[var(--mobile-text)]",
+    muted: "text-[var(--mobile-text-muted)]", brand: "text-[var(--mobile-brand)]",
+    primary: "bg-[var(--mobile-interactive)] hover:bg-[var(--mobile-interactive-hover)] text-[var(--mobile-on-brand)]",
+    field: "border-[var(--mobile-border)] bg-[var(--mobile-surface-secondary)] text-[var(--mobile-text)] placeholder:text-[var(--mobile-text-muted)]",
+  } : {
+    surface: "bg-white", card: "bg-[#F7FAFD]", border: "border-[#DCE4ED]",
+    text: "text-[#142C54]", muted: "text-[#42566E]", brand: "text-[#104B84]",
+    primary: "bg-[#0C5598] hover:bg-[#104B84] text-white",
+    field: "border-[#B9C7D6] bg-white text-[#142C54] placeholder:text-[#64748B]",
+  };
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(draftKey) || "null");
+      if (saved && typeof saved.question === "string" && (!initialQuestion || saved.sourceQuestion === initialQuestion)) setQuestion(saved.question);
+      if (saved && typeof saved.isAnonymous === "boolean") setIsAnonymous(saved.isAnonymous);
+    } catch { /* Session storage can be unavailable in a WebView. */ }
+    setDraftReady(true);
+  }, [initialQuestion]);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    try {
+      if (question.trim() || isAnonymous) window.sessionStorage.setItem(draftKey, JSON.stringify({ question, isAnonymous, sourceQuestion: initialQuestion }));
+      else window.sessionStorage.removeItem(draftKey);
+    } catch { /* Session storage can be unavailable in a WebView. */ }
+  }, [draftReady, initialQuestion, isAnonymous, question]);
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user) {
+      try { window.sessionStorage.setItem(draftKey, JSON.stringify({ question, isAnonymous, sourceQuestion: initialQuestion })); } catch { /* optional */ }
+      window.location.replace(mobile ? mobileAuthHref("login", mobileReturnTo) : `/login?returnTo=${encodeURIComponent(returnTo)}`);
+    }
+  }, [authLoading, draftKey, isAnonymous, mobile, mobileReturnTo, question, returnTo, user]);
+
+  const runSearch = async () => {
+    if (searching || submitting || question.trim().length < 10 || question.trim().length > 5000) return;
+    const sequence = ++searchSequence.current;
+    setSearching(true);
+    setSearchFailed(false);
+    setSubmitError("");
+    setPage("results");
+    searchReceipt.current = null;
+    setMatches([]);
+    try {
+      const response = await fetch("/api/qa-search", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: question.trim(), lang }),
+      });
+      const data = await response.json();
+      if (!response.ok || data?.success === false || typeof data?.searchReceipt !== "string") throw new Error("search-failed");
+      if (sequence !== searchSequence.current) return;
+      searchReceipt.current = data.searchReceipt;
+      setMatches(qnaSubmissionMatches(data));
+    } catch {
+      if (sequence === searchSequence.current) setSearchFailed(true);
+    } finally {
+      if (sequence === searchSequence.current) setSearching(false);
+    }
+  };
+
+  const editQuestion = () => {
+    searchSequence.current++;
+    searchReceipt.current = null;
+    setMatches([]);
+    setSearchFailed(false);
+    setSubmitError("");
+    setPage("question");
+  };
+
+  const submitQuestion = async () => {
+    if (submitting || !searchReceipt.current || !user) return;
+    setSubmitting(true);
+    setSubmitError("");
+    submissionRequest.current ||= clientUuid();
+    try {
+      const response = await authenticatedFetch("/api/qna/user-submission", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: question.trim(), lang, searchReceipt: searchReceipt.current,
+          answersInsufficient: true, requestId: submissionRequest.current,
+          isAnonymous, suggestedQnaIds: matches.map((item) => item.id).filter(Boolean),
+        }),
+      }, user);
+      const data = await response.json();
+      if (!response.ok) {
+        if (data?.code === "search-required") {
+          searchReceipt.current = null;
+          setSearchFailed(true);
+        }
+        setSubmitError(data?.error || t.submittingError);
+        return;
+      }
+      submissionRequest.current = null;
+      searchReceipt.current = null;
+      try { window.sessionStorage.removeItem(draftKey); } catch { /* optional */ }
+      setPage("success");
+    } catch {
+      setSubmitError(t.submittingError);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (authLoading || !user || (profile && profile.uid !== user.uid)) {
+    return <div className={`mx-auto mt-5 max-w-2xl rounded-2xl border p-6 text-center text-sm ${palette.surface} ${palette.border} ${palette.muted}`} role="status">{t.authLoading}</div>;
+  }
+
+  return <section className={`mx-auto mt-4 w-full max-w-2xl rounded-2xl border p-5 shadow-sm sm:p-7 ${palette.surface} ${palette.border}`} aria-live="polite">
+    {page === "question" && <div className="space-y-5">
+      <div><h1 className={`text-2xl font-semibold tracking-tight ${palette.text}`}>{t.title}</h1><p className={`mt-2 text-sm leading-6 ${palette.muted}`}>{t.description}</p></div>
+      <form onSubmit={(event) => { event.preventDefault(); void runSearch(); }} className="space-y-4">
+        <label htmlFor="qna-question" className={`block text-sm font-semibold ${palette.text}`}>{t.question}</label>
+        <textarea id="qna-question" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder={t.placeholder} maxLength={5000} rows={6} className={`min-h-40 w-full resize-y rounded-xl border p-4 text-base leading-6 focus:outline-none focus:ring-2 focus:ring-blue-500 ${palette.field}`} />
+        {question.trim().length > 0 && question.trim().length < 10 && <p className="text-sm text-red-700" role="alert">{t.length}</p>}
+        <button type="submit" disabled={question.trim().length < 10 || question.trim().length > 5000} className={`min-h-12 w-full rounded-xl px-5 font-semibold transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50 ${palette.primary}`}>{t.continue}</button>
+        <p className={`text-center text-xs leading-5 ${palette.muted}`}>{t.supporting}</p>
+      </form>
+    </div>}
+
+    {page === "results" && <div className="space-y-5">
+      <div className={`rounded-xl border px-4 py-3 ${palette.border} ${palette.card}`}><p className={`text-xs font-semibold uppercase tracking-wide ${palette.muted}`}>{t.question}</p><p className={`mt-1 whitespace-pre-line text-sm leading-6 ${palette.text}`}>{question}</p></div>
+      {searching ? <div className="space-y-4" aria-busy="true" role="status"><div className="flex items-center gap-3"><span className="size-5 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin motion-reduce:animate-none" aria-hidden="true" /><h2 className={`text-lg font-semibold ${palette.text}`}>{t.searching}</h2></div>{[0, 1, 2].map((item) => <div key={item} className={`space-y-2 rounded-xl border p-4 ${palette.border} ${palette.card}`}><div className="h-4 w-4/5 rounded bg-slate-300/70 motion-safe:animate-pulse motion-reduce:animate-none" /><div className="h-3 w-2/3 rounded bg-slate-300/50 motion-safe:animate-pulse motion-reduce:animate-none" /></div>)}</div> : searchFailed ? <div className="space-y-3"><p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{submitError || t.searchFailed}</p><button type="button" onClick={() => void runSearch()} className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${palette.primary}`}>{t.retry}</button></div> : <>
+        <h2 className={`text-xl font-semibold ${palette.text}`}>{t.previous}</h2>
+        {matches.length ? <div className="space-y-3">{matches.map((item) => <QuestionCard key={item.id} item={item} lang={lang} mobile={mobile} palette={palette} text={t} />)}</div> : <p className={`rounded-xl border p-4 text-sm leading-6 ${palette.border} ${palette.card} ${palette.muted}`}>{t.noMatches}</p>}
+        <div className={`space-y-3 rounded-xl border p-4 sm:p-5 ${palette.border} ${palette.card}`}>
+          <div><h3 className={`font-semibold ${palette.text}`}>{t.still}</h3><p className={`mt-1 text-sm ${palette.muted}`}>{t.send}</p></div>
+          <label className={`flex min-h-11 items-center gap-2 text-sm ${palette.text}`}><input type="checkbox" checked={isAnonymous} onChange={(event) => setIsAnonymous(event.target.checked)} className="size-4 accent-blue-700" />{t.anonymous}</label>
+          {submitError && <p role="alert" className="text-sm text-red-700">{submitError}</p>}
+          <button type="button" onClick={() => void submitQuestion()} disabled={submitting || !searchReceipt.current} className={`min-h-12 w-full rounded-xl px-5 font-semibold transition-colors motion-reduce:transition-none disabled:cursor-wait disabled:opacity-60 ${palette.primary}`}>{submitting ? t.submitting : t.submit}</button>
+          <button type="button" onClick={editQuestion} disabled={submitting} className={`min-h-10 w-full text-sm font-semibold underline underline-offset-2 ${palette.brand}`}>{t.back}</button>
+        </div>
+      </>}
+    </div>}
+
+    {page === "success" && <div className="space-y-4 py-3 text-center"><div className={`mx-auto grid size-12 place-items-center rounded-full ${palette.card} ${palette.brand}`} aria-hidden="true">✓</div><h1 className={`text-2xl font-semibold ${palette.text}`}>{t.successTitle}</h1><p className={`text-sm leading-6 ${palette.muted}`}>{t.successBody}</p><Link href={mobile ? "/app/submitted" : "/dashboard"} className={`inline-flex min-h-12 w-full items-center justify-center rounded-xl px-5 font-semibold ${palette.primary}`}>{t.track}</Link></div>}
+  </section>;
 }

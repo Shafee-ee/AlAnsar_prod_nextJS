@@ -229,15 +229,16 @@ test("Q&A submission keeps signed-in ownership and routes notices only to active
   await auth.revokeRefreshTokens(revoked);
   const response = await call(submit.POST, session("user"), { body: {
     question: "An isolated workflow submission",
-    email: "fixture@example.invalid",
-    name: "Fixture User",
     requestId: "isolated-stage22-question",
     searchReceipt: createQnaSearchReceipt("An isolated workflow submission"),
+    answersInsufficient: true,
   } });
   assert.equal(response.status, 200);
   const { id } = await response.json();
   const question = (await db.collection("qna_submissions").doc(id).get()).data();
   assert.equal(question.userId, "user");
+  assert.equal(question.email, emailFor("user"));
+  assert.equal(question.name, null);
   assert.equal(question.status, "pending_review");
   const events = await db.collection("notification_events").where("subject.id", "==", id).get();
   assert.equal(events.size, 1);

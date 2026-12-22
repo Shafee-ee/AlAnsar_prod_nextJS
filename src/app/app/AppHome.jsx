@@ -92,7 +92,7 @@ const copy = {
       "Dates and observances",
       "Send a question to our team",
     ],
-    askQuestion: "Submit your question",
+    askQuestion: "Ask a Question",
     didntFind: "Didn't find the answer you were looking for?",
     askQuestionPrompt: "Didn't find your answer? Submit a question",
     nav: ["Home", "Explore", "Saved", "Profile"],
@@ -154,7 +154,7 @@ const copy = {
       "ದಿನಾಂಕಗಳು ಮತ್ತು ಆಚರಣೆಗಳು",
       "ನಮ್ಮ ತಂಡಕ್ಕೆ ಪ್ರಶ್ನೆ ಕಳುಹಿಸಿ",
     ],
-    askQuestion: "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸಿ",
+    askQuestion: "ಪ್ರಶ್ನೆ ಕೇಳಿ",
     didntFind: "ನೀವು ಹುಡುಕುತ್ತಿದ್ದ ಉತ್ತರ ಸಿಗಲಿಲ್ಲವೇ?",
     askQuestionPrompt: "ನಿಮ್ಮ ಉತ್ತರ ಸಿಗಲಿಲ್ಲವೇ? ಪ್ರಶ್ನೆಯನ್ನು ಸಲ್ಲಿಸಿ",
     nav: ["ಮುಖಪುಟ", "ಅನ್ವೇಷಿಸಿ", "ಉಳಿಸಿದವು", "ಪ್ರೊಫೈಲ್"],
@@ -851,6 +851,10 @@ export default function AppHome() {
                 </button>
               </div>
             </form>
+
+            <Link href={`/app/qna/submit${query.trim() ? `?question=${encodeURIComponent(query.trim())}` : ""}`} className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-[#142C54] px-4 text-sm font-semibold text-[#142C54] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#142C54]">
+              {t.askQuestion}
+            </Link>
 
             {hasSearch && (
               <div className="mt-4" aria-live="polite">

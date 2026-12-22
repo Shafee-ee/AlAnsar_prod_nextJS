@@ -12,14 +12,14 @@ import { manageAccountAccess } from "@/lib/accountAccess";
 import { NOTIFICATION_INBOX } from "@/lib/notificationEvents";
 import { canReadInboxNotice, notificationInboxQuery } from "@/lib/notificationInbox";
 import { readReleasedQna } from "@/lib/releasedQna";
-import { canAssignQuestion, canEditAssignedAnswer, canEditSubmittedAnswer, isRejectedAnswer, USTAAD_QUEUES, WORKFLOW_STATUSES } from "@/lib/qnaWorkflow";
+import { canAssignQuestion, canEditAssignedAnswer, canEditSubmittedAnswer, isAccountWorkflowSubmission, isRejectedAnswer, USTAAD_QUEUES, WORKFLOW_STATUSES } from "@/lib/qnaWorkflow";
 import { staffAssignees, staffQuestion, staffQueueCounts, workflowVersion } from "@/lib/staffWorkflow";
 import { isContentId } from "@/lib/contentIdentifiers";
 import { listUstaadAssignments, ustaadAssignment, ustaadCounts } from "@/lib/ustaadWorkflow";
 import { createQnaNotification, qnaNotification } from "@/lib/qnaNotificationEvents";
 
 const staffActions = new Set(["save-question", "approve-question", "reject-question", "assign",
-  "edit-submission", "request-revision", "reject-answer", "publish"]);
+  "return-to-review", "edit-submission", "request-revision", "reject-answer", "publish"]);
 const answerActions = new Set(["save-answer", "submit-answer"]);
 const adminRoles = [ROLE.ADMIN, ROLE.SUPERADMIN];
 const elevated = (identity) => identity.roles.some((role) => adminRoles.includes(role));
@@ -47,7 +47,7 @@ async function questionForRole(doc, role) {
       }),
     };
   }
-  const result = { ...data, id: doc.id, workflowRevision: workflowVersion(doc) };
+  const result = { ...data, id: doc.id, accountWorkflow: isAccountWorkflowSubmission(data), workflowRevision: workflowVersion(doc) };
   if (role === ROLE.USTAAD) {
     delete result.email;
     delete result.phone;
@@ -342,7 +342,7 @@ export async function POST(request) {
     const priorOperation = await operationRef.get();
     if (priorOperation.exists) return await replay(priorOperation.data());
     if (body.expectedVersion !== undefined && body.expectedVersion !== workflowVersion(snap)) throw conflict();
-    const update = (data, event, details = {}, target, events = []) => adminDB.runTransaction(async (transaction) => {
+    const update = (data, event, details = {}, target, events = [], guard = null) => adminDB.runTransaction(async (transaction) => {
       const [current, recorded] = await Promise.all([transaction.get(ref), transaction.get(operationRef)]);
       await recheckActor(transaction, identity);
       if (recorded.exists) {
@@ -350,6 +350,7 @@ export async function POST(request) {
         return recorded.data();
       }
       if (!current.exists || !current.updateTime.isEqual(snap.updateTime)) throw conflict();
+      if (guard && !guard(current.data())) throw conflict();
       if (target) {
         const currentTarget = await transaction.get(target.ref);
         if (!currentTarget.exists || !currentTarget.updateTime.isEqual(target.updateTime)) throw conflict();
@@ -371,7 +372,9 @@ export async function POST(request) {
     }
 
     if (body.action === "approve-question" || body.action === "reject-question") {
-      if (!elevated(identity) || q.status !== "pending_review") return NextResponse.json({ error: "Question is not awaiting review" }, { status: 409 });
+      const recoveryRejection = body.action === "reject-question" && q.status === "approved"
+        && !q.assigneeUid && isAccountWorkflowSubmission(q);
+      if (!elevated(identity) || (q.status !== "pending_review" && !recoveryRejection)) return NextResponse.json({ error: "Question is not awaiting review or eligible for recovery" }, { status: 409 });
       if (body.action === "reject-question" && !String(body.reason || "").trim()) return NextResponse.json({ error: "A rejection reason is required" }, { status: 400 });
       const status = body.action === "approve-question" ? "approved" : "rejected";
       const reviewedAt = new Date();
@@ -382,18 +385,33 @@ export async function POST(request) {
       if (status === "approved" && (!moderationChanges.question_corrected_en || !moderationChanges.question_corrected_kn)) {
         return NextResponse.json({ error: "Both corrected question versions are required before approval" }, { status: 400 });
       }
+      const recoveryGuard = recoveryRejection ? (current) => isAccountWorkflowSubmission(current)
+        && current.status === "approved" && !current.assigneeUid : null;
       const repeated = await update({ ...moderationChanges, status, rejectionReason: body.reason || null, reviewedAt }, status, { reason: body.reason || null }, null,
         q.userId ? [qnaNotification({
           id: stableDocumentId(`qna:${operationId}:owner`), type: "qna.owner-update", questionId: ref.id,
           audience: { kind: "owner", uid: q.userId }, actorUid: identity.uid, variant: status,
           expectedStatus: status,
-        })] : []);
+        })] : [], recoveryGuard);
       if (repeated) return await replay(repeated);
       if (!q.userId && q.email && q.deliveryPreference === "email") {
         const title = status === "approved" ? "Your question was approved" : "Your question was not accepted";
         const message = status === "approved" ? "Your question has been approved and is being prepared for an answer." : body.reason || "Your question was not accepted.";
         await deliverQnaEmail({ db: adminDB, submissionId: ref.id, kind: `status:${status}`, send: ({ idempotencyKey }) => sendQuestionStatusEmail({ email: q.email, title, message, idempotencyKey }) });
       }
+      return NextResponse.json({ success: true });
+    }
+    if (body.action === "return-to-review") {
+      if (!elevated(identity) || !isAccountWorkflowSubmission(q) || q.status !== "approved" || q.assigneeUid) {
+        return NextResponse.json({ error: "Only approved, unassigned account-workflow questions can return to review" }, { status: 409 });
+      }
+      const guard = (current) => isAccountWorkflowSubmission(current)
+        && current.status === "approved" && !current.assigneeUid;
+      const repeated = await update({
+        status: "pending_review", reviewedAt: FieldValue.delete(), rejectionReason: FieldValue.delete(),
+        updatedAt: FieldValue.serverTimestamp(),
+      }, "returned_to_review", { previousStatus: "approved" }, null, [], guard);
+      if (repeated) return await replay(repeated);
       return NextResponse.json({ success: true });
     }
     if (body.action === "assign") {

@@ -89,6 +89,7 @@ function ReviewActions({ q, assignees, currentUid, t, busy, direct, onAction }) 
   const [validation, setValidation] = useState("");
   const pending = q.status === "pending_review";
   const submitted = q.status === "answer_submitted";
+  const approvedUnassigned = q.accountWorkflow === true && q.status === "approved" && !q.assigneeUid;
   const editable = canEditSubmittedAnswer(q);
   const assignable = canAssignQuestion(q);
   const assignmentAction = q.assigneeUid ? "reassign" : "assign";
@@ -96,7 +97,9 @@ function ReviewActions({ q, assignees, currentUid, t, busy, direct, onAction }) 
   function prepare(action) {
     setValidation("");
     let payload = { action };
-    if (["save-question", "approve-question"].includes(action)) {
+    if (action === "return-to-review") {
+      payload = { ...payload };
+    } else if (["save-question", "approve-question"].includes(action)) {
       const { questionCorrectedEn, questionCorrectedKn } = values;
       if (!questionCorrectedEn.trim() || !questionCorrectedKn.trim()) {
         setValidation("requiredQuestion");
@@ -138,9 +141,9 @@ function ReviewActions({ q, assignees, currentUid, t, busy, direct, onAction }) 
       {!direct && (pending || editable
         ? <TextFields fields={pending ? questionFields : [...questionFields, ...answerFields]} values={values} setValues={setValues} busy={busy} t={t} />
         : <EditorialText q={q} t={t} />)}
-      {(pending || submitted) && (
+      {(pending || submitted || approvedUnassigned) && (
         <div>
-          <label htmlFor={reasonId} className="block text-sm font-semibold">{pending ? t.rejectReason : t.reason}</label>
+          <label htmlFor={reasonId} className="block text-sm font-semibold">{pending || approvedUnassigned ? t.rejectReason : t.reason}</label>
           <textarea id={reasonId} className={staffInput} value={reason} onChange={(event) => setReason(event.target.value)} disabled={busy} rows={3} />
         </div>
       )}
@@ -150,6 +153,9 @@ function ReviewActions({ q, assignees, currentUid, t, busy, direct, onAction }) 
       {editable && !direct && <div className="flex flex-wrap gap-2">
         {submitted && button("publish", true)}{button("edit-submission")}
         {submitted && <>{button("request-revision")}{button("reject-answer")}</>}
+      </div>}
+      {approvedUnassigned && <div className="flex flex-wrap gap-2">
+        {button("return-to-review")}{button("reject-question", false, !reason.trim())}
       </div>}
       {assignable && (assignees.length ? (
         <div className="space-y-2">

@@ -1,7 +1,7 @@
 import { adminDB } from "@/lib/firebaseAdmin";
 import { getAuth } from "firebase-admin/auth";
 import { ROLE } from "./roles.js";
-import { STAFF_QUEUE_COUNTS } from "./qnaWorkflow.js";
+import { isAccountWorkflowSubmission, STAFF_QUEUE_COUNTS } from "./qnaWorkflow.js";
 
 
 export function workflowVersion(doc) {
@@ -18,6 +18,7 @@ export function staffQuestion(doc, detail = false) {
   return {
     id: doc.id, question: detail ? question : Array.from(question).slice(0, 280).join(""),
     createdAt: q.createdAt, status: q.status, answer_status: q.answer_status,
+    accountWorkflow: isAccountWorkflowSubmission(q),
     assigneeUid: q.assigneeUid, assigneeName: displayName(q.assigneeName),
     ...(detail && {
       version: workflowVersion(doc),

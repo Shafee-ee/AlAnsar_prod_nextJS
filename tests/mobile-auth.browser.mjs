@@ -3316,6 +3316,176 @@ async function confirmWorkflow(page, label, statusText) {
 }
 
 test(
+  "CF-010 recovers approved unassigned questions with guarded transitions, history and owner tracking",
+  { timeout: 100000 },
+  async (t) => {
+    const adminUid = "cf010-recovery-admin";
+    const superUid = "cf010-recovery-super";
+    const ustaadUid = "cf010-recovery-ustaad";
+    const ownerUid = "cf010-recovery-owner";
+    const [adminEmail, superEmail, ustaadEmail, ownerEmail] = await Promise.all([
+      seed(adminUid, "admin"), seed(superUid, "superadmin"), seed(ustaadUid, "ustaad"), seed(ownerUid, "user"),
+    ]);
+    const [adminToken, superToken, ustaadToken, ownerToken] = await Promise.all(
+      [adminEmail, superEmail, ustaadEmail, ownerEmail].map(signInToken),
+    );
+    const returnId = "cf010-return-existing-approved";
+    const returnQuestion = "CF-010 existing approved question for recovery";
+    await seedPersonalSubmission(returnId, ownerUid, {
+      status: "approved", answer_status: null, assigneeUid: null,
+      question_original_exact: returnQuestion, question_corrected_en: "Corrected English stays intact.",
+      question_corrected_kn: "ತಿದ್ದಿದ ಕನ್ನಡ ಪಠ್ಯ ಉಳಿಯಬೇಕು.", reviewedAt: new Date(), rejectionReason: "stale note",
+    });
+    const detail = await workflowDetail(adminToken, returnId);
+    assert.equal(detail.question.accountWorkflow, true);
+    const version = detail.question.version;
+    const returnAction = { action: "return-to-review", questionId: returnId, expectedVersion: version, operationId: "cf010-return-operation" };
+    assert.equal((await workflowPost(null, returnAction)).status, 401);
+    assert.equal((await workflowPost(ustaadToken, returnAction)).status, 403);
+    assert.equal((await workflowPost(ownerToken, returnAction)).status, 403);
+    assert.equal((await workflowPost(adminToken, { ...returnAction, expectedVersion: "stale-version" })).status, 409);
+
+    const pageContext = await pageFor(t, 360);
+    const { page } = pageContext;
+    await loginForStaffPage(page, adminEmail, `${staffQaPath}/${returnId}`);
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 860 });
+      await page.getByRole("button", { name: "Return to review", exact: true }).waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      for (const label of ["Return to review", "Reject question"]) {
+        const box = await page.getByRole("button", { name: label, exact: true }).boundingBox();
+        assert.ok(box && box.x >= 0 && box.x + box.width <= width && box.height >= 44, `${label} at ${width}px: ${JSON.stringify(box)}`);
+      }
+      await page.screenshot({ path: `/tmp/cf010-moderation-en-${width}.png`, fullPage: true });
+    }
+    await page.getByLabel("Rejection reason", { exact: true }).fill("Cancel this confirmation fixture.");
+    await page.getByRole("button", { name: "Reject question", exact: true }).click();
+    const mobileDialog = page.getByRole("dialog", { name: "Reject question" });
+    await mobileDialog.waitFor();
+    await mobileDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await mobileDialog.waitFor({ state: "hidden" });
+    assert.equal((await db.collection("qna_submissions").doc(returnId).get()).data().status, "approved");
+    await page.getByRole("button", { name: "Language: English", exact: true }).click();
+    await page.getByRole("option", { name: "ಕನ್ನಡ", exact: true }).click();
+    await page.getByRole("button", { name: "ಪರಿಶೀಲನೆಗೆ ಹಿಂತಿರುಗಿಸಿ", exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await page.screenshot({ path: "/tmp/cf010-moderation-kn-390.png", fullPage: true });
+    await page.getByRole("button", { name: "ಭಾಷೆ: ಕನ್ನಡ", exact: true }).click();
+    await page.getByRole("option", { name: "English", exact: true }).click();
+    const beforeEvents = (await db.collection("notification_events").where("subject.id", "==", returnId).get()).size;
+    const returnRequest = page.waitForRequest((request) => request.url().includes(staffWorkflowPath)
+      && request.method() === "POST" && request.postDataJSON()?.action === "return-to-review");
+    await page.getByRole("button", { name: "Return to review", exact: true }).click();
+    const returnPayload = (await returnRequest).postDataJSON();
+    await page.getByText("Workflow updated.", { exact: true }).waitFor();
+    let recovered = (await db.collection("qna_submissions").doc(returnId).get()).data();
+    assert.equal(recovered.status, "pending_review");
+    assert.equal(recovered.reviewedAt, undefined);
+    assert.equal(recovered.rejectionReason, undefined);
+    assert.equal(recovered.question_original_exact, returnQuestion);
+    assert.equal(recovered.question_corrected_en, "Corrected English stays intact.");
+    assert.equal(recovered.question_corrected_kn, "ತಿದ್ದಿದ ಕನ್ನಡ ಪಠ್ಯ ಉಳಿಯಬೇಕು.");
+    assert.equal(recovered.answer_en, "Unpublished draft");
+    const returnHistory = await db.collection("qna_submissions").doc(returnId).collection("history").get();
+    assert.equal(returnHistory.docs.filter((doc) => doc.data().event === "returned_to_review").length, 1);
+    assert.equal(returnHistory.docs.find((doc) => doc.data().event === "returned_to_review").data().actorUid, adminUid);
+    assert.equal((await db.collection("notification_events").where("subject.id", "==", returnId).get()).size, beforeEvents);
+    assert.equal((await db.collection("qna_submissions").doc(returnId).get()).id, returnId);
+    let tracked = await personalRequest(`/api/workflow/submitted?id=${returnId}`, ownerToken);
+    assert.equal((await tracked.json()).submission.status, "received");
+    const replay = await workflowPost(adminToken, returnPayload);
+    assert.equal(replay.status, 200);
+    assert.equal((await db.collection("qna_submissions").doc(returnId).collection("history").get()).docs.filter((doc) => doc.data().event === "returned_to_review").length, 1);
+
+    const rejectId = "cf010-reject-approved-question";
+    const rejectQuestion = "CF-010 approved question to reject";
+    await seedPersonalSubmission(rejectId, ownerUid, {
+      status: "approved", answer_status: null, assigneeUid: null,
+      question_original_exact: rejectQuestion, question_corrected_en: "Corrected English is preserved.",
+      question_corrected_kn: "ತಿದ್ದಿದ ಕನ್ನಡ ಪಠ್ಯ ಉಳಿಯುತ್ತದೆ.",
+    });
+    const rejectDetail = await workflowDetail(superToken, rejectId);
+    const rejectAction = { action: "reject-question", questionId: rejectId, expectedVersion: rejectDetail.question.version, operationId: "cf010-reject-operation" };
+    assert.equal((await workflowPost(superToken, rejectAction)).status, 400);
+    assert.equal((await workflowPost(ustaadToken, { ...rejectAction, reason: "Unauthorized." })).status, 403);
+    assert.equal((await workflowPost(ownerToken, { ...rejectAction, reason: "Unauthorized." })).status, 403);
+    const rejectQuestionResponse = await page.getByRole("button", { name: "Language: English", exact: true }).count();
+    assert.equal(rejectQuestionResponse, 1);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(origin + "/admin/workflow");
+    await page.getByRole("heading", { name: "Admin dashboard", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Approved / unassigned", exact: true }).click();
+    const rejectCard = page.locator("article").filter({ hasText: rejectQuestion });
+    await rejectCard.getByRole("button", { name: "Open", exact: true }).click();
+    await page.getByLabel("Rejection reason", { exact: true }).fill("Approved in error; close this question.");
+    await page.getByRole("button", { name: "Reject question", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Reject question" });
+    await dialog.waitFor();
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal((await db.collection("qna_submissions").doc(rejectId).get()).data().status, "approved");
+    await page.getByRole("button", { name: "Reject question", exact: true }).click();
+    const rejectionRequest = page.waitForRequest((request) => request.url().includes("/api/workflow")
+      && request.method() === "POST" && request.postDataJSON()?.action === "reject-question");
+    await page.getByRole("dialog", { name: "Reject question" }).getByRole("button", { name: "Reject question", exact: true }).click();
+    const rejectionPayload = (await rejectionRequest).postDataJSON();
+    await page.getByText("Saved successfully.", { exact: true }).waitFor();
+    let rejected = (await db.collection("qna_submissions").doc(rejectId).get()).data();
+    assert.equal(rejected.status, "rejected");
+    assert.equal(rejected.rejectionReason, "Approved in error; close this question.");
+    assert.equal(rejected.question_original_exact, rejectQuestion);
+    assert.equal(rejected.question_corrected_en, "Corrected English is preserved.");
+    assert.equal(rejected.question_corrected_kn, "ತಿದ್ದಿದ ಕನ್ನಡ ಪಠ್ಯ ಉಳಿಯುತ್ತದೆ.");
+    const rejectHistory = await db.collection("qna_submissions").doc(rejectId).collection("history").get();
+    assert.equal(rejectHistory.docs.filter((doc) => doc.data().event === "rejected").length, 1);
+    assert.equal(rejectHistory.docs.find((doc) => doc.data().event === "rejected").data().actorUid, adminUid);
+    let rejectionEvents = (await db.collection("notification_events").where("subject.id", "==", rejectId).get()).docs.map((doc) => doc.data());
+    assert.equal(rejectionEvents.filter((event) => event.type === "qna.owner-update" && event.payload.variant === "rejected").length, 1);
+    tracked = await personalRequest(`/api/workflow/submitted?id=${rejectId}`, ownerToken);
+    assert.equal((await tracked.json()).submission.status, "closed");
+    assert.equal((await workflowPost(adminToken, rejectionPayload)).status, 200);
+    rejectionEvents = (await db.collection("notification_events").where("subject.id", "==", rejectId).get()).docs.map((doc) => doc.data());
+    assert.equal(rejectionEvents.filter((event) => event.type === "qna.owner-update" && event.payload.variant === "rejected").length, 1);
+
+    const anonymousId = "cf010-anonymous-rejection-email";
+    await seedPersonalSubmission(anonymousId, null, { status: "approved", answer_status: null, assigneeUid: null,
+      isAnonymous: true, email: "cf010-anonymous@example.invalid", deliveryPreference: "email" });
+    const anonymousVersion = (await workflowDetail(adminToken, anonymousId)).question.version;
+    assert.equal((await workflowPost(superToken, { action: "reject-question", questionId: anonymousId,
+      expectedVersion: anonymousVersion, operationId: "cf010-anon-reject", reason: "Not suitable for publication." })).status, 200);
+    assert.deepEqual(workflowEmails.get("cf010-anonymous@example.invalid"), ["Your question was not accepted"]);
+
+    const legacyId = "cf010-legacy-approved-unassigned";
+    await db.collection("qna_submissions").doc(legacyId).set({ status: "approved", question_original: "Legacy approved question", createdAt: new Date() });
+    assert.equal((await workflowPost(adminToken, { action: "return-to-review", questionId: legacyId, operationId: "cf010-legacy-return" })).status, 409);
+    const assignedId = "cf010-already-assigned";
+    await seedPersonalSubmission(assignedId, ownerUid, { status: "approved", assigneeUid: ustaadUid });
+    const assignedVersion = (await workflowDetail(adminToken, assignedId)).question.version;
+    assert.equal((await workflowPost(adminToken, { action: "return-to-review", questionId: assignedId, expectedVersion: assignedVersion, operationId: "cf010-assigned-return" })).status, 409);
+    const pendingId = "cf010-nonapproved-pending";
+    await seedPersonalSubmission(pendingId, ownerUid, { status: "pending_review", assigneeUid: null });
+    const pendingVersion = (await workflowDetail(adminToken, pendingId)).question.version;
+    assert.equal((await workflowPost(adminToken, { action: "return-to-review", questionId: pendingId, expectedVersion: pendingVersion, operationId: "cf010-pending-return" })).status, 409);
+    for (const action of ["return-to-review", "reject-question"]) {
+      const raceId = `cf010-race-${action}`;
+      await seedPersonalSubmission(raceId, ownerUid, { status: "approved", answer_status: null, assigneeUid: null });
+      const raceVersion = (await workflowDetail(adminToken, raceId)).question.version;
+      const recovery = workflowPost(adminToken, { action, questionId: raceId, expectedVersion: raceVersion,
+        operationId: `cf010-race-${action}-recover`, ...(action === "reject-question" && { reason: "Concurrent recovery test." }) });
+      const assignment = workflowPost(adminToken, { action: "assign", questionId: raceId, expectedVersion: raceVersion,
+        operationId: `cf010-race-${action}-assign`, assigneeUid: ustaadUid });
+      const results = await Promise.all([recovery, assignment]);
+      assert.deepEqual(results.map((response) => response.status).sort(), [200, 409]);
+      const raced = (await db.collection("qna_submissions").doc(raceId).get()).data();
+      assert.ok(raced.status === "assigned" || raced.status === "pending_review" || raced.status === "rejected");
+      assert.equal(Boolean(raced.assigneeUid), raced.status === "assigned");
+      const entries = (await db.collection("qna_submissions").doc(raceId).collection("history").get()).docs;
+      assert.equal(entries.length, 1);
+    }
+  },
+);
+
+test(
   "mobile Q&A queues restore page and scroll and fit long English and Kannada content",
   { timeout: 65000 },
   async (t) => {

@@ -23,14 +23,14 @@ export const staffCopy = {
     rejectReason: "Rejection reason", history: "Workflow history", noHistory: "No workflow events yet.",
     events: {
       question_submitted: "Question submitted", question_corrections_saved: "Question corrections saved",
-      approved: "Question approved", rejected: "Question rejected", assigned: "Assigned", reassigned: "Reassigned",
+      approved: "Question approved", returned_to_review: "Returned to review", rejected: "Question rejected", assigned: "Assigned", reassigned: "Reassigned",
       answer_draft_saved: "Answer draft saved", answer_submitted: "Answer submitted", revision_requested: "Revision requested",
       answer_rejected: "Answer rejected", admin_edited_submission: "Administrator saved edits",
       approved_for_publication: "Approved for publication", published: "Published",
       superadmin_answer_submitted_for_direct_publish: "Superadmin submitted answer for publication",
     },
     actions: {
-      "save-question": "Save question edits", "approve-question": "Approve question", "reject-question": "Reject question",
+      "save-question": "Save question edits", "approve-question": "Approve question", "return-to-review": "Return to review", "reject-question": "Reject question",
       assign: "Assign question", reassign: "Reassign question", "edit-submission": "Save answer edits",
       "request-revision": "Request revision", "reject-answer": "Reject answer", publish: "Approve and publish",
     },
@@ -76,14 +76,14 @@ export const staffCopy = {
     rejectReason: "ತಿರಸ್ಕಾರದ ಕಾರಣ", history: "ಕಾರ್ಯಪ್ರವಾಹದ ಇತಿಹಾಸ", noHistory: "ಇನ್ನೂ ಯಾವುದೇ ದಾಖಲೆಗಳಿಲ್ಲ.",
     events: {
       question_submitted: "ಪ್ರಶ್ನೆ ಸಲ್ಲಿಸಲಾಗಿದೆ", question_corrections_saved: "ಪ್ರಶ್ನೆಯ ತಿದ್ದುಪಡಿಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ",
-      approved: "ಪ್ರಶ್ನೆ ಅನುಮೋದಿಸಲಾಗಿದೆ", rejected: "ಪ್ರಶ್ನೆ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ", assigned: "ವಹಿಸಲಾಗಿದೆ", reassigned: "ಮತ್ತೊಬ್ಬರಿಗೆ ವಹಿಸಲಾಗಿದೆ",
+      approved: "ಪ್ರಶ್ನೆ ಅನುಮೋದಿಸಲಾಗಿದೆ", returned_to_review: "ಪರಿಶೀಲನೆಗೆ ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ", rejected: "ಪ್ರಶ್ನೆ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ", assigned: "ವಹಿಸಲಾಗಿದೆ", reassigned: "ಮತ್ತೊಬ್ಬರಿಗೆ ವಹಿಸಲಾಗಿದೆ",
       answer_draft_saved: "ಉತ್ತರದ ಕರಡು ಉಳಿಸಲಾಗಿದೆ", answer_submitted: "ಉತ್ತರ ಸಲ್ಲಿಸಲಾಗಿದೆ", revision_requested: "ತಿದ್ದುಪಡಿ ಕೋರಲಾಗಿದೆ",
       answer_rejected: "ಉತ್ತರ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ", admin_edited_submission: "ನಿರ್ವಾಹಕರ ತಿದ್ದುಪಡಿಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ",
       approved_for_publication: "ಪ್ರಕಟಣೆಗೆ ಅನುಮೋದಿಸಲಾಗಿದೆ", published: "ಪ್ರಕಟಿಸಲಾಗಿದೆ",
       superadmin_answer_submitted_for_direct_publish: "ಮುಖ್ಯ ನಿರ್ವಾಹಕರು ಪ್ರಕಟಣೆಗೆ ಉತ್ತರ ಸಲ್ಲಿಸಿದ್ದಾರೆ",
     },
     actions: {
-      "save-question": "ಪ್ರಶ್ನೆಯ ತಿದ್ದುಪಡಿಗಳನ್ನು ಉಳಿಸಿ", "approve-question": "ಪ್ರಶ್ನೆಯನ್ನು ಅನುಮೋದಿಸಿ", "reject-question": "ಪ್ರಶ್ನೆಯನ್ನು ತಿರಸ್ಕರಿಸಿ",
+      "save-question": "ಪ್ರಶ್ನೆಯ ತಿದ್ದುಪಡಿಗಳನ್ನು ಉಳಿಸಿ", "approve-question": "ಪ್ರಶ್ನೆಯನ್ನು ಅನುಮೋದಿಸಿ", "return-to-review": "ಪರಿಶೀಲನೆಗೆ ಹಿಂತಿರುಗಿಸಿ", "reject-question": "ಪ್ರಶ್ನೆಯನ್ನು ತಿರಸ್ಕರಿಸಿ",
       assign: "ಪ್ರಶ್ನೆಯನ್ನು ವಹಿಸಿ", reassign: "ಪ್ರಶ್ನೆಯನ್ನು ಮರುವಹಿಸಿ", "edit-submission": "ಉತ್ತರದ ತಿದ್ದುಪಡಿಗಳನ್ನು ಉಳಿಸಿ",
       "request-revision": "ತಿದ್ದುಪಡಿ ಕೋರಿರಿ", "reject-answer": "ಉತ್ತರವನ್ನು ತಿರಸ್ಕರಿಸಿ", publish: "ಅನುಮೋದಿಸಿ ಪ್ರಕಟಿಸಿ",
     },

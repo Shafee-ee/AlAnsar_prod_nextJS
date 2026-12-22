@@ -56,6 +56,10 @@ These are newly agreed requirements, not completed work. Preserve earlier scope 
 
 **Confirmed:** replace single-verse pages with a continuous paginated reading experience. Keep complete short Surahs on one page where they fit. Paginate longer Surahs according to available reading space and selected font size. Preserve Arabic text accuracy, right-to-left layout, audio, bookmarks, themes and reading position. **Design approval is required before implementation.** This requirement is recorded only; design and implementation have not started.
 
+### CF-010 acceptance and CF-011 design approval — 23 December 2026
+
+The user manually accepted CF-010 after confirming that question rejection works as intended and the moderation interface looks correct. For CF-011, the user approved the traditional continuous RTL reading direction, Amiri Quran with its bundled license and native Arabic-number Ayah markers where supported, an approximately 28px default, viewport/font-size-based pagination, and preservation of existing Quran data and reading features. Implementation is authorized locally; deployment and APK rebuild are not authorized.
+
 ---
 
 Only explicitly approved requirements shall be added to this document. It serves as the source of truth for additional development scope.

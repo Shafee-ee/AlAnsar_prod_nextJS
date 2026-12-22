@@ -12,7 +12,7 @@ CF-004 is implemented locally and manually visually accepted on 22 December 2026
 
 CF-004 manual visual acceptance was recorded on 22 December 2026. Its verification confirmed reactive recalculation after saving positive Fajr adjustment (+1 minute changed the shown cutoff from 5:20 AM to 5:21 AM), and recalculation after a location change using the existing timing requests. Negative, zero and positive adjustment tests, midnight rollover and timezone handling passed. Final client/Ustaad precautionary wording approval remains outstanding.
 
-CF-009–CF-011 were agreed on 22 December 2026. The client manually confirmed CF-009’s chevrons are removed, read/unread indicators work correctly, and the design is accepted. Preserve the previously recorded limitation: the isolated demo-stage24 browser run stopped at the existing staff profile-bootstrap blank shell before reaching row assertions. This limitation does not override the client’s manual visual and functional acceptance. CF-010 is implemented locally in the shared moderation API and both modern moderator surfaces, and passed isolated emulator and production-build verification; it awaits manual acceptance. CF-011 remains unstarted and requires design approval before implementation.
+CF-009–CF-011 were agreed on 22 December 2026. The client manually confirmed CF-009’s chevrons are removed, read/unread indicators work correctly, and the design is accepted. Preserve the previously recorded limitation: the isolated demo-stage24 browser run stopped at the existing staff profile-bootstrap blank shell before reaching row assertions. This limitation does not override the client’s manual visual and functional acceptance. CF-010 is implemented, emulator/build verified and manually accepted on 23 December 2026 after the user confirmed rejection behavior and interface appearance. CF-011’s continuous-reader direction was approved; its local implementation and requested automated verification are complete. Manual phone acceptance remains pending.
 
 ### CF-010 audit baseline — 22 December 2026
 
@@ -20,7 +20,7 @@ The current account-based moderation surfaces are the website `/admin/workflow` 
 
 ### CF-010 implementation and local verification — 23 December 2026
 
-**Status:** Implemented locally and verified against isolated demo-project emulators; awaiting manual acceptance. No deployment, production Firebase connection/mutation, APK rebuild or CF-011 work occurred.
+**Status at implementation verification:** Implemented locally and verified against isolated demo-project emulators; manual acceptance was pending at that checkpoint and is recorded below. No deployment, production Firebase connection/mutation, APK rebuild or CF-011 work occurred during implementation.
 
 - Added `return-to-review` to `/api/workflow`. It is limited to recognized account-workflow questions currently `approved` and unassigned. It transitions to `pending_review`, clears active review metadata, and appends a `returned_to_review` entry through the existing workflow history/operation path. It emits no submission or approval notification. The question’s original and corrected English/Kannada text remain unchanged, and the existing owner tracking view shows Received.
 - Extended `reject-question` to support the same approved/unassigned state. Existing rejection reason validation, explicit confirmation in the interfaces, workflow history, owner update and qualifying anonymous status-email behavior remain in effect. Tracking shows Closed. Both actions re-check the current status, account-workflow identity and absence of `assigneeUid` in the transaction, preserving protection against stale versions and concurrent assignment/rejection.
@@ -29,7 +29,22 @@ The current account-based moderation surfaces are the website `/admin/workflow` 
 - `tests/qna-notification-events.test.mjs`, `tests/qna-email-delivery.test.mjs`, and `tests/mobile-auth-navigation.test.mjs` passed (**3/3 files**). `node --check tests/mobile-auth.browser.mjs`, `npm run build` (Next.js 15.3.6, 147 pages, explicit demo-stage24 public config), and `git diff --check` passed. Emulator execution used JDK `/home/shafee-ee/.jdks/jbr-21.0.11` and cached Firebase CLI 15.38.1; emulator processes shut down after testing.
 - Local acceptance URLs are `http://127.0.0.1:3002/admin/workflow` and `http://127.0.0.1:3002/app/staff/qa`; the routes require an emulator-authenticated Admin/Superadmin account. The test server was stopped after verification. Start the local server with explicit demo-stage24 emulator configuration before review; do not use `.env.local` production credentials for this workflow.
 
-**Acceptance status:** implementation and automated verification complete; client manual acceptance remains outstanding. CF-009’s manual acceptance and its separate emulator browser-test limitation remain unchanged. CF-011 has not started.
+**Acceptance status at this checkpoint:** implementation and automated verification complete; manual acceptance was outstanding then. The later acceptance is recorded immediately below. CF-009’s manual acceptance and its separate emulator browser-test limitation remain unchanged.
+
+### CF-010 manual acceptance — 23 December 2026
+
+The user confirmed that Reject question works as intended and the interface looks correct. CF-010 is manually accepted. The temporary demo-stage5b local preview account and approved/unassigned question fixtures were emulator-only; the Auth, Firestore and Storage emulators and preview server were stopped after the acceptance review. The earlier demo-stage24 automated regression record remains the security/concurrency evidence.
+
+### CF-011 approved design and implementation scope — 23 December 2026
+
+The user approved the continuous reading direction and authorized implementation. Use the local Amiri Quran font with its SIL Open Font License 1.1 and native U+06DD Arabic-number Ayah markers where supported. Keep the app header, existing design language, themes, interface typography, audio, bookmarks, offline data and actual Ayah reading position. Paginate by measured rendered height and width rather than a fixed verse count; preserve all source text and verse order. The full acceptance matrix and source/hash preservation criteria are recorded in `REMAINING_WORK.md`.
+
+**Implementation status:** complete locally; the user will manually accept on a phone. No deployment, APK rebuild, emulator or screenshot automation was performed for CF-011.
+
+- The Quran list and metadata now open a continuous Surah reading surface. Existing Tanzil Ayah text remains verbatim, with inline Arabic end-of-Ayah markers rendered separately. The bundled Amiri Quran font has its matching SIL OFL 1.1 license under `public/fonts/`.
+- Page boundaries are calculated from measured rendered text at the current width and Arabic font size, and update on viewport/reader area resize. Previous/Next move between pages. The active Ayah content ID remains the reading anchor across reflow and page changes; its real Ayah ID is used by bookmarks. Recitation remains Surah-based. The shared `ArabicReader` used by other library content was left unchanged.
+- Focused Quran tests passed: dataset/source integrity, search, audio playback state, bookmarks and artwork (**5 test files**). Additional dataset tests cover native marker strings for one-, two- and three-digit values and a page taller than its viewport. `npm run build` passed (Next.js 15.3.6, 147 pages); `git diff --check` passed.
+- No browser screenshot automation or emulator/device test was used. Marker appearance and exact short-Surah fit on the user’s phone remain manual acceptance checks. An over-height Ayah receives a scrollable page to keep all of its text accessible.
 
 The deployed commit was verified before recording: `c692c2748087a9b9b94b60d2df7cfb178afd2bc2` is both local `HEAD` and `origin/main`. GitHub Vercel Production deployment `8758054479` references this exact SHA and reports `success` (“Deployment has completed”) at `2026-12-22T12:32:48Z`; status record `25525381698`. The public `/app/qna/submit` route returned HTTP 200. The physical Android manual checks were single sign-on and return, question-only first page, mandatory archive search, similar published questions, explicit anonymous submission and success confirmation. Device model/Android version were not supplied. No APK rebuild was performed.
 
@@ -85,7 +100,7 @@ The current app can support a limited guided localhost UI walkthrough using dete
 
 ## Recommended continuation point
 
-1. **Current continuation point:** manually review and accept CF-010 at `http://127.0.0.1:3002/admin/workflow` (website) or `http://127.0.0.1:3002/app/staff/qa` (mobile), using isolated demo-stage24 emulators and an emulator Admin/Superadmin account. Implementation and automated verification are complete. CF-009 manual visual and functional acceptance is complete; retain its emulator browser-test limitation. Do not start CF-011.
+1. **Current continuation point:** manually accept CF-011 on the user’s phone. Implementation and focused verification are complete; actual Amiri marker rendering, short-Surah page fit, long-Ayah scrolling and responsive appearance remain device checks. Do not start another requirement. CF-010 has been manually accepted; CF-009’s emulator browser-test limitation remains documented.
 2. Keep CF-007 iOS dependency/native compatibility and physical iPhone verification separate and outstanding. Android acceptance does not establish iOS compatibility.
 3. Keep the CF-003 search performance investigation separate and outstanding; no optimization or benchmark was part of the accepted implementation.
 4. Resolve CF-001’s 30-minute ambiguity and platform audio limits before planning CF-005 reminder details.

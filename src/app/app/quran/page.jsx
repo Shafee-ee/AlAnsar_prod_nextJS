@@ -4,12 +4,12 @@ import Link from "next/link";
 import { ArrowLeft, BookOpen, ChevronRight, CircleX, Headphones, Radio, Search } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import ArabicReader from "@/components/ArabicReader";
 import { useAppLanguage } from "../AppLanguageContext";
 import { MobileScreenHeader, MobileSegmentedControl, MobileSurface } from "../components/MobilePrimitives";
 import { searchQuran, useQuranReader } from "../features/quran/useQuranReader";
 import SurahListRow from "../features/quran/SurahListRow";
 import QuranSavedSections from "../features/quran/QuranSavedSections";
+import QuranSurahReader from "../features/quran/QuranSurahReader";
 import { useAudioPlayer } from "../features/audio/AudioPlayerContext";
 
 export default function QuranPage() {
@@ -70,6 +70,7 @@ export default function QuranPage() {
     const boundary = dataset.surahs.slice(0, item.surah - 1).reduce((total, value) => total + value.ayahs.length, 0) + item.ayah;
     return selected.globalIndex >= boundary;
   })?.number || 1) : null;
+  const selectedSurahAyahs = selected ? dataset.surahs[selected.surah - 1]?.ayahs || [] : [];
   const segmentItems = [
     { value: "surah", label: kn ? "ಸೂರಾಗಳು" : "Surah" },
     { value: "juz", label: kn ? "ಜುಝ್" : "Juz" },
@@ -89,7 +90,10 @@ export default function QuranPage() {
         <button type="button" onClick={() => void playRecitation(selected.surah)} disabled={playbackFor(selected.surah).loading} aria-busy={playbackFor(selected.surah).loading} className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-[var(--mobile-quran-accent)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)] disabled:opacity-60">{playbackFor(selected.surah).playing ? (kn ? "ವಿರಾಮ" : "Pause") : playbackFor(selected.surah).failed ? (kn ? "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ" : "Retry") : playbackFor(selected.surah).loading ? (kn ? "ಲೋಡ್ ಆಗುತ್ತಿದೆ…" : "Loading…") : (kn ? "ಪ್ಲೇ" : "Play")}</button>
       </div>
       {playbackFor(selected.surah).failed && <p role="alert" className="mb-2 text-xs text-[var(--mobile-error)]">{kn ? "ಪಠಣವನ್ನು ಪ್ಲೇ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ." : "Could not play the recitation. Check your connection and try again."}</p>}
-      <ArabicReader entry={selected} categoryLabel={`${kn ? "ಸೂರಾ" : "Surah"} ${selected.surah}`} language={language} previous={entries[selectedIndex - 1]} next={entries[selectedIndex + 1]} onPrevious={() => void updateState({ entryId: entries[selectedIndex - 1]?.contentId })} onNext={() => void updateState({ entryId: entries[selectedIndex + 1]?.contentId })} state={state} updateState={updateState} mobileAppearance />
+      <QuranSurahReader surah={selected.surah} ayahs={selectedSurahAyahs} currentAyah={selected.number} language={language} state={state} updateState={updateState} onAyahChange={(ayahNumber) => {
+        const target = entries.find((entry) => entry.surah === selected.surah && entry.number === ayahNumber);
+        if (target) void updateState({ entryId: target.contentId });
+      }} />
     </section>
   </main>;
 

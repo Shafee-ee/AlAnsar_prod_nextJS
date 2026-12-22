@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { buildQuranSurahMetadata } from "../../../../lib/quranSurahMetadata.js";
 import { quranAyahContentId, searchQuran } from "../../../../lib/quranSearch.js";
+import { DEFAULT_QURAN_FONT_SIZE } from "../../../../lib/quranPagination.js";
 import { readLocalQuran, readQuranState, validateQuranDataset, writeLocalQuran, writeQuranState } from "../../../../lib/quranLocalStore";
 
 const entryId = quranAyahContentId;
 
 export function useQuranReader() {
   const [dataset, setDataset] = useState(null);
-  const [state, setState] = useState({ entryId: null, fontSize: 26, background: "white", textColor: "ink" });
+  const [state, setState] = useState({ entryId: null, fontSize: DEFAULT_QURAN_FONT_SIZE, background: "white", textColor: "ink" });
   const [status, setStatus] = useState({ loading: true, error: null, local: false });
 
   const load = useCallback(async () => {

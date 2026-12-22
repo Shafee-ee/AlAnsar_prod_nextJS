@@ -1,6 +1,14 @@
 @import "tailwindcss";
 
 @font-face {
+  font-family: "Amiri Quran";
+  src: url("/fonts/AmiriQuran-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "Noto Naskh Arabic";
   src: url("/fonts/NotoNaskhArabic[wght].ttf") format("truetype");
   font-style: normal;
@@ -18,6 +26,37 @@
 
 .quran-arabic {
   font-family: "Noto Naskh Arabic", serif;
+}
+
+.quran-mushaf-arabic {
+  font-family: "Amiri Quran", "Noto Naskh Arabic", serif;
+  font-kerning: normal;
+  font-synthesis: none;
+}
+
+.quran-inline-ayah {
+  appearance: none;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.quran-inline-ayah:focus-visible {
+  outline: 2px solid var(--mobile-focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.quran-ayah-marker {
+  color: var(--mobile-quran-accent);
+  font-size: 0.76em;
+  white-space: nowrap;
 }
 
 @keyframes progressAnim {

@@ -5111,6 +5111,7 @@ test(
       0,
     );
     await loginForStaffPage(page, email, "/app/notifications?filter=unread");
+    await page.reload({ waitUntil: "domcontentloaded" });
     const bell = page.locator('header a[href="/app/notifications"]');
     await page.getByRole("link", { name: "Notifications, 2 unread" }).waitFor();
     assert.equal(await bell.getAttribute("aria-current"), "page");
@@ -5120,6 +5121,17 @@ test(
     await page
       .getByRole("heading", { name: "Yesterday", exact: true })
       .waitFor();
+    const unreadRow = page.getByText("Question approved", { exact: true }).locator("xpath=ancestor::li");
+    assert.equal(await unreadRow.locator("svg.lucide-chevron-right").count(), 0);
+    const unreadDot = unreadRow.locator('span[class~="size-2.5"]');
+    const unreadDotStyle = await unreadDot.evaluate((node) => {
+      const bounds = node.getBoundingClientRect();
+      return { color: getComputedStyle(node).backgroundColor, width: bounds.width, height: bounds.height,
+        slot: node.parentElement.getBoundingClientRect().toJSON() };
+    });
+    assert.equal(unreadDotStyle.width, 10);
+    assert.equal(unreadDotStyle.height, 10);
+    assert.match((await unreadRow.getAttribute("class")) || "", /bg-\[var\(--mobile-brand-tint\)\]/);
     assert.equal(await page.getByText("Fixture private preview").count(), 0);
     assert.equal(
       await page.getByText("New question", { exact: true }).count(),
@@ -5131,6 +5143,42 @@ test(
     await page.getByRole("link", { name: "Notifications, 1 unread" }).waitFor();
     await page.getByRole("link", { name: "All", exact: true }).click();
     await page.getByText("Question approved", { exact: true }).waitFor();
+    const readRow = page.getByText("Question approved", { exact: true }).locator("xpath=ancestor::li");
+    assert.equal(await readRow.locator("svg.lucide-chevron-right").count(), 0);
+    assert.match((await readRow.getAttribute("class")) || "", /bg-white/);
+    await readRow.getByText("Read", { exact: true }).waitFor();
+    const readDotStyle = await readRow.locator('span[class~="size-2.5"]').evaluate((node) => {
+      const bounds = node.getBoundingClientRect();
+      return { color: getComputedStyle(node).backgroundColor, width: bounds.width, height: bounds.height,
+        slot: node.parentElement.getBoundingClientRect().toJSON() };
+    });
+    assert.equal(readDotStyle.width, 10);
+    assert.equal(readDotStyle.height, 10);
+    assert.notEqual(readDotStyle.color, unreadDotStyle.color);
+    assert.equal(Math.round(readDotStyle.slot.right), Math.round(unreadDotStyle.slot.right));
+    for (const width of [320, 360, 390]) for (const locale of ["en", "kn"]) for (const theme of ["light", "dark"]) {
+      await page.setViewportSize({ width, height: 860 });
+      await page.evaluate((value) => localStorage.setItem("alansar-app-appearance", value), theme);
+      await page.locator("header select").selectOption(locale);
+      await page.reload();
+      await page.getByRole("heading", { name: locale === "kn" ? "ಅಧಿಸೂಚನೆಗಳು" : "Notifications", exact: true }).waitFor();
+      await page.locator("li").first().waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      assert.equal(await page.locator("li svg.lucide-chevron-right").count(), 0);
+      const states = await page.locator("li").evaluateAll((rows) => rows.map((row) => {
+        const dot = row.querySelector('span[class~="size-2.5"]');
+        return { color: getComputedStyle(dot).backgroundColor, indicator: dot.parentElement.getBoundingClientRect().toJSON() };
+      }));
+      assert.equal(states.length, 2);
+      assert.notEqual(states[0].color, states[1].color);
+      assert.equal(Math.round(states[0].indicator.right), Math.round(states[1].indicator.right));
+      await page.screenshot({ path: `/tmp/cf009-notifications-${locale}-${theme}-${width}.png`, fullPage: true });
+    }
+    await page.evaluate(() => localStorage.setItem("alansar-app-appearance", "light"));
+    await page.locator("header select").selectOption("en");
+    await page.reload();
+    await page.getByRole("button", { name: "Mark all as read" }).click();
+    await page.getByRole("link", { name: "Notifications, 0 unread" }).waitFor();
     await page
       .getByRole("button", { name: /Account update/ })
       .filter({ hasText: "Sign in to view your account." })

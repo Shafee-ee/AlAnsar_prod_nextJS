@@ -40,6 +40,22 @@ This dated revision records CF-001–CF-008 from the client meeting. The origina
 
 **Confirmed:** client likes the current application design. Preserve accepted designs. Further visual changes require necessity or a client request recorded in scope; this does not reopen accepted design work.
 
+## Additional agreed scope — Client requirements CF-009–CF-011, 22 December 2026
+
+These are newly agreed requirements, not completed work. Preserve earlier scope and verification records. Inspect existing architecture before implementation and handle one authorized task at a time.
+
+### CF-009 — Notification indicators
+
+**Confirmed:** remove redundant chevrons from notification rows. Show a blue dot for unread notifications and a muted grey dot for read notifications. Preserve existing row background distinctions, click behavior and notification logic. This requirement is recorded only; implementation has not started.
+
+### CF-010 — Question moderation recovery
+
+**Confirmed:** moderators must be able to reverse approval for an approved but unassigned question, including existing questions in that state. Provide “Return to review” and “Reject question” actions; require confirmation before rejection. Persist valid status transitions and record each transition in workflow history. Before implementation, inspect current permissions, backend transition rules and notification side effects. This requirement is recorded only; implementation has not started.
+
+### CF-011 — Quran reader redesign
+
+**Confirmed:** replace single-verse pages with a continuous paginated reading experience. Keep complete short Surahs on one page where they fit. Paginate longer Surahs according to available reading space and selected font size. Preserve Arabic text accuracy, right-to-left layout, audio, bookmarks, themes and reading position. **Design approval is required before implementation.** This requirement is recorded only; design and implementation have not started.
+
 ---
 
 Only explicitly approved requirements shall be added to this document. It serves as the source of truth for additional development scope.

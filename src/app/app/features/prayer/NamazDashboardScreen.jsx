@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Bell, ChevronDown, CloudSun, Compass, MapPin, MoonStar, Settings2, SlidersHorizontal, Sun, SunDim, Sunrise, Sunset } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Bell, ChevronDown, CloudSun, Compass, MapPin, Moon, MoonStar, Settings2, SlidersHorizontal, Sun, SunDim, Sunrise, Sunset } from "lucide-react";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { useAppLocation } from "../location/LocationContext";
 import LocationPicker, { locationName } from "../location/LocationPicker";
@@ -12,6 +12,7 @@ import { usePrayerAdjustmentPreferences } from "./usePrayerAdjustmentPreferences
 import PrayerCalculationSettings, { usePrayerCalculationSettings } from "./PrayerCalculationSettings.jsx";
 import { MobileSectionHeading, MobileSurface } from "../../components/MobilePrimitives";
 import { buildNamazTimingRows, prayerProgressBetween } from "./namazDashboard.js";
+import { calculateRecommendedSehriCutoff } from "./sehriCutoff.js";
 import { ConfirmationDialog } from "@/components/hijri-admin/controls";
 
 const PRAYER_ICONS = {
@@ -28,6 +29,7 @@ const COPY = {
     back: "Back to home", title: "Namaz", location: "Prayer location", settings: "Prayer calculation settings", qibla: "Open Qibla compass", reminders: "Prayer reminders", reminderFor: (name) => `Set ${name} reminder`,
     nextPrayer: "Next prayer", loading: "Loading prayer times…", unavailable: "Prayer times are unavailable for this date and location.", nextUnavailable: "Next prayer unavailable", retry: "Try again",
     today: "Today's prayer times", source: "Timing source", cached: "Saved timings · updating", adjust: "Adjust prayer times", information: "Informational",
+    sehriCutoff: "Best time to end Sehri",
     progress: "Progress between prayers", until: "Time remaining", previous: "Previous day", nextDay: "Next day", close: "Close",
     localizedPrayer: { Fajr: "Fajr", Sunrise: "Sunrise", Dhuhr: "Dhuhr", Asr: "Asr", Maghrib: "Maghrib", Isha: "Isha" },
     arabic: { Fajr: "الفجر", Sunrise: "الشروق", Dhuhr: "الظهر", Asr: "العصر", Maghrib: "المغرب", Isha: "العشاء" },
@@ -37,6 +39,7 @@ const COPY = {
     back: "ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ", title: "ನಮಾಝ್", location: "ನಮಾಝ್ ಸ್ಥಳ", settings: "ನಮಾಝ್ ಲೆಕ್ಕಾಚಾರದ ಸೆಟ್ಟಿಂಗ್‌ಗಳು", qibla: "ಕಿಬ್ಲಾ ದಿಕ್ಸೂಚಿ ತೆರೆಯಿರಿ", reminders: "ನಮಾಝ್ ಜ್ಞಾಪನೆಗಳು", reminderFor: (name) => `${name} ಜ್ಞಾಪನೆ ಹೊಂದಿಸಿ`,
     nextPrayer: "ಮುಂದಿನ ನಮಾಝ್", loading: "ನಮಾಝ್ ಸಮಯ ಲೋಡ್ ಆಗುತ್ತಿದೆ…", unavailable: "ಈ ದಿನಾಂಕ ಮತ್ತು ಸ್ಥಳಕ್ಕೆ ನಮಾಝ್ ಸಮಯ ಲಭ್ಯವಿಲ್ಲ.", nextUnavailable: "ಮುಂದಿನ ನಮಾಝ್ ಲಭ್ಯವಿಲ್ಲ", retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
     today: "ಇಂದಿನ ನಮಾಝ್ ಸಮಯಗಳು", source: "ಸಮಯದ ಮೂಲ", cached: "ಉಳಿಸಿದ ಸಮಯಗಳು · ನವೀಕರಿಸಲಾಗುತ್ತಿದೆ", adjust: "ನಮಾಝ್ ಸಮಯ ಹೊಂದಿಸಿ", information: "ಮಾಹಿತಿಗಾಗಿ ಮಾತ್ರ",
+    sehriCutoff: "ಸಹರಿ ಮುಗಿಸಲು ಉತ್ತಮ ಸಮಯ",
     progress: "ನಮಾಝ್‌ಗಳ ನಡುವಿನ ಪ್ರಗತಿ", until: "ಉಳಿದ ಸಮಯ", previous: "ಹಿಂದಿನ ದಿನ", nextDay: "ಮುಂದಿನ ದಿನ", close: "ಮುಚ್ಚಿ",
     localizedPrayer: { Fajr: "ಫಜ್ರ್", Sunrise: "ಸೂರ್ಯೋದಯ", Dhuhr: "ದುಹರ್", Asr: "ಅಸರ್", Maghrib: "ಮಗ್ರಿಬ್", Isha: "ಇಶಾ" },
     arabic: { Fajr: "الفجر", Sunrise: "الشروق", Dhuhr: "الظهر", Asr: "العصر", Maghrib: "المغرب", Isha: "العشاء" },
@@ -143,6 +146,10 @@ export default function NamazDashboardScreen() {
   }, date, todayData.timeZone || location.timeZone, now) : null;
   const progress = prayerProgressBetween([yesterdayData, todayData], upcoming, now);
   const timingRows = useMemo(() => buildNamazTimingRows(todayData, date), [todayData, date]);
+  const sehriCutoff = useMemo(() => calculateRecommendedSehriCutoff(
+    todayData?.occurrenceEpochs?.Fajr,
+    todayData?.timeZone || location.timeZone,
+  ), [todayData?.occurrenceEpochs?.Fajr, todayData?.timeZone, location.timeZone]);
   const draftResult = useMemo(() => todayData ? applyPrayerOffsets({
     ...todayData, timings: todayData.originalTimings || todayData.timings,
   }, adjustment.offsetsMinutes) : null, [todayData, adjustment.offsetsMinutes]);
@@ -199,17 +206,19 @@ export default function NamazDashboardScreen() {
           </div>
         </section>
 
+        {sehriCutoff && formatPrayerTime(todayData?.timings?.Fajr, language) !== "—" && <div aria-label={t.sehriCutoff} className="mx-1 flex h-6 min-w-0 items-center justify-between gap-2 text-xs leading-4 text-[var(--mobile-text-secondary)]"><span className="flex min-w-0 items-center gap-1.5"><Moon size={14} strokeWidth={1.8} className="shrink-0 text-[var(--mobile-brand)]" aria-hidden="true"/><span className="truncate">{t.sehriCutoff}</span></span><time dateTime={new Date(sehriCutoff.at).toISOString()} className="shrink-0 font-semibold tabular-nums text-[var(--mobile-text)]">{formatPrayerTime(sehriCutoff.time, language)}</time></div>}
+
         <MobileSurface as="section" aria-labelledby="namaz-timings-heading" className="overflow-hidden rounded-[20px]">
           <div className="flex items-center justify-between gap-2 border-b border-[var(--mobile-divider)] px-4 py-3"><MobileSectionHeading id="namaz-timings-heading" className="min-w-0 text-[17px] leading-6 tracking-[-0.01em]">{t.today}</MobileSectionHeading>{todayData?.cache?.freshness === "stale" && <span className="shrink-0 text-right text-xs leading-4 text-[var(--mobile-text-muted)]">{t.cached}</span>}</div>
           {error && !todayData && <div role="alert" className="m-3 rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-error-surface)] p-3 text-sm leading-5 text-[#873C3C]"><p>{t.unavailable}</p><button type="button" onClick={retryTimings} className="mt-2 min-h-10 rounded-lg bg-[var(--mobile-header)] px-3 font-semibold text-white">{t.retry}</button></div>}
           {!todayData && !error && <p role="status" className="px-4 py-6 text-center text-sm text-[#536A7E]">{t.loading}</p>}
           {todayData && <div className="divide-y divide-[var(--mobile-divider)]">
-            {timingRows.map((row) => { const PrayerIcon = PRAYER_ICONS[row.name]; return <div key={row.name} className="flex min-w-0 items-center gap-3 px-4 py-3">
+            {timingRows.map((row) => { const PrayerIcon = PRAYER_ICONS[row.name]; return <Fragment key={row.name}><div className="flex min-w-0 items-center gap-3 px-4 py-3">
               <span className={`grid size-9 shrink-0 place-items-center rounded-full ${row.name === "Sunrise" ? "bg-[var(--mobile-surface-secondary)] text-[var(--mobile-text-muted)]" : "bg-[var(--mobile-selected)] text-[var(--mobile-brand)]"}`}><PrayerIcon size={19} strokeWidth={1.8} aria-hidden="true"/></span>
-              <span className="min-w-0 flex-1"><span className="flex min-w-0 flex-wrap items-baseline gap-x-2"><span className="text-[15px] font-semibold leading-6 text-[var(--mobile-text)]">{t.localizedPrayer[row.name]}</span><span lang="ar" dir="rtl" className="text-[15px] leading-6 text-[var(--mobile-text-secondary)]">{t.arabic[row.name]}</span></span>{row.name === "Sunrise" && <span className={`block ${language === "kn" ? "text-[13px]" : "text-xs"} leading-5 text-[var(--mobile-text-muted)]`}>{t.information}</span>}<span className="flex flex-wrap items-center gap-x-1 text-xs leading-5 text-[var(--mobile-text-secondary)]">{row.occurrenceDate !== date && <span>{row.occurrenceDate < date ? t.previous : t.nextDay}</span>}{row.originalTime !== row.effectiveTime && <span>{formatPrayerTime(row.originalTime, language)} →</span>}<span className="sr-only">{row.obligatory ? "" : t.information}</span></span></span>
+              <span className="min-w-0 flex-1"><span className="flex min-w-0 flex-wrap items-baseline gap-x-2"><span className="text-[15px] font-semibold leading-6 text-[var(--mobile-text)]">{t.localizedPrayer[row.name]}</span><span lang="ar" dir="rtl" className="text-[15px] leading-6 text-[var(--mobile-text-secondary)]">{t.arabic[row.name]}</span></span><span className="flex flex-wrap items-center gap-x-1 text-xs leading-5 text-[var(--mobile-text-secondary)]">{row.occurrenceDate !== date && <span>{row.occurrenceDate < date ? t.previous : t.nextDay}</span>}{row.originalTime !== row.effectiveTime && <span>{formatPrayerTime(row.originalTime, language)} →</span>}<span className="sr-only">{row.obligatory ? "" : t.information}</span></span></span>
               {row.obligatory && <Link href="/app/notification-preferences" aria-label={t.reminderFor(t.localizedPrayer[row.name])} className="grid size-11 shrink-0 place-items-center rounded-xl text-[var(--mobile-text-secondary)] transition-colors hover:bg-[var(--mobile-selected)] hover:text-[var(--mobile-interactive-hover)] active:bg-[var(--mobile-selected)] motion-reduce:transition-none"><Bell size={18} aria-hidden="true"/></Link>}
               <time dateTime={Number.isFinite(row.at) ? new Date(row.at).toISOString() : undefined} className="shrink-0 text-right text-[16px] font-semibold leading-6 tabular-nums text-[var(--mobile-text)]">{formatPrayerTime(row.effectiveTime, language)}</time>
-            </div>; })}
+            </div></Fragment>; })}
           </div>}
           {sourceName && <p className="border-t border-[var(--mobile-divider)] px-4 py-2 text-[10px] leading-4 text-[var(--mobile-text-muted)]">{t.source}: {sourceName}</p>}
         </MobileSurface>

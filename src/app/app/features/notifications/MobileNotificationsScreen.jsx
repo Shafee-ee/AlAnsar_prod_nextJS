@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Bell, CalendarDays, ChevronRight, CircleCheck, ClipboardList, FileText, MessageSquare, Moon, Newspaper, PencilLine } from "lucide-react";
+import { Bell, CalendarDays, CircleCheck, ClipboardList, FileText, MessageSquare, Moon, Newspaper, PencilLine } from "lucide-react";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { useAppLanguage } from "../../AppLanguageContext";
 import MobileAccountGate from "../account/MobileAccountGate";
@@ -69,14 +69,14 @@ function NotificationRows({ items, language, t, busy, act }) {
                 <span className="block font-semibold text-[#142C54]">{item.title}</span>
                 <span className="block text-[#42566E]">{item.body}</span>
                 {item.time && <time dateTime={item.createdAt} className="mt-0.5 block text-xs text-[#42566E]">{item.time}</time>}
-                {!item.read && <span className="sr-only">{t.unread}</span>}
+                <span className="sr-only">{item.read ? t.readStatus : t.unread}</span>
               </span>
-              <ChevronRight size={16} className="mt-1 shrink-0 text-[#42566E]" aria-hidden="true" />
             </button>
             {!item.read && <button type="button" disabled={busy} aria-label={t.mark(item.title)} onClick={() => act("mark-read", item.id)}
               className="grid size-11 shrink-0 place-items-center rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--mobile-focus)]">
               <span aria-hidden="true" className="size-2.5 rounded-full bg-[var(--mobile-interactive)]" />
             </button>}
+            {item.read && <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center"><span className="size-2.5 rounded-full bg-[var(--mobile-text-muted)]" /></span>}
           </li>;
         })}
       </ul>

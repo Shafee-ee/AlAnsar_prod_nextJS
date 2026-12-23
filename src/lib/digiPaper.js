@@ -94,25 +94,27 @@ async function hasDisplayableCover(coverUrl) {
   }
 }
 
-async function latestIssueForEdition(type) {
+async function latestIssuesForEdition(type, maximum = 2) {
   const query = publishedIssues().where("type", "==", type).orderBy("publishDate", "desc")
     .select(...summaryFields).limit(8);
   let batch = await query.get();
+  const issues = [];
   while (!batch.empty) {
     for (const doc of batch.docs) {
       if (!hasPublicContentVisibility(doc.data())) continue;
       const coverImageUrl = safeImageUrl(doc.get("coverImageUrl"));
       if (doc.get("publishDate")?.toDate && coverImageUrl && await hasDisplayableCover(coverImageUrl)) {
-        return { ...digiPaperSummary(doc), coverImageUrl };
+        issues.push({ ...digiPaperSummary(doc), coverImageUrl });
+        if (issues.length >= maximum) return issues;
       }
     }
     if (batch.size < 8) break;
     batch = await query.startAfter(batch.docs.at(-1)).get();
   }
-  return null;
+  return issues;
 }
 
 export async function getLatestDigiPapers() {
-  const issues = await Promise.all(editionTypes.map(latestIssueForEdition));
-  return issues.filter(Boolean);
+  const editionIssues = await Promise.all(editionTypes.map((type) => latestIssuesForEdition(type, 2)));
+  return editionIssues.flat();
 }

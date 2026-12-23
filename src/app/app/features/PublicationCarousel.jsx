@@ -10,7 +10,7 @@ export default function PublicationCarousel(props) {
   return props.snap ? <SnapPublicationCarousel {...props} /> : <LegacyPublicationCarousel {...props} />;
 }
 
-function SnapPublicationCarousel({ title, items, hrefFor, linkClass = "", renderSlide, fallback, slideLabel, className = "", viewportClassName = "h-[176px]", stateKey }) {
+function SnapPublicationCarousel({ title, items, hrefFor, linkClass = "", renderSlide, fallback, slideLabel, className = "", viewportClassName = "h-[176px]", stateKey, linkSlides = true }) {
   const store = useHomeSnapshotStore();
   const [activeSlug, setActiveSlug] = useState(() => stateKey ? store.getUiState(stateKey, null) : null);
   const [preparationDirection, setPreparationDirection] = useState(1);
@@ -116,13 +116,25 @@ function SnapPublicationCarousel({ title, items, hrefFor, linkClass = "", render
         else if (event.key === "End") { event.preventDefault(); goTo(items.length - 1); }
       }}
       className={`no-scrollbar flex ${viewportClassName} min-w-0 snap-x snap-mandatory overflow-x-auto overscroll-x-contain scroll-smooth rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)] motion-reduce:scroll-auto`}>
-      {items.length ? items.map((item, index) => <Link key={item.id} href={hrefFor(item)} prefetch={false}
-        role="group" aria-roledescription="slide" aria-label={slideLabel(index + 1, items.length)} aria-hidden={index !== active}
-        tabIndex={index === active ? 0 : -1} inert={index !== active}
-        onClick={(event) => { if (Date.now() < suppressClickUntil.current) event.preventDefault(); }}
-        className={`h-full w-full shrink-0 snap-start ${linkClass}`}>
-        {renderSlide(item, index === active, index === active || index === adjacent)}
-      </Link>) : <div className="h-full w-full shrink-0">{fallback}</div>}
+      {items.length ? items.map((item, index) => {
+        const content = renderSlide(item, index === active, index === active || index === adjacent);
+        const slideProps = {
+          role: "group",
+          "aria-roledescription": "slide",
+          "aria-label": slideLabel(index + 1, items.length),
+          "aria-hidden": index !== active,
+          inert: index !== active,
+          className: `h-full w-full shrink-0 snap-start ${linkClass}`,
+        };
+        return linkSlides ? <Link key={item.id} href={hrefFor(item)} prefetch={false} {...slideProps}
+          tabIndex={index === active ? 0 : -1}
+          onClick={(event) => { if (Date.now() < suppressClickUntil.current) event.preventDefault(); }}>
+          {content}
+        </Link> : <div key={item.id} {...slideProps}
+          onClickCapture={(event) => { if (Date.now() < suppressClickUntil.current) event.preventDefault(); }}>
+          {content}
+        </div>;
+      }) : <div className="h-full w-full shrink-0">{fallback}</div>}
     </div>
     <div className="flex h-7 items-center justify-center gap-1" aria-label={title}>
       {items.map((item, index) => <button key={item.id} type="button" onClick={() => goTo(index)}

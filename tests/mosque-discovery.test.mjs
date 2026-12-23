@@ -5,6 +5,8 @@ import {
   googleMapsDirectionsUrl,
   mosqueLocationErrorKind,
   mosqueRefreshAllowed,
+  rememberRecentMosqueResults,
+  takeRecentMosqueResults,
   MOSQUE_FIELD_MASK,
   normalizeMosqueResponse,
   pacificBillingMonth,
@@ -127,4 +129,15 @@ test("creates a Maps URL with the destination name and place ID, without calling
   assert.equal(url.searchParams.get("api"), "1");
   assert.equal(url.searchParams.get("destination"), "Masjid Al Ansar");
   assert.equal(url.searchParams.get("destination_place_id"), "place-id/1");
+});
+
+test("reuses recent mosque results once in memory without persisting provider content", () => {
+  const mosques = [{ id: "place-1", name: "Masjid Example", address: "Example Road", distanceMeters: 120 }];
+  rememberRecentMosqueResults({ mosques, language: "en", now: 1_000 });
+  assert.equal(takeRecentMosqueResults({ language: "kn", now: 1_001 }), null);
+  rememberRecentMosqueResults({ mosques, language: "en", now: 1_000 });
+  assert.deepEqual(takeRecentMosqueResults({ language: "en", now: 2_000 }), mosques);
+  assert.equal(takeRecentMosqueResults({ language: "en", now: 2_001 }), null);
+  rememberRecentMosqueResults({ mosques, language: "en", now: 1_000 });
+  assert.equal(takeRecentMosqueResults({ language: "en", now: 121_001 }), null);
 });

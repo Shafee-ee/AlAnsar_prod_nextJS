@@ -216,6 +216,19 @@ html:has(.app-bottom-nav) {
 .app-compact-header { padding-top: calc(8px + var(--mobile-safe-top)); }
 .app-home { background: var(--mobile-page); }
 
+.home-premium-container {
+  border: 1px solid var(--mobile-border);
+  border-radius: 24px;
+  padding: 10px;
+  background: var(--mobile-surface);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.home-premium-media {
+  border-radius: 14px;
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.16);
+}
+
 .app-container:has(.app-home) {
   display: flex;
   height: 100dvh;

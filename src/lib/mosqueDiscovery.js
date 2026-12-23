@@ -91,6 +91,21 @@ export function sortMosquesByDistance(places, origin) {
     .sort((a, b) => a.distanceMeters - b.distanceMeters);
 }
 
+let recentMosqueResults = null;
+const MOSQUE_RESULT_REUSE_MS = 120_000;
+
+// SPA handoff only. Google Places content is never written to persistent storage.
+export function rememberRecentMosqueResults({ mosques, language, now = Date.now() }) {
+  recentMosqueResults = { mosques, language, savedAt: now };
+}
+
+export function takeRecentMosqueResults({ language, now = Date.now() }) {
+  const result = recentMosqueResults;
+  recentMosqueResults = null;
+  if (!result || result.language !== language || now - result.savedAt > MOSQUE_RESULT_REUSE_MS) return null;
+  return result.mosques;
+}
+
 export function googleMapsDirectionsUrl(place) {
   const params = new URLSearchParams({ api: "1", destination: place.name });
   if (place.id) params.set("destination_place_id", place.id);

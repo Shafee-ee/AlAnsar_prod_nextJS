@@ -11,7 +11,7 @@ export function defaultPrayerReminderPreferences() {
 export function normalizePrayerReminderPreferences(value) {
   const result = defaultPrayerReminderPreferences();
   if (!value || typeof value !== "object" || ![1, 2].includes(value.version) || !value.prayers || typeof value.prayers !== "object") return result;
-  if (value.version === 2 && ["gentle", "traditional", "silent"].includes(value.selectedSound)) result.selectedSound = value.selectedSound;
+  if (value.version === 2 && ["azaan", "gentle", "traditional", "silent"].includes(value.selectedSound)) result.selectedSound = value.selectedSound;
   for (const prayer of PRAYER_REMINDER_PRAYERS) {
     if (PRAYER_REMINDER_MODES.includes(value.prayers[prayer])) result.prayers[prayer] = value.prayers[prayer];
   }
@@ -37,8 +37,7 @@ export function setPrayerReminderMode(prayer, mode, storage = globalThis.localSt
 }
 
 export function setPrayerReminderSound(sound, storage = globalThis.localStorage) {
-  // Azaan remains unavailable until the proposed recording and license are approved.
-  if (!["gentle", "traditional", "silent"].includes(sound)) throw new Error("Prayer notification sound is not approved or is invalid.");
+  if (!PRAYER_NOTIFICATION_SOUNDS.includes(sound)) throw new Error("Prayer notification sound is invalid.");
   const preferences = readPrayerReminderPreferences(storage);
   preferences.selectedSound = sound;
   return writePrayerReminderPreferences(preferences, storage);
@@ -78,8 +77,8 @@ export function buildPrayerReminderRequests({ records, preferences, now = Date.n
         hour: "numeric", minute: "2-digit", timeZone: data.timeZone,
       }).format(new Date(at));
       const selectedSound = mode === "chime" ? normalizedPreferences.selectedSound : mode;
-      const channelBySound = { gentle: "alansar-prayer-gentle-v2", traditional: "alansar-prayer-traditional-v1", silent: "alansar-prayer-silent-v2" };
-      const iosSoundByChoice = { gentle: "prayer-gentle-chime.wav", traditional: "prayer-traditional-chime.wav" };
+      const channelBySound = { azaan: "alansar-prayer-azaan-v1", gentle: "alansar-prayer-gentle-v2", traditional: "alansar-prayer-traditional-v1", silent: "alansar-prayer-silent-v2" };
+      const iosSoundByChoice = { azaan: "prayer-azaan.caf", gentle: "prayer-gentle-chime.wav", traditional: "prayer-traditional-chime.wav" };
       notifications.push({
         id: reminderId(prayer, occurrenceDate),
         title: language === "kn" ? `${label} ಸಮಯ` : `${label} prayer time`,

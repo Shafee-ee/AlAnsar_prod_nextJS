@@ -14,7 +14,7 @@ const labels = {
     local: "These preferences are saved on this device and work offline.", browser: "Native delivery is available in the installed Android app.",
     permission: "Allow notifications to receive prayer reminders.", allow: "Allow notifications", denied: "Notifications are blocked in Android settings. Enable them there to receive reminders.",
     exact: "Allow alarms and reminders access for delivery close to the prayer time.", exactAction: "Open alarm settings", inexact: "Exact alarm access is off. Android may deliver reminders later than the prayer time.",
-    chime: "Selected sound", system: "System sound", silent: "Silent", off: "Off", soundTitle: "Prayer notification sound", soundDescription: "", gentle: "Gentle Chime", traditional: "Traditional Chime", preview: "Preview", previewing: "Stop preview", previewSilent: "Preview silent", silentPreview: "Silent preview: no audio will play.", status: "Reminder preference saved.", unavailable: "Notification permission is unavailable.",
+    chime: "Selected sound", system: "System sound", silent: "Silent", off: "Off", soundTitle: "Prayer notification sound", soundDescription: "", azaan: "Azaan", gentle: "Gentle Chime", traditional: "Traditional Chime", preview: "Preview", previewing: "Stop preview", previewSilent: "Preview silent", silentPreview: "Silent preview: no audio will play.", status: "Reminder preference saved.", unavailable: "Notification permission is unavailable.",
     scheduleStatus: { scheduled: "Prayer reminders scheduled.", disabled: "Prayer reminders are off.", inexact: "Reminders are scheduled, but Android may deliver them late without exact-alarm access.", "permission-denied": "Reminders are saved but cannot be scheduled until notification permission is granted.", "timing-unavailable": "Prayer timing refresh failed. Existing valid reminders were kept where possible; check your connection and try again.", "schedule-failed-preserved": "Could not refresh reminder schedules. Existing reminders were restored where possible.", "schedule-failed-preserved-inexact": "Could not refresh reminders. Existing reminders were restored as inexact alarms where possible.", "schedule-recovery-failed": "Reminder refresh failed and the schedule could not be fully confirmed. Reopen this screen when you can.", failed: "Unable to schedule reminders. Reopen this screen or try again." },
     prayers: { Fajr: "Fajr", Dhuhr: "Dhuhr", Asr: "Asr", Maghrib: "Maghrib", Isha: "Isha" },
   },
@@ -23,14 +23,14 @@ const labels = {
     local: "ಈ ಆದ್ಯತೆಗಳು ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಯುತ್ತವೆ ಮತ್ತು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿಯೂ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತವೆ.", browser: "ಸ್ಥಾಪಿತ Android ಆ್ಯಪ್‌ನಲ್ಲಿ ಸ್ಥಳೀಯ ಅಧಿಸೂಚನೆಗಳು ಲಭ್ಯ.",
     permission: "ನಮಾಝ್ ಜ್ಞಾಪನೆಗಳನ್ನು ಪಡೆಯಲು ಅಧಿಸೂಚನೆಗಳಿಗೆ ಅನುಮತಿ ನೀಡಿ.", allow: "ಅಧಿಸೂಚನೆ ಅನುಮತಿಸಿ", denied: "Android ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅಧಿಸೂಚನೆಗಳನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ. ಜ್ಞಾಪನೆಗಳಿಗಾಗಿ ಅಲ್ಲಿ ಅನುಮತಿಸಿ.",
     exact: "ನಮಾಝ್ ಸಮಯಕ್ಕೆ ಸಮೀಪವಾಗಿ ತಲುಪಿಸಲು ಅಲಾರಂ ಮತ್ತು ಜ್ಞಾಪನೆ ಪ್ರವೇಶವನ್ನು ಅನುಮತಿಸಿ.", exactAction: "ಅಲಾರಂ ಸೆಟ್ಟಿಂಗ್ ತೆರೆಯಿರಿ", inexact: "ನಿಖರ ಅಲಾರಂ ಪ್ರವೇಶ ಆಫ್ ಆಗಿದೆ. Android ಜ್ಞಾಪನೆಯನ್ನು ತಡವಾಗಿ ತಲುಪಿಸಬಹುದು.",
-    chime: "ಆಯ್ದ ಧ್ವನಿ", system: "ಸಿಸ್ಟಮ್ ಧ್ವನಿ", silent: "ಧ್ವನಿಯಿಲ್ಲದೆ", off: "ಆಫ್", soundTitle: "ನಮಾಝ್ ಅಧಿಸೂಚನೆ ಧ್ವನಿ", soundDescription: "", gentle: "ಮೃದುವಾದ ಗಂಟೆ", traditional: "ಸಾಂಪ್ರದಾಯಿಕ ಗಂಟೆ", preview: "ಮಾದರಿ ಕೇಳಿ", previewing: "ಮಾದರಿ ನಿಲ್ಲಿಸಿ", previewSilent: "ಮೌನ ಮಾದರಿ", silentPreview: "ಮೌನ ಮಾದರಿ: ಯಾವುದೇ ಧ್ವನಿ ಕೇಳಿಸುವುದಿಲ್ಲ.", status: "ಜ್ಞಾಪನೆ ಆದ್ಯತೆ ಉಳಿಸಲಾಗಿದೆ.", unavailable: "ಅಧಿಸೂಚನೆ ಅನುಮತಿ ಲಭ್ಯವಿಲ್ಲ.",
+    chime: "ಆಯ್ದ ಧ್ವನಿ", system: "ಸಿಸ್ಟಮ್ ಧ್ವನಿ", silent: "ಧ್ವನಿಯಿಲ್ಲದೆ", off: "ಆಫ್", soundTitle: "ನಮಾಝ್ ಅಧಿಸೂಚನೆ ಧ್ವನಿ", soundDescription: "", azaan: "ಅಝಾನ್", gentle: "ಮೃದುವಾದ ಗಂಟೆ", traditional: "ಸಾಂಪ್ರದಾಯಿಕ ಗಂಟೆ", preview: "ಮಾದರಿ ಕೇಳಿ", previewing: "ಮಾದರಿ ನಿಲ್ಲಿಸಿ", previewSilent: "ಮೌನ ಮಾದರಿ", silentPreview: "ಮೌನ ಮಾದರಿ: ಯಾವುದೇ ಧ್ವನಿ ಕೇಳಿಸುವುದಿಲ್ಲ.", status: "ಜ್ಞಾಪನೆ ಆದ್ಯತೆ ಉಳಿಸಲಾಗಿದೆ.", unavailable: "ಅಧಿಸೂಚನೆ ಅನುಮತಿ ಲಭ್ಯವಿಲ್ಲ.",
     scheduleStatus: { scheduled: "ನಮಾಝ್ ಜ್ಞಾಪನೆಗಳನ್ನು ನಿಗದಿಪಡಿಸಲಾಗಿದೆ.", disabled: "ನಮಾಝ್ ಜ್ಞಾಪನೆಗಳು ಆಫ್ ಆಗಿವೆ.", inexact: "ಜ್ಞಾಪನೆಗಳನ್ನು ನಿಗದಿಪಡಿಸಲಾಗಿದೆ; ನಿಖರ ಅಲಾರಂ ಪ್ರವೇಶವಿಲ್ಲದೆ Android ಅವುಗಳನ್ನು ತಡವಾಗಿ ತಲುಪಿಸಬಹುದು.", "permission-denied": "ಅಧಿಸೂಚನೆ ಅನುಮತಿ ನೀಡುವವರೆಗೆ ಜ್ಞಾಪನೆಗಳನ್ನು ನಿಗದಿಪಡಿಸಲಾಗುವುದಿಲ್ಲ.", "timing-unavailable": "ನಮಾಝ್ ಸಮಯಗಳನ್ನು ನವೀಕರಿಸಲಾಗಲಿಲ್ಲ. ಸಾಧ್ಯವಾದಷ್ಟು ಪ್ರಸ್ತುತ ಸರಿಯಾದ ಜ್ಞಾಪನೆಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ; ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "schedule-failed-preserved": "ಜ್ಞಾಪನೆಗಳನ್ನು ನವೀಕರಿಸಲಾಗಲಿಲ್ಲ. ಸಾಧ್ಯವಾದಷ್ಟು ಹಿಂದಿನ ಜ್ಞಾಪನೆಗಳನ್ನು ಮರುಸ್ಥಾಪಿಸಲಾಗಿದೆ.", "schedule-failed-preserved-inexact": "ಜ್ಞಾಪನೆಗಳನ್ನು ನವೀಕರಿಸಲಾಗಲಿಲ್ಲ. ಸಾಧ್ಯವಾದಷ್ಟು ಹಿಂದಿನ ಜ್ಞಾಪನೆಗಳನ್ನು ನಿಖರವಲ್ಲದ ಅಲಾರಂಗಳಾಗಿ ಮರುಸ್ಥಾಪಿಸಲಾಗಿದೆ.", "schedule-recovery-failed": "ಜ್ಞಾಪನೆ ನವೀಕರಣ ವಿಫಲವಾಯಿತು; ವೇಳಾಪಟ್ಟಿಯನ್ನು ಸಂಪೂರ್ಣವಾಗಿ ದೃಢೀಕರಿಸಲಾಗಲಿಲ್ಲ. ಸಾಧ್ಯವಾದಾಗ ಈ ಪರದೆಯನ್ನು ಮತ್ತೆ ತೆರೆಯಿರಿ.", failed: "ಜ್ಞಾಪನೆಗಳನ್ನು ನಿಗದಿಪಡಿಸಲು ಆಗಲಿಲ್ಲ. ಈ ಪರದೆಯನ್ನು ಮತ್ತೆ ತೆರೆಯಿರಿ ಅಥವಾ ಪ್ರಯತ್ನಿಸಿ." },
     prayers: { Fajr: "ಫಜ್ರ್", Dhuhr: "ದುಹರ್", Asr: "ಅಸರ್", Maghrib: "ಮಗ್ರಿಬ್", Isha: "ಇಶಾ" },
   },
 };
 
 const modeIcons = { chime: Volume2, system: Bell, silent: VolumeX, off: BellOff };
-const SOUND_PREVIEWS = { gentle: "/audio/gentle-chime.wav", traditional: "/audio/traditional-chime.wav" };
+const SOUND_PREVIEWS = { azaan: "/audio/azaan-29s.mp3", gentle: "/audio/gentle-chime.wav", traditional: "/audio/traditional-chime.wav" };
 
 export default function PrayerReminderSettings({ compact = false }) {
   const { language } = useAppLanguage();
@@ -149,7 +149,7 @@ export default function PrayerReminderSettings({ compact = false }) {
       <legend className="text-sm font-semibold leading-5 text-[var(--mobile-text)]">{t.soundTitle}</legend>
       <p className="mt-1 text-xs leading-5 text-[var(--mobile-text-muted)]">{t.soundDescription}</p>
       <div role="radiogroup" aria-label={t.soundTitle} className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {PRAYER_NOTIFICATION_SOUNDS.filter((sound) => sound !== "azaan").map((sound) => {
+        {PRAYER_NOTIFICATION_SOUNDS.map((sound) => {
           const checked = preferences.selectedSound === sound;
           return <div key={sound} className={`min-w-0 rounded-xl border p-2.5 ${checked ? "border-[var(--mobile-brand)] bg-[var(--mobile-brand-tint)]" : "border-[var(--mobile-border)] bg-[var(--mobile-surface)]"}`}>
             <button type="button" role="radio" aria-checked={checked} onClick={() => changeSound(sound)} className="flex min-h-9 w-full min-w-0 items-center gap-2 text-left text-sm font-semibold text-[var(--mobile-text)]">

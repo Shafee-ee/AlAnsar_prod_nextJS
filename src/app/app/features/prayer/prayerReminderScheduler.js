@@ -57,11 +57,13 @@ function requestChannels(notifications) {
   const channels = new Map();
   for (const notification of notifications) {
     if (!notification.channelId || notification.channelId === "default") continue;
-    const sound = notification.channelId === "alansar-prayer-gentle-v2" ? "gentle_chime"
+    const sound = notification.channelId === "alansar-prayer-azaan-v1" ? "azaan_29s"
+      : notification.channelId === "alansar-prayer-gentle-v2" ? "gentle_chime"
       : notification.channelId === "alansar-prayer-traditional-v1" ? "traditional_chime"
         : notification.channelId === "alansar-prayer-silent-v2" ? "prayer_silence" : null;
     if (!sound) continue;
     const names = {
+      "alansar-prayer-azaan-v1": ["Prayer reminders / ನಮಾಝ್ ಜ್ಞಾಪನೆಗಳು · Azaan / ಅಝಾನ್", "AlAnsar Azaan notification / ಅಲ್-ಅನ್ಸಾರ್ ಅಝಾನ್ ಅಧಿಸೂಚನೆ ಧ್ವನಿ"],
       "alansar-prayer-gentle-v2": ["Prayer reminders / ನಮಾಝ್ ಜ್ಞಾಪನೆಗಳು · Gentle chime / ಮೃದುವಾದ ಗಂಟೆ", "AlAnsar gentle chime / ಅಲ್-ಅನ್ಸಾರ್ ಮೃದುವಾದ ಗಂಟೆ ಧ್ವನಿ"],
       "alansar-prayer-traditional-v1": ["Prayer reminders / ನಮಾಝ್ ಜ್ಞಾಪನೆಗಳು · Traditional chime / ಸಾಂಪ್ರದಾಯಿಕ ಗಂಟೆ", "AlAnsar traditional chime / ಅಲ್-ಅನ್ಸಾರ್ ಸಾಂಪ್ರದಾಯಿಕ ಗಂಟೆ ಧ್ವನಿ"],
       "alansar-prayer-silent-v2": ["Prayer reminders / ನಮಾಝ್ ಜ್ಞಾಪನೆಗಳು · Silent / ಧ್ವನಿಯಿಲ್ಲದೆ", "Silent prayer reminders / ಧ್ವನಿಯಿಲ್ಲದ ನಮಾಝ್ ಜ್ಞಾಪನೆಗಳು"],

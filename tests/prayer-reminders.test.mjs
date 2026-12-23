@@ -38,7 +38,7 @@ test("reminder preferences default to off, remain local, and validate modes inde
   assert.throws(() => setPrayerReminderMode("Asr", "azaan1", storage));
 });
 
-test("sound selection migrates old preferences without enabling prayers and rejects unapproved Azaan", () => {
+test("sound selection migrates old preferences without enabling prayers and accepts an explicit Azaan choice", () => {
   const map = new Map([[PRAYER_REMINDER_STORAGE_KEY, JSON.stringify({ version: 1, prayers: { Fajr: "chime", Dhuhr: "off", Asr: "silent", Maghrib: "system", Isha: "off" } })]]);
   const storage = { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, value) };
   const migrated = readPrayerReminderPreferences(storage);
@@ -48,7 +48,9 @@ test("sound selection migrates old preferences without enabling prayers and reje
   setPrayerReminderSound("traditional", storage);
   assert.equal(readPrayerReminderPreferences(storage).selectedSound, "traditional");
   assert.equal(readPrayerReminderPreferences(storage).prayers.Dhuhr, "off");
-  assert.throws(() => setPrayerReminderSound("azaan", storage));
+  setPrayerReminderSound("azaan", storage);
+  assert.equal(readPrayerReminderPreferences(storage).selectedSound, "azaan");
+  assert.equal(readPrayerReminderPreferences(storage).prayers.Fajr, "chime", "selecting Azaan preserves individual prayer modes");
 });
 
 test("effective occurrences produce independent reminders across the bounded seven-day horizon", () => {
@@ -74,6 +76,11 @@ test("selected sounds map to immutable Android channels and supported iOS bundle
   const traditional = buildPrayerReminderRequests({ records, preferences, now, platform: "android" })[0];
   assert.equal(traditional.channelId, "alansar-prayer-traditional-v1");
   assert.equal(traditional.id, gentle.id, "sound changes reuse stable prayer/date ids");
+  preferences.selectedSound = "azaan";
+  const azaan = buildPrayerReminderRequests({ records, preferences, now, platform: "android" })[0];
+  assert.equal(azaan.channelId, "alansar-prayer-azaan-v1", "Azaan gets a fresh immutable channel ID");
+  assert.equal(azaan.id, gentle.id, "Azaan changes preserve stable prayer/date IDs");
+  assert.equal(buildPrayerReminderRequests({ records, preferences, now, platform: "ios" })[0].sound, "prayer-azaan.caf");
   preferences.selectedSound = "silent";
   assert.equal(buildPrayerReminderRequests({ records, preferences, now, platform: "android" })[0].channelId, "alansar-prayer-silent-v2");
   preferences.selectedSound = "gentle";
@@ -138,11 +145,12 @@ test("changing sound replaces pending prayer reminders without duplicate ids", a
   const plugin = fakePlugin();
   await replacePrayerReminderSchedules(plugin, { records, preferences, now, language: "en" });
   const idsBefore = plugin.state.pending.map(({ id }) => id);
-  preferences.selectedSound = "traditional";
+  preferences.selectedSound = "azaan";
   await replacePrayerReminderSchedules(plugin, { records, preferences, now, language: "en" });
   assert.deepEqual(plugin.state.pending.map(({ id }) => id), idsBefore);
   assert.equal(new Set(plugin.state.pending.map(({ id }) => id)).size, idsBefore.length);
-  assert.ok(plugin.state.pending.every(({ channelId }) => channelId === "alansar-prayer-traditional-v1"));
+  assert.ok(plugin.state.pending.every(({ channelId }) => channelId === "alansar-prayer-azaan-v1"));
+  assert.ok(plugin.state.channels.some(({ id, sound }) => id === "alansar-prayer-azaan-v1" && sound === "azaan_29s"));
 });
 
 test("notification permission denial preserves current and unrelated schedules", async () => {

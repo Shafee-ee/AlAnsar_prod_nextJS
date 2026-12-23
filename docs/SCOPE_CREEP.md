@@ -1,5 +1,17 @@
 # Al Ansar Weekly — Additional Scope Requirements
 
+## Approved Android launcher and homepage container refinements — 24 December 2026
+
+The user approved launcher assets generated from `public/al-ansar-logo.png`, preserving the pen mark and blue branding, with density-specific legacy, adaptive and round resources and sufficient mask-safe padding. The existing header logo must remain unchanged. The homepage should use the shared 24px radius, 10px padding and specified shadows for Hadith, Latest Articles, DigiPaper and suitable major containers; nested covers use approximately 14px rounding and their own soft shadow. Preserve approved distinctive cards, homepage structure, carousel interaction, publication-type rotation and all locale/theme behavior.
+
+DigiPaper retains its position beside Latest Articles, displays up to two covers side by side from a single publication type, preserves the type label and links each cover to its own publication. Do not display per-issue title/number. Latest Articles and DigiPaper outer heights match. Four focused existing test files and the production build (148 pages) passed, as did `git diff --check`. Manual launcher/homepage acceptance remains pending; no APK rebuild or deployment was performed.
+
+## CF-001 Azaan notification audio implementation — 24 December 2026
+
+The user supplied a 32.235-second recording and authorized local integration. The full audio was pitch-preservingly time-compressed to 29.022 seconds with FFmpeg (no abrupt truncation); a 28.978-second mono PCM CAF is also prepared for possible future iOS use. The sound selector and preview, Android native raw notification sound and fresh immutable channel are implemented. Existing prayer preferences, stable reminder IDs and timing behavior are preserved. Four focused prayer test files, the production build (148 pages) and `git diff --check` passed.
+
+Redistribution permission remains pending confirmation before any public release containing this audio. Physical Android sound/preview acceptance and all iOS integration/acceptance remain pending. This implementation supersedes the 23 December “keep Azaan hidden” status for this supplied recording; the historical rejection of the noisy Lebanese recording remains in force and no audio from that recording is used.
+
 ## Purpose
 
 This document records additional requirements agreed upon during the development of the Al Ansar Weekly mobile application.
@@ -16,6 +28,14 @@ The user accepted Tasbih including Set Pace and the Gentle/Traditional Chime aud
 - **FIX-06:** hide the unavailable Azaan choice and remove the rejected Lebanese recording link/development copy. Retain the approved requirement for a clean, licensed recording strictly under 30 seconds as an external dependency; no new audio sourcing is authorized.
 
 Implementation and verification status are recorded in `REMAINING_WORK.md` and `HANDOVER.md`. Automated local checks and a production build pass; physical acceptance for these corrections remains pending. All unrelated pending scope and acceptance states remain in force.
+
+## SC-005 Qibla mosque refinement and acceptance update — 24 December 2026
+
+The approved Qibla entry is an outlined **Find nearest mosques** button that opens an in-place bottom sheet. The sheet displays at most the three closest results in distance order, with name, approximate distance and directions; its prominent “View all nearby mosques” action opens the existing `/app/mosques` route. Reuse current permission, provider, API quota/rate protection, loading/error and Google Maps fallback behavior. Reuse results across SPA navigation only in short-lived memory; do not add persistent Google Places content caching. Preserve the compass and homepage Quick Access design.
+
+Manual Android feedback on 24 December: production location lookup and results are verified; directions remain unconfirmed. Tasbih automatic pace is accepted. The CF-005 reminder interface is accepted, while actual scheduled notification delivery is not verified. Rejected-question count and separate click-to-view access are accepted, conditional on rejected questions staying out of the active moderation queue. This latest decision supersedes the historical request to remove the tile; retain both records.
+
+Implementation and verification evidence, current Google Cloud configuration caveats, full backlog categorization, iOS work and priority are recorded in the 24 December `REMAINING_WORK.md` and `HANDOVER.md` sections. No other backlog item is authorized by this refinement.
 
 ## Formal scope revision — Client meeting, 22 December 2026
 

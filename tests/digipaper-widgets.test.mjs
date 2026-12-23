@@ -50,11 +50,11 @@ test("homepage skips unusable covers across batches, restricts reads to publishe
   t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(options.method, "HEAD");
     if (url.pathname === "/weekly-0") return new Response(null, { status: 404 });
-    const compatible = ["/weekly-8", "/monthly-0"].includes(url.pathname);
+    const compatible = ["/weekly-7", "/weekly-8", "/monthly-0"].includes(url.pathname);
     return new Response(null, { headers: { "Content-Type": compatible ? "image/jpeg" : "image/tiff" } });
   });
   const { getLatestDigiPapers } = await import("../src/lib/digiPaper.js");
   const issues = await getLatestDigiPapers();
-  assert.deepEqual(issues.map((issue) => issue.slug), ["weekly-8", "monthly-0"]);
+  assert.deepEqual(issues.map((issue) => issue.slug), ["weekly-7", "weekly-8", "monthly-0"]);
   assert.deepEqual(cursors, ["weekly-7"]);
 });

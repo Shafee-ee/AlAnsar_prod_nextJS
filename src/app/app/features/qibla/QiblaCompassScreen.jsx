@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, ChevronRight, ExternalLink, LocateFixed, MapPinned, RefreshCw, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, ExternalLink, LocateFixed, MapPinned, RefreshCw } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { useAppLanguage } from "../../AppLanguageContext";
@@ -13,12 +13,12 @@ import { createAlignmentController, createAlignmentState } from "./qiblaAlignmen
 import { createQiblaHaptics } from "./qiblaHaptics";
 import { bindQiblaLifecycle } from "./qiblaLifecycle";
 import { QIBLA_ORBIT, qiblaOrbitPoint } from "./qiblaVisuals";
-import { googleMapsDirectionsUrl, mosqueLocationErrorKind, mosqueRefreshAllowed, rememberRecentMosqueResults } from "@/lib/mosqueDiscovery.js";
+import { googleMapsDirectionsUrl, mosqueLocationErrorKind, mosqueRefreshAllowed, rememberRecentMosqueResults, takeRecentMosqueResults } from "@/lib/mosqueDiscovery.js";
 import { formatMosqueDistance, googleMapsMosqueSearchUrl, searchNearbyMosques } from "../mosques/mosqueSearchClient.js";
 
 const copy = {
-  en: { title: "Qibla", find: "Find your Qibla", facing: "Facing the Qibla.", connect: "Connect the pointer to the Kaaba.", direction: "Turn", left: "left", right: "right", start: "Start compass", starting: "Starting compass…", unsupported: "A compass sensor is not available on this device.", permission: "Allow compass access to find the Qibla direction.", calibration: "Move your phone in a figure eight to calibrate the compass.", tilt: "Keep your phone flat and facing upwards.", waiting: "Waiting for a reliable compass reading…", back: "Back to home", north: "N", east: "E", south: "S", west: "W", accuracy: "Compass accuracy is low. Calibrate and try again.", bearing: "Qibla bearing", heading: "Heading", mosques: "Find nearest mosques", sheetTitle: "Nearby mosques", directions: "Directions", viewAll: "View all nearby mosques", loadingMosques: "Finding nearby mosques…", emptyMosques: "No nearby mosques were found.", permissionMosques: "Location access was not granted. Allow it in device settings, then try again.", locationMosques: "Your location is unavailable. Check location services and try again.", providerMosques: "Mosque search is temporarily unavailable. You can search in Google Maps instead.", monthlyMosques: "Mosque search has reached its monthly request limit. Try Google Maps instead.", rateMosques: "Please wait a moment before refreshing.", maps: "Open Google Maps", approx: "Approx. straight-line distance", attribution: "Google Maps", closeMosques: "Close nearby mosques" },
-  kn: { title: "ಕಿಬ್ಲಾ", find: "ಕಿಬ್ಲಾ ದಿಕ್ಕನ್ನು ಕಂಡುಕೊಳ್ಳಿ", facing: "ಕಿಬ್ಲಾ ದಿಕ್ಕಿಗೆ ಮುಖಮಾಡಿದ್ದೀರಿ.", connect: "ಸೂಚಕವನ್ನು ಕಅಬಾಕ್ಕೆ ಹೊಂದಿಸಿ.", direction: "ತಿರುಗಿಸಿ", left: "ಎಡಕ್ಕೆ", right: "ಬಲಕ್ಕೆ", start: "ದಿಕ್ಸೂಚಿ ಪ್ರಾರಂಭಿಸಿ", starting: "ದಿಕ್ಸೂಚಿ ಪ್ರಾರಂಭವಾಗುತ್ತಿದೆ…", unsupported: "ಈ ಸಾಧನದಲ್ಲಿ ದಿಕ್ಸೂಚಿ ಸೆನ್ಸರ್ ಲಭ್ಯವಿಲ್ಲ.", permission: "ಕಿಬ್ಲಾ ದಿಕ್ಕು ಕಂಡುಹಿಡಿಯಲು ದಿಕ್ಸೂಚಿ ಅನುಮತಿ ನೀಡಿ.", calibration: "ದಿಕ್ಸೂಚಿ ಸರಿಪಡಿಸಲು ಫೋನ್ ಅನ್ನು 8 ಆಕಾರದಲ್ಲಿ ಚಲಿಸಿ.", tilt: "ಫೋನ್ ಅನ್ನು ಸಮತಟ್ಟಾಗಿ, ಪರದೆ ಮೇಲ್ಮುಖವಾಗಿ ಇರಿಸಿ.", waiting: "ವಿಶ್ವಾಸಾರ್ಹ ದಿಕ್ಸೂಚಿ ಓದುವಿಕೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ…", back: "ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ", north: "ಉ", east: "ಪೂ", south: "ದ", west: "ಪ", accuracy: "ದಿಕ್ಸೂಚಿಯ ನಿಖರತೆ ಕಡಿಮೆಯಾಗಿದೆ. ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", bearing: "ಕಿಬ್ಲಾ ದಿಕ್ಕು", heading: "ಫೋನ್ ದಿಕ್ಕು", mosques: "ಹತ್ತಿರದ ಮಸೀದಿಗಳನ್ನು ಹುಡುಕಿ", sheetTitle: "ಹತ್ತಿರದ ಮಸೀದಿಗಳು", directions: "ದಾರಿ ಪಡೆಯಿರಿ", viewAll: "ಹತ್ತಿರದ ಎಲ್ಲಾ ಮಸೀದಿಗಳನ್ನು ನೋಡಿ", loadingMosques: "ಹತ್ತಿರದ ಮಸೀದಿಗಳನ್ನು ಹುಡುಕಲಾಗುತ್ತಿದೆ…", emptyMosques: "ಹತ್ತಿರದಲ್ಲಿ ಮಸೀದಿಗಳು ಕಂಡುಬಂದಿಲ್ಲ.", permissionMosques: "ಸ್ಥಳ ಅನುಮತಿ ನೀಡಲಾಗಿಲ್ಲ. ಸಾಧನದ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅನುಮತಿ ನೀಡಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", locationMosques: "ನಿಮ್ಮ ಸ್ಥಳ ಲಭ್ಯವಿಲ್ಲ. ಸ್ಥಳ ಸೇವೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", providerMosques: "ಮಸೀದಿ ಹುಡುಕಾಟ ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ. ಬದಲಿಗೆ Google Maps ನಲ್ಲಿ ಹುಡುಕಿ.", monthlyMosques: "ಈ ತಿಂಗಳ ಮಸೀದಿ ಹುಡುಕಾಟ ಮಿತಿ ತಲುಪಿದೆ. ಬದಲಿಗೆ Google Maps ಬಳಸಿ.", rateMosques: "ಮತ್ತೆ ಹುಡುಕುವ ಮೊದಲು ಸ್ವಲ್ಪ ಕಾಯಿರಿ.", maps: "Google Maps ತೆರೆಯಿರಿ", approx: "ಅಂದಾಜು ನೇರ ದೂರ", attribution: "Google Maps", closeMosques: "ಹತ್ತಿರದ ಮಸೀದಿಗಳನ್ನು ಮುಚ್ಚಿ" },
+  en: { title: "Qibla", find: "Find your Qibla", facing: "Facing the Qibla.", connect: "Connect the pointer to the Kaaba.", direction: "Turn", left: "left", right: "right", start: "Start compass", starting: "Starting compass…", unsupported: "A compass sensor is not available on this device.", permission: "Allow compass access to find the Qibla direction.", calibration: "Move your phone in a figure eight to calibrate the compass.", tilt: "Keep your phone flat and facing upwards.", waiting: "Waiting for a reliable compass reading…", back: "Back to home", north: "N", east: "E", south: "S", west: "W", accuracy: "Compass accuracy is low. Calibrate and try again.", bearing: "Qibla bearing", heading: "Heading", mosques: "Find nearest mosques", sheetTitle: "Nearby mosques", directions: "Directions", viewAll: "View all nearby mosques", loadingMosques: "Finding nearby mosques…", emptyMosques: "No nearby mosques were found.", permissionMosques: "Location access was not granted. Allow it in device settings, then try again.", locationMosques: "Your location is unavailable. Check location services and try again.", providerMosques: "Mosque search is temporarily unavailable. You can search in Google Maps instead.", monthlyMosques: "Mosque search has reached its monthly request limit. Try Google Maps instead.", rateMosques: "Please wait a moment before refreshing.", refreshMosques: "Refresh", maps: "Open Google Maps", approx: "Approx. straight-line distance", attribution: "Google Maps" },
+  kn: { title: "ಕಿಬ್ಲಾ", find: "ಕಿಬ್ಲಾ ದಿಕ್ಕನ್ನು ಕಂಡುಕೊಳ್ಳಿ", facing: "ಕಿಬ್ಲಾ ದಿಕ್ಕಿಗೆ ಮುಖಮಾಡಿದ್ದೀರಿ.", connect: "ಸೂಚಕವನ್ನು ಕಅಬಾಕ್ಕೆ ಹೊಂದಿಸಿ.", direction: "ತಿರುಗಿಸಿ", left: "ಎಡಕ್ಕೆ", right: "ಬಲಕ್ಕೆ", start: "ದಿಕ್ಸೂಚಿ ಪ್ರಾರಂಭಿಸಿ", starting: "ದಿಕ್ಸೂಚಿ ಪ್ರಾರಂಭವಾಗುತ್ತಿದೆ…", unsupported: "ಈ ಸಾಧನದಲ್ಲಿ ದಿಕ್ಸೂಚಿ ಸೆನ್ಸರ್ ಲಭ್ಯವಿಲ್ಲ.", permission: "ಕಿಬ್ಲಾ ದಿಕ್ಕು ಕಂಡುಹಿಡಿಯಲು ದಿಕ್ಸೂಚಿ ಅನುಮತಿ ನೀಡಿ.", calibration: "ದಿಕ್ಸೂಚಿ ಸರಿಪಡಿಸಲು ಫೋನ್ ಅನ್ನು 8 ಆಕಾರದಲ್ಲಿ ಚಲಿಸಿ.", tilt: "ಫೋನ್ ಅನ್ನು ಸಮತಟ್ಟಾಗಿ, ಪರದೆ ಮೇಲ್ಮುಖವಾಗಿ ಇರಿಸಿ.", waiting: "ವಿಶ್ವಾಸಾರ್ಹ ದಿಕ್ಸೂಚಿ ಓದುವಿಕೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ…", back: "ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ", north: "ಉ", east: "ಪೂ", south: "ದ", west: "ಪ", accuracy: "ದಿಕ್ಸೂಚಿಯ ನಿಖರತೆ ಕಡಿಮೆಯಾಗಿದೆ. ಸರಿಪಡಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", bearing: "ಕಿಬ್ಲಾ ದಿಕ್ಕು", heading: "ಫೋನ್ ದಿಕ್ಕು", mosques: "ಹತ್ತಿರದ ಮಸೀದಿಗಳನ್ನು ಹುಡುಕಿ", sheetTitle: "ಹತ್ತಿರದ ಮಸೀದಿಗಳು", directions: "ದಾರಿ ಪಡೆಯಿರಿ", viewAll: "ಹತ್ತಿರದ ಎಲ್ಲಾ ಮಸೀದಿಗಳನ್ನು ನೋಡಿ", loadingMosques: "ಹತ್ತಿರದ ಮಸೀದಿಗಳನ್ನು ಹುಡುಕಲಾಗುತ್ತಿದೆ…", emptyMosques: "ಹತ್ತಿರದಲ್ಲಿ ಮಸೀದಿಗಳು ಕಂಡುಬಂದಿಲ್ಲ.", permissionMosques: "ಸ್ಥಳ ಅನುಮತಿ ನೀಡಲಾಗಿಲ್ಲ. ಸಾಧನದ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅನುಮತಿ ನೀಡಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", locationMosques: "ನಿಮ್ಮ ಸ್ಥಳ ಲಭ್ಯವಿಲ್ಲ. ಸ್ಥಳ ಸೇವೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", providerMosques: "ಮಸೀದಿ ಹುಡುಕಾಟ ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ. ಬದಲಿಗೆ Google Maps ನಲ್ಲಿ ಹುಡುಕಿ.", monthlyMosques: "ಈ ತಿಂಗಳ ಮಸೀದಿ ಹುಡುಕಾಟ ಮಿತಿ ತಲುಪಿದೆ. ಬದಲಿಗೆ Google Maps ಬಳಸಿ.", rateMosques: "ಮತ್ತೆ ಹುಡುಕುವ ಮೊದಲು ಸ್ವಲ್ಪ ಕಾಯಿರಿ.", refreshMosques: "ಮತ್ತೆ ಹುಡುಕಿ", maps: "Google Maps ತೆರೆಯಿರಿ", approx: "ಅಂದಾಜು ನೇರ ದೂರ", attribution: "Google Maps" },
 };
 const normalize = (angle) => ((angle % 360) + 360) % 360;
 const MAX_SENSOR_AGE_MS = 5000;
@@ -63,7 +63,7 @@ export default function QiblaCompassScreen() {
   const [reading, setReading] = useState(null);
   const [accuracy, setAccuracy] = useState(null);
   const [alignment, setAlignment] = useState(createAlignmentState);
-  const [mosqueSheetOpen, setMosqueSheetOpen] = useState(false);
+  const [mosqueSectionVisible, setMosqueSectionVisible] = useState(false);
   const [mosqueStatus, setMosqueStatus] = useState("idle");
   const [nearbyMosques, setNearbyMosques] = useState([]);
   const [mosqueError, setMosqueError] = useState("");
@@ -101,22 +101,19 @@ export default function QiblaCompassScreen() {
     }
   }
 
-  function openMosqueSheet() {
-    setMosqueSheetOpen(true);
-    if (mosqueStatus === "idle" || mosqueStatus === "error") void searchNearby();
+  function showNearbyMosques() {
+    setMosqueSectionVisible(true);
+    if (mosqueStatus !== "idle" && mosqueStatus !== "error") return;
+    const recent = takeRecentMosqueResults({ language });
+    if (recent !== null) {
+      setNearbyMosques(recent);
+      setMosqueError("");
+      setMosqueNotice("");
+      setMosqueStatus(recent.length ? "results" : "empty");
+      return;
+    }
+    void searchNearby();
   }
-
-  useEffect(() => {
-    if (!mosqueSheetOpen) return undefined;
-    const closeOnEscape = (event) => { if (event.key === "Escape") setMosqueSheetOpen(false); };
-    const closeOnNativeBack = () => setMosqueSheetOpen(false);
-    window.addEventListener("keydown", closeOnEscape);
-    window.addEventListener("alansar:mobile-sheet-back", closeOnNativeBack);
-    return () => {
-      window.removeEventListener("keydown", closeOnEscape);
-      window.removeEventListener("alansar:mobile-sheet-back", closeOnNativeBack);
-    };
-  }, [mosqueSheetOpen]);
   const sensorRef = useRef(null); const nativeRef = useRef(false);
   const dialRef = useRef(null); const labelsRef = useRef(null); const kaabaRef = useRef(null); const needleRef = useRef(null);
   const visualHeadingRef = useRef(null); const visualTargetRef = useRef(null); const visualFrameRef = useRef(null);
@@ -345,19 +342,39 @@ export default function QiblaCompassScreen() {
       {message && <p role="status" className="qibla-error">{message}</p>}
       {!started && <button type="button" onClick={startCompass} disabled={starting} className="qibla-start"><LocateFixed size={18}/>{starting ? t.starting : t.start}</button>}
       <footer className="qibla-readings"><span>{t.bearing} <b>{Math.round(bearing)}°</b></span><span>{t.heading} <b>{reading?.heading == null ? "—" : `${Math.round(reading.heading)}°`}</b></span></footer>
-      <button type="button" onClick={openMosqueSheet} className="qibla-mosques"><MapPinned size={17} aria-hidden="true" /><span>{t.mosques}</span><ChevronRight size={17} aria-hidden="true" /></button>
+      <button type="button" onClick={showNearbyMosques} className="qibla-mosques"><MapPinned size={17} aria-hidden="true" /><span>{t.mosques}</span><ChevronRight size={17} aria-hidden="true" /></button>
     </section>
+    {mosqueSectionVisible && <section className="qibla-mosque-panel" aria-labelledby="nearby-mosque-heading">
+      <h2 id="nearby-mosque-heading">{t.sheetTitle}</h2>
+      {mosqueNotice && <p role="status" className="qibla-mosque-notice">{mosqueNotice}</p>}
+      {mosqueStatus === "loading" && <div role="status" className="qibla-mosque-state"><RefreshCw size={16} className="animate-spin" aria-hidden="true" />{t.loadingMosques}</div>}
+      {mosqueStatus === "error" && <div role="alert" className="qibla-mosque-state qibla-mosque-error"><p>{mosqueError}</p><a href={googleMapsMosqueSearchUrl()} target="_blank" rel="noopener noreferrer">{t.maps}<ExternalLink size={14} aria-hidden="true" /></a></div>}
+      {mosqueStatus === "empty" && <p role="status" className="qibla-mosque-state">{t.emptyMosques}</p>}
+      {mosqueStatus === "results" && <>
+        <p className="qibla-mosque-approx">{t.approx}</p>
+        <ul className="qibla-mosque-list">
+          {nearbyMosques.slice(0, 3).map((mosque) => <li key={mosque.id}>
+            <MapPinned size={17} aria-hidden="true" className="qibla-mosque-pin" />
+            <div className="qibla-mosque-name"><p>{mosque.name}</p><span>{formatMosqueDistance(mosque.distanceMeters, language)}</span></div>
+            <a href={googleMapsDirectionsUrl(mosque)} target="_blank" rel="noopener noreferrer" className="qibla-mosque-directions">{t.directions}<ExternalLink size={13} aria-hidden="true" /></a>
+          </li>)}
+        </ul>
+        <p className="qibla-mosque-attribution" translate="no">{t.attribution}</p>
+      </>}
+      {mosqueStatus !== "loading" && <button type="button" onClick={() => void searchNearby()} className="qibla-mosque-refresh"><RefreshCw size={14} aria-hidden="true" />{t.refreshMosques}</button>}
+      <Link href="/app/mosques" className="qibla-mosque-all">{t.viewAll}<ChevronRight size={17} aria-hidden="true" /></Link>
+    </section>}
     <style jsx>{`
       .qibla-screen{
         --qibla-bg:var(--mobile-surface);--qibla-text:var(--mobile-text);--qibla-text-muted:var(--mobile-text-muted);--qibla-dial:var(--mobile-surface-secondary);--qibla-border:var(--mobile-border);--qibla-markings:var(--mobile-text-muted);--qibla-arrow:var(--mobile-qibla-brand);--qibla-aim:var(--mobile-qibla-brand);--qibla-status:var(--mobile-text-muted);--qibla-accent:var(--mobile-qibla-aligned-accent);
-        position:fixed;inset:0;z-index:60;min-height:100dvh;background:var(--qibla-bg);color:var(--qibla-text);padding:var(--mobile-safe-top) 20px var(--mobile-safe-bottom);display:flex;flex-direction:column;transition:background-color var(--mobile-motion-emphasis) ease,color var(--mobile-motion-emphasis) ease;overflow:auto
+        position:relative;width:100%;min-height:100dvh;background:var(--qibla-bg);color:var(--qibla-text);padding:var(--mobile-safe-top) 20px var(--mobile-safe-bottom);display:flex;flex-direction:column;transition:background-color var(--mobile-motion-emphasis) ease,color var(--mobile-motion-emphasis) ease;overflow:visible
       }
       .qibla-aligned{--qibla-bg:var(--mobile-qibla-aligned);--qibla-text:var(--mobile-on-header);--qibla-text-muted:#E0EAF4;--qibla-dial:var(--mobile-qibla-aligned-surface);--qibla-border:var(--mobile-border);--qibla-markings:var(--mobile-text-muted);--qibla-arrow:var(--mobile-qibla-aligned-accent);--qibla-aim:var(--mobile-qibla-aligned-accent)}
       .qibla-header{height:54px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;flex:none}
       .qibla-header h1{font-size:16px;font-weight:600}
       .qibla-back{height:40px;width:40px;display:grid;place-items:center;border-radius:50%;color:inherit}
       .qibla-header-spacer{width:44px}
-      .qibla-content{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(10px,2vh,20px) 0 8px}
+      .qibla-content{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(10px,2vh,20px) 0 8px}
       .qibla-content h2{font-family:var(--mobile-font-sans);font-size:clamp(27px,7vw,38px);font-weight:600;line-height:1.18;margin:0}
       .qibla-support{color:var(--qibla-text-muted);font-size:16px;margin:7px 0 0;transition:color 300ms}
       .qibla-status-icon{height:58px;width:48px;flex:none;position:relative;display:grid;place-items:center;margin-top:5px}
@@ -385,6 +402,26 @@ export default function QiblaCompassScreen() {
       .qibla-readings b{color:var(--qibla-text);margin-left:3px}
       .qibla-mosques{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px auto 0;min-height:44px;padding:9px 16px;border:1px solid var(--qibla-border);border-radius:999px;background:transparent;color:var(--qibla-text);font:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
       .qibla-start{display:flex;align-items:center;gap:8px;margin:6px auto 0;padding:9px 18px;border:1px solid var(--qibla-border);border-radius:999px;color:var(--qibla-text);font-weight:600}
+      .qibla-mosque-panel{width:min(100%,520px);margin:8px auto 0;padding:14px;border:1px solid var(--qibla-border);border-radius:18px;background:var(--qibla-dial);color:var(--qibla-text);box-shadow:var(--mobile-shadow-card);text-align:left}
+      .qibla-mosque-panel h2{margin:0 0 10px;font-size:17px;font-weight:650}
+      .qibla-mosque-notice,.qibla-mosque-state{margin:0 0 10px;padding:10px 12px;border:1px solid var(--qibla-border);border-radius:12px;background:var(--qibla-bg);color:var(--qibla-text-muted);font-size:13px;line-height:1.45}
+      .qibla-mosque-state{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px}
+      .qibla-mosque-error{display:block}
+      .qibla-mosque-error a{display:inline-flex;align-items:center;gap:5px;margin-top:8px;color:var(--qibla-arrow);font-weight:600}
+      .qibla-mosque-approx,.qibla-mosque-attribution{color:var(--qibla-text-muted);font-size:11px}
+      .qibla-mosque-approx{margin:0 0 7px}
+      .qibla-mosque-list{margin:0;padding:0;list-style:none;border:1px solid var(--qibla-border);border-radius:12px;overflow:hidden}
+      .qibla-mosque-list li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:start;gap:8px;padding:11px 10px;border-bottom:1px solid var(--qibla-border)}
+      .qibla-mosque-list li:last-child{border-bottom:0}
+      .qibla-mosque-pin{margin-top:2px;color:var(--qibla-arrow)}
+      .qibla-mosque-name{min-width:0;overflow-wrap:anywhere}
+      .qibla-mosque-name p{margin:0;font-size:13px;font-weight:600;line-height:1.4}
+      .qibla-mosque-name span{display:block;margin-top:3px;color:var(--qibla-text-muted);font-size:12px}
+      .qibla-mosque-directions{display:inline-flex;min-height:36px;align-items:center;gap:4px;padding:0 5px;border-radius:8px;color:var(--qibla-arrow);font-size:12px;font-weight:600;white-space:nowrap}
+      .qibla-mosque-attribution{margin:7px 0 0;text-align:right}
+      .qibla-mosque-refresh,.qibla-mosque-all{display:flex;min-height:42px;align-items:center;justify-content:center;gap:7px;margin-top:10px;border-radius:11px;font-size:13px;font-weight:600}
+      .qibla-mosque-refresh{width:100%;border:1px solid var(--qibla-border);background:transparent;color:var(--qibla-arrow)}
+      .qibla-mosque-all{min-height:46px;background:var(--qibla-arrow);color:var(--mobile-on-brand)}
       .qibla-error{color:var(--mobile-error);font-size:13px;margin:6px 0}
       .qibla-aligned .qibla-error{color:#ffe6df}
       @media(prefers-reduced-motion:reduce){
@@ -394,31 +431,5 @@ export default function QiblaCompassScreen() {
       @media(max-height:650px){.qibla-content{padding-top:4px}.qibla-status-icon{height:46px}.qibla-dial{width:min(100vw,58vh,540px);height:min(100vw,58vh,540px)}}
     `}</style>
     </main>
-    {mosqueSheetOpen && <div className="fixed inset-0 z-[90] flex items-end justify-center bg-[var(--mobile-overlay)]" onMouseDown={(event) => { if (event.target === event.currentTarget) setMosqueSheetOpen(false); }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="nearby-mosque-sheet-title" className="max-h-[82dvh] w-full max-w-[520px] overflow-y-auto rounded-t-[24px] border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-4 pb-[calc(env(safe-area-inset-bottom)+18px)] pt-4 text-[var(--mobile-text)] shadow-[var(--mobile-shadow-overlay)]">
-        <header className="mb-3 flex items-center gap-3">
-          <MapPinned size={19} aria-hidden="true" className="shrink-0 text-[var(--mobile-brand)]" />
-          <h2 id="nearby-mosque-sheet-title" className="min-w-0 flex-1 font-serif text-lg font-semibold">{t.sheetTitle}</h2>
-          <button type="button" onClick={() => setMosqueSheetOpen(false)} aria-label={t.closeMosques} className="grid size-10 shrink-0 place-items-center rounded-full text-[var(--mobile-text-secondary)] hover:bg-[var(--mobile-surface-secondary)]"><X size={19} /></button>
-        </header>
-        {mosqueNotice && <p role="status" className="mb-3 rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface-secondary)] p-3 text-xs leading-5">{mosqueNotice}</p>}
-        {mosqueStatus === "loading" && <div role="status" className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface-secondary)] p-3 text-sm text-[var(--mobile-text-secondary)]"><RefreshCw size={16} className="animate-spin" />{t.loadingMosques}</div>}
-        {mosqueStatus === "error" && <div role="alert" className="rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface-secondary)] p-3 text-sm leading-5"><p>{mosqueError}</p><a href={googleMapsMosqueSearchUrl()} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[var(--mobile-brand)]">{t.maps}<ExternalLink size={14} aria-hidden="true" /></a></div>}
-        {mosqueStatus === "empty" && <p role="status" className="rounded-xl bg-[var(--mobile-surface-secondary)] p-3 text-sm text-[var(--mobile-text-secondary)]">{t.emptyMosques}</p>}
-        {mosqueStatus === "results" && <>
-          <p className="mb-2 text-[11px] text-[var(--mobile-text-muted)]">{t.approx}</p>
-          <ul className="divide-y divide-[var(--mobile-border)] rounded-xl border border-[var(--mobile-border)]">
-            {nearbyMosques.slice(0, 3).map((mosque) => <li key={mosque.id} className="flex min-w-0 items-start gap-3 px-3 py-3">
-              <MapPinned size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--mobile-brand)]" />
-              <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold leading-5">{mosque.name}</p><p className="mt-1 text-xs text-[var(--mobile-text-muted)]">{formatMosqueDistance(mosque.distanceMeters, language)}</p></div>
-              <a href={googleMapsDirectionsUrl(mosque)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[var(--mobile-brand)] hover:bg-[var(--mobile-surface-secondary)]">{t.directions}<ExternalLink size={13} aria-hidden="true" /></a>
-            </li>)}
-          </ul>
-          <p className="mt-2 text-right text-[11px] text-[var(--mobile-text-muted)]" translate="no">{t.attribution}</p>
-        </>}
-        {mosqueStatus !== "loading" && <button type="button" onClick={() => void searchNearby()} className="mt-3 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--mobile-border)] px-3 text-xs font-semibold text-[var(--mobile-brand)]"><RefreshCw size={14} aria-hidden="true" />{mosqueStatus === "idle" || mosqueStatus === "error" ? t.mosques : language === "kn" ? "ಮತ್ತೆ ಹುಡುಕಿ" : "Refresh"}</button>}
-        <Link href="/app/mosques" className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--mobile-brand)] px-4 text-sm font-semibold text-[var(--mobile-on-brand)] shadow-[var(--mobile-shadow-card)]">{t.viewAll}<ChevronRight size={17} aria-hidden="true" /></Link>
-      </section>
-    </div>}
   </>;
 }

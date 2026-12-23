@@ -53,16 +53,16 @@ export default function LatestDigiPaperCard() {
       <PublicationCarousel snap linkSlides={false} stateKey="home:digipaper" title={home.digiPaper} items={slides} hrefFor={(slide) => hrefFor(slide.issues[0])} slideLabel={slideLabel}
         linkClass="flex flex-col gap-2 rounded-[14px] bg-[var(--mobile-surface)]"
         renderSlide={(slide, active, prepared) => slide.issues.length ? <>
-          <div className={`grid h-[92px] w-full shrink-0 gap-2 ${slide.issues.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+          <div className={`grid h-[144px] w-full shrink-0 gap-2 ${slide.issues.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
             {slide.issues.map((issue, index) => <Link key={issue.id} href={hrefFor(issue)} prefetch={false}
               aria-label={language === "kn" ? `${slide.label} ${index + 1}` : `${slide.label}, cover ${index + 1}`}
               className="relative block min-w-0 rounded-[14px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)]">
-              <DigiPaperCover src={issue.coverImageUrl} className="home-premium-media size-full bg-[var(--mobile-surface-secondary)]" frame={false} eager={active} defer={!prepared} optimized sizes="(max-width: 390px) 18vw, 72px" />
+              <DigiPaperCover src={issue.coverImageUrl} className="home-premium-media size-full bg-[var(--mobile-surface-secondary)]" frame={false} eager={active} defer={!prepared} />
             </Link>)}
           </div>
-          <h3 className="line-clamp-2 min-h-0 px-2.5 text-[13px] font-semibold leading-[18px] text-[var(--mobile-text)]">{slide.label}</h3>
+          <h3 className="h-[18px] truncate whitespace-nowrap px-2.5 text-[13px] font-semibold leading-[18px] text-[var(--mobile-text)]">{slide.label}</h3>
         </> : <>
-          <div className="grid h-[92px] w-full shrink-0 place-items-center rounded-[14px] bg-[var(--mobile-surface-secondary)] text-[var(--mobile-brand)]"><Newspaper size={24} aria-hidden="true" /></div>
+          <div className="grid h-[144px] w-full shrink-0 place-items-center rounded-[14px] bg-[var(--mobile-surface-secondary)] text-[var(--mobile-brand)]"><Newspaper size={24} aria-hidden="true" /></div>
           <div className="min-h-0 flex-1 px-0.5">
             <h3 className="line-clamp-2 text-[13px] font-semibold leading-[18px] text-[var(--mobile-text)]">{slide.label}</h3>
             <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-[var(--mobile-text-muted)]">{status}</p>

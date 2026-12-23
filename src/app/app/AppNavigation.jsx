@@ -131,6 +131,7 @@ export default function AppNavigation({ children }) {
   else if (submitted && role === ROLE.USER)
     active = mobileAccountPaths.submitted;
   else if (saved && role === ROLE.USER) active = mobileAccountPaths.saved;
+  else if (pathname === mobileAccountPaths.notificationPreferences) active = profile.href;
   else if (account || submitted || saved || qna || staff || library) active = home.href;
 
   return (

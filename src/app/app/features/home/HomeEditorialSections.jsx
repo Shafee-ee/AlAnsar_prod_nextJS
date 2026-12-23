@@ -29,7 +29,7 @@ export function HomeHadithSection() {
         slideLabel={slideLabel} viewportClassName="h-[256px] min-[360px]:h-[290px]"
         linkClass="flex flex-col rounded-[14px] bg-[var(--mobile-surface)]"
         renderSlide={(article, active, prepared) => <>
-          <ArticleCover src={article.coverImage} className="home-premium-media aspect-[16/8] w-full shrink-0" eager={active} defer={!prepared} optimized sizes="(max-width: 390px) 84vw, 330px" neutralFallback />
+          <ArticleCover src={article.coverImage} className="home-premium-media aspect-[16/8] w-full shrink-0" eager={active} defer={!prepared} neutralFallback />
           <div className="min-h-0 flex-1 overflow-hidden px-2.5 pt-2" lang={article.language}>
             <h3 className="line-clamp-2 h-10 text-[15px] font-semibold leading-5 text-[var(--mobile-text)]">{article.title}</h3>
             <p className="mt-1 line-clamp-2 h-[38px] text-[13px] leading-[19px] text-[var(--mobile-text-secondary)]">{article.excerpt}</p>
@@ -57,8 +57,8 @@ export function HomeLatestArticlesSection() {
       <PublicationCarousel snap stateKey={`home:articles:${language}`} title={t.articles} items={articles} hrefFor={(article) => articleDetailHref(article.slug, new URLSearchParams())}
         slideLabel={slideLabel} linkClass="flex flex-col gap-2 rounded-[14px] bg-[var(--mobile-surface)]"
         renderSlide={(article, active, prepared) => <>
-          <ArticleCover src={article.coverImage} className="home-premium-media h-[92px] w-full shrink-0" neutralFallback eager={active} defer={!prepared} optimized sizes="(max-width: 390px) 42vw, 164px" />
-          <h3 lang={article.language} className="line-clamp-3 min-h-0 px-2.5 text-[13px] font-semibold leading-[18px] text-[var(--mobile-text)]">{article.title}</h3>
+          <ArticleCover src={article.coverImage} className="home-premium-media h-[120px] w-full shrink-0" neutralFallback eager={active} defer={!prepared} />
+          <h3 lang={article.language} className="line-clamp-2 h-9 min-h-0 overflow-hidden px-2.5 text-[13px] font-semibold leading-[18px] text-[var(--mobile-text)]">{article.title}</h3>
         </>}
         fallback={<ArticleStatus label={result.loading ? t.articleLoading : result.error ? t.articleError : t.articlesEmpty} />} />
     </div>

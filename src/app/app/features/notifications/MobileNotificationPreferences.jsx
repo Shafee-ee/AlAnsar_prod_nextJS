@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { CalendarDays, FileText, MessageSquare, Moon, Newspaper, Telescope } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, Bell, BellOff, CalendarDays, FileText, MessageSquare, Moon, Newspaper, Telescope } from "lucide-react";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { useAppLanguage } from "../../AppLanguageContext";
 import MobileAccountGate from "../account/MobileAccountGate";
 import { mobileAccountCopy } from "../account/mobileAccountCopy";
 import { settingsRow } from "../account/MobileSettingsRows";
 import { usePersonalContent } from "../account/usePersonalContent";
-import { AuthError, AuthStatus, MobileAuthCard, secondaryButton, useAuthAction } from "../auth/MobileAuthUI";
+import { AuthError, AuthStatus, secondaryButton, useAuthAction } from "../auth/MobileAuthUI";
 import { mobileAccountPaths } from "../auth/mobileAuthNavigation";
 import { useNativePush } from "./NativePushProvider";
 import PrayerReminderSettings from "../prayer/PrayerReminderSettings.jsx";
@@ -21,7 +22,7 @@ const copy = {
     loading: "Loading preferences…", error: "Unable to load preferences.", retry: "Try again",
     saveError: "Unable to save your preference. Try again.",
     native: "Device push notifications", enable: "Enable push", disable: "Turn off push", enabled: "Enabled on this device",
-    off: "Off on this device", denied: "Permission denied. Allow notifications in your device settings.",
+    off: "Off on this device", statusUnknown: "Device push registration could not be confirmed.", denied: "Permission denied. Allow notifications in your device settings.",
     unavailable: "Push is unavailable on this device.", pushError: "Unable to update device push. Try again.",
     publicDevice: "Public calendar updates on this device", digipaper: "DigiPaper updates", articles: "Article updates",
   },
@@ -31,7 +32,7 @@ const copy = {
     loading: "ಆದ್ಯತೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…", error: "ಆದ್ಯತೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ.", retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
     saveError: "ಆದ್ಯತೆಯನ್ನು ಉಳಿಸಲು ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
     native: "ಸಾಧನದ ಪುಶ್ ಅಧಿಸೂಚನೆಗಳು", enable: "ಪುಶ್ ಸಕ್ರಿಯಗೊಳಿಸಿ", disable: "ಪುಶ್ ನಿಲ್ಲಿಸಿ", enabled: "ಈ ಸಾಧನದಲ್ಲಿ ಸಕ್ರಿಯವಾಗಿದೆ",
-    off: "ಈ ಸಾಧನದಲ್ಲಿ ನಿಷ್ಕ್ರಿಯವಾಗಿದೆ", denied: "ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ಸಾಧನದ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅಧಿಸೂಚನೆಗಳಿಗೆ ಅನುಮತಿ ನೀಡಿ.",
+    off: "ಈ ಸಾಧನದಲ್ಲಿ ನಿಷ್ಕ್ರಿಯವಾಗಿದೆ", statusUnknown: "ಸಾಧನದ ಪುಶ್ ನೋಂದಣಿಯನ್ನು ದೃಢೀಕರಿಸಲಾಗಲಿಲ್ಲ.", denied: "ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ಸಾಧನದ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅಧಿಸೂಚನೆಗಳಿಗೆ ಅನುಮತಿ ನೀಡಿ.",
     unavailable: "ಈ ಸಾಧನದಲ್ಲಿ ಪುಶ್ ಲಭ್ಯವಿಲ್ಲ.", pushError: "ಪುಶ್ ಸೆಟ್ಟಿಂಗ್ ಬದಲಾಯಿಸಲು ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
     publicDevice: "ಈ ಸಾಧನದಲ್ಲಿ ಸಾರ್ವಜನಿಕ ಕ್ಯಾಲೆಂಡರ್ ಮಾಹಿತಿ", digipaper: "ಡಿಜಿಪೇಪರ್ ಮಾಹಿತಿ", articles: "ಲೇಖನಗಳ ಮಾಹಿತಿ",
   },
@@ -41,20 +42,22 @@ const endpoint = "/api/notifications/preferences";
 
 function DevicePushSettings({ t, push }) {
   const { busy, run } = useAuthAction();
-  const state = push.permission === "unavailable" ? t.unavailable : push.permission === "denied" ? t.denied
+  const state = push.failed ? t.statusUnknown : push.permission === "unavailable" ? t.unavailable : push.permission === "denied" ? t.denied
     : push.enabled && push.permission === "granted" ? t.enabled : t.off;
-  return <section className="mt-4 space-y-2 rounded-xl border border-[#DCE4ED] bg-white p-3">
-    <h2 className="font-semibold text-[#142C54]">{t.native}</h2>
-    <p role="status" className="text-sm text-[#344B63]">{state}</p>
+  const canDisable = push.enabled && push.permission === "granted";
+  const ActionIcon = canDisable ? BellOff : Bell;
+  return <section className="mt-4 space-y-2 rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] p-3">
+    <h2 className="font-semibold text-[var(--mobile-text)]">{t.native}</h2>
+    <p role="status" className="text-sm text-[var(--mobile-text-secondary)]">{state}</p>
     <AuthError>{push.failed && t.pushError}</AuthError>
-    {push.platform && <label className="flex min-h-11 items-center gap-2 text-sm text-[#344B63]">
+    {push.platform && <label className="flex min-h-11 items-center gap-2 text-sm text-[var(--mobile-text-secondary)]">
       <input type="checkbox" checked={push.publicOptIn} onChange={(event) => push.setPublicOptIn(event.target.checked)} />
       {t.publicDevice}
     </label>}
     {push.platform &&
       <button type="button" className={secondaryButton} disabled={busy}
-        onClick={() => void run(push.enabled && !push.failed ? push.disable : push.enable)}>
-        {push.enabled && !push.failed ? t.disable : push.enable}
+        onClick={() => void run(canDisable ? push.disable : push.enable)}>
+        <ActionIcon size={17} aria-hidden="true" className="mr-2 shrink-0" />{canDisable ? t.disable : t.enable}
       </button>}
   </section>;
 }
@@ -104,16 +107,25 @@ export default function MobileNotificationPreferences() {
   const t = copy[language];
   const push = useNativePush();
   const { user, authReady } = useAuth();
-  return <div className="mx-auto max-w-[460px] space-y-4 p-3">
-    <PrayerReminderSettings />
-    {authReady && !user ? push?.platform ? <MobileAuthCard title={t.heading} intro={t.description}>
-      <DevicePushSettings t={t} push={push} />
-    </MobileAuthCard> : <p className="rounded-xl border border-[#DCE4ED] bg-white p-4 text-sm leading-5 text-[#536A7E]">{t.accountOnly}</p> : <MobileAccountGate title={t.heading} destination={mobileAccountPaths.notificationPreferences}>
-      {({ user: accountUser, role }) => <MobileAuthCard title={t.heading} intro={t.description}
-        back={{ href: mobileAccountPaths.profile, label: mobileAccountCopy[language].backToProfile }}>
-        <Preferences key={`${accountUser.uid}:${role}`} user={accountUser} t={t} />
-        {push && <DevicePushSettings t={t} push={push} />}
-      </MobileAuthCard>}
-    </MobileAccountGate>}
-  </div>;
+  return <main className="mx-auto min-h-full w-full max-w-[460px] px-3 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-[calc(env(safe-area-inset-top)+8px)] text-[var(--mobile-text)]">
+    <Link href={mobileAccountPaths.profile} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[var(--mobile-brand)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]">
+      <ArrowLeft size={17} aria-hidden="true" />{mobileAccountCopy[language].backToProfile}
+    </Link>
+    <section className="mt-2 rounded-[24px] border border-[var(--mobile-border)] bg-[var(--mobile-surface)] p-4 shadow-[var(--mobile-shadow-card)]">
+      <h1 className="font-serif text-[26px] font-semibold leading-tight text-[var(--mobile-brand)]">{t.heading}</h1>
+      <p className="mt-2 text-sm leading-5 text-[var(--mobile-text-secondary)]">{t.description}</p>
+      <PrayerReminderSettings compact />
+      <div className="mt-4">
+        {!authReady ? <AuthStatus>{t.loading}</AuthStatus> : !user ? push?.platform
+          ? <DevicePushSettings t={t} push={push} />
+          : <p className="rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] p-4 text-sm leading-5 text-[var(--mobile-text-secondary)]">{t.accountOnly}</p>
+          : <MobileAccountGate title={t.heading} destination={mobileAccountPaths.notificationPreferences}>
+            {({ user: accountUser, role }) => <>
+              <Preferences key={`${accountUser.uid}:${role}`} user={accountUser} t={t} />
+              {push && <DevicePushSettings t={t} push={push} />}
+            </>}
+          </MobileAccountGate>}
+      </div>
+    </section>
+  </main>;
 }

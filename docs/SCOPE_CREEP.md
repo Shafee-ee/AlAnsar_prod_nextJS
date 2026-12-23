@@ -1,5 +1,17 @@
 # Al Ansar Weekly — Additional Scope Requirements
 
+## Notification preferences physical-test corrections — 24 December 2026
+
+Approved corrections UI-05–UI-08 are implemented locally. The page hierarchy now starts with Back to Profile and places its heading, description, Namaz accordion and existing preferences under the standard app surface. The main panel uses a 24px radius. Failed device-push registration is no longer presented as confirmed enabled. UI-06 was a longstanding source typo (`push.enable` used as a React child instead of `t.enable`); repository history shows no prior correction to regress. Its button now has translated text and an icon. The bottom bar is centered at its capped width with side safe-area padding; notification preferences activates Profile.
+
+The push request path is Capacitor token registration → `POST /api/notifications/devices` → server feature-flag check (`NATIVE_PUSH_REGISTRATION_ENABLED === "true"`) → input/installation validation → existing authorization and Firestore transaction. The physical report alone cannot distinguish a disabled production flag from another backend 503 because the route intentionally returns a generic unavailable response. Production flag, Firebase Admin configuration and deployment logs remain an external diagnostic dependency. No push or production write was attempted. Four existing focused suites passed; `npm run build` passed with 148 generated pages and `git diff --check` passed. Physical Android acceptance is pending.
+
+## Physical Android acceptance refinements — 24 December 2026
+
+The user requested additional fit and loading corrections for the approved homepage containers and rejected the nearby-mosque modal on Qibla. These approved refinements are implemented locally: Latest Articles has a taller cropped image and a two-line title; DigiPaper has taller proportion-preserving covers and a single-line type label; both containers remain equal in height. Qibla nearby results appear inline beneath the compass and existing controls with natural page scrolling. Existing navigation, locale/theme behavior, carousel behavior, provider and directions flows are retained.
+
+The image issue was traced to homepage opt-in to the existing Next image optimizer plus a load treatment that kept covers transparent until `onLoad`. This can leave images blank in a WebView if the optimizer response does not complete. The affected homepage sections now use the existing direct browser image branch, with its standard browser loading/cache behavior. This does not introduce a new image system. Manual Android acceptance remains pending. See `HANDOVER.md` and `REMAINING_WORK.md` for affected paths and verification results.
+
 ## Approved Android launcher and homepage container refinements — 24 December 2026
 
 The user approved launcher assets generated from `public/al-ansar-logo.png`, preserving the pen mark and blue branding, with density-specific legacy, adaptive and round resources and sufficient mask-safe padding. The existing header logo must remain unchanged. The homepage should use the shared 24px radius, 10px padding and specified shadows for Hadith, Latest Articles, DigiPaper and suitable major containers; nested covers use approximately 14px rounding and their own soft shadow. Preserve approved distinctive cards, homepage structure, carousel interaction, publication-type rotation and all locale/theme behavior.

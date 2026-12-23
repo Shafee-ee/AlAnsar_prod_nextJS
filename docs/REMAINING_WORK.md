@@ -1,5 +1,23 @@
 # AlAnsarWeekly remaining work
 
+## Notification preferences UI and device-push corrections — 24 December 2026
+
+**Implemented locally:** Back to Profile appears before all page content; the heading/description and Namaz accordion are now part of the same standard app surface, with no nested blue gradient and a 24px main radius. Existing notification and prayer controls remain. The empty button was a longstanding initial implementation typo (`push.enable` rendered instead of localized `t.enable`; history shows no prior fix). It now has a visible localized label and bell icon. A failed or unconfirmed push registration no longer displays “Enabled on this device.”
+
+**Push evidence/blocker:** native Capacitor registration is followed by `POST /api/notifications/devices` from `nativePushClient.js`; the route checks `NATIVE_PUSH_REGISTRATION_ENABLED === "true"`, validates the installation request and runs its existing authorized Firestore transaction. The UI now distinguishes local preference from confirmed registration. The exact physical failure cannot be attributed from repository evidence: the route returns 503 both when its flag is off and for caught service failures. Production deployment configuration and function logs must be checked by the operator. No live push was sent and no production data was changed.
+
+The capped fixed bottom bar now centers within the viewport and applies side safe-area padding; Notification preferences maps to Profile as the active nav destination. Four relevant existing suites passed. `npm run build` passed with Next.js 15.3.6 and 148 generated pages; `git diff --check` passed. Manual Android acceptance remains pending. Affected files: `MobileNotificationPreferences.jsx`, `AppNavigation.jsx`, and `globals.css`. No APK rebuild, emulator, push or deployment was performed.
+
+## Physical Android refinements — 24 December 2026
+
+**Implemented locally:** Latest Articles now has a taller `object-cover` image, a fixed two-line title with ellipsis and indicators at the bottom. DigiPaper covers use more vertical space without cropping, the publication type remains on one line, and the two sections keep equal outer heights and independent links. The approved container shape, inset media, shadows and carousel behavior remain intact.
+
+**Image-loading root cause:** Hadith, Latest Articles and DigiPaper homepage covers had opted into Next image optimization, whose shared loading treatment kept images transparent until `onLoad`. When a WebView optimizer response stalled or failed, the cover could remain hidden. Homepage calls now use the cover helpers’ existing direct browser-image path and browser HTTP cache. The article metadata snapshot cache is unchanged; no separate loader was introduced.
+
+**Qibla:** Removed the rejected nearby-mosque bottom sheet and placed up to three results below the compass controls in the naturally scrolling page. Existing location/discovery and rate-limit logic, directions links, refresh, Google Maps attribution and View all action are reused. Recent in-memory results are consumed before a new provider request where available. Standalone `/app/mosques` is unchanged.
+
+Focused existing suites passed 6/6. `npm run build` passed with Next.js 15.3.6 and 148 generated pages; `git diff --check` passed. **Manual Android acceptance remains pending** for image loading after return/revisit, the new card sizing and inline Qibla scrolling/directions. No APK rebuild, emulator, push or deployment was performed. Affected files: `HomeEditorialSections.jsx`, `LatestDigiPaperCard.jsx`, `QiblaCompassScreen.jsx`, and `AppShell.jsx` (paths under `src/app/app/`).
+
 ## Consolidated backlog reconciliation — 24 December 2026
 
 ### Android debug APK built for physical acceptance — 24 December 2026

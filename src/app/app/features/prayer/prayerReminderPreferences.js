@@ -1,15 +1,17 @@
 export const PRAYER_REMINDER_PRAYERS = Object.freeze(["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"]);
 export const PRAYER_REMINDER_MODES = Object.freeze(["off", "chime", "system", "silent"]);
+export const PRAYER_NOTIFICATION_SOUNDS = Object.freeze(["azaan", "gentle", "traditional", "silent"]);
 export const PRAYER_REMINDER_STORAGE_KEY = "alansar-prayer-reminders-v1";
 export const PRAYER_REMINDER_HORIZON_DAYS = 7;
 
 export function defaultPrayerReminderPreferences() {
-  return { version: 1, prayers: Object.fromEntries(PRAYER_REMINDER_PRAYERS.map((prayer) => [prayer, "off"])) };
+  return { version: 2, selectedSound: "gentle", prayers: Object.fromEntries(PRAYER_REMINDER_PRAYERS.map((prayer) => [prayer, "off"])) };
 }
 
 export function normalizePrayerReminderPreferences(value) {
   const result = defaultPrayerReminderPreferences();
-  if (!value || typeof value !== "object" || value.version !== 1 || !value.prayers || typeof value.prayers !== "object") return result;
+  if (!value || typeof value !== "object" || ![1, 2].includes(value.version) || !value.prayers || typeof value.prayers !== "object") return result;
+  if (value.version === 2 && ["gentle", "traditional", "silent"].includes(value.selectedSound)) result.selectedSound = value.selectedSound;
   for (const prayer of PRAYER_REMINDER_PRAYERS) {
     if (PRAYER_REMINDER_MODES.includes(value.prayers[prayer])) result.prayers[prayer] = value.prayers[prayer];
   }
@@ -34,6 +36,14 @@ export function setPrayerReminderMode(prayer, mode, storage = globalThis.localSt
   return writePrayerReminderPreferences(preferences, storage);
 }
 
+export function setPrayerReminderSound(sound, storage = globalThis.localStorage) {
+  // Azaan remains unavailable until the proposed recording and license are approved.
+  if (!["gentle", "traditional", "silent"].includes(sound)) throw new Error("Prayer notification sound is not approved or is invalid.");
+  const preferences = readPrayerReminderPreferences(storage);
+  preferences.selectedSound = sound;
+  return writePrayerReminderPreferences(preferences, storage);
+}
+
 function reminderId(prayer, date) {
   const prayerIndex = PRAYER_REMINDER_PRAYERS.indexOf(prayer);
   const day = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
@@ -49,8 +59,9 @@ function localizedPrayer(prayer, language) {
   return labels[language]?.[prayer] || labels.en[prayer];
 }
 
-export function buildPrayerReminderRequests({ records, preferences, now = Date.now(), language = "en", horizonDays = PRAYER_REMINDER_HORIZON_DAYS }) {
-  const selected = normalizePrayerReminderPreferences(preferences).prayers;
+export function buildPrayerReminderRequests({ records, preferences, now = Date.now(), language = "en", horizonDays = PRAYER_REMINDER_HORIZON_DAYS, platform = "android", timingConfigKey = null }) {
+  const normalizedPreferences = normalizePrayerReminderPreferences(preferences);
+  const selected = normalizedPreferences.prayers;
   const dates = Object.keys(records || {}).sort().slice(0, horizonDays);
   const notifications = [];
   for (const date of dates) {
@@ -66,13 +77,17 @@ export function buildPrayerReminderRequests({ records, preferences, now = Date.n
       const time = new Intl.DateTimeFormat(language === "kn" ? "kn-IN" : "en-IN", {
         hour: "numeric", minute: "2-digit", timeZone: data.timeZone,
       }).format(new Date(at));
+      const selectedSound = mode === "chime" ? normalizedPreferences.selectedSound : mode;
+      const channelBySound = { gentle: "alansar-prayer-gentle-v2", traditional: "alansar-prayer-traditional-v1", silent: "alansar-prayer-silent-v2" };
+      const iosSoundByChoice = { gentle: "prayer-gentle-chime.wav", traditional: "prayer-traditional-chime.wav" };
       notifications.push({
         id: reminderId(prayer, occurrenceDate),
         title: language === "kn" ? `${label} ಸಮಯ` : `${label} prayer time`,
         body: language === "kn" ? `ನಮಾಝ್ ಸಮಯ ${time}` : `Prayer time is ${time}`,
         schedule: { at: new Date(at), allowWhileIdle: true },
-        channelId: mode === "silent" ? "alansar-prayer-silent-v1" : mode === "chime" ? "alansar-prayer-chime-v1" : "default",
-        extra: { alansarKind: "prayer-reminder", prayer, date: occurrenceDate, mode, timeZone: data.timeZone },
+        ...(platform === "android" ? { channelId: selectedSound === "system" ? "default" : channelBySound[selectedSound] || "default" } : {}),
+        ...(platform === "ios" && iosSoundByChoice[selectedSound] ? { sound: iosSoundByChoice[selectedSound] } : {}),
+        extra: { alansarKind: "prayer-reminder", prayer, date: occurrenceDate, mode, selectedSound, timeZone: data.timeZone, ...(timingConfigKey ? { timingConfigKey } : {}) },
         isExactNotification: true,
       });
     }

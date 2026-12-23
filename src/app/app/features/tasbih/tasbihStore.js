@@ -1,3 +1,5 @@
+import { MAX_PACE_INTERVAL_MS, MIN_PACE_INTERVAL_MS } from "./tasbihPace.js";
+
 export const TASBIH_STORAGE_KEY = "alansar-app-tasbih-v1";
 export const TASBIH_TARGET_PRESETS = Object.freeze([33, 34, 99, 100, 1000]);
 
@@ -8,7 +10,7 @@ export function createDefaultTasbihState() {
   return {
     version: 1,
     activeCounterId: DEFAULT_COUNTER_ID,
-    counters: [{ id: DEFAULT_COUNTER_ID, name: DEFAULT_COUNTER_NAME, count: 0, target: 33, undoCount: null }],
+    counters: [{ id: DEFAULT_COUNTER_ID, name: DEFAULT_COUNTER_NAME, count: 0, target: 33, undoCount: null, paceMs: null }],
     settings: { haptics: true, sound: false },
   };
 }
@@ -22,7 +24,8 @@ function normalizeCounter(value, index) {
     ? null
     : Number.isSafeInteger(value.target) && value.target > 0 ? value.target : 33;
   const undoCount = Number.isSafeInteger(value.undoCount) && value.undoCount >= 0 ? value.undoCount : null;
-  return { id, name, count, target, undoCount };
+  const paceMs = Number.isSafeInteger(value.paceMs) && value.paceMs >= MIN_PACE_INTERVAL_MS && value.paceMs <= MAX_PACE_INTERVAL_MS ? value.paceMs : null;
+  return { id, name, count, target, undoCount, paceMs };
 }
 
 export function normalizeTasbihState(value) {
@@ -97,6 +100,15 @@ export function setTasbihTarget(state, target) {
   };
 }
 
+export function setTasbihPace(state, paceMs) {
+  if (paceMs !== null && (!Number.isSafeInteger(paceMs) || paceMs < MIN_PACE_INTERVAL_MS || paceMs > MAX_PACE_INTERVAL_MS)) return state;
+  const active = getActiveCounter(state);
+  return {
+    ...state,
+    counters: state.counters.map((counter) => counter.id === active.id ? { ...counter, paceMs } : counter),
+  };
+}
+
 export function setActiveTasbih(state, id) {
   return state.counters.some((counter) => counter.id === id) ? { ...state, activeCounterId: id } : state;
 }
@@ -104,7 +116,7 @@ export function setActiveTasbih(state, id) {
 export function createTasbih(state, name, id) {
   const cleanName = typeof name === "string" ? name.trim().slice(0, 48) : "";
   if (!cleanName || !id || state.counters.some((counter) => counter.id === id)) return state;
-  const counter = { id, name: cleanName, count: 0, target: 33, undoCount: null };
+  const counter = { id, name: cleanName, count: 0, target: 33, undoCount: null, paceMs: null };
   return { ...state, activeCounterId: id, counters: [...state.counters, counter] };
 }
 

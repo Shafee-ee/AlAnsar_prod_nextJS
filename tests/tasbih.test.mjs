@@ -13,11 +13,13 @@ import {
   renameTasbih,
   resetTasbih,
   setActiveTasbih,
+  setTasbihPace,
   setTasbihTarget,
   undoTasbih,
   updateTasbihSetting,
   writeTasbihState,
 } from "../src/app/app/features/tasbih/tasbihStore.js";
+import { cancelCalibration, createPaceTimer, recordCalibrationTap } from "../src/app/app/features/tasbih/tasbihPace.js";
 
 function memoryStorage(initial = null) {
   let value = initial;
@@ -25,6 +27,30 @@ function memoryStorage(initial = null) {
     getItem(key) { assert.equal(key, TASBIH_STORAGE_KEY); return value; },
     setItem(key, next) { assert.equal(key, TASBIH_STORAGE_KEY); value = next; },
     value() { return value; },
+  };
+}
+
+function fakeClock() {
+  let time = 0;
+  let nextId = 1;
+  const tasks = new Map();
+  return {
+    now: () => time,
+    schedule(callback, delay) { const id = nextId++; tasks.set(id, { at: time + delay, callback }); return id; },
+    cancel(id) { tasks.delete(id); },
+    advance(milliseconds) {
+      const end = time + milliseconds;
+      while (true) {
+        const due = [...tasks.entries()].filter(([, task]) => task.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!due) break;
+        const [id, task] = due;
+        tasks.delete(id);
+        time = task.at;
+        task.callback();
+      }
+      time = end;
+    },
+    pending: () => tasks.size,
   };
 }
 
@@ -96,6 +122,65 @@ test("local persistence restores active counter, progress and independent prefer
   assert.equal(writeTasbihState(state, storage), true);
   const restored = readTasbihState(storage);
   assert.deepEqual(restored, state);
+});
+
+test("calibration averages the two recitation intervals and restarts after an invalid interval", () => {
+  let result = recordCalibrationTap([], 100);
+  assert.equal(result.timestamps.length, 1);
+  result = recordCalibrationTap(result.timestamps, 2100);
+  assert.equal(result.paceMs, null);
+  result = recordCalibrationTap(result.timestamps, 5100);
+  assert.equal(result.paceMs, 2500);
+  result = recordCalibrationTap([], 100);
+  result = recordCalibrationTap(result.timestamps, 150);
+  assert.deepEqual(result.timestamps, [150]);
+  assert.equal(result.paceMs, null);
+});
+
+test("cancelling calibration clears partial taps without producing a pace", () => {
+  let result = recordCalibrationTap([], 1000);
+  result = recordCalibrationTap(result.timestamps, 3000);
+  result = cancelCalibration();
+  assert.deepEqual(result, { timestamps: [], paceMs: null });
+  result = recordCalibrationTap(result.timestamps, 9000);
+  assert.equal(result.timestamps.length, 1);
+  assert.equal(result.paceMs, null);
+});
+
+test("calibrated pace is stored per counter and survives local persistence", () => {
+  const storage = memoryStorage();
+  let state = createDefaultTasbihState();
+  state = setTasbihPace(state, 2500);
+  state = createTasbih(state, "Evening", "evening");
+  state = setTasbihPace(state, 4200);
+  state = setActiveTasbih(state, "default-tasbih");
+  assert.equal(getActiveCounter(state).paceMs, 2500);
+  assert.equal(writeTasbihState(state, storage), true);
+  assert.deepEqual(readTasbihState(storage), state);
+});
+
+test("pace timer increments once per interval, preserves pause remainder, blocks duplicate start and cleans up", () => {
+  const clock = fakeClock();
+  let increments = 0;
+  let remaining = 0;
+  const timer = createPaceTimer({ intervalMs: 1000, onTick: () => { increments += 1; }, onRemaining: (value) => { remaining = value; }, now: clock.now, schedule: clock.schedule.bind(clock), cancel: clock.cancel.bind(clock), refreshMs: 100 });
+  assert.equal(timer.start(), true);
+  assert.equal(timer.start(), false);
+  clock.advance(400);
+  assert.equal(timer.pause(), true);
+  assert.equal(remaining, 600);
+  clock.advance(2000);
+  assert.equal(increments, 0);
+  assert.equal(timer.resume(), true);
+  assert.equal(timer.resume(), false);
+  clock.advance(599);
+  assert.equal(increments, 0);
+  clock.advance(1);
+  assert.equal(increments, 1);
+  timer.stop();
+  assert.equal(clock.pending(), 0);
+  clock.advance(2000);
+  assert.equal(increments, 1);
 });
 
 test("invalid stored data safely falls back to valid state and count never becomes negative", () => {

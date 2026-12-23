@@ -1,11 +1,12 @@
 import { Capacitor } from "@capacitor/core";
-import { cancelOwnedPrayerReminders, replacePrayerReminderSchedules } from "./prayerReminderScheduler.js";
+import { createPrayerReminderMutationQueue } from "./prayerReminderScheduler.js";
 
-let mutationQueue = Promise.resolve();
-const runExclusive = (operation) => {
-  mutationQueue = mutationQueue.then(operation, operation);
-  return mutationQueue;
-};
+let mutationQueuePromise;
+
+function getQueue() {
+  mutationQueuePromise ||= import("@capacitor/local-notifications").then(({ LocalNotifications }) => createPrayerReminderMutationQueue(LocalNotifications));
+  return mutationQueuePromise;
+}
 
 export function prayerReminderNativeAvailable() {
   return Capacitor.getPlatform() === "android" && Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("LocalNotifications");
@@ -39,18 +40,20 @@ export async function openPrayerExactAlarmSettings() {
   return plugin.changeExactNotificationSetting();
 }
 
-export async function reconcilePrayerReminderSchedules({ records, preferences, now, language }) {
+export async function reconcilePrayerReminderSchedules({ records, preferences, now, language, timingConfigKey }) {
   if (!prayerReminderNativeAvailable()) return { scheduled: 0, warning: "unavailable" };
-  return runExclusive(async () => {
-    const plugin = (await import("@capacitor/local-notifications")).LocalNotifications;
-    return replacePrayerReminderSchedules(plugin, { records, preferences, now, language, platform: Capacitor.getPlatform() });
-  });
+  const queue = await getQueue();
+  return queue.reconcile({ records, preferences, now, language, platform: Capacitor.getPlatform(), timingConfigKey });
 }
 
 export async function cancelPrayerReminderSchedules() {
   if (!prayerReminderNativeAvailable()) return 0;
-  return runExclusive(async () => {
-    const plugin = (await import("@capacitor/local-notifications")).LocalNotifications;
-    return cancelOwnedPrayerReminders(plugin);
-  });
+  const queue = await getQueue();
+  return queue.cancel();
+}
+
+export async function prunePrayerReminderSchedules(preferences, options) {
+  if (!prayerReminderNativeAvailable()) return 0;
+  const queue = await getQueue();
+  return queue.prune(preferences, options);
 }

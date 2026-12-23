@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, MessageCircle, Search, Send, Star } from "lucide-react";
+import { ArrowRight, ChevronRight, MessageCircle, Search, Send, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -50,7 +50,19 @@ export default function HomeQuestionSearch() {
         <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t.searchLabel} placeholder={t.searchPlaceholder} className="min-w-0 flex-1 bg-transparent px-1 text-[14px] text-[#092D50] outline-none placeholder:text-slate-500" />
         <button type="submit" disabled={!query.trim()} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[9px] bg-[var(--mobile-interactive)] px-3 text-[13px] font-semibold text-[var(--mobile-on-brand)] transition-colors duration-[var(--mobile-motion-fast)] hover:bg-[var(--mobile-interactive-hover)] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><Send size={14} aria-hidden="true" />{t.search}</button>
       </form>
-      <Link href="/app/qna/submit" className="mt-2 inline-flex min-h-9 items-center rounded-lg px-1 text-xs font-semibold text-white underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-white">{t.askQuestion}</Link>
+      <div className="my-2.5 flex items-center gap-2.5" aria-hidden="true">
+        <span className="h-px flex-1 bg-white/35" />
+        <span className="text-[10px] font-semibold tracking-[0.12em] text-white/80">{t.or}</span>
+        <span className="h-px flex-1 bg-white/35" />
+      </div>
+      <Link href="/app/qna/submit" className="flex min-h-[64px] w-full min-w-0 items-center gap-2.5 rounded-[13px] bg-white px-3 py-2.5 text-left text-[#092D50] shadow-sm transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+        <MessageCircle size={20} className="shrink-0 text-[var(--mobile-brand)]" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold leading-5">{t.askQuestion}</span>
+          <span className="mt-0.5 block text-xs leading-4 text-[#42566E]">{t.askQuestionDescription}</span>
+        </span>
+        <ArrowRight size={18} className="shrink-0 text-[var(--mobile-brand)]" aria-hidden="true" />
+      </Link>
     </div>
     <div className="relative z-[1] px-3 pb-3">
       {dailyStatus === "error" ? <div className="keli-nodi-glass flex items-start gap-2 rounded-[13px] border border-[#FFFFFF30] bg-[#FFFFFF13] px-3 py-2.5">
@@ -67,7 +79,7 @@ export default function HomeQuestionSearch() {
         <Star size={17} className="mt-0.5 shrink-0 text-[#F4DB9E]" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block text-[11px] font-semibold leading-4 text-[#F4DB9E]">{t.questionOfDay}</span>
-          <span className="mt-1 block whitespace-normal break-words [overflow-wrap:anywhere] text-[14px] font-semibold leading-[1.5] text-white">{dailyStatus === "loading" ? t.dailyQuestionLoading : dailyStatus === "unavailable" ? t.dailyQuestionUnavailable : daily.question}</span>
+          <span className="mt-1 line-clamp-3 whitespace-normal break-words [overflow-wrap:anywhere] text-[14px] font-semibold leading-[1.5] text-white">{dailyStatus === "loading" ? t.dailyQuestionLoading : dailyStatus === "unavailable" ? t.dailyQuestionUnavailable : daily.question}</span>
           <span className="mt-1 inline-flex min-h-8 items-center gap-0.5 text-xs font-semibold text-white">{t.readAnswer}<ChevronRight size={15} aria-hidden="true" /></span>
         </span>
       </Link>}

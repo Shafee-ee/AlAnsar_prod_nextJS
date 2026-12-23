@@ -1,16 +1,28 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { useAppLocation } from "../location/LocationContext";
-import { dateInTimeZone, shiftDate, watchEffectivePrayerTimes } from "./prayerLogic";
+import { dateInTimeZone, fetchEffectivePrayerTimes, shiftDate } from "./prayerLogic";
 import { usePrayerCalculationSettings } from "./PrayerCalculationSettings.jsx";
 import { prayerLocationPreferenceKey } from "../../../../lib/prayerAdjustmentPreferences.js";
 import { usePrayerAdjustmentPreferences } from "./usePrayerAdjustmentPreferences.js";
 import { readPrayerReminderPreferences } from "./prayerReminderPreferences.js";
-import { cancelPrayerReminderSchedules, prayerReminderNativeAvailable, reconcilePrayerReminderSchedules } from "./prayerReminderNative.js";
+import { cancelPrayerReminderSchedules, prayerReminderNativeAvailable, prunePrayerReminderSchedules, reconcilePrayerReminderSchedules } from "./prayerReminderNative.js";
+import { prayerTimingConfigurationKey, refreshPrayerReminderSchedules } from "./prayerReminderRefresh.js";
+
+const TIMING_CONFIG_STORAGE_KEY = "alansar-prayer-reminder-timing-config-v1";
+
+function readLastSuccessfulTimingConfigKey() {
+  try { return window.localStorage.getItem(TIMING_CONFIG_STORAGE_KEY); }
+  catch { return null; }
+}
+
+function scheduleStatus(status) {
+  window.dispatchEvent(new CustomEvent("alansar:prayer-reminder-schedule-status", { detail: status }));
+}
 
 export default function PrayerReminderCoordinator() {
   const { language, ready: languageReady } = useAppLanguage();
@@ -19,12 +31,17 @@ export default function PrayerReminderCoordinator() {
   const adjustment = usePrayerAdjustmentPreferences({ locationKey: prayerLocationPreferenceKey(location), language });
   const [preferences, setPreferences] = useState(() => readPrayerReminderPreferences());
   const [revision, setRevision] = useState(0);
-  const [records, setRecords] = useState({});
-  const [readyToSchedule, setReadyToSchedule] = useState(false);
-  const enabled = Object.values(preferences.prayers).some((mode) => mode !== "off");
-  const startDate = dateInTimeZone(new Date(), location.timeZone);
-  const dates = useMemo(() => Array.from({ length: 7 }, (_, index) => shiftDate(startDate, index)), [startDate]);
+  const refreshInFlight = useRef(false);
+  const refreshQueued = useRef(false);
+  const lastSuccessfulTimingConfigKey = useRef(null);
+  const restoredTimingConfigKey = useRef(false);
+  const dates = useMemo(() => {
+    const startDate = dateInTimeZone(new Date(), location.timeZone);
+    return Array.from({ length: 7 }, (_, index) => shiftDate(startDate, index));
+  }, [location.timeZone, revision]);
   const offsetsKey = JSON.stringify(adjustment.offsetsMinutes);
+  const timingConfigKey = prayerTimingConfigurationKey({ location, method: calculation.method, school: calculation.school, offsets: adjustment.offsetsMinutes });
+  const enabled = Object.values(preferences.prayers).some((mode) => mode !== "off");
 
   useEffect(() => {
     const update = () => setPreferences(readPrayerReminderPreferences());
@@ -68,48 +85,55 @@ export default function PrayerReminderCoordinator() {
 
   useEffect(() => {
     if (!prayerReminderNativeAvailable()) return undefined;
-    if (!locationReady || !languageReady || !adjustment.ready || !enabled) {
-      setReadyToSchedule(false);
-      setRecords({});
-      void cancelPrayerReminderSchedules().catch(() => {});
+    if (!locationReady || !languageReady || !adjustment.ready) return undefined;
+    if (!restoredTimingConfigKey.current) {
+      lastSuccessfulTimingConfigKey.current = readLastSuccessfulTimingConfigKey();
+      restoredTimingConfigKey.current = true;
+    }
+    if (refreshInFlight.current) {
+      refreshQueued.current = true;
       return undefined;
     }
+
     let active = true;
-    setReadyToSchedule(false);
-    setRecords({});
-    void cancelPrayerReminderSchedules().catch(() => {});
-    const watchers = dates.map((date) => watchEffectivePrayerTimes(
-      location, date, calculation.method, calculation.school, adjustment.offsetsMinutes,
-      (value) => {
-        if (!active) return;
-        if (date === dates[0] && location.source === "device" && value.timeZone && value.timeZone !== location.timeZone) {
-          selectLocation({ ...location, timeZone: value.timeZone });
-          return;
-        }
-        setRecords((current) => ({ ...current, [date]: value }));
-      },
-      () => {},
-    ));
-    Promise.all(watchers.map((watcher) => watcher.ready)).then(() => {
-      if (active) setReadyToSchedule(true);
-    });
     const replenish = window.setInterval(() => setRevision((value) => value + 1), 6 * 60 * 60 * 1000);
+    refreshInFlight.current = true;
+    const run = async () => {
+      const result = await refreshPrayerReminderSchedules({
+        dates,
+        preferences,
+        fetchTiming: (date) => fetchEffectivePrayerTimes(location, date, calculation.method, calculation.school, adjustment.offsetsMinutes),
+        timingConfigKey,
+        lastSuccessfulTimingConfigKey: lastSuccessfulTimingConfigKey.current,
+        now: Date.now(),
+        language,
+        cancelAll: cancelPrayerReminderSchedules,
+        prune: prunePrayerReminderSchedules,
+        reconcile: (request) => reconcilePrayerReminderSchedules({ ...request, language }),
+      });
+      if (!active) return;
+      if (result.warning === null || result.warning === "inexact") {
+        lastSuccessfulTimingConfigKey.current = timingConfigKey;
+        try { window.localStorage.setItem(TIMING_CONFIG_STORAGE_KEY, timingConfigKey); } catch {}
+      }
+      scheduleStatus(result.warning || "scheduled");
+    };
+
+    void run().catch(() => {
+      if (active) scheduleStatus("schedule-failed-preserved");
+    }).finally(() => {
+      refreshInFlight.current = false;
+      if (refreshQueued.current) {
+        refreshQueued.current = false;
+        setRevision((value) => value + 1);
+      }
+    });
     return () => {
       active = false;
       window.clearInterval(replenish);
-      watchers.forEach((watcher) => watcher.cancel());
+      if (refreshInFlight.current) refreshQueued.current = true;
     };
-  }, [locationReady, languageReady, adjustment.ready, enabled, location, calculation.method, calculation.school, offsetsKey, dates, revision, selectLocation]);
-
-  useEffect(() => {
-    if (!prayerReminderNativeAvailable() || !enabled || !readyToSchedule || !Object.keys(records).length) return undefined;
-    const timer = window.setTimeout(() => {
-      void reconcilePrayerReminderSchedules({ records, preferences, now: Date.now(), language })
-        .then((result) => window.dispatchEvent(new CustomEvent("alansar:prayer-reminder-schedule-status", { detail: result.warning || "scheduled" })))
-        .catch(() => window.dispatchEvent(new CustomEvent("alansar:prayer-reminder-schedule-status", { detail: "failed" })));
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [enabled, readyToSchedule, records, preferences, language, location, calculation.method, calculation.school, offsetsKey]);
+  }, [locationReady, languageReady, adjustment.ready, enabled, preferences, dates, location, calculation.method, calculation.school, offsetsKey, timingConfigKey, language, revision]);
 
   return null;
 }

@@ -2,6 +2,18 @@
 
 **As of:** 24 December 2026. This handover reports repository evidence, not a new release certification.
 
+## Notification preferences compact controls and full-width navigation — 24 December 2026
+
+The prayer sound selector is now a compact grouped single-line list. Each sound uses a speaker icon, name, fixed preview slot and aligned active tick; Silent uses the muted speaker and leaves its preview slot empty. Preview play/stop and existing preference updates are unchanged. Prayer reminder modes now appear as five rows (Fajr, Dhuhr, Asr, Maghrib, Isha) and four aligned options (Off/BellOff, Selected/Volume2, System/SmartphoneNfc, Silent/VolumeX), with a shared localized icon/text legend, accessible option labels and touch-sized targets. The grid fits narrow screens without horizontal overflow.
+
+The bottom bar now uses the full viewport width and extends its background through bottom safe-area padding. The general notification-preferences list uses theme surface/border/text tokens instead of a fixed white background. Broader dark-mode inconsistencies elsewhere in the app remain low-priority and were not addressed. Temporary push registration diagnostic logging remains in place unchanged; remove it after the registration issue is resolved.
+
+Affected files: `src/app/app/features/prayer/PrayerReminderSettings.jsx`, `src/app/app/features/notifications/MobileNotificationPreferences.jsx`, and `src/app/globals.css`. Existing prayer preference/scheduling tests passed (4/4). `npm run build` passed with Next.js 15.3.6 and 148 generated pages; `git diff --check` passed. Manual Android visual acceptance remains pending. No emulator, APK rebuild, push or deployment was performed.
+
+## Temporary device-push rejection diagnostics — 24 December 2026
+
+The device API and `updatePushDevice` now emit structured warnings for rejected installation headers, serials, action, token format, language, city ID, `publicOptIn` type, stale serials, token ownership conflicts, and authorization rejections. Metadata is limited to presence/length/type/format or boolean checks and fixed status/reason codes. No token, installation secret, hash, auth header, account identity or other personal data is logged. Existing rejection responses, validation, transaction and authorization behavior are unchanged. Existing focused tests passed (3/3): notification processor, account access and Hijri notification contract. `git diff --check` passed. **Temporary diagnostics must be removed after the production HTTP 400 issue is identified and resolved.** No production request, deployment or infrastructure change was made.
+
 ## Notification preferences physical-test corrections — 24 December 2026
 
 The notification settings page now places Back to Profile first, then the heading/description, Namaz accordion and account/device preferences in a single standard themed surface. The page no longer embeds the reusable blue-gradient auth card in its normal state. The primary panel uses the shared 24px radius; existing category switches, prayer sound choices, five prayer rows, public-calendar opt-in and device controls remain connected. English and Kannada copy is retained.

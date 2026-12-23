@@ -12,7 +12,13 @@ export async function POST(request) {
     return await updatePushDevice(adminDB, request.headers.get("X-Push-Installation"), input, identity)
       ? json({ success: true }, 200) : json({ error: "Invalid installation update" }, 400);
   } catch (error) {
-    if (error instanceof AuthorizationError) return authorizationErrorResponse(error);
+    if (error instanceof AuthorizationError) {
+      console.warn("Native push API request rejected", {
+        reason: typeof error.code === "string" ? error.code : "authorization-failed",
+        status: error.status,
+      });
+      return authorizationErrorResponse(error);
+    }
     return json({ error: "Unavailable" }, 503);
   }
 }

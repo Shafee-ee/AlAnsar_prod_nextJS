@@ -1,5 +1,15 @@
 # AlAnsarWeekly remaining work
 
+## Notification controls and dark-mode refinement — 24 December 2026
+
+**Implemented locally:** compact single-line sound rows have aligned icons, preview controls and selection ticks. Silent has the muted speaker and no preview action. Five prayer rows now use the compact four-option matrix and shared localized icon/text legend; options retain the existing mode values and change handlers. Touch targets remain usable and columns fit narrow screens. The general account preference list uses theme variables, fixing the white container in dark mode. The bottom navigation background spans the viewport through bottom safe area.
+
+Temporary privacy-safe device-push diagnostics remain unchanged. Broader dark-mode inconsistencies are recorded as low priority; no app-wide redesign was made. Four existing focused suites passed. `npm run build` passed with Next.js 15.3.6 and 148 generated pages; `git diff --check` passed. Physical Android acceptance remains pending. Affected files: `PrayerReminderSettings.jsx`, `MobileNotificationPreferences.jsx`, and `globals.css`. No APK rebuild, emulator, push or deployment was performed.
+
+## Temporary device-push rejection logging — 24 December 2026
+
+Added privacy-safe structured warnings at device registration rejection branches. Fixed reason codes cover malformed installation headers, serials, actions, token format, language, city IDs, `publicOptIn` type, stale serials, token ownership conflicts and authorization failures. Validation metadata contains only safe booleans, types and lengths; credentials, tokens, hashes and personal data are excluded. Existing behavior and HTTP responses are unchanged. Three existing focused suites passed; `git diff --check` passed. **Remove this temporary logging once production diagnostics identify and resolve the HTTP 400 issue.** No deployment or production request was made.
+
 ## Notification preferences UI and device-push corrections — 24 December 2026
 
 **Implemented locally:** Back to Profile appears before all page content; the heading/description and Namaz accordion are now part of the same standard app surface, with no nested blue gradient and a 24px main radius. Existing notification and prayer controls remain. The empty button was a longstanding initial implementation typo (`push.enable` rendered instead of localized `t.enable`; history shows no prior fix). It now has a visible localized label and bell icon. A failed or unconfirmed push registration no longer displays “Enabled on this device.”

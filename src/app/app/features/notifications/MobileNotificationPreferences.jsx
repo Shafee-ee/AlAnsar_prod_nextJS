@@ -86,10 +86,10 @@ function Preferences({ user, t }) {
   </>;
   return <>
     <AuthError>{error}</AuthError>
-    <div className="mt-4 divide-y divide-[#DCE4ED] overflow-hidden rounded-xl border border-[#DCE4ED] bg-white">
+    <div className="mt-4 divide-y divide-[var(--mobile-border)] overflow-hidden rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)]">
       {Object.entries(resource.data.preferences).map(([category, enabled]) => {
         const Icon = icons[category];
-        return <button type="button" role="switch" key={category} aria-checked={enabled} className={settingsRow}
+        return <button type="button" role="switch" key={category} aria-checked={enabled} className={`${settingsRow} !text-[var(--mobile-text)]`}
           disabled={busy} onClick={() => change(category, !enabled)}>
           <Icon size={19} aria-hidden="true" className="shrink-0 text-[var(--mobile-interactive)]" />
           <span className="min-w-0 flex-1">{t[category]}</span>

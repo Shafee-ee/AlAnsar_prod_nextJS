@@ -1,5 +1,13 @@
 # Al Ansar Weekly — Additional Scope Requirements
 
+## Notification preference compact controls — 24 December 2026
+
+Approved UI refinements are implemented locally: the prayer sound picker is a grouped single-line list with aligned preview/tick slots; Silent has no preview action. Prayer modes use five rows and four icon columns with a shared translated legend and accessible button names. Existing sound/mode handlers, permissions and scheduling are preserved. The general preferences list uses theme variables, and the bottom navigation background fills the viewport through the safe area. Broader dark-mode inconsistencies remain low-priority; this change is limited to the notification settings surface. Temporary privacy-safe push registration diagnostics are preserved and remain marked for removal after the issue is resolved. Existing tests passed 4/4; `npm run build` passed with 148 generated pages; `git diff --check` passed. Physical Android acceptance remains pending.
+
+## Temporary privacy-safe push registration diagnostics — 24 December 2026
+
+Approved for investigation of production `POST /api/notifications/devices` HTTP 400 responses. The API/device update code now emits structured warnings with fixed rejection reasons and safe validation metadata only. It never logs FCM tokens, installation secrets, hashes, authorization headers or personal information. It preserves validation, authorization, transaction semantics and response bodies. Existing notification/account tests passed (3/3) and `git diff --check` passed. This is diagnostic-only instrumentation and must be removed after the issue is resolved. No deployment, production mutation, emulator or APK rebuild was performed.
+
 ## Notification preferences physical-test corrections — 24 December 2026
 
 Approved corrections UI-05–UI-08 are implemented locally. The page hierarchy now starts with Back to Profile and places its heading, description, Namaz accordion and existing preferences under the standard app surface. The main panel uses a 24px radius. Failed device-push registration is no longer presented as confirmed enabled. UI-06 was a longstanding source typo (`push.enable` used as a React child instead of `t.enable`); repository history shows no prior correction to regress. Its button now has translated text and an icon. The bottom bar is centered at its capped width with side safe-area padding; notification preferences activates Profile.

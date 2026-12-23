@@ -10,18 +10,74 @@ const TOKEN_BINDINGS = "native_push_token_bindings";
 const TTL = 7 * 86400000;
 const LIMIT = 100;
 const hash = (value) => createHash("sha256").update(value).digest("hex");
+const logPushDeviceRejection = (reason, metadata = {}) => {
+  console.warn("Native push device update rejected", { reason, ...metadata });
+};
 
 export async function updatePushDevice(db, secret, input, identity, now = Date.now()) {
-  if (typeof secret !== "string" || !/^[a-f0-9]{64}$/.test(secret)
-    || !Number.isSafeInteger(input?.serial) || input.serial < 1) return false;
+  const installationValid = typeof secret === "string" && /^[a-f0-9]{64}$/.test(secret);
+  if (!installationValid) {
+    logPushDeviceRejection("invalid-installation-header", {
+      headerPresent: typeof secret === "string" && secret.length > 0,
+      headerLength: typeof secret === "string" ? secret.length : null,
+      headerFormatValid: false,
+    });
+    return false;
+  }
+  if (!Number.isSafeInteger(input?.serial) || input.serial < 1) {
+    logPushDeviceRejection("invalid-serial", {
+      serialType: typeof input?.serial,
+      serialIsSafeInteger: Number.isSafeInteger(input?.serial),
+      serialIsPositive: Number.isSafeInteger(input?.serial) && input.serial > 0,
+    });
+    return false;
+  }
   const remove = input.action === "remove";
-  if (!remove && (input.action !== "register" || typeof input.token !== "string"
-    || !/^[\w:.-]{20,4096}$/.test(input.token) || !["en", "kn"].includes(input.language)
-    || (input.cityId != null && !isContentId(input.cityId)) || typeof input.publicOptIn !== "boolean")) return false;
+  if (!remove && input.action !== "register") {
+    logPushDeviceRejection("invalid-action", {
+      actionType: typeof input.action,
+      actionIsRegister: false,
+      actionIsRemove: false,
+    });
+    return false;
+  }
+  if (!remove && (typeof input.token !== "string" || !/^[\w:.-]{20,4096}$/.test(input.token))) {
+    logPushDeviceRejection("invalid-token-format", {
+      tokenType: typeof input.token,
+      tokenLength: typeof input.token === "string" ? input.token.length : null,
+      tokenFormatValid: false,
+    });
+    return false;
+  }
+  if (!remove && !["en", "kn"].includes(input.language)) {
+    logPushDeviceRejection("invalid-language", {
+      languageType: typeof input.language,
+      languageSupported: false,
+    });
+    return false;
+  }
+  if (!remove && input.cityId != null && !isContentId(input.cityId)) {
+    logPushDeviceRejection("invalid-city-id", {
+      cityIdProvided: true,
+      cityIdType: typeof input.cityId,
+      cityIdValid: false,
+    });
+    return false;
+  }
+  if (!remove && typeof input.publicOptIn !== "boolean") {
+    logPushDeviceRejection("invalid-public-opt-in-type", {
+      publicOptInType: typeof input.publicOptIn,
+    });
+    return false;
+  }
   const ref = db.collection(PUSH_DEVICES).doc(hash(secret));
-  return db.runTransaction(async (tx) => {
+  let rejectionReason = null;
+  const accepted = await db.runTransaction(async (tx) => {
     const previous = (await tx.get(ref)).data();
-    if (previous?.serial >= input.serial) return false;
+    if (previous?.serial >= input.serial) {
+      rejectionReason = "stale-serial";
+      return false;
+    }
     const bindings = db.collection(TOKEN_BINDINGS);
     const oldToken = previous?.token && bindings.doc(hash(previous.token));
     if (remove) {
@@ -31,7 +87,10 @@ export async function updatePushDevice(db, secret, input, identity, now = Date.n
     }
     const tokenRef = bindings.doc(hash(input.token));
     const tokenOwner = (await tx.get(tokenRef)).get("installation");
-    if (tokenOwner && tokenOwner !== ref.id) return false;
+    if (tokenOwner && tokenOwner !== ref.id) {
+      rejectionReason = "token-already-bound-to-another-installation";
+      return false;
+    }
     const uid = identity?.uid ?? null;
     const role = identity?.roles[0] ?? null;
     if (uid) {
@@ -54,6 +113,8 @@ export async function updatePushDevice(db, secret, input, identity, now = Date.n
     });
     return true;
   });
+  if (!accepted && rejectionReason) logPushDeviceRejection(rejectionReason);
+  return accepted;
 }
 
 export async function pushDeviceCandidates(db, audience, uids, clock) {

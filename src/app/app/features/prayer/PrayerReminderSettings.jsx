@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
-import { Bell, BellOff, Check, ChevronDown, Play, Volume2, VolumeX } from "lucide-react";
+import { Bell, BellOff, Check, ChevronDown, Play, SmartphoneNfc, Square, Volume2, VolumeX } from "lucide-react";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { PRAYER_NOTIFICATION_SOUNDS, PRAYER_REMINDER_MODES, PRAYER_REMINDER_PRAYERS, readPrayerReminderPreferences, setPrayerReminderMode, setPrayerReminderSound } from "./prayerReminderPreferences.js";
 import { getPrayerReminderPermission, openPrayerExactAlarmSettings, prayerReminderNativeAvailable, requestPrayerReminderPermission } from "./prayerReminderNative.js";
@@ -29,7 +29,7 @@ const labels = {
   },
 };
 
-const modeIcons = { chime: Volume2, system: Bell, silent: VolumeX, off: BellOff };
+const modeIcons = { chime: Volume2, system: SmartphoneNfc, silent: VolumeX, off: BellOff };
 const SOUND_PREVIEWS = { azaan: "/audio/azaan-29s.mp3", gentle: "/audio/gentle-chime.wav", traditional: "/audio/traditional-chime.wav" };
 
 export default function PrayerReminderSettings({ compact = false }) {
@@ -148,39 +148,46 @@ export default function PrayerReminderSettings({ compact = false }) {
     <fieldset className="mt-4 min-w-0 border-0 p-0">
       <legend className="text-sm font-semibold leading-5 text-[var(--mobile-text)]">{t.soundTitle}</legend>
       <p className="mt-1 text-xs leading-5 text-[var(--mobile-text-muted)]">{t.soundDescription}</p>
-      <div role="radiogroup" aria-label={t.soundTitle} className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div role="radiogroup" aria-label={t.soundTitle} className="mt-2 divide-y divide-[var(--mobile-border)] overflow-hidden rounded-xl border border-[var(--mobile-border)]">
         {PRAYER_NOTIFICATION_SOUNDS.map((sound) => {
           const checked = preferences.selectedSound === sound;
-          return <div key={sound} className={`min-w-0 rounded-xl border p-2.5 ${checked ? "border-[var(--mobile-brand)] bg-[var(--mobile-brand-tint)]" : "border-[var(--mobile-border)] bg-[var(--mobile-surface)]"}`}>
-            <button type="button" role="radio" aria-checked={checked} onClick={() => changeSound(sound)} className="flex min-h-9 w-full min-w-0 items-center gap-2 text-left text-sm font-semibold text-[var(--mobile-text)]">
-              {sound === "silent" ? <VolumeX size={17} className="shrink-0" aria-hidden="true" /> : <Volume2 size={17} className="shrink-0" aria-hidden="true" />}
-              <span className="min-w-0 flex-1">{t[sound]}</span>{checked && <Check size={17} className="shrink-0 text-[var(--mobile-brand)]" aria-hidden="true" />}
+          return <div key={sound} className={`grid min-w-0 grid-cols-[minmax(0,1fr)_40px_24px] items-center gap-1 px-2 ${checked ? "bg-[var(--mobile-brand-tint)]" : "bg-[var(--mobile-surface)]"}`}>
+            <button type="button" role="radio" aria-label={t[sound]} aria-checked={checked} onClick={() => changeSound(sound)} className="flex min-h-11 min-w-0 items-center gap-2 text-left text-sm font-semibold text-[var(--mobile-text)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]">
+              {sound === "silent" ? <VolumeX size={17} className="shrink-0 text-[var(--mobile-text-muted)]" aria-hidden="true" /> : <Volume2 size={17} className="shrink-0" aria-hidden="true" />}
+              <span className="min-w-0 truncate">{t[sound]}</span>
             </button>
-            <button type="button" onClick={() => previewing === sound ? stopPreview() : previewSound(sound)} className="mt-1 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[var(--mobile-brand)] hover:bg-[var(--mobile-surface-secondary)]" aria-label={`${previewing === sound ? t.previewing : sound === "silent" ? t.previewSilent : t.preview}: ${t[sound]}`}>
-              <Play size={14} aria-hidden="true" />{previewing === sound ? t.previewing : sound === "silent" ? t.previewSilent : t.preview}
-            </button>
+            <span className="grid size-10 place-items-center">
+              {sound !== "silent" && <button type="button" onClick={() => previewing === sound ? stopPreview() : previewSound(sound)} className="grid size-10 place-items-center rounded-lg text-[var(--mobile-brand)] hover:bg-[var(--mobile-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]" aria-label={`${previewing === sound ? t.previewing : t.preview}: ${t[sound]}`}>
+                {previewing === sound ? <Square size={15} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+              </button>}
+            </span>
+            <span className="grid w-6 place-items-center">{checked && <Check size={17} className="text-[var(--mobile-brand)]" aria-hidden="true" />}</span>
           </div>;
         })}
       </div>
       {previewMessage && <p role="status" className="mt-2 text-xs text-[var(--mobile-text-muted)]">{previewMessage}</p>}
     </fieldset>
-    <div className="mt-3 divide-y divide-[var(--mobile-border)] rounded-xl border border-[var(--mobile-border)]">
-      {PRAYER_REMINDER_PRAYERS.map((prayer) => <details key={prayer} className="group">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
-          <span className="min-w-0 flex-1 text-sm font-semibold text-[var(--mobile-text)]">{t.prayers[prayer]}</span>
-          <span className="text-xs text-[var(--mobile-text-secondary)]">{t[preferences.prayers[prayer]]}</span>
-          <ChevronDown size={15} aria-hidden="true" className="shrink-0 text-[var(--mobile-text-secondary)] transition-transform group-open:rotate-180" />
-        </summary>
-        <div role="radiogroup" aria-label={t.prayers[prayer]} className="grid grid-cols-2 gap-2 px-2 pb-2">
-          {PRAYER_REMINDER_MODES.map((mode) => {
-            const Icon = modeIcons[mode];
-            const checked = preferences.prayers[prayer] === mode;
-              return <button key={mode} type="button" role="radio" aria-checked={checked} onClick={() => void changeMode(prayer, mode)} className={`flex min-h-11 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-left text-[13px] font-medium leading-5 transition-colors active:scale-[.99] motion-reduce:transition-none ${checked ? "border-[var(--mobile-brand)] bg-[var(--mobile-brand-tint)] text-[var(--mobile-brand)]" : "border-[var(--mobile-border)] bg-[var(--mobile-surface)] text-[var(--mobile-text-secondary)] hover:bg-[var(--mobile-surface-secondary)]"}`}>
-              <Icon size={16} className="shrink-0" aria-hidden="true"/><span className="min-w-0 flex-1">{t[mode]}</span>{checked && <span className="size-2 shrink-0 rounded-full bg-[var(--mobile-brand)]" aria-hidden="true"/>}
-            </button>;
-          })}
-        </div>
-      </details>)}
+    <div className="mt-3 min-w-0 overflow-hidden rounded-xl border border-[var(--mobile-border)]">
+      <div aria-hidden="true" className="grid min-w-0 grid-cols-[minmax(0,1fr)_repeat(4,38px)] gap-x-[2px] border-b border-[var(--mobile-border)] px-2 py-2">
+        <span />
+        {PRAYER_REMINDER_MODES.map((mode) => {
+          const Icon = modeIcons[mode];
+          return <span key={mode} className="flex min-w-0 flex-col items-center justify-start gap-0.5 text-center text-[9px] font-medium leading-[11px] text-[var(--mobile-text-secondary)]">
+            <Icon size={14} className="shrink-0" aria-hidden="true" />
+            <span className="w-full break-words">{t[mode]}</span>
+          </span>;
+        })}
+      </div>
+      {PRAYER_REMINDER_PRAYERS.map((prayer) => <div key={prayer} role="radiogroup" aria-label={t.prayers[prayer]} className="grid min-w-0 grid-cols-[minmax(0,1fr)_repeat(4,38px)] items-center gap-x-[2px] border-b border-[var(--mobile-border)] px-2 last:border-b-0">
+        <span className="min-w-0 truncate py-2 text-[13px] font-semibold text-[var(--mobile-text)]">{t.prayers[prayer]}</span>
+        {PRAYER_REMINDER_MODES.map((mode) => {
+          const Icon = modeIcons[mode];
+          const checked = preferences.prayers[prayer] === mode;
+          return <button key={mode} type="button" role="radio" aria-label={`${t.prayers[prayer]}: ${t[mode]}`} aria-checked={checked} onClick={() => void changeMode(prayer, mode)} className={`grid min-h-10 min-w-0 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--mobile-focus)] ${checked ? "bg-[var(--mobile-brand-tint)] text-[var(--mobile-brand)]" : "text-[var(--mobile-text-secondary)] hover:bg-[var(--mobile-surface-secondary)]"}`}>
+            <Icon size={17} aria-hidden="true" />
+          </button>;
+        })}
+      </div>)}
     </div>
     {(message || scheduleStatus) && <p role="status" className={`mt-2 text-sm leading-5 ${["failed", "permission-denied", "timing-unavailable", "schedule-failed-preserved", "schedule-failed-preserved-inexact", "schedule-recovery-failed"].includes(scheduleStatus) ? "text-[var(--mobile-error)]" : "text-[var(--mobile-success)]"}`}>{message || t.scheduleStatus[scheduleStatus] || ""}</p>}
     </div>

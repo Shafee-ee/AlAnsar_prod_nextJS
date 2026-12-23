@@ -4,6 +4,19 @@
 
 This document records additional requirements agreed upon during the development of the Al Ansar Weekly mobile application.
 
+## Consolidated physical Android feedback and corrections — 23 December 2026
+
+The user accepted Tasbih including Set Pace and the Gentle/Traditional Chime audio on Android. Notification settings layout requires refinement; the revised layout from FIX-05 is still pending physical acceptance. The following corrections are approved and implemented locally, without removing any historical scope requirement:
+
+- **FIX-01:** restore a separate rejected-question section/count on website and mobile. Exclude rejected questions from active moderation, display rejection details, preserve records/history/authorization, and distinguish rejected answers awaiting revision. This later instruction supersedes the previously recorded CF-010 cleanup request to remove the Rejected section; both records remain for audit history.
+- **FIX-02:** resolve obsolete staff review notices associated with rejected questions, including persisted inbox notices; keep unread counts accurate and prevent stale moderation navigation. Preserve owner closure notices and history, including for accounts that are both moderators and owners.
+- **FIX-03:** change Keli Nodi CTA to “Ask our scholars” and localized Kannada/accessibility copy, preserving the approved card and CF-003 workflow.
+- **FIX-04:** tapping a date in Gregorian or Hijri mode opens the existing reminder sheet with the chosen date. Keep the existing manual form and shared reminder logic.
+- **FIX-05:** consolidate Namaz notification preferences into a collapsed-by-default section with shared sound selection and five expandable prayer rows showing current mode. Preserve Off, Selected sound, System sound, Silent and accepted chime previews.
+- **FIX-06:** hide the unavailable Azaan choice and remove the rejected Lebanese recording link/development copy. Retain the approved requirement for a clean, licensed recording strictly under 30 seconds as an external dependency; no new audio sourcing is authorized.
+
+Implementation and verification status are recorded in `REMAINING_WORK.md` and `HANDOVER.md`. Automated local checks and a production build pass; physical acceptance for these corrections remains pending. All unrelated pending scope and acceptance states remain in force.
+
 ## Formal scope revision — Client meeting, 22 December 2026
 
 This dated revision records CF-001–CF-008 from the client meeting. The original scope sections and acceptance criteria below are retained as historical requirements. This revision changes current priority/status only where stated; implementation details labelled proposed remain subject to client approval. The consolidated acceptance matrix, dependencies and sequencing are in `REMAINING_WORK.md`.
@@ -75,6 +88,12 @@ The user manually accepted CF-010 after confirming that question rejection works
 - **Keli Nodi homepage redesign (approved; implementation not started):** include a prominent **“Ask our Ustaads”** call to action and a compact Question of the Day. This is a later, separately sequenced redesign.
 - **Nearest mosque discovery (confirmed; provider decision later superseded):** make discovery accessible through both the Qibla screen and homepage Quick Access. The later 23 Dec provider revision below approves Google Places API (New) and records implementation and remaining conditions.
 - **CF-010 rejected-question cleanup (authorized and implemented locally):** remove the Rejected tab/filter and its associated count, exclude rejected questions from active moderation lists, and immediately remove a question from the displayed list after successful rejection. Preserve rejected Firestore records, workflow history, existing rejection notifications and the question owner’s Closed status. Do not add a rejected-question archive. Preserve authorization and moderation behavior. Verification and affected files are recorded in `REMAINING_WORK.md` and `HANDOVER.md`.
+
+### Physical Android feedback and sequential corrections — 23 December 2026
+
+The user manually accepted Tasbih including Set Pace and accepted Gentle Chime and Traditional Chime audio. Prayer notification settings layout refinement remains required. This later feedback supersedes prior pending acceptance only for these items; preserve every other pending acceptance.
+
+The user then authorized FIX-01 through FIX-06 sequentially. FIX-01 revises the earlier CF-010 rejected cleanup instruction: restore a separate Rejected question section/count in website and mobile, exclude rejected questions from active lists/counts, display recorded rejection reasons, distinguish rejected questions from rejected answers awaiting revision, preserve history/authorization/records and do not delete. FIX-02 addresses obsolete staff review notifications. FIX-03 changes Keli Nodi copy to “Ask our scholars” and corresponding Kannada/accessibility text. FIX-04 opens the existing calendar reminder form with a tapped date preselected while retaining the manual form. FIX-05 consolidates notification preferences under a collapsed Namaz section with expandable prayer rows and shared sound controls. FIX-06 hides unavailable Azaan UI and removes recording/development prompts while preserving the approved clean under-30-second recording dependency. Implementation, verification and outstanding acceptance are tracked sequentially in `REMAINING_WORK.md` and `HANDOVER.md`; no historical requirement is deleted.
 - **CF-011 manual acceptance:** the user confirmed on 23 December 2026 that the deployed continuous Quran reading experience looks good on Android. Android manual acceptance is complete; iOS verification remains pending.
 
 ### SC-005 Find Nearest Mosque provider and UI scope revision — 23 December 2026

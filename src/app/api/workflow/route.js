@@ -12,11 +12,12 @@ import { manageAccountAccess } from "@/lib/accountAccess";
 import { NOTIFICATION_INBOX } from "@/lib/notificationEvents";
 import { canReadInboxNotice, notificationInboxQuery } from "@/lib/notificationInbox";
 import { readReleasedQna } from "@/lib/releasedQna";
-import { canAssignQuestion, canEditAssignedAnswer, canEditSubmittedAnswer, isAccountWorkflowSubmission, isRejectedAnswer, isRejectedQuestion, USTAAD_QUEUES, WORKFLOW_STATUSES } from "@/lib/qnaWorkflow";
+import { canAssignQuestion, canEditAssignedAnswer, canEditSubmittedAnswer, isAccountWorkflowSubmission, isRejectedAnswer, isRejectedQuestion, splitStaffQuestions, USTAAD_QUEUES, WORKFLOW_STATUSES } from "@/lib/qnaWorkflow";
 import { staffAssignees, staffQuestion, staffQueueCounts, workflowVersion } from "@/lib/staffWorkflow";
 import { isContentId } from "@/lib/contentIdentifiers";
 import { listUstaadAssignments, ustaadAssignment, ustaadCounts } from "@/lib/ustaadWorkflow";
 import { createQnaNotification, qnaNotification } from "@/lib/qnaNotificationEvents";
+import { reconcileObsoleteStaffReviewNotices } from "@/lib/notificationInboxActions";
 
 const staffActions = new Set(["save-question", "approve-question", "reject-question", "assign",
   "return-to-review", "edit-submission", "request-revision", "reject-answer", "publish"]);
@@ -164,6 +165,7 @@ export async function GET(request) {
       return await readHistory((ref) => ref.get());
     }
     if (params.get("notifications") === "true") {
+      await reconcileObsoleteStaffReviewNotices(adminDB, identity);
       const recipientQuery = notificationInboxQuery(adminDB, identity);
       const [snap, total, read] = await Promise.all([
         recipientQuery.orderBy("createdAt", "desc").limit(100).get(),
@@ -199,8 +201,15 @@ export async function GET(request) {
     const statusParam = params.get("status");
     const statuses = statusParam ? statusParam.split(",").filter((value) => WORKFLOW_STATUSES.includes(value)) : [];
     if (staffView && statusParam === "rejected") {
-      return NextResponse.json({ questions: [], counts: await staffQueueCounts(adminDB.collection("qna_submissions")),
-        pagination: { page, pageSize, totalCount: 0, totalPages: 0 } });
+      const [snapshot, counts] = await Promise.all([
+        adminDB.collection("qna_submissions").where("status", "==", "rejected").orderBy("createdAt", "desc").get(),
+        staffQueueCounts(adminDB.collection("qna_submissions")),
+      ]);
+      const rejected = splitStaffQuestions(snapshot.docs.map((doc) => ({ doc, ...doc.data() }))).rejected;
+      const totalCount = rejected.length;
+      const questions = rejected.slice((page - 1) * pageSize, page * pageSize).map(({ doc }) => staffQuestion(doc, true));
+      return NextResponse.json({ questions, counts,
+        pagination: { page, pageSize, totalCount, totalPages: Math.ceil(totalCount / pageSize) } });
     }
     let query = adminDB.collection("qna_submissions");
     if (!elevated(identity) && role === ROLE.USTAAD) query = query.where("assigneeUid", "==", identity.uid);
@@ -213,9 +222,17 @@ export async function GET(request) {
     const ordered = query.orderBy("createdAt", "desc");
     const paged = ordered.offset((page - 1) * pageSize).limit(pageSize);
     if (staffView) {
+      if (statuses.includes("rejected")) {
+        const [all, counts] = await Promise.all([ordered.get(), staffQueueCounts(scopedQuery)]);
+        const active = splitStaffQuestions(all.docs.map((doc) => ({ doc, ...doc.data() }))).active;
+        const totalCount = active.length;
+        const questions = active.slice((page - 1) * pageSize, page * pageSize).map(({ doc }) => staffQuestion(doc));
+        return NextResponse.json({ questions, counts,
+          pagination: { page, pageSize, totalCount, totalPages: Math.ceil(totalCount / pageSize) } });
+      }
       if (!statuses.length) {
         const [all, counts] = await Promise.all([ordered.get(), staffQueueCounts(scopedQuery)]);
-        const active = all.docs.filter((doc) => !isRejectedQuestion(doc.data()));
+        const active = splitStaffQuestions(all.docs.map((doc) => ({ doc, ...doc.data() }))).active.map(({ doc }) => doc);
         const totalCount = active.length;
         const questions = active.slice((page - 1) * pageSize, page * pageSize).map((doc) => staffQuestion(doc));
         return NextResponse.json({ questions, counts,

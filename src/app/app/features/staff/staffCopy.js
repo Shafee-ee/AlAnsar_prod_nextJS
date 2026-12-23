@@ -10,7 +10,7 @@ export const staffCopy = {
     loading: "Loading…", error: "Unable to load workflow data.", missing: "This question is unavailable.",
     refresh: "Refresh", retry: "Try again", filter: "Question status", all: "All statuses", empty: "No questions match this status.",
     open: "Review question", previous: "Previous", next: "Next", page: (page, total) => `Page ${page} of ${total}`,
-    counts: { pending_review: "To review", approved: "To assign", answer_submitted: "Answers to review" },
+    counts: { pending_review: "To review", approved: "To assign", answer_submitted: "Answers to review", rejected: "Rejected questions" },
     statuses: {
       pending_review: "Pending review", approved: "Approved", assigned: "Assigned", answer_submitted: "Awaiting answer review",
       revision_requested: "Revision requested", published: "Published", rejected: "Question rejected",
@@ -63,7 +63,7 @@ export const staffCopy = {
     loading: "ಲೋಡ್ ಆಗುತ್ತಿದೆ…", error: "ಮಾಹಿತಿಯನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.", missing: "ಈ ಪ್ರಶ್ನೆ ಲಭ್ಯವಿಲ್ಲ.",
     refresh: "ನವೀಕರಿಸಿ", retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ", filter: "ಪ್ರಶ್ನೆಯ ಸ್ಥಿತಿ", all: "ಎಲ್ಲ ಸ್ಥಿತಿಗಳು", empty: "ಈ ಸ್ಥಿತಿಗೆ ಹೊಂದುವ ಪ್ರಶ್ನೆಗಳಿಲ್ಲ.",
     open: "ಪ್ರಶ್ನೆಯನ್ನು ಪರಿಶೀಲಿಸಿ", previous: "ಹಿಂದಿನ ಪುಟ", next: "ಮುಂದಿನ ಪುಟ", page: (page, total) => `ಪುಟ ${page} / ${total}`,
-    counts: { pending_review: "ಪರಿಶೀಲಿಸಬೇಕಾದವು", approved: "ವಹಿಸಬೇಕಾದವು", answer_submitted: "ಪರಿಶೀಲಿಸಬೇಕಾದ ಉತ್ತರಗಳು" },
+    counts: { pending_review: "ಪರಿಶೀಲಿಸಬೇಕಾದವು", approved: "ವಹಿಸಬೇಕಾದವು", answer_submitted: "ಪರಿಶೀಲಿಸಬೇಕಾದ ಉತ್ತರಗಳು", rejected: "ತಿರಸ್ಕರಿಸಿದ ಪ್ರಶ್ನೆಗಳು" },
     statuses: {
       pending_review: "ಪರಿಶೀಲನೆ ಬಾಕಿ", approved: "ಅನುಮೋದಿಸಲಾಗಿದೆ", assigned: "ವಹಿಸಲಾಗಿದೆ", answer_submitted: "ಉತ್ತರದ ಪರಿಶೀಲನೆ ಬಾಕಿ",
       revision_requested: "ತಿದ್ದುಪಡಿ ಕೋರಲಾಗಿದೆ", published: "ಪ್ರಕಟಿಸಲಾಗಿದೆ", rejected: "ಪ್ರಶ್ನೆ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ",

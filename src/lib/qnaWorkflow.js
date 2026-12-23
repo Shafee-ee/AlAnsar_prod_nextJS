@@ -21,7 +21,7 @@ export const WORKFLOW_STATUSES = Object.freeze([
   "pending_review", "approved", "assigned", "answer_submitted", "revision_requested", "published", "rejected",
 ]);
 
-export const STAFF_QUEUE_FILTER_STATUSES = Object.freeze(WORKFLOW_STATUSES.filter((status) => status !== "rejected"));
+export const STAFF_QUEUE_FILTER_STATUSES = WORKFLOW_STATUSES;
 
 export function isRejectedAnswer(question) {
   return question.status === "rejected" && question.answer_status === "rejected";
@@ -29,6 +29,17 @@ export function isRejectedAnswer(question) {
 
 export function isRejectedQuestion(question) {
   return question.status === "rejected" && !isRejectedAnswer(question);
+}
+
+export function isObsoleteStaffReviewNotice(type, question) {
+  return ["question_pending", "answer_submitted", "qna.review"].includes(type) && isRejectedQuestion(question);
+}
+
+export function splitStaffQuestions(questions = []) {
+  return questions.reduce((result, question) => {
+    (isRejectedQuestion(question) ? result.rejected : result.active).push(question);
+    return result;
+  }, { active: [], rejected: [] });
 }
 
 export function canAssignQuestion(question) {

@@ -1,5 +1,24 @@
 # AlAnsarWeekly remaining work
 
+## Physical Android feedback and consolidated corrections — 23 December 2026
+
+**Current status:** FIX-01 through FIX-06 are implemented locally. The six latest corrections supersede conflicting earlier UI/notification statements below while preserving those historical requirements and evidence. Tasbih including Set Pace and both chime previews are manually accepted on Android. Notification settings layout was refined in FIX-05; the revised layout still needs physical acceptance. No emulator, deployment, APK rebuild or production infrastructure change was performed.
+
+- **FIX-01 rejected questions:** website and mobile now have a separate Rejected Questions view/count, with question rejection details. Active moderation excludes rejected questions and retains rejected-answer revision work. Existing records/history and authorization remain. This supersedes the earlier CF-010 cleanup request to remove the Rejected section; that historical request remains below.
+- **FIX-02 obsolete staff notices:** unread staff review notices associated with rejected questions are marked read and flagged obsolete during moderator inbox reconciliation. Opening such notices cannot navigate to a stale review action. Owner closure notifications use separate types and remain untouched, including when an owner is also a moderator.
+- **FIX-03 Keli Nodi:** CTA and associated English/Kannada labels now say “Ask our scholars” / “ನಮ್ಮ ವಿದ್ವಾಂಸರನ್ನು ಕೇಳಿ”; the approved card and CF-003 flow remain.
+- **FIX-04 calendar entry:** tapping a Gregorian or Hijri calendar date selects it and opens the existing reminder sheet for that date. The existing manual Add reminder form below the calendar remains the only form and shares the same personal/fasting scheduling, retry, edit and delete logic.
+- **FIX-05 notification preferences:** Namaz notifications are collapsed by default. The shared sound picker and five individually expandable prayer rows are inside; each collapsed row shows Off, Selected sound, System sound or Silent. Chime preview and schedule reliability behavior remain.
+- **FIX-06 unavailable Azaan:** hidden from settings; the rejected Lebanese recording link and development messages are removed. The clean, under-30-second recording with redistribution permission remains an external dependency; no additional audio was sourced.
+
+**Verification:** focused lightweight suites passed (11 files: Q&A workflow/events/email, account access, mobile auth navigation, calendar reminders/range, prayer preferences/timing/dashboard). `npm run build` passed (Next.js 15.3.6, 148 pages). `git diff --check` passed. No emulator was started. The suites did not provide physical-device acceptance.
+
+### Reconciled remaining requirements
+
+- **Implementation still outstanding:** iOS native prayer notification project/integration and iPhone verification; any still-unimplemented roadmap features and unresolved requirements listed in the sections below; visual/behavioral checks of the revised notification settings and calendar date-entry sheet on supported narrow devices.
+- **External dependencies/decisions:** obtain and approve a clean Azaan recording under 30 seconds with redistribution permission; Google Places production key/billing eligibility and setup for mosque discovery; final CF-004 Sehri wording approval; decide whether prayer reminders should extend beyond seven days; establish the authorized isolated-staging prerequisites for FCM REL-003/008/012. Do not claim these are completed by the local fixes.
+- **Physical acceptance still pending:** revised notification settings layout; restored rejected section and obsolete notice behavior; Keli Nodi copy; tapping calendar dates in both modes; CF-001 Android notification delivery/channel behavior and all iOS notification behavior; mosque discovery when provider setup is available; every previously pending feature acceptance not explicitly accepted above. Tasbih/Set Pace and Gentle/Traditional Chime preview acceptance are complete on Android. CF-011 Android acceptance remains complete and iOS remains pending.
+
 ## Consolidated master backlog and development handover — 22 December 2026
 
 **Purpose:** current status index for continuation. `docs/SCOPE_CREEP.md` remains the locked scope authority; all historical implementation entries below remain intact. This reconciliation separates source implementation from local verification, deployment, physical-device verification, and user/client acceptance.
@@ -124,9 +143,13 @@ These entries do not supersede earlier scope. Handle one task at a time. CF-009 
 
 ### Additional client confirmations and CF-010 refinement — 23 December 2026
 
+**Later physical Android feedback — 23 December 2026:** Tasbih, including Set Pace, is manually accepted. Gentle Chime and Traditional Chime are manually accepted. Prayer notification settings layout refinement remains required. The six sequential FIX-01–FIX-06 corrections are recorded below this heading as each stage is completed; do not clear other previously pending acceptance.
+
 - **Keli Nodi homepage redesign — implemented locally:** the approved archive-or-Ustaads choice layout is implemented and verified below. Manual phone acceptance remains pending.
 - **Nearest mosque discovery — implemented locally:** user approved Google Places API (New) Nearby Search Pro, subject to India pricing eligibility and billing configuration. See the implementation record above. Project/key/billing setup and manual acceptance remain pending; do not treat provider usage as enabled.
 - **CF-010 rejected-question cleanup — implemented and verified locally:** removed the Rejected status filter and excluded rejected questions from active moderation lists. Successful rejection removes the question from the website list immediately and returns mobile moderators to the active queue. Firestore records, workflow history, existing rejection notifications and the submitter’s Closed status are preserved. No archive interface or authorization/moderation change was added. `node --test tests/qna-notification-events.test.mjs tests/qna-email-delivery.test.mjs tests/mobile-auth-navigation.test.mjs` passed 3/3; `npm run build` passed (147 pages); `git diff --check` passed. No emulator/device test, deployment or APK rebuild was performed.
+
+**FIX-01 — Rejected-question section restoration — 23 December 2026:** the later physical feedback supersedes the earlier request to remove the Rejected section. Website and mobile now expose a separate rejected-question view and count. Rejected questions are excluded from active queue pagination/counts, with recorded reasons displayed. Rejected answers remain distinguishable in assigned/revision work. Firestore records, authorization and history are preserved; no deletion was added. `tests/qna-workflow.test.mjs` and three existing notification/navigation regressions passed. Physical acceptance of this restored section is pending.
 
 ### Keli Nodi homepage card redesign — implementation and verification — 23 December 2026
 

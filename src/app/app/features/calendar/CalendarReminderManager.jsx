@@ -32,7 +32,7 @@ function ReminderSheet({ title, closeLabel, onClose, children }) {
   </div>;
 }
 
-export default function CalendarReminderManager({ selectedDay, city, language, state, setState, resolveFastingTiming }) {
+export default function CalendarReminderManager({ selectedDay, city, language, state, setState, resolveFastingTiming, openRequest = 0 }) {
   const t = copy[language] || copy.en;
   const [sheet, setSheet] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -53,6 +53,10 @@ export default function CalendarReminderManager({ selectedDay, city, language, s
   function openNew() {
     setEditing(null); setType("personal"); setTitle(""); setTime("09:00"); setNotes(""); setNotificationOption("evening"); setTiming(null); setError(""); setMessage(""); setSheet("edit");
   }
+
+  useEffect(() => {
+    if (openRequest > 0) openNew();
+  }, [openRequest]);
   function openEdit(reminder) {
     setEditing(reminder); setType(reminder.type); setTitle(reminder.title || ""); setTime(reminder.time || "09:00"); setNotes(reminder.notes || ""); setNotificationOption(reminder.notificationOption || "evening"); setTiming(reminder.type === "fasting" ? { cutoff: reminder.cutoff, location: reminder.location } : null); setError(""); setMessage(""); setSheet("edit");
   }

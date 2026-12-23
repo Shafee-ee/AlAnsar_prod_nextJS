@@ -70,8 +70,8 @@ export function StaffLoad({ resource, t, children }) {
 }
 
 export function QueueCounts({ counts, t }) {
-  return <ul className="grid grid-cols-3 gap-1.5">
-    {STAFF_QUEUE_COUNTS.map((status) => (
+  return <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+    {[...STAFF_QUEUE_COUNTS, "rejected"].map((status) => (
       <li key={status} className="min-w-0">
         <Link href={staffQueueHref({ status })} className={queueShortcut + " px-2 py-1.5"}>
           <span className="min-w-0 flex-1">

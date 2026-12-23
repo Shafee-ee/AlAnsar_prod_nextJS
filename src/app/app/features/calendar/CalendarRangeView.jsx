@@ -25,6 +25,7 @@ export default function CalendarRangeView({ data, current, cityName, city, resol
   const t = copy[language] ?? copy.en;
   const title = data ? calendarTitle(data, mode, language) : t.calendar;
   const [selectedDate, setSelectedDate] = useState("");
+  const [openReminderRequest, setOpenReminderRequest] = useState(0);
   const [reminders, setReminders] = useState(() => ({ version: 1, reminders: [] }));
   useEffect(() => {
     if (!data?.days?.length) return;
@@ -42,6 +43,10 @@ export default function CalendarRangeView({ data, current, cityName, city, resol
   }, []);
   const selectedDay = useMemo(() => data?.days?.find((day) => day?.gregorianDate === selectedDate) || null, [data, selectedDate]);
   const reminderDates = useMemo(() => new Set(reminders.reminders.map((reminder) => reminder.date)), [reminders]);
+  function selectCalendarDate(date) {
+    setSelectedDate(date);
+    setOpenReminderRequest((request) => request + 1);
+  }
   return (
     <main className="min-h-[calc(100dvh-150px)] min-w-0 overflow-hidden bg-gradient-to-b from-[#0B477F] via-[#E8EFF5] via-45 to-[#F6F8FA] px-[14px] pb-10 text-[#27364A]">
       <header className="flex items-center gap-3 pb-3 pt-2 text-white">
@@ -61,9 +66,9 @@ export default function CalendarRangeView({ data, current, cityName, city, resol
           <section aria-label={t.calendar} className="rounded-[23px] border border-[#DCE4ED] bg-[#FCFCFD] p-2.5 shadow-[0_6px_18px_rgba(20,44,84,0.11)]">
             <div className="flex items-center justify-between gap-1 pb-2"><button type="button" onClick={onPrevious} disabled={!canPrevious || loading} aria-label={t.previous} className="grid size-10 place-items-center rounded-full border border-[#DCE4ED] text-[var(--mobile-brand)] active:bg-[var(--mobile-selected)] disabled:cursor-not-allowed disabled:text-[#AAB5C0]"><ChevronLeft size={19} /></button><h2 className="min-w-0 truncate text-center font-serif text-lg font-bold text-[var(--mobile-brand)]">{title}</h2><button type="button" onClick={onNext} disabled={!canNext || loading} aria-label={t.next} className="grid size-10 place-items-center rounded-full border border-[#DCE4ED] text-[var(--mobile-brand)] active:bg-[var(--mobile-selected)] disabled:cursor-not-allowed disabled:text-[#AAB5C0]"><ChevronRight size={19} /></button></div>
             <div className="mb-2 flex items-center justify-between gap-2"><div role="group" aria-label={language === "kn" ? "ಕ್ಯಾಲೆಂಡರ್ ವೀಕ್ಷಣೆ" : "Calendar view"} className="grid grid-cols-2 overflow-hidden rounded-lg border border-[#DCE4ED] text-[11px] font-semibold"><button type="button" onClick={() => onModeChange("gregorian")} disabled={!data || loading} aria-pressed={mode === "gregorian"} className={`min-h-9 px-2 ${mode === "gregorian" ? "bg-[var(--mobile-selected)] text-[var(--mobile-brand)]" : "bg-white text-[#425D76]"} disabled:cursor-not-allowed disabled:opacity-60`}>{t.gregorian}</button><button type="button" onClick={() => onModeChange("hijri")} disabled={!data || loading} aria-pressed={mode === "hijri"} className={`min-h-9 px-2 ${mode === "hijri" ? "bg-[var(--mobile-selected)] text-[var(--mobile-brand)]" : "bg-white text-[#425D76]"} disabled:cursor-not-allowed disabled:opacity-60`}>{t.hijri}</button></div><button type="button" onClick={onToday} disabled={!data || loading} className="min-h-9 rounded-lg border border-[#DCE4ED] px-3 text-[11px] font-semibold text-[var(--mobile-brand)] active:bg-[var(--mobile-selected)] disabled:cursor-not-allowed disabled:opacity-60">{t.today}</button></div>
-            <HijriCalendarGrid data={data} mode={mode} language={language} selectedDate={selectedDate} reminderDates={reminderDates} onSelectDate={setSelectedDate} />
+            <HijriCalendarGrid data={data} mode={mode} language={language} selectedDate={selectedDate} reminderDates={reminderDates} onSelectDate={selectCalendarDate} />
           </section>
-          {selectedDay && city && <CalendarReminderManager selectedDay={selectedDay} city={city} language={language} state={reminders} setState={setReminders} resolveFastingTiming={resolveFastingTiming} />}
+          {selectedDay && city && <CalendarReminderManager selectedDay={selectedDay} city={city} language={language} state={reminders} setState={setReminders} resolveFastingTiming={resolveFastingTiming} openRequest={openReminderRequest} />}
         </div>
       )}
     </main>

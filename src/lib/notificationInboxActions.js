@@ -11,11 +11,13 @@ import { mobileNotificationTypes, notificationPreferencesFor } from "./notificat
 import { readPersonalPage } from "./personalPagination.js";
 import { isAdminRole, ROLE } from "./roles.js";
 import { readReleasedQna } from "./releasedQna.js";
+import { isObsoleteStaffReviewNotice } from "./qnaWorkflow.js";
 
 const staffQuestion = new Set(["question_pending", "answer_submitted", "qna.review"]);
 const assignedQuestion = new Set(["question_assigned", "revision_requested", "answer_rejected", "qna.assignment"]);
 const ownerQuestion = new Set(["question_approved", "question_rejected", "qna.owner-update", "qna.answer-published", "answer_published"]);
 const READ_BATCH = 250;
+const STAFF_REVIEW_NOTICE_TYPES = ["question_pending", "answer_submitted", "qna.review"];
 
 function inboxRows(snapshot, language) {
   return snapshot.map((doc) => {
@@ -27,6 +29,7 @@ function inboxRows(snapshot, language) {
 }
 
 export async function readNotificationInbox(db, identity, { filter, cursor, language, countOnly = false }) {
+  if (isAdminRole(identity.roles[0])) await reconcileObsoleteStaffReviewNotices(db, identity);
   return db.runTransaction(async (tx) => {
     const profile = await recheckInboxSession(db, tx, identity);
     const all = mobileInboxQuery(db, identity, profile);
@@ -36,6 +39,42 @@ export async function readNotificationInbox(db, identity, { filter, cursor, lang
     const [result, count] = await Promise.all([readPersonalPage(list, cursor, (ref) => tx.get(ref)), tx.get(unread.count())]);
     return { notifications: inboxRows(result.items, language), nextCursor: result.nextCursor, unreadCount: count.data().count };
   }, { readOnly: true });
+}
+
+// Older inbox records can outlive their Q&A review action. Resolve only staff
+// review notices here; owner closure notices remain independently unread.
+async function resolveObsoleteStaffReviewNotices(db, tx, uid) {
+  const query = db.collection(NOTIFICATION_INBOX).where("recipientUid", "==", uid);
+  const { docs } = await tx.get(query);
+  const candidates = docs.filter((doc) => doc.get("read") === false
+    && STAFF_REVIEW_NOTICE_TYPES.includes(doc.get("type")) && (doc.get("questionId") || doc.get("eventId")));
+  const questions = new Map();
+  const noticeQuestions = new Map();
+  for (const doc of candidates) {
+    let questionId = doc.get("questionId");
+    if (!questionId && isContentId(doc.get("eventId"))) {
+      const event = (await tx.get(db.collection(NOTIFICATION_EVENTS).doc(doc.get("eventId")))).data();
+      if (event?.type === "qna.review" && event.subject?.kind === "qna-submission") questionId = event.subject.id;
+    }
+    if (questionId) noticeQuestions.set(doc.id, questionId);
+    if (isContentId(questionId) && !questions.has(questionId)) {
+      questions.set(questionId, (await tx.get(db.collection("qna_submissions").doc(questionId))).data() ?? null);
+    }
+  }
+  const stale = candidates.filter((doc) => {
+    const questionId = noticeQuestions.get(doc.id);
+    const q = questionId ? questions.get(questionId) : null;
+    return Boolean(q && isObsoleteStaffReviewNotice(doc.get("type"), q));
+  });
+  for (const doc of stale) tx.update(doc.ref, { read: true, readAt: FieldValue.serverTimestamp(), obsolete: true });
+}
+
+export async function reconcileObsoleteStaffReviewNotices(db, identity) {
+  if (!isAdminRole(identity.roles[0])) return;
+  await db.runTransaction(async (tx) => {
+    await recheckInboxSession(db, tx, identity);
+    await resolveObsoleteStaffReviewNotices(db, tx, identity.uid);
+  });
 }
 
 async function recheckInboxSession(db, tx, identity) {
@@ -94,6 +133,7 @@ async function resolveDestination(db, tx, identity, notice) {
   if (!isContentId(id)) return null;
   const question = (await tx.get(db.collection("qna_submissions").doc(id))).data();
   if (!question) return null;
+  if (staffQuestion.has(type) && isObsoleteStaffReviewNotice(type, question)) return null;
   let kind;
   if (ownerQuestion.has(type) && question.userId === identity.uid) kind = "owner-question";
   else if (role === ROLE.USTAAD && question.assigneeUid === identity.uid

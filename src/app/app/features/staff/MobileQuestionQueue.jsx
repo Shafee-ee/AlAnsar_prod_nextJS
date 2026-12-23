@@ -37,6 +37,7 @@ function QueueResults({ data, user, t, language, filters }) {
           <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words font-semibold text-[#142C54]">{q.question}</p>
           <p className="mt-2 text-xs text-[#42566E]">{formatWorkflowDate(q.createdAt, language)}</p>
           <p className="mt-1 break-words text-sm text-[#42566E]">{q.assigneeUid ? `${t.assignee} · ${q.assigneeName || t.unnamed}` : t.unassigned}</p>
+          {q.status === "rejected" && q.answer_status !== "rejected" && q.rejectionReason && <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-red-50 p-2 text-xs text-red-900">{t.rejectReason} · {q.rejectionReason}</p>}
           <Link href={`${staffPaths.qa}/${encodeURIComponent(q.id)}${query.size ? `?${query}` : ""}`}
             className={secondaryButton + " mt-3"} onClick={() => {
               try { sessionStorage.setItem(scrollKey, String(window.scrollY)); } catch { /* The link still works. */ }

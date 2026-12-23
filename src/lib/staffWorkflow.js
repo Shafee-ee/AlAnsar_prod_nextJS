@@ -1,7 +1,7 @@
 import { adminDB } from "@/lib/firebaseAdmin";
 import { getAuth } from "firebase-admin/auth";
 import { ROLE } from "./roles.js";
-import { isAccountWorkflowSubmission, STAFF_QUEUE_COUNTS } from "./qnaWorkflow.js";
+import { isAccountWorkflowSubmission, splitStaffQuestions, STAFF_QUEUE_COUNTS } from "./qnaWorkflow.js";
 
 
 export function workflowVersion(doc) {
@@ -34,8 +34,12 @@ export function staffQuestion(doc, detail = false) {
 
 export async function staffQueueCounts(query) {
   const ordered = query.orderBy("createdAt", "desc");
-  const counts = await Promise.all(STAFF_QUEUE_COUNTS.map((status) => ordered.where("status", "==", status).count().get()));
-  return Object.fromEntries(STAFF_QUEUE_COUNTS.map((status, index) => [status, counts[index].data().count]));
+  const [counts, rejectedSnapshot] = await Promise.all([
+    Promise.all(STAFF_QUEUE_COUNTS.map((status) => ordered.where("status", "==", status).count().get())),
+    query.where("status", "==", "rejected").get(),
+  ]);
+  const rejectedCount = splitStaffQuestions(rejectedSnapshot.docs.map((doc) => doc.data())).rejected.length;
+  return { ...Object.fromEntries(STAFF_QUEUE_COUNTS.map((status, index) => [status, counts[index].data().count])), rejected: rejectedCount };
 }
 
 export async function staffAssignees(identity) {

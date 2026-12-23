@@ -12,7 +12,17 @@ CF-004 is implemented locally and manually visually accepted on 22 December 2026
 
 CF-004 manual visual acceptance was recorded on 22 December 2026. Its verification confirmed reactive recalculation after saving positive Fajr adjustment (+1 minute changed the shown cutoff from 5:20 AM to 5:21 AM), and recalculation after a location change using the existing timing requests. Negative, zero and positive adjustment tests, midnight rollover and timezone handling passed. Final client/Ustaad precautionary wording approval remains outstanding.
 
-CF-009–CF-011 were agreed on 22 December 2026. The client manually confirmed CF-009’s chevrons are removed, read/unread indicators work correctly, and the design is accepted. Preserve the previously recorded limitation: the isolated demo-stage24 browser run stopped at the existing staff profile-bootstrap blank shell before reaching row assertions. This limitation does not override the client’s manual visual and functional acceptance. CF-010 is implemented, emulator/build verified and manually accepted on 23 December 2026 after the user confirmed rejection behavior and interface appearance. CF-011’s continuous-reader direction was approved; its local implementation and requested automated verification are complete. Manual phone acceptance remains pending.
+CF-009–CF-011 were agreed on 22 December 2026. The client manually confirmed CF-009’s chevrons are removed, read/unread indicators work correctly, and the design is accepted. Preserve the previously recorded limitation: the isolated demo-stage24 browser run stopped at the existing staff profile-bootstrap blank shell before reaching row assertions. This limitation does not override the client’s manual visual and functional acceptance. CF-010 recovery is implemented, emulator/build verified and manually accepted on 23 December 2026. Its rejected-question cleanup refinement is implemented locally and has no deployment or new moderation archive. CF-011 is implemented, deployed and manually accepted on Android; the user confirmed that the continuous reading experience looks good. iOS verification remains pending.
+
+### Additional client confirmations — 23 December 2026
+
+- The Keli Nodi homepage redesign is approved for later work: feature a prominent **“Ask our Ustaads”** CTA and a compact Question of the Day. No redesign work was started during the current moderation cleanup.
+- Nearest mosque discovery is a confirmed client requirement, accessible from both the Qibla screen and homepage Quick Access. It remains unimplemented and subject to existing SC-005 integration decisions.
+- The user asked to refine CF-010 by removing the Rejected filter, excluding rejected questions from active moderation lists, and removing a successfully rejected question from the displayed list immediately. Keep the Firestore record and workflow history, existing rejection notifications and submitter Closed status; do not add an archive interface.
+
+### CF-010 rejected-question cleanup — local implementation status
+
+The website workflow dashboard now filters rejected questions from administrator moderation views and removes a successfully rejected item from local list state before refreshing. The mobile staff queue no longer offers a Rejected status filter; its unfiltered active queue excludes rejected questions while retaining rejected answers. After successful question rejection, mobile returns to the active queue. Owner-facing submission status and the workflow mutation/notification paths are unchanged. This preserves existing authorization and moderation behavior. Verification passed: three existing lightweight test files, the production build (147 pages), and `git diff --check`. No emulator, deployment or APK rebuild was performed. Manual phone acceptance remains with the user.
 
 ### CF-010 audit baseline — 22 December 2026
 
@@ -100,7 +110,7 @@ The current app can support a limited guided localhost UI walkthrough using dete
 
 ## Recommended continuation point
 
-1. **Current continuation point:** manually accept CF-011 on the user’s phone. Implementation and focused verification are complete; actual Amiri marker rendering, short-Surah page fit, long-Ayah scrolling and responsive appearance remain device checks. Do not start another requirement. CF-010 has been manually accepted; CF-009’s emulator browser-test limitation remains documented.
+1. **Current continuation point:** manually accept the CF-010 rejected-question cleanup on the user’s phone. Implementation, three lightweight test files, production build and diff checks are complete. CF-011 is already manually accepted on Android; iOS verification remains pending. Do not start the approved Keli Nodi redesign or other pending requirements. CF-009’s emulator browser-test limitation remains documented.
 2. Keep CF-007 iOS dependency/native compatibility and physical iPhone verification separate and outstanding. Android acceptance does not establish iOS compatibility.
 3. Keep the CF-003 search performance investigation separate and outstanding; no optimization or benchmark was part of the accepted implementation.
 4. Resolve CF-001’s 30-minute ambiguity and platform audio limits before planning CF-005 reminder details.

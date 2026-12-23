@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
-import { isRejectedAnswer, STAFF_QUEUE_COUNTS, WORKFLOW_STATUSES } from "@/lib/qnaWorkflow";
+import { isRejectedAnswer, STAFF_QUEUE_COUNTS, STAFF_QUEUE_FILTER_STATUSES } from "@/lib/qnaWorkflow";
 import { AuthError, AuthStatus, secondaryButton } from "../auth/MobileAuthUI";
 import { staffPaths } from "./staffPaths";
 
@@ -46,7 +46,7 @@ export function useStaffWorkflow(user, query, view = "staff") {
 
 export function staffQueueHref({ status, page = 1 }) {
   const params = new URLSearchParams();
-  if (WORKFLOW_STATUSES.includes(status)) params.set("status", status);
+  if (STAFF_QUEUE_FILTER_STATUSES.includes(status)) params.set("status", status);
   if (page > 1) params.set("page", page);
   return params.size ? `${staffPaths.qa}?${params}` : staffPaths.qa;
 }
@@ -54,7 +54,7 @@ export function staffQueueHref({ status, page = 1 }) {
 export function staffQueueFilters(params) {
   const status = params.get("status");
   const page = Number(params.get("page"));
-  return { status: WORKFLOW_STATUSES.includes(status) ? status : "", page: Number.isSafeInteger(page) && page > 0 ? page : 1 };
+  return { status: STAFF_QUEUE_FILTER_STATUSES.includes(status) ? status : "", page: Number.isSafeInteger(page) && page > 0 ? page : 1 };
 }
 
 export function StaffLoad({ resource, t, children }) {

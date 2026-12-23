@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ConfirmationDialog } from "@/components/hijri-admin/controls";
 import { canAssignQuestion, canEditAssignedAnswer, canEditSubmittedAnswer, isRejectedAnswer } from "@/lib/qnaWorkflow";
 import { clientUuid } from "@/lib/clientUuid";
@@ -182,7 +182,7 @@ function ReviewActions({ q, assignees, currentUid, t, busy, direct, onAction }) 
   </>;
 }
 
-function QuestionDetail({ user, role, id, t, language }) {
+function QuestionDetail({ user, role, id, t, language, onRejected }) {
   const resource = useStaffWorkflow(user, new URLSearchParams({ questionId: id }).toString());
   const authAction = useAuthAction();
   const { busy, run } = authAction;
@@ -214,7 +214,8 @@ function QuestionDetail({ user, role, id, t, language }) {
           body: JSON.stringify({ ...request, operationId: lastOperation.current.id }),
         });
         lastOperation.current = null;
-        refresh("saved");
+        if (payload.action === "reject-question") onRejected();
+        else refresh("saved");
       } catch (failure) {
         setError([401, 403].includes(failure.status) ? "denied" : failure.status === 409 ? "conflict" : "actionError");
       }
@@ -259,6 +260,7 @@ function QuestionDetail({ user, role, id, t, language }) {
 }
 
 export default function MobileQuestionDetail({ id }) {
+  const router = useRouter();
   const filters = staffQueueFilters(useSearchParams());
   const { language } = useAppLanguage();
   const t = staffCopy[language];
@@ -266,6 +268,6 @@ export default function MobileQuestionDetail({ id }) {
   const query = back.slice(staffPaths.qa.length);
   return <StaffDashboardLayout title={t.detail} destination={`${staffPaths.qa}/${encodeURIComponent(id)}${query}`}
     back={back} backLabel={t.backQueue} adminOnly>
-    {({ user, role }) => <QuestionDetail key={id} id={id} user={user} role={role} t={t} language={language} />}
+    {({ user, role }) => <QuestionDetail key={id} id={id} user={user} role={role} t={t} language={language} onRejected={() => router.replace(back)} />}
   </StaffDashboardLayout>;
 }

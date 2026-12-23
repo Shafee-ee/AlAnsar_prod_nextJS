@@ -12,7 +12,7 @@ import { manageAccountAccess } from "@/lib/accountAccess";
 import { NOTIFICATION_INBOX } from "@/lib/notificationEvents";
 import { canReadInboxNotice, notificationInboxQuery } from "@/lib/notificationInbox";
 import { readReleasedQna } from "@/lib/releasedQna";
-import { canAssignQuestion, canEditAssignedAnswer, canEditSubmittedAnswer, isAccountWorkflowSubmission, isRejectedAnswer, USTAAD_QUEUES, WORKFLOW_STATUSES } from "@/lib/qnaWorkflow";
+import { canAssignQuestion, canEditAssignedAnswer, canEditSubmittedAnswer, isAccountWorkflowSubmission, isRejectedAnswer, isRejectedQuestion, USTAAD_QUEUES, WORKFLOW_STATUSES } from "@/lib/qnaWorkflow";
 import { staffAssignees, staffQuestion, staffQueueCounts, workflowVersion } from "@/lib/staffWorkflow";
 import { isContentId } from "@/lib/contentIdentifiers";
 import { listUstaadAssignments, ustaadAssignment, ustaadCounts } from "@/lib/ustaadWorkflow";
@@ -198,6 +198,10 @@ export async function GET(request) {
     }
     const statusParam = params.get("status");
     const statuses = statusParam ? statusParam.split(",").filter((value) => WORKFLOW_STATUSES.includes(value)) : [];
+    if (staffView && statusParam === "rejected") {
+      return NextResponse.json({ questions: [], counts: await staffQueueCounts(adminDB.collection("qna_submissions")),
+        pagination: { page, pageSize, totalCount: 0, totalPages: 0 } });
+    }
     let query = adminDB.collection("qna_submissions");
     if (!elevated(identity) && role === ROLE.USTAAD) query = query.where("assigneeUid", "==", identity.uid);
     else if (!elevated(identity)) query = query.where("userId", "==", identity.uid);
@@ -209,6 +213,14 @@ export async function GET(request) {
     const ordered = query.orderBy("createdAt", "desc");
     const paged = ordered.offset((page - 1) * pageSize).limit(pageSize);
     if (staffView) {
+      if (!statuses.length) {
+        const [all, counts] = await Promise.all([ordered.get(), staffQueueCounts(scopedQuery)]);
+        const active = all.docs.filter((doc) => !isRejectedQuestion(doc.data()));
+        const totalCount = active.length;
+        const questions = active.slice((page - 1) * pageSize, page * pageSize).map((doc) => staffQuestion(doc));
+        return NextResponse.json({ questions, counts,
+          pagination: { page, pageSize, totalCount, totalPages: Math.ceil(totalCount / pageSize) } });
+      }
       const [snap, count, counts] = await Promise.all([paged.get(), ordered.count().get(), staffQueueCounts(scopedQuery)]);
       const totalCount = count.data().count;
       return NextResponse.json({ questions: snap.docs.map((doc) => staffQuestion(doc)), counts,

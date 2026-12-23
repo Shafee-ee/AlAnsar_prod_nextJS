@@ -21,8 +21,14 @@ export const WORKFLOW_STATUSES = Object.freeze([
   "pending_review", "approved", "assigned", "answer_submitted", "revision_requested", "published", "rejected",
 ]);
 
+export const STAFF_QUEUE_FILTER_STATUSES = Object.freeze(WORKFLOW_STATUSES.filter((status) => status !== "rejected"));
+
 export function isRejectedAnswer(question) {
   return question.status === "rejected" && question.answer_status === "rejected";
+}
+
+export function isRejectedQuestion(question) {
+  return question.status === "rejected" && !isRejectedAnswer(question);
 }
 
 export function canAssignQuestion(question) {

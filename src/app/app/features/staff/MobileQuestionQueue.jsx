@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { WORKFLOW_STATUSES } from "@/lib/qnaWorkflow";
+import { STAFF_QUEUE_FILTER_STATUSES } from "@/lib/qnaWorkflow";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { secondaryButton } from "../auth/MobileAuthUI";
 import StaffDashboardLayout from "./StaffDashboardLayout";
@@ -62,7 +62,7 @@ function Queue({ user, t, language, filters }) {
     <div className="flex flex-wrap items-end gap-2">
       <label className="min-w-0 grow text-sm font-semibold">{t.filter}
         <MobileSelect label={t.filter} value={status} onChange={(value) => router.push(staffQueueHref({ status: value }))}
-          className="mt-1" options={[{ value: "", label: t.all }, ...WORKFLOW_STATUSES.map((value) => ({ value, label: value === "rejected" ? t.rejectedFilter : t.statuses[value] }))]} />
+          className="mt-1" options={[{ value: "", label: t.all }, ...STAFF_QUEUE_FILTER_STATUSES.map((value) => ({ value, label: t.statuses[value] }))]} />
       </label>
       <button type="button" className={secondaryButton + " min-h-12"} onClick={resource.refresh}>{t.refresh}</button>
     </div>

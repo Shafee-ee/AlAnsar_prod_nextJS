@@ -60,6 +60,13 @@ These are newly agreed requirements, not completed work. Preserve earlier scope 
 
 The user manually accepted CF-010 after confirming that question rejection works as intended and the moderation interface looks correct. For CF-011, the user approved the traditional continuous RTL reading direction, Amiri Quran with its bundled license and native Arabic-number Ayah markers where supported, an approximately 28px default, viewport/font-size-based pagination, and preservation of existing Quran data and reading features. Implementation is authorized locally; deployment and APK rebuild are not authorized.
 
+### Additional client confirmations and CF-010 refinement — 23 December 2026
+
+- **Keli Nodi homepage redesign (approved; implementation not started):** include a prominent **“Ask our Ustaads”** call to action and a compact Question of the Day. This is a later, separately sequenced redesign.
+- **Nearest mosque discovery (confirmed; implementation not started):** make discovery accessible through both the Qibla screen and homepage Quick Access. Existing SC-005 mosque discovery requirements and pending technical decisions continue to apply.
+- **CF-010 rejected-question cleanup (authorized and implemented locally):** remove the Rejected tab/filter and its associated count, exclude rejected questions from active moderation lists, and immediately remove a question from the displayed list after successful rejection. Preserve rejected Firestore records, workflow history, existing rejection notifications and the question owner’s Closed status. Do not add a rejected-question archive. Preserve authorization and moderation behavior. Verification and affected files are recorded in `REMAINING_WORK.md` and `HANDOVER.md`.
+- **CF-011 manual acceptance:** the user confirmed on 23 December 2026 that the deployed continuous Quran reading experience looks good on Android. Android manual acceptance is complete; iOS verification remains pending.
+
 ---
 
 Only explicitly approved requirements shall be added to this document. It serves as the source of truth for additional development scope.

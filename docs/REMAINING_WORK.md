@@ -2,6 +2,10 @@
 
 ## Consolidated backlog reconciliation — 24 December 2026
 
+### Android debug APK built for physical acceptance — 24 December 2026
+
+`npx cap sync android` and `:app:assembleDebug` succeeded using the existing Capacitor config, JBR 21 and Android SDK. APK: `/home/shafee-ee/Projects/AlAnsarWeekly/android/app/build/outputs/apk/debug/app-debug.apk` (61,171,815 bytes). Verification confirmed package `com.alansarweekly.app`, density/adaptive/round launcher resources, the bundled `azaan_29s` sound with matching source checksum, and the existing Android Debug signing certificate. No install or emulator was used. Manual device acceptance remains with the user. The app’s configured hosted `/app` origin still controls which web UI is shown; the APK build does not deploy the Azaan selector.
+
 ### Android launcher icon and homepage containers — 24 December 2026
 
 **Implemented locally:** launcher density assets now use `public/al-ansar-logo.png`, including legacy, round and adaptive resources with padding; the app header logo is unchanged. Hadith, Latest Articles and DigiPaper use a reusable premium outer container and inset soft-shadow covers. Latest Articles and DigiPaper retain equal carousel container heights. DigiPaper now obtains up to two usable covers for each existing publication type and links each independently while retaining the existing type rotation. Four relevant existing lightweight suites passed; `npm run build` passed with 148 pages and `git diff --check` passed. **Manual acceptance:** launcher appearance and homepage visuals/cover navigation remain pending on physical Android. No APK rebuild, deployment or push was done. Earlier Azaan and Qibla mosque implementation/status is unchanged.

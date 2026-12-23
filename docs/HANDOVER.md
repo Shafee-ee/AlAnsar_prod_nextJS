@@ -2,6 +2,10 @@
 
 **As of:** 24 December 2026. This handover reports repository evidence, not a new release certification.
 
+## Android debug APK artifact — launcher and Azaan resources — 24 December 2026
+
+Capacitor sync and `JAVA_HOME=/home/shafee-ee/.jdks/jbr-21.0.11 ANDROID_HOME=/home/shafee-ee/Android/Sdk ./gradlew --offline :app:assembleDebug` completed successfully. Artifact: `/home/shafee-ee/Projects/AlAnsarWeekly/android/app/build/outputs/apk/debug/app-debug.apk`, 61,171,815 bytes. AAPT reports `com.alansarweekly.app` (version code 1, name 1.0), all five density launcher variants plus adaptive foreground/background/round resource references, and `raw/azaan_29s`. The packaged MP3 SHA-256 matches `android/app/src/main/res/raw/azaan_29s.mp3` (`e69e4834fce5b3bd6916893a3714c737c041760acdf446881a91df3126a3867d`). `apksigner verify` passed with the existing Android Debug certificate SHA-256 `a8cc684fb4809c522a45b2212af54540db4cb30ed905842296a9f492f88ad0de`. No emulator was started and the APK was not installed. Physical launcher and notification acceptance remain pending. The existing Capacitor config points at the hosted production `/app`; availability of the Azaan settings UI therefore still depends on that web app serving the corresponding release.
+
 ## Android launcher icon and homepage premium containers — local implementation — 24 December 2026
 
 The launcher assets were regenerated from `public/al-ansar-logo.png` (1312×1199 RGBA; the blue logo mark is approximately square). Density-specific legacy, round and adaptive foreground images use the existing five Android density buckets; adaptive resources remain wired through the existing v26 XML definitions and blue background. The extracted white pen remains within the adaptive safe area and the round icon uses a blue circular field to avoid mask clipping. `AppHeader` and its existing header logo were not changed.

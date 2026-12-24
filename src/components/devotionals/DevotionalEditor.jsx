@@ -61,6 +61,9 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
   const [approvedRevision, setApprovedRevision] = useState(null);
   const [categories, setCategories] = useState([]);
   const [topics, setTopics] = useState([]);
+  const [topicDraft, setTopicDraft] = useState(null);
+  const [topicBusy, setTopicBusy] = useState(false);
+  const [pendingTopicPublication, setPendingTopicPublication] = useState(null);
   const [initialized, setInitialized] = useState(null);
   const [loading, setLoading] = useState(true);
   const [initializing, setInitializing] = useState(false);
@@ -155,6 +158,52 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
     setFieldErrors([]);
     setError("");
     setConflict(null);
+  }
+
+  async function createInlineTopic(event) {
+    event.preventDefault();
+    if (!topicDraft || topicBusy || !form.categoryId) return;
+    setTopicBusy(true);
+    setError("");
+    const base = topicDraft.labelEn.trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `topic-${Date.now()}`;
+    let topicId = base;
+    let suffix = 2;
+    while (topics.some((item) => item.topicId === topicId)) topicId = `${base}-${suffix++}`;
+    const displayOrder = Math.max(0, ...topics.filter((item) => item.categoryId === form.categoryId).map((item) => Number(item.displayOrder) || 0)) + 1;
+    const topic = { topicId, categoryId: form.categoryId, labelEn: topicDraft.labelEn.trim(), labelKn: topicDraft.labelKn.trim(), displayOrder };
+    try {
+      const response = await authenticatedFetch("/api/admin/devotionals/topics", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...topic, operationId: newOperationId() }) }, user);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (Number.isSafeInteger(body?.error?.details?.topicRevision)) {
+          setTopics((current) => [...current.filter((item) => item.topicId !== topicId), { ...topic, topicRevision: body.error.details.topicRevision, active: true, pendingPublication: true }]);
+          setForm((current) => ({ ...current, topicId, topicLabelEn: topic.labelEn, topicLabelKn: topic.labelKn }));
+          setTopicDraft(null);
+          setPendingTopicPublication({ topicId, topicRevision: body.error.details.topicRevision });
+        }
+        throw new Error(responseError(body, "Unable to save topic."));
+      }
+      setTopics((current) => [...current.filter((item) => item.topicId !== topicId), { ...topic, topicRevision: body.topicRevision || 1, active: true }]);
+      setForm((current) => ({ ...current, topicId, topicLabelEn: topic.labelEn, topicLabelKn: topic.labelKn }));
+      setTopicDraft(null);
+      toast.success("Topic saved and selected.");
+    } catch (caught) {
+      setError(caught.message || "Unable to save topic.");
+    } finally { setTopicBusy(false); }
+  }
+
+  async function retryTopicPublication() {
+    if (!pendingTopicPublication || topicBusy) return;
+    setTopicBusy(true);
+    try {
+      const response = await authenticatedFetch(`/api/admin/devotionals/topics/${encodeURIComponent(pendingTopicPublication.topicId)}/publication`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topicRevision: pendingTopicPublication.topicRevision, operationId: newOperationId() }) }, user);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(responseError(body, "Topic publication is still pending."));
+      setPendingTopicPublication(null);
+      setTopics((current) => current.map((item) => item.topicId === pendingTopicPublication.topicId ? { ...item, pendingPublication: false, publishedTopicRevision: pendingTopicPublication.topicRevision } : item));
+      toast.success("Topic published.");
+    } catch (caught) { setError(caught.message || "Topic publication is still pending."); }
+    finally { setTopicBusy(false); }
   }
 
   function validate() {
@@ -494,10 +543,10 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
           </div>
         </div>}
         <label className="block text-sm font-medium text-gray-700">Category<select className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3" value={form.categoryId} onChange={(event) => { updateField("categoryId", event.target.value); setForm((current) => ({ ...current, topicId: "", topicLabelEn: "", topicLabelKn: "" })); }} required><option value="">Select category</option>{allCategories.map((category) => <option key={category.id} value={category.id}>{category.labelEn} · {category.labelKn}</option>)}</select></label>
-        <div className="grid gap-5 md:grid-cols-3"><label className="block text-sm font-medium text-gray-700">Topic<select className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3" value={form.topicId} onChange={(event) => { const topic = topics.find((item) => item.topicId === event.target.value); setForm((current) => ({ ...current, topicId: topic?.topicId || "", topicLabelEn: topic?.labelEn || "", topicLabelKn: topic?.labelKn || "" })); }}><option value="">No topic</option>{topics.filter((topic) => topic.categoryId === form.categoryId).map((topic) => <option key={topic.topicId} value={topic.topicId}>{topic.labelEn} · {topic.labelKn}</option>)}</select></label><label className="block text-sm font-medium text-gray-700">Topic in English<input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" value={form.topicLabelEn} onChange={(event) => updateField("topicLabelEn", event.target.value)} /></label><label className="block text-sm font-medium text-gray-700">ವಿಷಯ ಕನ್ನಡದಲ್ಲಿ<input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" lang="kn" value={form.topicLabelKn} onChange={(event) => updateField("topicLabelKn", event.target.value)} /></label></div>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="flex flex-wrap items-end gap-3"><label className="min-w-56 flex-1 text-sm font-medium text-gray-700">Topic<select className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3" value={form.topicId} onChange={(event) => { const topic = topics.find((item) => item.topicId === event.target.value); setForm((current) => ({ ...current, topicId: topic?.topicId || "", topicLabelEn: topic?.labelEn || "", topicLabelKn: topic?.labelKn || "" })); }}><option value="">No topic</option>{topics.filter((topic) => topic.categoryId === form.categoryId && topic.active !== false).map((topic) => <option key={topic.topicId} value={topic.topicId}>{topic.labelEn} · {topic.labelKn}</option>)}</select></label><button type="button" className="min-h-11 rounded-lg border border-blue-300 bg-white px-4 font-semibold text-blue-800" onClick={() => setTopicDraft(topicDraft || { labelEn: "", labelKn: "" })}>+ Add topic</button></div>{pendingTopicPublication && <button type="button" disabled={topicBusy} onClick={() => void retryTopicPublication()} className="mt-3 min-h-10 rounded-lg border border-amber-400 px-3 text-sm font-semibold text-amber-900">{topicBusy ? "Publishing…" : "Topic saved; retry publication"}</button>}{topicDraft && <form onSubmit={createInlineTopic} className="mt-3 grid gap-3 rounded-lg border border-blue-200 bg-white p-3 sm:grid-cols-[1fr_1fr_auto]"><label className="text-sm font-medium">Topic name in English<input autoFocus className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" value={topicDraft.labelEn} onChange={(event) => setTopicDraft((current) => ({ ...current, labelEn: event.target.value }))} required /></label><label className="text-sm font-medium">ವಿಷಯದ ಹೆಸರು ಕನ್ನಡದಲ್ಲಿ<input lang="kn" className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" value={topicDraft.labelKn} onChange={(event) => setTopicDraft((current) => ({ ...current, labelKn: event.target.value }))} required /></label><button type="submit" disabled={topicBusy} className="min-h-11 self-end rounded-lg bg-blue-700 px-4 font-semibold text-white disabled:opacity-60">{topicBusy ? "Saving…" : "Save topic"}</button></form>}</div>
         <div className="grid gap-5 md:grid-cols-2"><label className="block text-sm font-medium text-gray-700">English heading<input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" value={form.headingEn} onChange={(event) => updateField("headingEn", event.target.value)} required /></label><label className="block text-sm font-medium text-gray-700">Kannada heading<input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" lang="kn" value={form.headingKn} onChange={(event) => updateField("headingKn", event.target.value)} required /></label></div>
         {form.categoryId === "moulid" ? <MoulidStructuredEditor textArabic={form.textArabic} moulidBlocks={form.moulidBlocks} onTextArabicChange={(value) => updateField("textArabic", value)} onMoulidBlocksChange={(value) => updateField("moulidBlocks", value)} /> : <label className="block text-sm font-medium text-gray-700">Arabic content<textarea className="mt-1 min-h-64 w-full rounded-lg border border-gray-300 px-3 py-3 text-xl leading-loose" dir="rtl" lang="ar" spellCheck="false" value={form.textArabic} onChange={(event) => updateField("textArabic", event.target.value)} required /></label>}
-        <DevotionalArabicPreview headingEn={form.headingEn} headingKn={form.headingKn} textArabic={form.textArabic} />
+        {form.categoryId !== "moulid" && <DevotionalArabicPreview headingEn={form.headingEn} headingKn={form.headingKn} textArabic={form.textArabic} />}
         <div className="grid gap-5 md:grid-cols-2"><label className="block text-sm font-medium text-gray-700">Display order<input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" type="number" min="1" step="1" value={form.displayOrder} onChange={(event) => updateField("displayOrder", event.target.value)} required /><span className="mt-1 block text-xs text-gray-500">Suggested next position; you can change it.</span></label><label className="block text-sm font-medium text-gray-700">Source reference <span className="font-normal text-gray-500">(optional)</span><input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" value={form.sourceReference} onChange={(event) => updateField("sourceReference", event.target.value)} /></label></div>
         <div className="flex flex-wrap gap-3 border-t pt-5">
           {(entryStatus !== "published" || isEdit) && <button type="submit" className="min-h-11 rounded-lg bg-gray-900 px-5 font-semibold text-white disabled:opacity-60" disabled={saving || publishing || lifecycleAction}>{saving ? "Saving…" : isEdit ? "Save changes" : "Save draft"}</button>}

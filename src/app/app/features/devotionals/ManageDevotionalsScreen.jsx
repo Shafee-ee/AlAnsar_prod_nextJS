@@ -168,14 +168,19 @@ function ManageDevotionalsContent({ session }) {
     try {
       const response = await authenticatedFetch(existing ? `/api/admin/devotionals/topics/${encodeURIComponent(topicForm.topicId)}` : "/api/admin/devotionals/topics", {
         method: existing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...topicForm, displayOrder: Number(topicForm.displayOrder), expectedTopicRevision: existing?.topicRevision, operationId: operationId("mobile-topic") }),
+        body: JSON.stringify({ topicId: topicForm.topicId, categoryId: topicForm.categoryId, labelEn: topicForm.labelEn, labelKn: topicForm.labelKn, displayOrder: Number(topicForm.displayOrder), expectedTopicRevision: existing?.topicRevision, operationId: operationId("mobile-topic") }),
       }, session.user);
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
-        if (Number.isSafeInteger(body?.error?.details?.topicRevision)) setPendingTopic({ topicId: topicForm.topicId, topicRevision: body.error.details.topicRevision });
+        if (Number.isSafeInteger(body?.error?.details?.topicRevision)) {
+          setPendingTopic({ topicId: topicForm.topicId, topicRevision: body.error.details.topicRevision });
+          if (topicForm.forEntry) setEditor((current) => current ? { ...current, form: { ...current.form, topicId: topicForm.topicId, topicLabelEn: topicForm.labelEn, topicLabelKn: topicForm.labelKn } } : current);
+        }
         throw new Error(messageOf(body, t.error));
       }
-      setPendingTopic(null); setTopicForm(null); setNotice(t.topicSaved); await Promise.all([loadTopics(), loadEntries()]);
+      setPendingTopic(null); setTopicForm(null); setNotice(t.topicSaved);
+      if (topicForm.forEntry) setEditor((current) => current ? { ...current, form: { ...current.form, topicId: body.topicId || topicForm.topicId, topicLabelEn: topicForm.labelEn, topicLabelKn: topicForm.labelKn } } : current);
+      await Promise.all([loadTopics(), loadEntries()]);
     } catch (caught) { setError(`${caught.message || t.error} ${t.topicSavedRetry}`); }
     finally { setBusy(false); }
   }
@@ -265,7 +270,7 @@ function ManageDevotionalsContent({ session }) {
       <header className="mb-4 flex items-center gap-3"><h2 className="flex-1 font-serif text-xl font-semibold">{editor.contentId ? t.edit : t.add}</h2><button type="button" aria-label={t.close} onClick={() => setEditor(null)} className="grid size-10 place-items-center rounded-full border border-[var(--mobile-border)]"><X size={18} /></button></header>
       <div className="space-y-3">
         <label className="block text-sm font-semibold">{t.category}<select className={fieldClass} value={editor.form.categoryId} onChange={(event) => updateEntry("categoryId", event.target.value)}>{DEVOTIONAL_CATEGORIES.map((item) => <option value={item.id} key={item.id}>{language === "kn" ? item.labelKn : item.labelEn}</option>)}</select></label>
-        <label className="block text-sm font-semibold">{t.topic}<select className={fieldClass} value={editor.form.topicId} onChange={(event) => { const found = topics.find((item) => item.topicId === event.target.value); setEditor((current) => ({ ...current, form: { ...current.form, topicId: event.target.value, topicLabelEn: found?.labelEn || "", topicLabelKn: found?.labelKn || "" } })); }}><option value="">{t.none}</option>{topics.filter((item) => item.categoryId === editor.form.categoryId && item.active !== false).map((item) => <option key={item.topicId} value={item.topicId}>{language === "kn" ? item.labelKn : item.labelEn}</option>)}</select></label>
+        <div className="flex items-end gap-2"><label className="block min-w-0 flex-1 text-sm font-semibold">{t.topic}<select className={fieldClass} value={editor.form.topicId} onChange={(event) => { const found = topics.find((item) => item.topicId === event.target.value); setEditor((current) => ({ ...current, form: { ...current.form, topicId: event.target.value, topicLabelEn: found?.labelEn || "", topicLabelKn: found?.labelKn || "" } })); }}><option value="">{t.none}</option>{topics.filter((item) => item.categoryId === editor.form.categoryId && item.active !== false).map((item) => <option key={item.topicId} value={item.topicId}>{item.labelEn} · {item.labelKn}</option>)}</select></label><button type="button" className={`${secondaryClass} shrink-0 px-3`} onClick={() => setTopicForm({ topicId: "", categoryId: editor.form.categoryId, labelEn: "", labelKn: "", displayOrder: String(Math.max(0, ...topics.filter((item) => item.categoryId === editor.form.categoryId).map((item) => Number(item.displayOrder) || 0)) + 1), forEntry: true })}>+ {t.createTopic}</button></div>
         <label className="block text-sm font-semibold">{t.headingEn}<input className={fieldClass} value={editor.form.headingEn} onChange={(event) => updateEntry("headingEn", event.target.value)} /></label>
         <label className="block text-sm font-semibold">{t.headingKn}<input lang="kn" className={fieldClass} value={editor.form.headingKn} onChange={(event) => updateEntry("headingKn", event.target.value)} /></label>
         {editor.form.categoryId === "moulid" ? <MoulidStructuredEditor mobile textArabic={editor.form.textArabic} moulidBlocks={editor.form.moulidBlocks} language={language} onTextArabicChange={(value) => updateEntry("textArabic", value)} onMoulidBlocksChange={(value) => updateEntry("moulidBlocks", value)} /> : <label className="block text-sm font-semibold">{t.arabic}<textarea dir="rtl" lang="ar" rows={5} className={`${fieldClass} resize-y py-3 text-right font-serif text-lg leading-9`} value={editor.form.textArabic} onChange={(event) => updateEntry("textArabic", event.target.value)} /></label>}

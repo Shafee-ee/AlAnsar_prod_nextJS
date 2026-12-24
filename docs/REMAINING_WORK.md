@@ -8017,3 +8017,13 @@ Files: `src/lib/devotionalStructure.js`, `src/lib/devotionalValidation.js`, `src
 - `git diff --check` initially found one extra blank line in `src/lib/devotionalLocalStore.js`; it was removed and the check is being rerun.
 
 Manual acceptance still required for desktop/mobile editing, paste behavior from Word and plain text, chorus/column correction, published and offline reader rendering, Arabic/Arabi-Malayalam preservation, and compatibility with legacy plain-text entries. PDF import review checklist remains pending implementation.
+
+## SC-002 Stage 15.7 acceptance correction — 25 December 2026
+
+Client manual acceptance found the deployed Add Devotional Entry page showing the prior plain-text UI. Source inspection confirms the persisted category ID is `moulid`; both website and mobile render branches compare that exact ID and mount `MoulidStructuredEditor`. The former website-level `DevotionalArabicPreview` still showed a plain-text preview below the structured form, obscuring the distinction. The structured editor now has a visible active-state banner and an explicit live reader preview with prose, paired RTL verse rows and red chorus rows. Added integration regressions cover the actual category value, website/mobile mount conditions and visible chorus controls.
+
+Website and mobile topic entry now use category-filtered bilingual dropdowns and inline `+ Add topic`; the English/Kannada per-entry topic-name inputs were removed from the website. New topics are created through the existing topic API and selected in the current form after success, while remaining persisted for future entries. If topic storage succeeds but activation fails, the editor selects the saved topic and shows a retry action using the existing topic publication endpoint. Existing topic editing/deletion and publication APIs remain the source of truth.
+
+Verification: `node --test tests/devotional-editor-integration.test.mjs tests/devotional-structure.test.mjs tests/devotional-validation.test.mjs tests/devotional-local-store.test.mjs tests/devotional-publication.test.mjs` passed (**5 files, 0 failures, 0 skipped**); `npm run build` passed with 152 generated pages; `git diff --check` passed. No deployment/emulator/APK rebuild.
+
+The deployed manual acceptance is still **not verified** by this local source/build work. Publish through the separately authorized release process and repeat the website acceptance checklist. No deployment was performed here.

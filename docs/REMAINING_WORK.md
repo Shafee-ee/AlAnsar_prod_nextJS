@@ -7975,3 +7975,20 @@ Verification: `node --test tests/mobile-devotional-management.test.mjs tests/mob
 - [ ] Create, edit/rename, reorder and delete a topic; test explicit confirmation for a topic containing entries and retry after a publication failure.
 - [ ] Verify Arabic text is preserved through editing and the mobile workflow only changes the requested entry/topic in the shared release backend.
 - [ ] Confirm Excel bulk upload and technical release/recovery controls remain available only on the website.
+
+## SC-002 Stage 15.6 — Open Azkar Gemini batch import recovery — 24 December 2026
+
+**Status:** Fixed locally; production import was not run. The previous importer assigned per-request positional keys (`entry_0`, etc.) and only accepted a top-level object map. Gemini REST responses are an outer candidate/content/parts envelope whose text contains generated JSON; generated JSON may use ID-bearing result rows or wrappers, omit IDs, or be malformed. The old check treated any valid response without the expected positional property as a fatal batch error.
+
+- Gemini batch requests now use stable IDs derived from the external source registry ID (`openazkar_<sha256>`), plus stable topic IDs. The parser reads the actual candidates/parts text, supports explicit-ID rows and keyed/wrapped objects, rejects malformed/unsupported responses, and validates every requested result as a non-empty string. It never pairs results by array position.
+- Missing or malformed output is retried only for unresolved IDs, first in small two-item groups, for up to two retries after the initial request. English and Kannada are independently checked before an entry can become a draft.
+- The import route checks the permanent source registry before translation. Already imported or deliberately deleted source records are skipped; the create transaction remains idempotent if a concurrent import wins. Existing topic labels are preserved and only missing language labels may be filled. Entry Arabic is passed unchanged from the pinned dataset.
+- Batches can make partial progress. The route returns imported/skipped/failed counts, source IDs, missing languages, failure reasons and a retry offset. The website import panel stops at a failed batch, shows progress and provides a retry-from-position action. Re-running a partly completed batch skips existing entries, so editorial corrections are not overwritten.
+
+Changed files: `src/lib/geminiTranslate.js`, `src/app/api/admin/devotionals/external-import/route.js`, `src/components/devotionals/OpenAzkarImportPanel.jsx`, and tests `tests/gemini-translation-batch.test.mjs` and `tests/open-azkar-dataset.test.mjs`; this backlog and `docs/HANDOVER.md` record the fix. Focused tests passed: Gemini batch parser/retry, Open Azkar source/import safety and existing workbook importer (**3 files, 0 failures**). `npm run build` passed with Next.js 15.3.6 and 152 generated pages. `git diff --check` passed. No Firebase import, emulator, deployment or APK rebuild occurred.
+
+### Acceptance checklist
+
+- [ ] In a safe authorized staging environment, test object-map and ID-row responses, partial IDs, malformed JSON and exhausted retries; verify the UI identifies failed source records and resumes at the returned retry offset.
+- [ ] Retry after partial progress and confirm already imported/edit-corrected/deleted records remain unchanged, missing draft records are created once, topic corrections persist, and Arabic is byte-for-byte unchanged.
+- [ ] Confirm English and Kannada headings both exist before each imported record is saved as an editable draft; no import path publishes entries.

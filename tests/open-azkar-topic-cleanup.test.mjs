@@ -40,5 +40,5 @@ test("master import panel exposes cleanup state to admins while server keeps sup
   assert.match(panel, /Superadmin approval required for cleanup/);
   assert.match(panel, /importedTopicsFound/);
   assert.match(route, /actor\.role !== ROLE\.SUPERADMIN/);
-  assert.match(route, /transaction\.get\(adminDB\.collection\("devotionals"\)/);
+  assert.match(route, /transaction\.get\(adminDB\.collection\(DEVOTIONAL_COLLECTION\)/);
 });

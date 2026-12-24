@@ -3,6 +3,7 @@ import { DEVOTIONAL_STATUS } from "./devotionalValidation.js";
 import { DEVOTIONAL_EXTERNAL_SOURCE_COLLECTION } from "./devotionalDatabase.js";
 import { DEVOTIONAL_TOPIC_COLLECTION } from "./devotionalTopics.js";
 import { classifyOpenAzkarTopicCleanup } from "./openAzkarTopicCleanup.js";
+import { cleanupProgress, MASTER_IMPORT_JOB_COLLECTION } from "./devotionalImportCheckpoints.js";
 import { auditMasterDevotionalDataset, masterDatasetDigest, masterExternalSourceId, masterTopicId, readMasterDevotionalDataset, MASTER_DEVOTIONAL_IMPORT_SOURCE } from "./masterDevotionalDataset.js";
 
 export const MASTER_IMPORT_BATCH_LIMIT = 20;
@@ -15,12 +16,13 @@ export function stableCleanupDigest(plan) {
 export async function readMasterDryRun(db) {
   const dataset = readMasterDevotionalDataset();
   const audit = auditMasterDevotionalDataset(dataset);
-  const [registrySnapshot, topicSnapshot, entrySnapshot, auditSnapshot, cleanupBackups] = await Promise.all([
+  const [registrySnapshot, topicSnapshot, entrySnapshot, auditSnapshot, cleanupBackups, importJobs] = await Promise.all([
     db.collection(DEVOTIONAL_EXTERNAL_SOURCE_COLLECTION).where("source", "==", "open-azkar").get(),
     db.collection(DEVOTIONAL_TOPIC_COLLECTION).get(),
     db.collection("devotionals").get(),
     db.collection("devotional_audit").get(),
     db.collection(MASTER_CLEANUP_BACKUP_COLLECTION).where("source", "==", "open-azkar-cleanup").get(),
+    db.collection(MASTER_IMPORT_JOB_COLLECTION).where("source", "==", MASTER_DEVOTIONAL_IMPORT_SOURCE).get(),
   ]);
   const registries = registrySnapshot.docs.map((doc) => ({ externalSourceId: doc.id, ...doc.data() }));
   const registryResults = await Promise.all(registries.map(async (registry) => {
@@ -78,9 +80,12 @@ export async function readMasterDryRun(db) {
     auditIds: targetedAudits,
     topicIds: unusedImportedTopics.map((topic) => topic.topicId).sort(),
   };
-  const resumableCleanup = cleanupBackups.docs.map((doc) => ({ backupId: doc.id, ...doc.data() }))
-    .filter((backup) => backup.state === "backup_complete")
-    .sort((left, right) => (right.createdAt?.toMillis?.() || 0) - (left.createdAt?.toMillis?.() || 0))[0] || null;
+  const cleanupCheckpointRows = cleanupBackups.docs.map((doc) => ({ backupId: doc.id, ...doc.data() }))
+    .sort((left, right) => (right.createdAt?.toMillis?.() || 0) - (left.createdAt?.toMillis?.() || 0));
+  const latestCleanupCheckpoint = cleanupCheckpointRows[0] || null;
+  const resumableCleanup = cleanupCheckpointRows.find((backup) => ["backing_up", "backup_complete", "cleanup_in_progress"].includes(backup.state)) || null;
+  const latestImportJob = importJobs.docs.map((doc) => ({ jobId: doc.id, ...doc.data() }))
+    .sort((left, right) => (right.updatedAt?.toMillis?.() || 0) - (left.updatedAt?.toMillis?.() || 0))[0] || null;
   return {
     dataset: { ...audit, alreadyImported: dataset.entries.filter((record) => existingMasterIds.has(masterExternalSourceId(record.recordId))).length, existingContentDuplicateCount: existingContentDuplicates.length, existingContentDuplicates, topicConflicts },
     openAzkarCleanup: {
@@ -96,8 +101,10 @@ export async function readMasterDryRun(db) {
       planDigest: stableCleanupDigest(cleanupPlan),
       plan: cleanupPlan,
       resumePlanDigest: resumableCleanup?.planDigest ?? null,
-      resumeCounts: resumableCleanup ? { entries: resumableCleanup.plan?.entries?.length ?? 0, registries: resumableCleanup.plan?.registryIds?.length ?? 0, topics: resumableCleanup.plan?.topicIds?.length ?? 0, backupRecordCount: resumableCleanup.backedUpRecordCount ?? 0 } : null,
+      resumeCounts: resumableCleanup ? { entries: resumableCleanup.plan?.entries?.length ?? 0, registries: resumableCleanup.plan?.registryIds?.length ?? 0, topics: resumableCleanup.plan?.topicIds?.length ?? 0, backupRecordCount: resumableCleanup.backedUpRecordCount ?? resumableCleanup.backupCursor ?? 0, progress: cleanupProgress(resumableCleanup, resumableCleanup.plan) } : null,
+      checkpoint: latestCleanupCheckpoint ? { backupId: latestCleanupCheckpoint.backupId, state: latestCleanupCheckpoint.state, planDigest: latestCleanupCheckpoint.planDigest, failureCode: latestCleanupCheckpoint.failureCode ?? null, progress: latestCleanupCheckpoint.plan ? cleanupProgress(latestCleanupCheckpoint, latestCleanupCheckpoint.plan) : null } : null,
     },
+    masterImportCheckpoint: latestImportJob ? { jobId: latestImportJob.jobId, state: latestImportJob.state, nextOffset: latestImportJob.nextOffset ?? 0, datasetTotal: audit.entryCount, updatedAt: latestImportJob.updatedAt ?? null } : null,
     notes: [
       "This report is read-only. No entry, topic, revision or registry writes were made.",
       "Cleanup eligibility requires draft status, exact imported revision, and matching Open Azkar source metadata/fingerprint.",

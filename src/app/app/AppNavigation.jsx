@@ -93,11 +93,13 @@ export default function AppNavigation({ children }) {
     pathname.startsWith(mobileAccountPaths.submitted + "/");
   const saved = pathname === mobileAccountPaths.saved;
   const qna = pathname === "/app/qna" || pathname.startsWith("/app/qna/");
+  const devotionalManagement = pathname === mobileAccountPaths.devotionalManagement;
   const account = [
     profile.href,
     mobileAccountPaths.security,
     mobileAccountPaths.deleteAccount,
     mobileAccountPaths.notificationPreferences,
+    mobileAccountPaths.devotionalManagement,
   ].includes(pathname);
   const inbox = pathname === mobileAccountPaths.notifications;
   const library = pathname === "/app/library" || pathname.startsWith("/app/library/") || pathname === "/app/quran";
@@ -112,7 +114,8 @@ export default function AppNavigation({ children }) {
       saved ||
       account ||
       staff ||
-      inbox
+      inbox ||
+      devotionalManagement
     )
   )
     return children;
@@ -132,6 +135,7 @@ export default function AppNavigation({ children }) {
     active = mobileAccountPaths.submitted;
   else if (saved && role === ROLE.USER) active = mobileAccountPaths.saved;
   else if (pathname === mobileAccountPaths.notificationPreferences) active = profile.href;
+  else if (devotionalManagement) active = profile.href;
   else if (account || submitted || saved || qna || staff || library) active = home.href;
 
   return (

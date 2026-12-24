@@ -7952,3 +7952,26 @@ The generic build-worker failure hid this compiler diagnostic: `src/lib/openAzka
 - [ ] Open public Q&A detail links directly with `?lang=en` and `?lang=kn`; verify the matching question, answer, engagement labels and share URL.
 - [ ] Open mobile Q&A detail/search results in English and Kannada; verify the app language and engagement labels remain aligned.
 - [ ] Open related-question and shared Q&A links in both languages; verify direct navigation retains the chosen language and does not throw a context error.
+
+## SC-002 Stage 15.5 — Dedicated mobile devotional management — 24 December 2026
+
+**Status:** Implemented locally. Profile's Manage Devotionals link now opens `/app/devotionals/manage` inside the existing mobile shell. The desktop dashboard was not redesigned or embedded.
+
+- Added mobile category navigation across the eleven existing categories, topic chips, heading search, status filter, paginated entry cards, a mobile single-entry form and bilingual topic management. Entry Arabic remains an explicitly RTL Arabic field.
+- Mobile editors can create/save drafts, edit, publish, unpublish, archive as recoverable deletion, and restore archived entries as drafts. Topic management creates/renames, changes display order and deletes topics; deleting a topic with entries requires the existing explicit confirmation. Failed topic publication retains a retry action.
+- Reused the existing authenticated `/api/admin/devotionals` entry, lifecycle, publication, order and topic endpoints. `MobileAccountGate` enforces verified Ustaad/admin access, with the existing backend role checks unchanged. The mobile auth return path now accepts this protected route.
+- The new screen uses the existing mobile theme variables and 24px outer/dialog radii. English/Kannada labels are local to the mobile screen. Excel bulk import, Open Azkar import and advanced release controls are absent from the mobile surface and remain website-only.
+
+Files changed for this stage: `src/app/app/devotionals/manage/page.jsx`, `src/app/app/features/devotionals/ManageDevotionalsScreen.jsx`, `src/app/app/features/account/MobileProfileScreen.jsx`, `src/app/app/AppNavigation.jsx`, `src/app/app/features/auth/mobileAuthNavigation.js`, and `tests/mobile-devotional-management.test.mjs`; this backlog and `docs/HANDOVER.md` record the work. Earlier devotional and Q&A worktree changes remain preserved.
+
+Verification: `node --test tests/mobile-devotional-management.test.mjs tests/mobile-auth-navigation.test.mjs tests/devotional-publication.test.mjs tests/devotional-admin-api.test.mjs` passed (**4 files, 0 failures**). `npm run build` passed with Next.js 15.3.6 and **152 generated pages**, including `/app/devotionals/manage`. `git diff --check` passed after the documentation update. The repository ESLint config ignored the mobile JSX files (0 errors, 4 ignored-file warnings); Next build compilation/type validation passed. No emulator, deployment, APK rebuild or production mutation occurred.
+
+### Manual acceptance checklist
+
+- [ ] As authorized Ustaad/Admin, open Profile → Manage Devotionals in English and Kannada; confirm mobile shell, bottom navigation, 24px container radius and light/dark styling.
+- [ ] Confirm unauthorized and unverified accounts cannot use the screen or APIs.
+- [ ] Visit all eleven categories, select topics, search headings, filter statuses and load additional results.
+- [ ] Create a draft, edit it, publish it once, save changes to a published entry, unpublish it, archive it and restore it as a draft. Confirm failed/stale publication feedback does not claim success or lose saved content.
+- [ ] Create, edit/rename, reorder and delete a topic; test explicit confirmation for a topic containing entries and retry after a publication failure.
+- [ ] Verify Arabic text is preserved through editing and the mobile workflow only changes the requested entry/topic in the shared release backend.
+- [ ] Confirm Excel bulk upload and technical release/recovery controls remain available only on the website.

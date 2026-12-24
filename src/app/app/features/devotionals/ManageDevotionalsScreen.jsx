@@ -1,0 +1,297 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Archive, ArrowLeft, Check, ChevronDown, LoaderCircle, Pencil, Plus, RotateCcw, Search, Send, Tags, Trash2, X } from "lucide-react";
+import { authenticatedFetch } from "@/lib/authenticatedFetch";
+import { DEVOTIONAL_CATEGORIES } from "@/lib/devotionalCategories";
+import { useAppLanguage } from "../../AppLanguageContext";
+import MobileAccountGate from "../account/MobileAccountGate";
+
+const copy = {
+  en: {
+    title: "Manage Devotionals", back: "Back to profile", add: "Add entry", topics: "Manage topics", search: "Search headings", allTopics: "All topics", allStatuses: "All statuses", draft: "Draft", published: "Published", archived: "Archived", unpublished: "Unpublished", pendingChanges: "Published · changes pending", pendingPublish: "Publication pending", pendingRemoval: "Removal pending", loading: "Loading entries…", empty: "No entries found.", retry: "Retry", category: "Category", topic: "Topic", none: "No topic", headingEn: "English heading", headingKn: "Kannada heading", arabic: "Arabic content", reference: "Source reference", order: "Display order", saveDraft: "Save draft", saveChanges: "Save changes", publish: "Publish", publishing: "Publishing…", unpublish: "Unpublish", archive: "Delete / archive", restore: "Restore to draft", edit: "Edit", cancel: "Cancel", createTopic: "Add topic", saveTopic: "Save topic", topicId: "Topic ID", english: "English label", kannada: "Kannada label", deleteTopic: "Delete topic", orderTopic: "Topic order", close: "Close", saved: "Entry saved.", publishedOk: "Entry published.", archivedOk: "Entry archived and removed from the library.", unpublishedOk: "Entry unpublished.", restoredOk: "Entry restored as a draft.", topicSaved: "Topic saved and published.", topicDeleted: "Topic deleted from the library.", confirmArchive: "Archive this entry? It will leave the active library and can be restored later.", confirmUnpublish: "Unpublish this entry? It will leave the active library.", confirmRestore: "Restore this entry as a draft? It will not be published automatically.", confirmTopic: "Delete this topic? Entries and their editorial history will be retained.", required: "Complete the required English, Kannada and Arabic fields.", error: "The request could not be completed.", pending: "Saved content is safe. Retry publication when ready.", noTopics: "No topics for this category yet.", status: "Status", selectCategory: "Choose category", editTopic: "Edit topic", topicSavedRetry: "Topic saved, but publication did not finish. Retry the topic update.", displayOrderHint: "Suggested automatically; you can change it.", clearTopic: "None",
+  },
+  kn: {
+    title: "ಭಕ್ತಿ ಬರಹಗಳ ನಿರ್ವಹಣೆ", back: "ಪ್ರೊಫೈಲ್‌ಗೆ ಹಿಂತಿರುಗಿ", add: "ಬರಹ ಸೇರಿಸಿ", topics: "ವಿಷಯಗಳ ನಿರ್ವಹಣೆ", search: "ಶೀರ್ಷಿಕೆ ಹುಡುಕಿ", allTopics: "ಎಲ್ಲ ವಿಷಯಗಳು", allStatuses: "ಎಲ್ಲ ಸ್ಥಿತಿಗಳು", draft: "ಕರಡು", published: "ಪ್ರಕಟಿತ", archived: "ಆರ್ಕೈವ್", unpublished: "ಪ್ರಕಟಣೆ ಹಿಂಪಡೆದಿದೆ", pendingChanges: "ಪ್ರಕಟಿತ · ಬದಲಾವಣೆ ಬಾಕಿ", pendingPublish: "ಪ್ರಕಟಣೆ ಬಾಕಿ", pendingRemoval: "ತೆಗೆದುಹಾಕುವಿಕೆ ಬಾಕಿ", loading: "ಬರಹಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…", empty: "ಯಾವುದೇ ಬರಹ ಕಂಡುಬಂದಿಲ್ಲ.", retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ", category: "ವರ್ಗ", topic: "ವಿಷಯ", none: "ವಿಷಯವಿಲ್ಲ", headingEn: "ಇಂಗ್ಲಿಷ್ ಶೀರ್ಷಿಕೆ", headingKn: "ಕನ್ನಡ ಶೀರ್ಷಿಕೆ", arabic: "ಅರಬಿ ವಿಷಯ", reference: "ಮೂಲ ಉಲ್ಲೇಖ", order: "ಪ್ರದರ್ಶನ ಕ್ರಮ", saveDraft: "ಕರಡು ಉಳಿಸಿ", saveChanges: "ಬದಲಾವಣೆ ಉಳಿಸಿ", publish: "ಪ್ರಕಟಿಸಿ", publishing: "ಪ್ರಕಟಿಸಲಾಗುತ್ತಿದೆ…", unpublish: "ಪ್ರಕಟಣೆ ಹಿಂಪಡೆಯಿರಿ", archive: "ಅಳಿಸಿ / ಆರ್ಕೈವ್ ಮಾಡಿ", restore: "ಕರಡಾಗಿ ಮರುಸ್ಥಾಪಿಸಿ", edit: "ತಿದ್ದುಪಡಿ", cancel: "ರದ್ದುಮಾಡಿ", createTopic: "ವಿಷಯ ಸೇರಿಸಿ", saveTopic: "ವಿಷಯ ಉಳಿಸಿ", topicId: "ವಿಷಯ ಐಡಿ", english: "ಇಂಗ್ಲಿಷ್ ಹೆಸರು", kannada: "ಕನ್ನಡ ಹೆಸರು", deleteTopic: "ವಿಷಯ ಅಳಿಸಿ", orderTopic: "ವಿಷಯ ಕ್ರಮ", close: "ಮುಚ್ಚಿ", saved: "ಬರಹ ಉಳಿಸಲಾಗಿದೆ.", publishedOk: "ಬರಹ ಪ್ರಕಟಿಸಲಾಗಿದೆ.", archivedOk: "ಬರಹವನ್ನು ಆರ್ಕೈವ್ ಮಾಡಿ ಸಕ್ರಿಯ ಗ್ರಂಥಾಲಯದಿಂದ ತೆಗೆದುಹಾಕಲಾಗಿದೆ.", unpublishedOk: "ಬರಹದ ಪ್ರಕಟಣೆ ಹಿಂಪಡೆಯಲಾಗಿದೆ.", restoredOk: "ಬರಹವನ್ನು ಕರಡಾಗಿ ಮರುಸ್ಥಾಪಿಸಲಾಗಿದೆ.", topicSaved: "ವಿಷಯ ಉಳಿಸಿ ಪ್ರಕಟಿಸಲಾಗಿದೆ.", topicDeleted: "ವಿಷಯವನ್ನು ಗ್ರಂಥಾಲಯದಿಂದ ಅಳಿಸಲಾಗಿದೆ.", confirmArchive: "ಈ ಬರಹವನ್ನು ಆರ್ಕೈವ್ ಮಾಡಬೇಕೇ? ಇದು ಸಕ್ರಿಯ ಗ್ರಂಥಾಲಯದಿಂದ ಹೊರಗುಳಿಯುತ್ತದೆ ಮತ್ತು ಮರುಸ್ಥಾಪಿಸಬಹುದು.", confirmUnpublish: "ಈ ಬರಹದ ಪ್ರಕಟಣೆ ಹಿಂಪಡೆಯಬೇಕೇ? ಇದು ಸಕ್ರಿಯ ಗ್ರಂಥಾಲಯದಿಂದ ಹೊರಗುಳಿಯುತ್ತದೆ.", confirmRestore: "ಈ ಬರಹವನ್ನು ಕರಡಾಗಿ ಮರುಸ್ಥಾಪಿಸಬೇಕೇ? ಇದು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಪ್ರಕಟವಾಗುವುದಿಲ್ಲ.", confirmTopic: "ಈ ವಿಷಯವನ್ನು ಅಳಿಸಬೇಕೇ? ಬರಹಗಳು ಮತ್ತು ಅವುಗಳ ಸಂಪಾದಕೀಯ ಇತಿಹಾಸ ಉಳಿಯುತ್ತದೆ.", required: "ಅಗತ್ಯ ಇಂಗ್ಲಿಷ್, ಕನ್ನಡ ಮತ್ತು ಅರಬಿ ಕ್ಷೇತ್ರಗಳನ್ನು ಭರ್ತಿ ಮಾಡಿ.", error: "ವಿನಂತಿಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಲಾಗಲಿಲ್ಲ.", pending: "ಉಳಿಸಿದ ವಿಷಯ ಸುರಕ್ಷಿತವಾಗಿದೆ. ಸಿದ್ಧವಾದಾಗ ಪ್ರಕಟಣೆಯನ್ನು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", noTopics: "ಈ ವರ್ಗದಲ್ಲಿ ಇನ್ನೂ ವಿಷಯಗಳಿಲ್ಲ.", status: "ಸ್ಥಿತಿ", selectCategory: "ವರ್ಗ ಆಯ್ಕೆಮಾಡಿ", editTopic: "ವಿಷಯ ತಿದ್ದುಪಡಿ", topicSavedRetry: "ವಿಷಯ ಉಳಿಸಲಾಗಿದೆ, ಆದರೆ ಪ್ರಕಟಣೆ ಪೂರ್ಣವಾಗಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", displayOrderHint: "ಸ್ವಯಂಚಾಲಿತ ಸಲಹೆ; ಬದಲಾಯಿಸಬಹುದು.", clearTopic: "ವಿಷಯವಿಲ್ಲ",
+  },
+};
+
+const blankEntry = (categoryId) => ({ categoryId, topicId: "", topicLabelEn: "", topicLabelKn: "", headingEn: "", headingKn: "", textArabic: "", sourceReference: "", displayOrder: "1" });
+const blankTopic = (categoryId) => ({ topicId: "", categoryId, labelEn: "", labelKn: "", displayOrder: "1" });
+const messageOf = (body, fallback) => body?.error?.message || body?.message || fallback;
+const operationId = (prefix) => `${prefix}-${crypto.randomUUID()}`;
+function entryStatusLabel(entry, t) {
+  if (entry.publicationState === "unapproved_changes") return t.pendingChanges;
+  if (entry.publicationState === "approved_awaiting_release") return t.pendingPublish;
+  if (entry.publicationState === "removal_pending") return t.pendingRemoval;
+  if (entry.status === "archived") return t.archived;
+  if (entry.status === "unpublished") return t.unpublished;
+  if (entry.status === "published") return t.published;
+  return t.draft;
+}
+
+function ManageDevotionalsContent({ session }) {
+  const { language } = useAppLanguage();
+  const t = copy[language];
+  const router = useRouter();
+  const [categoryId, setCategoryId] = useState(DEVOTIONAL_CATEGORIES[0].id);
+  const [topicId, setTopicId] = useState("");
+  const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const [entries, setEntries] = useState([]);
+  const [topics, setTopics] = useState([]);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [editor, setEditor] = useState(null);
+  const [topicForm, setTopicForm] = useState(null);
+  const [pendingTopic, setPendingTopic] = useState(null);
+  const [suggestion, setSuggestion] = useState(1);
+
+  const category = DEVOTIONAL_CATEGORIES.find((item) => item.id === categoryId) || DEVOTIONAL_CATEGORIES[0];
+  const categoryTopics = useMemo(() => topics.filter((item) => item.categoryId === categoryId && item.active !== false).sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)), [categoryId, topics]);
+
+  const loadTopics = useCallback(async () => {
+    const response = await authenticatedFetch("/api/admin/devotionals/topics", {}, session.user);
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(messageOf(body, t.error));
+    setTopics(body.topics || []);
+  }, [session.user, t.error]);
+
+  const loadEntries = useCallback(async ({ append = false, pageCursor = null } = {}) => {
+    setLoading(true); setError("");
+    try {
+      const params = new URLSearchParams({ pageSize: "50", categoryId });
+      if (status) params.set("status", status);
+      if (search.trim()) params.set("search", search.trim());
+      if (pageCursor) params.set("cursor", pageCursor);
+      const response = await authenticatedFetch(`/api/admin/devotionals?${params}`, {}, session.user);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(messageOf(body, t.error));
+      setEntries((current) => append ? [...current, ...(body.entries || [])] : body.entries || []);
+      setNextCursor(body.nextCursor || null);
+    } catch (caught) { setError(caught.message || t.error); }
+    finally { setLoading(false); }
+  }, [categoryId, search, session.user, status, t.error]);
+
+  useEffect(() => { void loadTopics().catch((caught) => setError(caught.message || t.error)); }, [loadTopics, t.error]);
+  useEffect(() => { void loadEntries(); }, [loadEntries]);
+
+  const visibleEntries = topicId ? entries.filter((item) => item.topicId === topicId) : entries;
+
+  function startCreate() {
+    setEditor({ contentId: null, revision: null, status: "draft", original: null, form: blankEntry(categoryId) });
+    setNotice(""); setError("");
+    authenticatedFetch(`/api/admin/devotionals/next-order?categoryId=${encodeURIComponent(categoryId)}`, {}, session.user).then(async (response) => {
+      const body = await response.json().catch(() => ({}));
+      if (response.ok && Number.isInteger(body.displayOrder)) {
+        setSuggestion(body.displayOrder);
+        setEditor((current) => current?.contentId === null ? { ...current, form: { ...current.form, displayOrder: String(body.displayOrder) } } : current);
+      }
+    }).catch(() => {});
+  }
+
+  async function startEdit(item) {
+    setBusy(true); setError("");
+    try {
+      const response = await authenticatedFetch(`/api/admin/devotionals/${encodeURIComponent(item.contentId)}`, {}, session.user);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (Number.isSafeInteger(body?.error?.details?.topicRevision)) setPendingTopic({ topicId: item.topicId, topicRevision: body.error.details.topicRevision });
+        throw new Error(messageOf(body, t.error));
+      }
+      setEditor({ contentId: item.contentId, revision: body.contentRevision, status: body.status, original: body, form: { categoryId: body.categoryId || categoryId, topicId: body.topicId || "", topicLabelEn: body.topicLabelEn || "", topicLabelKn: body.topicLabelKn || "", headingEn: body.headingEn || "", headingKn: body.headingKn || "", textArabic: body.textArabic || "", sourceReference: body.sourceReference || "", displayOrder: String(body.displayOrder || 1) } });
+      setNotice("");
+    } catch (caught) { setError(caught.message || t.error); }
+    finally { setBusy(false); }
+  }
+
+  function updateEntry(field, value) {
+    setEditor((current) => ({ ...current, form: { ...current.form, [field]: value } }));
+    if (field === "categoryId") setTopicId("");
+  }
+
+  async function saveEntry({ publish = false } = {}) {
+    if (!editor || busy) return;
+    const form = editor.form;
+    if (!form.categoryId || !form.headingEn.trim() || !form.headingKn.trim() || !form.textArabic.trim()) { setError(t.required); return; }
+    const body = { ...form, displayOrder: Number(form.displayOrder), topicId: form.topicId || null, topicLabelEn: form.topicLabelEn || null, topicLabelKn: form.topicLabelKn || null };
+    setBusy(true); setError(""); setNotice("");
+    let contentId = editor.contentId; let revision = editor.revision;
+    try {
+      const response = await authenticatedFetch(contentId ? `/api/admin/devotionals/${encodeURIComponent(contentId)}` : "/api/admin/devotionals", {
+        method: contentId ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(contentId ? { ...body, expectedContentRevision: revision } : body),
+      }, session.user);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(messageOf(result, t.error));
+      contentId = contentId || result.contentId; revision = result.revisionId || revision;
+      if (publish) {
+        const releaseResponse = await authenticatedFetch(`/api/admin/devotionals/${encodeURIComponent(contentId)}/publication`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "publish", expectedContentRevision: revision, operationId: operationId("mobile-devotional-publish") }),
+        }, session.user);
+        const releaseBody = await releaseResponse.json().catch(() => ({}));
+        if (!releaseResponse.ok) { setEditor({ ...editor, contentId, revision, status: editor.status }); throw new Error(`${messageOf(releaseBody, t.error)} ${t.pending}`); }
+        setNotice(t.publishedOk);
+      } else setNotice(t.saved);
+      setEditor(null); await loadEntries();
+    } catch (caught) { setError(caught.message || t.error); }
+    finally { setBusy(false); }
+  }
+
+  async function lifecycle(item, action) {
+    const question = action === "archive" ? t.confirmArchive : action === "unpublish" ? t.confirmUnpublish : t.confirmRestore;
+    if (action !== "publish" && !window.confirm(question)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await authenticatedFetch(`/api/admin/devotionals/${encodeURIComponent(item.contentId)}/${action === "restore" ? "lifecycle" : "publication"}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(action === "restore" ? { action, expectedContentRevision: item.contentRevision } : { action, expectedContentRevision: item.contentRevision, operationId: operationId(`mobile-devotional-${action}`) }),
+      }, session.user);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(messageOf(body, t.error));
+      setNotice(action === "archive" ? t.archivedOk : action === "unpublish" ? t.unpublishedOk : action === "restore" ? t.restoredOk : t.publishedOk);
+      await loadEntries();
+    } catch (caught) { setError(caught.message || t.error); }
+    finally { setBusy(false); }
+  }
+
+  async function saveTopic(event) {
+    event.preventDefault(); if (!topicForm || busy) return;
+    setBusy(true); setNotice(""); setError("");
+    const existing = topicForm.topicRevision ? topics.find((item) => item.topicId === topicForm.topicId) : null;
+    try {
+      const response = await authenticatedFetch(existing ? `/api/admin/devotionals/topics/${encodeURIComponent(topicForm.topicId)}` : "/api/admin/devotionals/topics", {
+        method: existing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...topicForm, displayOrder: Number(topicForm.displayOrder), expectedTopicRevision: existing?.topicRevision, operationId: operationId("mobile-topic") }),
+      }, session.user);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (Number.isSafeInteger(body?.error?.details?.topicRevision)) setPendingTopic({ topicId: topicForm.topicId, topicRevision: body.error.details.topicRevision });
+        throw new Error(messageOf(body, t.error));
+      }
+      setPendingTopic(null); setTopicForm(null); setNotice(t.topicSaved); await Promise.all([loadTopics(), loadEntries()]);
+    } catch (caught) { setError(`${caught.message || t.error} ${t.topicSavedRetry}`); }
+    finally { setBusy(false); }
+  }
+
+  async function retryTopicPublication() {
+    if (!pendingTopic || busy) return;
+    setBusy(true); setError("");
+    try {
+      const response = await authenticatedFetch(`/api/admin/devotionals/topics/${encodeURIComponent(pendingTopic.topicId)}/publication`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topicRevision: pendingTopic.topicRevision, operationId: operationId("mobile-topic-retry") }),
+      }, session.user);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(messageOf(body, t.error));
+      setPendingTopic(null); setNotice(t.topicSaved); await Promise.all([loadTopics(), loadEntries()]);
+    } catch (caught) { setError(caught.message || t.error); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteTopic(item) {
+    if (!window.confirm(t.confirmTopic) || busy) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      let response = await authenticatedFetch(`/api/admin/devotionals/topics/${encodeURIComponent(item.topicId)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operationId: operationId("mobile-topic-delete") }) }, session.user);
+      let body = await response.json().catch(() => ({}));
+      if (response.status === 409 && body?.error?.code === "TOPIC_HAS_ENTRIES" && window.confirm(body.error.message)) {
+        response = await authenticatedFetch(`/api/admin/devotionals/topics/${encodeURIComponent(item.topicId)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmEntries: true, operationId: operationId("mobile-topic-delete-confirmed") }) }, session.user);
+        body = await response.json().catch(() => ({}));
+      }
+      if (!response.ok) {
+        if (Number.isSafeInteger(body?.error?.details?.topicRevision)) setPendingTopic({ topicId: item.topicId, topicRevision: body.error.details.topicRevision });
+        throw new Error(messageOf(body, t.error));
+      }
+      if (topicId === item.topicId) setTopicId(""); setNotice(t.topicDeleted); await Promise.all([loadTopics(), loadEntries()]);
+    } catch (caught) { setError(caught.message || t.error); }
+    finally { setBusy(false); }
+  }
+
+  const fieldClass = "mt-1 min-h-11 w-full rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-3 text-[var(--mobile-text)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--mobile-focus)]";
+  const buttonClass = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--mobile-interactive)] px-4 text-sm font-semibold text-[var(--mobile-on-brand)] disabled:opacity-50";
+  const secondaryClass = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-4 text-sm font-semibold text-[var(--mobile-brand)] disabled:opacity-50";
+
+  return <main className="mx-auto min-h-[100dvh] w-full max-w-[600px] px-3 pb-[calc(24px+var(--mobile-safe-bottom))] pt-[calc(8px+var(--mobile-safe-top))] text-[var(--mobile-text)]">
+    <section className="overflow-hidden rounded-[24px] border border-[var(--mobile-border)] bg-[var(--mobile-surface)] shadow-[var(--mobile-shadow-card)]">
+      <header className="flex items-center gap-3 border-b border-[var(--mobile-border)] px-4 py-4">
+        <button type="button" onClick={() => router.push("/app/profile")} aria-label={t.back} className="grid size-11 shrink-0 place-items-center rounded-full border border-[var(--mobile-border)] text-[var(--mobile-brand)]"><ArrowLeft size={19} /></button>
+        <h1 className="min-w-0 flex-1 font-serif text-[23px] font-semibold leading-tight">{t.title}</h1>
+        <button type="button" onClick={startCreate} className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--mobile-interactive)] text-[var(--mobile-on-brand)]" aria-label={t.add}><Plus size={20} /></button>
+      </header>
+
+      <div className="space-y-4 p-3 sm:p-4">
+        <nav aria-label={t.category} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          {DEVOTIONAL_CATEGORIES.map((item) => <button key={item.id} type="button" onClick={() => { setCategoryId(item.id); setTopicId(""); }} aria-pressed={categoryId === item.id} className={`min-h-10 shrink-0 rounded-full border px-3 text-sm font-semibold ${categoryId === item.id ? "border-[var(--mobile-brand)] bg-[var(--mobile-selected)] text-[var(--mobile-brand)]" : "border-[var(--mobile-border)] text-[var(--mobile-text-muted)]"}`}>{language === "kn" ? item.labelKn : item.labelEn}</button>)}
+        </nav>
+
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1"><Search size={17} className="absolute left-3 top-3.5 text-[var(--mobile-text-muted)]" /><input aria-label={t.search} className={`${fieldClass} pl-9`} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t.search} /></div>
+          <button type="button" onClick={() => setTopicForm(blankTopic(categoryId))} className={`${secondaryClass} shrink-0 px-3`} aria-label={t.topics}><Tags size={17} /><span className="hidden sm:inline">{t.topics}</span></button>
+        </div>
+
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label={t.topic}>
+          <button type="button" onClick={() => setTopicId("")} aria-pressed={!topicId} className={`min-h-9 shrink-0 rounded-full px-3 text-xs font-semibold ${!topicId ? "bg-[var(--mobile-brand)] text-white" : "bg-[var(--mobile-surface-secondary)] text-[var(--mobile-text-muted)]"}`}>{t.allTopics}</button>
+          {categoryTopics.map((item) => <button key={item.topicId} type="button" onClick={() => setTopicId(item.topicId)} aria-pressed={topicId === item.topicId} className={`min-h-9 shrink-0 rounded-full px-3 text-xs font-semibold ${topicId === item.topicId ? "bg-[var(--mobile-brand)] text-white" : "bg-[var(--mobile-surface-secondary)] text-[var(--mobile-text-muted)]"}`}>{language === "kn" ? item.labelKn : item.labelEn}</button>)}
+          {categoryTopics.length === 0 && <span className="self-center text-xs text-[var(--mobile-text-muted)]">{t.noTopics}</span>}
+        </div>
+
+        <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-3 text-sm"><span className="shrink-0 text-xs font-semibold text-[var(--mobile-text-muted)]">{t.status}</span><select aria-label={t.status} className="min-w-0 flex-1 bg-transparent font-semibold text-[var(--mobile-text)]" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">{t.allStatuses}</option><option value="draft">{t.draft}</option><option value="published">{t.published}</option><option value="archived">{t.archived}</option><option value="unpublished">{t.unpublished}</option></select><ChevronDown size={15} /></label>
+
+        {notice && <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">{notice}</p>}
+        {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100">{error}</p>}
+        {pendingTopic && <button type="button" disabled={busy} onClick={() => void retryTopicPublication()} className={`${secondaryClass} w-full`}>{busy && <LoaderCircle className="animate-spin" size={16} />}{language === "kn" ? "ಉಳಿಸಿದ ವಿಷಯ ಪ್ರಕಟಿಸಲು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ" : "Retry saved topic publication"}</button>}
+        {loading && <p role="status" className="flex min-h-24 items-center justify-center gap-2 text-sm text-[var(--mobile-text-muted)]"><LoaderCircle className="animate-spin" size={18} />{t.loading}</p>}
+        {!loading && visibleEntries.length === 0 && <p className="rounded-2xl bg-[var(--mobile-surface-secondary)] p-5 text-center text-sm text-[var(--mobile-text-muted)]">{t.empty}</p>}
+        {!loading && visibleEntries.length > 0 && <ul className="space-y-2" aria-label={category.labelEn}>{visibleEntries.map((item) => <li key={item.contentId} className="rounded-2xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] p-3">
+          <div className="flex items-start gap-3"><div className="min-w-0 flex-1"><h2 className="break-words font-semibold leading-snug">{language === "kn" ? item.headingKn || item.headingEn : item.headingEn || item.headingKn}</h2><p lang={language === "kn" ? "en" : "kn"} className="mt-1 break-words text-sm text-[var(--mobile-text-muted)]">{language === "kn" ? item.headingEn : item.headingKn}</p><div className="mt-2 flex flex-wrap gap-1.5 text-[11px]"><span className="rounded-full bg-[var(--mobile-selected)] px-2 py-1 font-semibold text-[var(--mobile-brand)]">{entryStatusLabel(item, t)}</span>{item.topicLabelEn && <span className="rounded-full bg-[var(--mobile-surface-secondary)] px-2 py-1 text-[var(--mobile-text-muted)]">{language === "kn" ? item.topicLabelKn || item.topicLabelEn : item.topicLabelEn}</span>}</div></div><button type="button" disabled={busy} onClick={() => void startEdit(item)} className="grid size-10 shrink-0 place-items-center rounded-xl border border-[var(--mobile-border)] text-[var(--mobile-brand)]" aria-label={`${t.edit}: ${item.headingEn}`}><Pencil size={16} /></button></div>
+          <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--mobile-border)] pt-3">
+            {item.status !== "archived" && item.status !== "published" && <button type="button" disabled={busy} onClick={() => void lifecycle(item, "publish")} className={`${buttonClass} px-3`}><Send size={15} />{t.publish}</button>}
+            {item.status === "published" && <button type="button" disabled={busy} onClick={() => void lifecycle(item, "unpublish")} className={`${secondaryClass} px-3`}>{t.unpublish}</button>}
+            {item.status === "archived" ? <button type="button" disabled={busy} onClick={() => void lifecycle(item, "restore")} className={`${secondaryClass} px-3`}><RotateCcw size={15} />{t.restore}</button> : <button type="button" disabled={busy} onClick={() => void lifecycle(item, "archive")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-red-300 px-3 text-sm font-semibold text-red-800 dark:border-red-900 dark:text-red-300"><Archive size={15} />{t.archive}</button>}
+          </div>
+        </li>)}</ul>}
+        {nextCursor && !loading && <button type="button" className={`${secondaryClass} w-full`} disabled={busy} onClick={() => void loadEntries({ pageCursor: nextCursor, append: true })}>{language === "kn" ? "ಇನ್ನಷ್ಟು ಲೋಡ್ ಮಾಡಿ" : "Load more"}</button>}
+      </div>
+    </section>
+
+    {editor && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"><section role="dialog" aria-modal="true" aria-label={editor.contentId ? t.edit : t.add} className="max-h-[94dvh] w-full max-w-[560px] overflow-y-auto rounded-t-[24px] border border-[var(--mobile-border)] bg-[var(--mobile-surface)] p-4 pb-[calc(16px+var(--mobile-safe-bottom))] text-[var(--mobile-text)] shadow-[var(--mobile-shadow-overlay)] sm:rounded-[24px]">
+      <header className="mb-4 flex items-center gap-3"><h2 className="flex-1 font-serif text-xl font-semibold">{editor.contentId ? t.edit : t.add}</h2><button type="button" aria-label={t.close} onClick={() => setEditor(null)} className="grid size-10 place-items-center rounded-full border border-[var(--mobile-border)]"><X size={18} /></button></header>
+      <div className="space-y-3">
+        <label className="block text-sm font-semibold">{t.category}<select className={fieldClass} value={editor.form.categoryId} onChange={(event) => updateEntry("categoryId", event.target.value)}>{DEVOTIONAL_CATEGORIES.map((item) => <option value={item.id} key={item.id}>{language === "kn" ? item.labelKn : item.labelEn}</option>)}</select></label>
+        <label className="block text-sm font-semibold">{t.topic}<select className={fieldClass} value={editor.form.topicId} onChange={(event) => { const found = topics.find((item) => item.topicId === event.target.value); setEditor((current) => ({ ...current, form: { ...current.form, topicId: event.target.value, topicLabelEn: found?.labelEn || "", topicLabelKn: found?.labelKn || "" } })); }}><option value="">{t.none}</option>{topics.filter((item) => item.categoryId === editor.form.categoryId && item.active !== false).map((item) => <option key={item.topicId} value={item.topicId}>{language === "kn" ? item.labelKn : item.labelEn}</option>)}</select></label>
+        <label className="block text-sm font-semibold">{t.headingEn}<input className={fieldClass} value={editor.form.headingEn} onChange={(event) => updateEntry("headingEn", event.target.value)} /></label>
+        <label className="block text-sm font-semibold">{t.headingKn}<input lang="kn" className={fieldClass} value={editor.form.headingKn} onChange={(event) => updateEntry("headingKn", event.target.value)} /></label>
+        <label className="block text-sm font-semibold">{t.arabic}<textarea dir="rtl" lang="ar" rows={5} className={`${fieldClass} resize-y py-3 text-right font-serif text-lg leading-9`} value={editor.form.textArabic} onChange={(event) => updateEntry("textArabic", event.target.value)} /></label>
+        <label className="block text-sm font-semibold">{t.reference}<input className={fieldClass} value={editor.form.sourceReference} onChange={(event) => updateEntry("sourceReference", event.target.value)} /></label>
+        <label className="block text-sm font-semibold">{t.order}<input type="number" min="1" className={fieldClass} value={editor.form.displayOrder} onChange={(event) => updateEntry("displayOrder", event.target.value)} /><span className="mt-1 block text-xs font-normal text-[var(--mobile-text-muted)]">{t.displayOrderHint} {suggestion}</span></label>
+      </div>
+      {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-900 dark:bg-red-950 dark:text-red-100">{error}</p>}
+      <div className={`sticky bottom-0 mt-4 grid gap-2 border-t border-[var(--mobile-border)] bg-[var(--mobile-surface)] pt-3 ${editor.status === "archived" ? "grid-cols-1" : "grid-cols-2"}`}><button type="button" disabled={busy} className={secondaryClass} onClick={() => void saveEntry()}>{busy ? <LoaderCircle className="animate-spin" size={16} /> : <Check size={16} />}{editor.contentId ? t.saveChanges : t.saveDraft}</button>{editor.status !== "archived" && <button type="button" disabled={busy} className={buttonClass} onClick={() => void saveEntry({ publish: true })}>{busy ? <LoaderCircle className="animate-spin" size={16} /> : <Send size={16} />}{busy ? t.publishing : t.publish}</button>}</div>
+    </section></div>}
+
+    {topicForm && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"><section role="dialog" aria-modal="true" aria-label={t.topics} className="max-h-[90dvh] w-full max-w-[560px] overflow-y-auto rounded-t-[24px] border border-[var(--mobile-border)] bg-[var(--mobile-surface)] p-4 pb-[calc(16px+var(--mobile-safe-bottom))] text-[var(--mobile-text)] shadow-[var(--mobile-shadow-overlay)] sm:rounded-[24px]">
+      <header className="mb-4 flex items-center gap-3"><h2 className="flex-1 font-serif text-xl font-semibold">{t.topics}</h2><button type="button" aria-label={t.close} onClick={() => setTopicForm(null)} className="grid size-10 place-items-center rounded-full border border-[var(--mobile-border)]"><X size={18} /></button></header>
+      <form className="space-y-3" onSubmit={saveTopic}><label className="block text-sm font-semibold">{t.category}<select disabled={Boolean(topicForm.topicRevision)} className={fieldClass} value={topicForm.categoryId} onChange={(event) => setTopicForm({ ...topicForm, categoryId: event.target.value })}>{DEVOTIONAL_CATEGORIES.map((item) => <option value={item.id} key={item.id}>{language === "kn" ? item.labelKn : item.labelEn}</option>)}</select></label><label className="block text-sm font-semibold">{t.topicId}<input disabled={Boolean(topicForm.topicRevision)} className={fieldClass} value={topicForm.topicId} onChange={(event) => setTopicForm({ ...topicForm, topicId: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })} required /></label><label className="block text-sm font-semibold">{t.english}<input className={fieldClass} value={topicForm.labelEn} onChange={(event) => setTopicForm({ ...topicForm, labelEn: event.target.value })} required /></label><label className="block text-sm font-semibold">{t.kannada}<input lang="kn" className={fieldClass} value={topicForm.labelKn} onChange={(event) => setTopicForm({ ...topicForm, labelKn: event.target.value })} required /></label><label className="block text-sm font-semibold">{t.orderTopic}<input type="number" min="1" className={fieldClass} value={topicForm.displayOrder} onChange={(event) => setTopicForm({ ...topicForm, displayOrder: event.target.value })} required /></label><div className="grid grid-cols-2 gap-2"><button type="button" className={secondaryClass} onClick={() => setTopicForm(null)}>{t.cancel}</button><button type="submit" disabled={busy} className={buttonClass}>{busy ? <LoaderCircle className="animate-spin" size={16} /> : <Check size={16} />}{topicForm.topicRevision ? t.saveTopic : t.createTopic}</button></div></form>
+      {pendingTopic && <button type="button" disabled={busy} onClick={() => void retryTopicPublication()} className={`${secondaryClass} mt-3 w-full`}>{busy && <LoaderCircle className="animate-spin" size={16} />}{language === "kn" ? "ಉಳಿಸಿದ ವಿಷಯ ಪ್ರಕಟಿಸಲು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ" : "Retry saved topic publication"}</button>}
+      <ul className="mt-4 divide-y divide-[var(--mobile-border)] border-y border-[var(--mobile-border)]">{topics.filter((item) => item.categoryId === topicForm.categoryId && item.active !== false).map((item) => <li key={item.topicId} className="flex items-center gap-2 py-3"><span className="min-w-0 flex-1"><strong>{language === "kn" ? item.labelKn : item.labelEn}</strong><span className="block text-xs text-[var(--mobile-text-muted)]">{language === "kn" ? item.labelEn : item.labelKn} · {item.displayOrder}</span></span><button type="button" className="grid size-10 place-items-center rounded-lg border border-[var(--mobile-border)]" aria-label={`${t.editTopic}: ${item.labelEn}`} onClick={() => setTopicForm({ ...item, displayOrder: String(item.displayOrder) })}><Pencil size={15} /></button><button type="button" disabled={busy} className="grid size-10 place-items-center rounded-lg border border-red-300 text-red-700" aria-label={`${t.deleteTopic}: ${item.labelEn}`} onClick={() => void deleteTopic(item)}><Trash2 size={15} /></button></li>)}</ul>
+    </section></div>}
+  </main>;
+}
+
+export default function ManageDevotionalsScreen() {
+  const { language } = useAppLanguage();
+  const t = copy[language];
+  return <MobileAccountGate title={t.title} destination="/app/devotionals/manage" staffOnly>{(session) => <ManageDevotionalsContentWrapper session={session} />}</MobileAccountGate>;
+}
+
+function ManageDevotionalsContentWrapper({ session }) {
+  const { language } = useAppLanguage();
+  if (!session.isDevotionalEditor) return <main className="mx-auto min-h-[60dvh] max-w-[600px] px-4 py-8 text-center text-[var(--mobile-text)]">{language === "kn" ? "ನಿಮಗೆ ಭಕ್ತಿ ಬರಹಗಳನ್ನು ನಿರ್ವಹಿಸಲು ಅನುಮತಿ ಇಲ್ಲ." : "You are not authorized to manage devotionals."}</main>;
+  return <ManageDevotionalsContent session={session} />;
+}

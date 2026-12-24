@@ -283,7 +283,7 @@ function ProfileDetails({ session, t }) {
       </section>
       {hasMobileStaffRole(role) && <section className="mt-4" aria-label={language === "kn" ? "ದೇವೋಶನಲ್ ನಿರ್ವಹಣೆ" : "Devotional management"}>
         <div className="divide-y divide-[#DCE4ED] overflow-hidden rounded-xl border border-[#DCE4ED] bg-white">
-          <SettingsLink href="/admin/devotionals" icon={Pencil} label={language === "kn" ? "ಭಕ್ತಿಗೀತೆಗಳ ನಿರ್ವಹಣೆ" : "Manage Devotionals"} />
+          <SettingsLink href={mobileAccountPaths.devotionalManagement} icon={Pencil} label={language === "kn" ? "ಭಕ್ತಿಗೀತೆಗಳ ನಿರ್ವಹಣೆ" : "Manage Devotionals"} />
         </div>
       </section>}
       <section className="mt-4" aria-labelledby="mobile-account">

@@ -4,6 +4,7 @@ export const mobileAccountPaths = Object.freeze({
   profile: "/app/profile", submitted: "/app/submitted", saved: "/app/saved",
   security: "/app/account-security", deleteAccount: "/app/delete-account",
   notifications: "/app/notifications", notificationPreferences: "/app/notification-preferences",
+  devotionalManagement: "/app/devotionals/manage",
 });
 export const mobileProfilePath = mobileAccountPaths.profile;
 

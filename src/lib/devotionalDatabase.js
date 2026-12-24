@@ -13,6 +13,7 @@ import {
 } from "./devotionalValidation.js";
 import { DEVOTIONAL_CATEGORY_IDS, devotionalCategoryById } from "./devotionalCategories.js";
 import { BASE_DEVOTIONAL_TOPICS, DEVOTIONAL_TOPIC_COLLECTION } from "./devotionalTopics.js";
+import { validateMoulidBlocks } from "./devotionalStructure.js";
 
 export const DEVOTIONAL_COLLECTION = "devotionals";
 export const DEVOTIONAL_CATEGORY_COLLECTION = "devotional_categories";
@@ -28,6 +29,7 @@ const EDITABLE_FIELDS = Object.freeze([
   "headingEn",
   "headingKn",
   "textArabic",
+  "moulidBlocks",
   "sourceReference",
   "displayOrder",
 ]);
@@ -92,7 +94,7 @@ function validationError(result) {
 }
 
 function entryContent(input) {
-  return {
+  const content = {
     categoryId: input?.categoryId,
     topicId: input?.topicId ?? null,
     topicLabelEn: input?.topicLabelEn ?? null,
@@ -103,6 +105,8 @@ function entryContent(input) {
     sourceReference: input?.sourceReference ?? null,
     displayOrder: input?.displayOrder,
   };
+  if (Object.prototype.hasOwnProperty.call(input || {}, "moulidBlocks")) content.moulidBlocks = input.moulidBlocks;
+  return content;
 }
 
 function revisionData({ revisionId, contentId, entry, actor, action, importId = null }) {
@@ -118,6 +122,7 @@ function revisionData({ revisionId, contentId, entry, actor, action, importId = 
     headingEn: entry.headingEn,
     headingKn: entry.headingKn,
     textArabic: entry.textArabic,
+    ...(entry.moulidBlocks == null ? {} : { moulidBlocks: entry.moulidBlocks }),
     sourceReference: entry.sourceReference ?? null,
     displayOrder: entry.displayOrder,
     status: entry.status,
@@ -156,6 +161,7 @@ function publicEntryData(entry) {
     headingEn: entry.headingEn,
     headingKn: entry.headingKn,
     textArabic: entry.textArabic,
+    ...(entry.moulidBlocks == null ? {} : { moulidBlocks: entry.moulidBlocks }),
     sourceReference: entry.sourceReference ?? null,
     displayOrder: entry.displayOrder,
     status: entry.status,

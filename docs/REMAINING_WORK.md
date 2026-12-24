@@ -7992,3 +7992,28 @@ Changed files: `src/lib/geminiTranslate.js`, `src/app/api/admin/devotionals/exte
 - [ ] In a safe authorized staging environment, test object-map and ID-row responses, partial IDs, malformed JSON and exhausted retries; verify the UI identifies failed source records and resumes at the returned retry offset.
 - [ ] Retry after partial progress and confirm already imported/edit-corrected/deleted records remain unchanged, missing draft records are created once, topic corrections persist, and Arabic is byte-for-byte unchanged.
 - [ ] Confirm English and Kannada headings both exist before each imported record is saved as an editable draft; no import path publishes entries.
+
+## SC-002 Stage 15.7 and 15.8 — Moulid structure and PDF import — 24 December 2026
+
+**Client-approved scope recorded:** `docs/SCOPE_CREEP.md` now records SC-002.15.7 (structured Moulid editing/reading) and SC-002.15.8 (PDF import into the existing editor). Both retain the existing Open Azkar import, published entries, editorial permissions and offline library. The approval does not authorize production data changes, deployment or an APK rebuild.
+
+### SC-002.15.7 implementation status
+
+- Added optional `moulidBlocks` to the existing devotional entry/revision model. Blocks are ordered `prose` or `baith` sections; paired rows retain `left`, `right` and `chorus`. Validation rejects malformed blocks and blocks on non-Moulid categories. Existing plain-text entries remain supported.
+- Added text parsing for blank-line paragraphs and tab, pipe or clearly spaced verse pairs, plus Word HTML table paste parsing. Editors can edit prose and both verse columns, mark chorus rows, add/remove/reorder sections and convert block layouts without AI rewriting.
+- Added the editor to website and mobile entry forms. Public reader rendering uses two RTL columns and red chorus rows while retaining the existing reader font-size, background and offline snapshot flow.
+- Publication revisions, targeted release items, digest input, public reads and local snapshots preserve the optional structure. Legacy digest projections omit the field when absent.
+
+Files: `src/lib/devotionalStructure.js`, `src/lib/devotionalValidation.js`, `src/lib/devotionalDatabase.js`, `src/lib/devotionalPublication.js`, `src/lib/devotionalReads.js`, `src/lib/devotionalLocalStore.js`, `src/components/devotionals/MoulidStructuredEditor.jsx`, `src/components/devotionals/DevotionalEditor.jsx`, `src/app/app/features/devotionals/ManageDevotionalsScreen.jsx`, `src/components/ArabicReader.jsx`, and `src/app/api/admin/devotionals/route.js`; regression coverage is in `tests/devotional-structure.test.mjs`.
+
+### SC-002.15.8 implementation status
+
+**Not implemented in this pass.** The existing uploader has not yet gained PDF selection, protected original storage/viewing, bounded text extraction/OCR chunks, retry progress, heading generation, editor handoff or server-enforced review-before-publication. Do not treat extracted text or this Moulid editor work as completing PDF import. A follow-up must use the existing authorized devotional editor roles and publication route, persist the original in protected Storage, use the existing Gemini credential server-side for scanned pages in bounded retryable chunks, preserve body text exactly as extracted, and ensure imports remain drafts until explicit review. The original must not enter public release snapshots.
+
+### Verification and acceptance
+
+- `node --test tests/devotional-structure.test.mjs tests/devotional-validation.test.mjs tests/devotional-local-store.test.mjs tests/devotional-publication.test.mjs` — **4 files passed, 0 failures, 0 skipped**.
+- `npm run build` — Next.js production build passed with Next.js 15.3.6 and generated 152 static pages. No emulator was started.
+- `git diff --check` initially found one extra blank line in `src/lib/devotionalLocalStore.js`; it was removed and the check is being rerun.
+
+Manual acceptance still required for desktop/mobile editing, paste behavior from Word and plain text, chorus/column correction, published and offline reader rendering, Arabic/Arabi-Malayalam preservation, and compatibility with legacy plain-text entries. PDF import review checklist remains pending implementation.

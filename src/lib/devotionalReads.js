@@ -59,7 +59,7 @@ function publicCategories(categories) {
 }
 
 function publicItems(items) {
-  return items.map(({ contentId, approvedRevision, categoryId, topicId, topicLabelEn, topicLabelKn, headingEn, headingKn, textArabic, displayOrder, sourceReference }) => ({
+  return items.map(({ contentId, approvedRevision, categoryId, topicId, topicLabelEn, topicLabelKn, headingEn, headingKn, textArabic, moulidBlocks, displayOrder, sourceReference }) => ({
     contentId,
     approvedRevision,
     categoryId,
@@ -67,6 +67,7 @@ function publicItems(items) {
     headingEn,
     headingKn,
     textArabic,
+    ...(moulidBlocks === undefined ? {} : { moulidBlocks }),
     displayOrder,
     ...(sourceReference == null ? {} : { sourceReference }),
   }));

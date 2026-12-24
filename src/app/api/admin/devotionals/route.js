@@ -25,7 +25,7 @@ export const GET = withDevotionalAdmin([ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADMIN
 
 export const POST = withDevotionalAdmin([ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADMIN], async (request, { actor }) => {
   const body = await readJson(request);
-  const allowed = ["categoryId", "topicId", "topicLabelEn", "topicLabelKn", "headingEn", "headingKn", "textArabic", "sourceReference", "displayOrder"];
+  const allowed = ["categoryId", "topicId", "topicLabelEn", "topicLabelKn", "headingEn", "headingKn", "textArabic", "moulidBlocks", "sourceReference", "displayOrder"];
   const input = Object.fromEntries(allowed
     .filter((field) => Object.prototype.hasOwnProperty.call(body, field))
     .map((field) => [field, body[field]]));

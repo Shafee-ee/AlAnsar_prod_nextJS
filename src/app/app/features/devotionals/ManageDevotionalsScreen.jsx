@@ -7,6 +7,7 @@ import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { DEVOTIONAL_CATEGORIES } from "@/lib/devotionalCategories";
 import { useAppLanguage } from "../../AppLanguageContext";
 import MobileAccountGate from "../account/MobileAccountGate";
+import MoulidStructuredEditor from "@/components/devotionals/MoulidStructuredEditor";
 
 const copy = {
   en: {
@@ -17,7 +18,7 @@ const copy = {
   },
 };
 
-const blankEntry = (categoryId) => ({ categoryId, topicId: "", topicLabelEn: "", topicLabelKn: "", headingEn: "", headingKn: "", textArabic: "", sourceReference: "", displayOrder: "1" });
+const blankEntry = (categoryId) => ({ categoryId, topicId: "", topicLabelEn: "", topicLabelKn: "", headingEn: "", headingKn: "", textArabic: "", moulidBlocks: undefined, sourceReference: "", displayOrder: "1" });
 const blankTopic = (categoryId) => ({ topicId: "", categoryId, labelEn: "", labelKn: "", displayOrder: "1" });
 const messageOf = (body, fallback) => body?.error?.message || body?.message || fallback;
 const operationId = (prefix) => `${prefix}-${crypto.randomUUID()}`;
@@ -103,7 +104,7 @@ function ManageDevotionalsContent({ session }) {
         if (Number.isSafeInteger(body?.error?.details?.topicRevision)) setPendingTopic({ topicId: item.topicId, topicRevision: body.error.details.topicRevision });
         throw new Error(messageOf(body, t.error));
       }
-      setEditor({ contentId: item.contentId, revision: body.contentRevision, status: body.status, original: body, form: { categoryId: body.categoryId || categoryId, topicId: body.topicId || "", topicLabelEn: body.topicLabelEn || "", topicLabelKn: body.topicLabelKn || "", headingEn: body.headingEn || "", headingKn: body.headingKn || "", textArabic: body.textArabic || "", sourceReference: body.sourceReference || "", displayOrder: String(body.displayOrder || 1) } });
+      setEditor({ contentId: item.contentId, revision: body.contentRevision, status: body.status, original: body, form: { categoryId: body.categoryId || categoryId, topicId: body.topicId || "", topicLabelEn: body.topicLabelEn || "", topicLabelKn: body.topicLabelKn || "", headingEn: body.headingEn || "", headingKn: body.headingKn || "", textArabic: body.textArabic || "", moulidBlocks: body.moulidBlocks, sourceReference: body.sourceReference || "", displayOrder: String(body.displayOrder || 1) } });
       setNotice("");
     } catch (caught) { setError(caught.message || t.error); }
     finally { setBusy(false); }
@@ -118,7 +119,7 @@ function ManageDevotionalsContent({ session }) {
     if (!editor || busy) return;
     const form = editor.form;
     if (!form.categoryId || !form.headingEn.trim() || !form.headingKn.trim() || !form.textArabic.trim()) { setError(t.required); return; }
-    const body = { ...form, displayOrder: Number(form.displayOrder), topicId: form.topicId || null, topicLabelEn: form.topicLabelEn || null, topicLabelKn: form.topicLabelKn || null };
+    const body = { ...form, moulidBlocks: form.categoryId === "moulid" ? (form.moulidBlocks || null) : null, displayOrder: Number(form.displayOrder), topicId: form.topicId || null, topicLabelEn: form.topicLabelEn || null, topicLabelKn: form.topicLabelKn || null };
     setBusy(true); setError(""); setNotice("");
     let contentId = editor.contentId; let revision = editor.revision;
     try {
@@ -267,7 +268,7 @@ function ManageDevotionalsContent({ session }) {
         <label className="block text-sm font-semibold">{t.topic}<select className={fieldClass} value={editor.form.topicId} onChange={(event) => { const found = topics.find((item) => item.topicId === event.target.value); setEditor((current) => ({ ...current, form: { ...current.form, topicId: event.target.value, topicLabelEn: found?.labelEn || "", topicLabelKn: found?.labelKn || "" } })); }}><option value="">{t.none}</option>{topics.filter((item) => item.categoryId === editor.form.categoryId && item.active !== false).map((item) => <option key={item.topicId} value={item.topicId}>{language === "kn" ? item.labelKn : item.labelEn}</option>)}</select></label>
         <label className="block text-sm font-semibold">{t.headingEn}<input className={fieldClass} value={editor.form.headingEn} onChange={(event) => updateEntry("headingEn", event.target.value)} /></label>
         <label className="block text-sm font-semibold">{t.headingKn}<input lang="kn" className={fieldClass} value={editor.form.headingKn} onChange={(event) => updateEntry("headingKn", event.target.value)} /></label>
-        <label className="block text-sm font-semibold">{t.arabic}<textarea dir="rtl" lang="ar" rows={5} className={`${fieldClass} resize-y py-3 text-right font-serif text-lg leading-9`} value={editor.form.textArabic} onChange={(event) => updateEntry("textArabic", event.target.value)} /></label>
+        {editor.form.categoryId === "moulid" ? <MoulidStructuredEditor mobile textArabic={editor.form.textArabic} moulidBlocks={editor.form.moulidBlocks} language={language} onTextArabicChange={(value) => updateEntry("textArabic", value)} onMoulidBlocksChange={(value) => updateEntry("moulidBlocks", value)} /> : <label className="block text-sm font-semibold">{t.arabic}<textarea dir="rtl" lang="ar" rows={5} className={`${fieldClass} resize-y py-3 text-right font-serif text-lg leading-9`} value={editor.form.textArabic} onChange={(event) => updateEntry("textArabic", event.target.value)} /></label>}
         <label className="block text-sm font-semibold">{t.reference}<input className={fieldClass} value={editor.form.sourceReference} onChange={(event) => updateEntry("sourceReference", event.target.value)} /></label>
         <label className="block text-sm font-semibold">{t.order}<input type="number" min="1" className={fieldClass} value={editor.form.displayOrder} onChange={(event) => updateEntry("displayOrder", event.target.value)} /><span className="mt-1 block text-xs font-normal text-[var(--mobile-text-muted)]">{t.displayOrderHint} {suggestion}</span></label>
       </div>

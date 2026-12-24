@@ -1,3 +1,5 @@
+import { validateMoulidBlocks } from "./devotionalStructure.js";
+
 export const DEVOTIONAL_LOCAL_DB = "alansar-devotional-library";
 export const DEVOTIONAL_LOCAL_VERSION = 1;
 const stores = { generations: "generations", metadata: "metadata", state: "state" };
@@ -36,6 +38,7 @@ export function validateDevotionalSnapshot(snapshot) {
     if (!entry || typeof entry.contentId !== "string" || ids.has(entry.contentId) || !categories.has(entry.categoryId)
       || typeof entry.headingEn !== "string" || typeof entry.headingKn !== "string" || typeof entry.textArabic !== "string"
       || !Number.isInteger(entry.displayOrder) || entry.displayOrder < 1) throw new Error("The devotional entries are invalid");
+    if (entry.moulidBlocks !== undefined && (entry.categoryId !== "moulid" || !validateMoulidBlocks(entry.moulidBlocks).valid)) throw new Error("The structured devotional entry is invalid");
     if (previousOrder && (previousOrder.categoryId === entry.categoryId && previousOrder.order > entry.displayOrder)) throw new Error("The devotional ordering is invalid");
     ids.add(entry.contentId);
     previousOrder = { categoryId: entry.categoryId, order: entry.displayOrder };

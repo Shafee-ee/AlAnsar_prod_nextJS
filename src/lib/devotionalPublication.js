@@ -310,6 +310,7 @@ function canonicalDigestInput(items, categories, topics) {
         displayOrder: item.displayOrder,
         category: item.category,
       };
+      if (item.moulidBlocks != null) projected.moulidBlocks = item.moulidBlocks;
       // Preserve digests created before topic fields existed. New releases
       // include the bilingual topic labels only when the entry has a topic.
       if (item.topicId || item.topicLabelEn || item.topicLabelKn) {
@@ -480,6 +481,7 @@ async function captureReleaseSource(db) {
       headingEn: revision.headingEn,
       headingKn: revision.headingKn,
       textArabic: revision.textArabic,
+      ...(revision.moulidBlocks == null ? {} : { moulidBlocks: revision.moulidBlocks }),
       sourceReference: revision.sourceReference ?? null,
       displayOrder: revision.displayOrder,
       category,
@@ -725,6 +727,7 @@ async function captureTargetedReleaseSource(db, targetedChange) {
       headingEn: revision.headingEn,
       headingKn: revision.headingKn,
       textArabic: revision.textArabic,
+      ...(revision.moulidBlocks == null ? {} : { moulidBlocks: revision.moulidBlocks }),
       sourceReference: revision.sourceReference ?? null,
       displayOrder: revision.displayOrder,
       category,

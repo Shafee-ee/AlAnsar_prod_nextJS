@@ -5,6 +5,7 @@ import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { DEVOTIONAL_CATEGORIES } from "@/lib/devotionalCategories";
 import DevotionalArabicPreview from "@/components/devotionals/DevotionalArabicPreview";
 import DevotionalRevisionHistory from "@/components/devotionals/DevotionalRevisionHistory";
+import MoulidStructuredEditor from "@/components/devotionals/MoulidStructuredEditor";
 import { ConfirmationDialog } from "@/components/hijri-admin/controls";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,7 @@ const EMPTY_FORM = Object.freeze({
   headingEn: "",
   headingKn: "",
   textArabic: "",
+  moulidBlocks: undefined,
   displayOrder: "",
   sourceReference: "",
 });
@@ -35,6 +37,7 @@ function formFromEntry(entry) {
     headingEn: entry.headingEn || "",
     headingKn: entry.headingKn || "",
     textArabic: entry.textArabic || "",
+    moulidBlocks: entry.moulidBlocks,
     displayOrder: entry.displayOrder === undefined ? "" : String(entry.displayOrder),
     sourceReference: entry.sourceReference || "",
   };
@@ -206,6 +209,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
       headingEn: form.headingEn,
       headingKn: form.headingKn,
       textArabic: form.textArabic,
+      moulidBlocks: form.categoryId === "moulid" ? (form.moulidBlocks || null) : null,
       displayOrder: Number(form.displayOrder),
       sourceReference: form.sourceReference,
     };
@@ -320,6 +324,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
         headingEn: form.headingEn,
         headingKn: form.headingKn,
         textArabic: form.textArabic,
+        moulidBlocks: form.categoryId === "moulid" ? (form.moulidBlocks || null) : null,
         displayOrder: Number(form.displayOrder),
         sourceReference: form.sourceReference,
       };
@@ -491,7 +496,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
         <label className="block text-sm font-medium text-gray-700">Category<select className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3" value={form.categoryId} onChange={(event) => { updateField("categoryId", event.target.value); setForm((current) => ({ ...current, topicId: "", topicLabelEn: "", topicLabelKn: "" })); }} required><option value="">Select category</option>{allCategories.map((category) => <option key={category.id} value={category.id}>{category.labelEn} · {category.labelKn}</option>)}</select></label>
         <div className="grid gap-5 md:grid-cols-3"><label className="block text-sm font-medium text-gray-700">Topic<select className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3" value={form.topicId} onChange={(event) => { const topic = topics.find((item) => item.topicId === event.target.value); setForm((current) => ({ ...current, topicId: topic?.topicId || "", topicLabelEn: topic?.labelEn || "", topicLabelKn: topic?.labelKn || "" })); }}><option value="">No topic</option>{topics.filter((topic) => topic.categoryId === form.categoryId).map((topic) => <option key={topic.topicId} value={topic.topicId}>{topic.labelEn} · {topic.labelKn}</option>)}</select></label><label className="block text-sm font-medium text-gray-700">Topic in English<input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" value={form.topicLabelEn} onChange={(event) => updateField("topicLabelEn", event.target.value)} /></label><label className="block text-sm font-medium text-gray-700">ವಿಷಯ ಕನ್ನಡದಲ್ಲಿ<input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" lang="kn" value={form.topicLabelKn} onChange={(event) => updateField("topicLabelKn", event.target.value)} /></label></div>
         <div className="grid gap-5 md:grid-cols-2"><label className="block text-sm font-medium text-gray-700">English heading<input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" value={form.headingEn} onChange={(event) => updateField("headingEn", event.target.value)} required /></label><label className="block text-sm font-medium text-gray-700">Kannada heading<input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" lang="kn" value={form.headingKn} onChange={(event) => updateField("headingKn", event.target.value)} required /></label></div>
-        <label className="block text-sm font-medium text-gray-700">Arabic content<textarea className="mt-1 min-h-64 w-full rounded-lg border border-gray-300 px-3 py-3 text-xl leading-loose" dir="rtl" lang="ar" spellCheck="false" value={form.textArabic} onChange={(event) => updateField("textArabic", event.target.value)} required /></label>
+        {form.categoryId === "moulid" ? <MoulidStructuredEditor textArabic={form.textArabic} moulidBlocks={form.moulidBlocks} onTextArabicChange={(value) => updateField("textArabic", value)} onMoulidBlocksChange={(value) => updateField("moulidBlocks", value)} /> : <label className="block text-sm font-medium text-gray-700">Arabic content<textarea className="mt-1 min-h-64 w-full rounded-lg border border-gray-300 px-3 py-3 text-xl leading-loose" dir="rtl" lang="ar" spellCheck="false" value={form.textArabic} onChange={(event) => updateField("textArabic", event.target.value)} required /></label>}
         <DevotionalArabicPreview headingEn={form.headingEn} headingKn={form.headingKn} textArabic={form.textArabic} />
         <div className="grid gap-5 md:grid-cols-2"><label className="block text-sm font-medium text-gray-700">Display order<input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" type="number" min="1" step="1" value={form.displayOrder} onChange={(event) => updateField("displayOrder", event.target.value)} required /><span className="mt-1 block text-xs text-gray-500">Suggested next position; you can change it.</span></label><label className="block text-sm font-medium text-gray-700">Source reference <span className="font-normal text-gray-500">(optional)</span><input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" value={form.sourceReference} onChange={(event) => updateField("sourceReference", event.target.value)} /></label></div>
         <div className="flex flex-wrap gap-3 border-t pt-5">

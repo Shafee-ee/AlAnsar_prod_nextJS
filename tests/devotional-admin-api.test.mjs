@@ -54,6 +54,8 @@ before(async () => {
     entry: await import("../src/app/api/admin/devotionals/[contentId]/route.js"),
     revisions: await import("../src/app/api/admin/devotionals/[contentId]/revisions/route.js"),
     lifecycle: await import("../src/app/api/admin/devotionals/[contentId]/lifecycle/route.js"),
+    publication: await import("../src/app/api/admin/devotionals/[contentId]/publication/route.js"),
+    nextOrder: await import("../src/app/api/admin/devotionals/next-order/route.js"),
     releases: await import("../src/app/api/admin/devotionals/releases/route.js"),
     recover: await import("../src/app/api/admin/devotionals/releases/recover/route.js"),
     release: await import("../src/app/api/admin/devotionals/releases/[releaseId]/route.js"),
@@ -140,6 +142,32 @@ test("admin initialization, draft creation and retrieval ignore spoofed actor me
   assert.equal(entry.status, "draft");
   assert.equal(entry.textArabic, content().textArabic);
   assert.equal((await db.collection("devotional_audit").get()).docs[0].data().actorUid, "stage5b-admin");
+});
+
+test("targeted publication route enforces admin access and activates one entry", options, async () => {
+  await request("initialize", "POST", { actor: "stage5b-admin", body: {} });
+  const created = await create({ categoryId: "adkar", displayOrder: 7 });
+  const suggested = await request("nextOrder", "GET", { actor: "stage5b-admin", query: "?categoryId=adkar" });
+  assert.equal((await suggested.json()).displayOrder, 8);
+  const denied = await request("publication", "POST", {
+    actor: "stage5b-user", params: { contentId: created.contentId },
+    body: { action: "publish", expectedContentRevision: created.revisionId, operationId: "api-target-denied" },
+  });
+  assert.equal(denied.status, 403);
+  const missingOperation = await request("publication", "POST", {
+    actor: "stage5b-admin", params: { contentId: created.contentId },
+    body: { action: "publish", expectedContentRevision: created.revisionId },
+  });
+  assert.equal(missingOperation.status, 400);
+  const published = await request("publication", "POST", {
+    actor: "stage5b-admin", params: { contentId: created.contentId },
+    body: { action: "publish", expectedContentRevision: created.revisionId, operationId: "api-target-publish" },
+  });
+  assert.equal(published.status, 200);
+  const publishedBody = await published.json();
+  assert.equal(publishedBody.state, "active");
+  assert.equal(publishedBody.entry.status, "published");
+  assert.equal((await db.collection("devotional_catalog").doc("current").get()).data().releaseId, publishedBody.releaseId);
 });
 
 test("selected-scope English/Kannada search and server pagination are deterministic", options, async () => {

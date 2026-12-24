@@ -11,13 +11,15 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import EditorialModeration from "@/components/devotionals/EditorialModeration";
+import OpenAzkarImportPanel from "@/components/devotionals/OpenAzkarImportPanel";
+import DevotionalTopicManager from "@/components/devotionals/DevotionalTopicManager";
 
 function errorMessage(body, fallback) {
   return body?.error?.message || body?.message || fallback;
 }
 
 export default function DevotionalsAdminPage() {
-  const { authReady, isAdmin, role, user } = useAuth();
+  const { authReady, isAdmin, isDevotionalEditor, role, user } = useAuth();
   const searchParams = useSearchParams();
   const [categories, setCategories] = useState([]);
   const [initialized, setInitialized] = useState(null);
@@ -63,8 +65,8 @@ export default function DevotionalsAdminPage() {
   }, [user]);
 
   useEffect(() => {
-    if (authReady && isAdmin && user) loadCategories();
-  }, [authReady, isAdmin, user, loadCategories]);
+    if (authReady && isDevotionalEditor && user) loadCategories();
+  }, [authReady, isDevotionalEditor, user, loadCategories]);
 
   const loadReleases = useCallback(async () => {
     setReleaseLoading(true);
@@ -100,7 +102,7 @@ export default function DevotionalsAdminPage() {
   }, [categoryId, status, debouncedSearch, resetPaging]);
 
   useEffect(() => {
-    if (!authReady || !isAdmin || !user || initialized !== true) return undefined;
+    if (!authReady || !isDevotionalEditor || !user || initialized !== true) return undefined;
     const controller = new AbortController();
     const currentRequest = ++requestId.current;
     const params = new URLSearchParams({ pageSize: "25" });
@@ -135,7 +137,7 @@ export default function DevotionalsAdminPage() {
       });
 
     return () => controller.abort();
-  }, [authReady, isAdmin, user, initialized, categoryId, status, debouncedSearch, currentCursor, retryKey]);
+  }, [authReady, isDevotionalEditor, user, initialized, categoryId, status, debouncedSearch, currentCursor, retryKey]);
 
   async function initializeCategories() {
     setInitializing(true);
@@ -160,14 +162,14 @@ export default function DevotionalsAdminPage() {
   const noResultsMessage = debouncedSearch ? "No devotional headings match this search." : categoryId ? "This category has no entries yet." : "The devotional library is empty.";
   const authProblem = error?.status === 401 ? "Your session has expired. Sign in again to continue." : error?.status === 403 ? "You are not authorized to manage devotional content." : error?.status === 413 || error?.code === "SEARCH_SCOPE_TOO_LARGE" ? "This search scope is too large. Narrow the category, status or heading search and try again." : error?.message;
 
-  if (!authReady || !isAdmin) return null;
+  if (!authReady || !isDevotionalEditor) return null;
 
   return (
     <section className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">Devotionals</h1>
-        <p className="mt-2 max-w-3xl text-gray-600">Manage devotional content across the eleven approved categories. Publication labels reflect the authoritative revision and release state returned by the server.</p>
-        <div className="mt-4 flex flex-wrap gap-3"><Link className="inline-flex min-h-11 items-center rounded-lg bg-gray-900 px-4 font-semibold text-white" href={`/admin/devotionals/new${categoryId ? `?categoryId=${encodeURIComponent(categoryId)}` : ""}`}>Add entry</Link><a className="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-4 font-semibold text-gray-800" href="#bulk-import-heading">Bulk upload</a></div>
+        <p className="mt-2 max-w-3xl text-gray-600">Create and publish individual entries across the eleven approved categories. Publication applies only to the selected entry.</p>
+        <div className="mt-4 flex flex-wrap gap-3"><Link className="inline-flex min-h-11 items-center rounded-lg bg-gray-900 px-4 font-semibold text-white" href={`/admin/devotionals/new${categoryId ? `?categoryId=${encodeURIComponent(categoryId)}` : ""}`}>Add entry</Link><a className="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-4 font-semibold text-gray-800" href="#bulk-upload-section">Bulk upload</a></div>
       </div>
 
       {searchParams.get("saved") && <div className="rounded-xl border border-green-200 bg-green-50 p-4 text-green-800" role="status">Draft saved successfully.</div>}
@@ -184,9 +186,17 @@ export default function DevotionalsAdminPage() {
       )}
 
       {!loadingCategories && !categoryError && initialized === true && <>
-        <DevotionalBulkImport user={user} onImported={() => { setRetryKey((value) => value + 1); loadReleases().catch(() => {}); }} />
+        {isAdmin && <details id="bulk-upload-section" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <summary className="cursor-pointer text-sm font-semibold text-slate-800">Bulk upload (Excel)</summary>
+          <div className="mt-4"><DevotionalBulkImport user={user} onImported={() => { setRetryKey((value) => value + 1); loadReleases().catch(() => {}); }} /></div>
+        </details>}
+        {isAdmin && <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-semibold text-slate-800">External dataset import (advanced)</summary><div className="mt-4"><OpenAzkarImportPanel user={user} /></div></details>}
+        <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Manage topics</summary><div className="mt-4"><DevotionalTopicManager user={user} /></div></details>
         <EditorialModeration user={user} />
-        <DevotionalReleasePanel releaseData={releaseData} releaseLoading={releaseLoading} releaseError={releaseError} allCategories={allCategories} role={role} user={user} onRefresh={loadReleases} onEntriesRefresh={() => { setRetryKey((value) => value + 1); return Promise.resolve(); }} />
+        {isAdmin && <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <summary className="cursor-pointer text-sm font-semibold text-slate-800">Advanced release history, recovery and technical controls</summary>
+          <div className="mt-4"><DevotionalReleasePanel releaseData={releaseData} releaseLoading={releaseLoading} releaseError={releaseError} allCategories={allCategories} role={role} user={user} onRefresh={loadReleases} onEntriesRefresh={() => { setRetryKey((value) => value + 1); return Promise.resolve(); }} /></div>
+        </details>}
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6" aria-label="Devotional categories">
           <button type="button" className={`min-h-11 rounded-lg border px-3 text-left text-sm font-semibold ${!categoryId ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 bg-white text-gray-700"}`} onClick={() => setCategoryId("")}>All categories</button>
           {allCategories.map((category) => <button type="button" key={category.id} className={`min-h-11 rounded-lg border px-3 text-left text-sm ${categoryId === category.id ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 bg-white text-gray-700"}`} onClick={() => setCategoryId(category.id)}>{category.labelEn}<span className="ml-1" lang="kn">· {category.labelKn}</span></button>)}
@@ -195,7 +205,7 @@ export default function DevotionalsAdminPage() {
         {loadingEntries && <div className="rounded-xl bg-white p-6 text-gray-600 shadow-sm" role="status">Loading devotional entries…</div>}
         {!loadingEntries && authProblem && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800" role="alert"><p>{authProblem}</p><button type="button" className="mt-3 min-h-11 rounded-lg bg-red-700 px-4 font-semibold text-white" onClick={() => setRetryKey((value) => value + 1)}>Retry</button></div>}
         {!loadingEntries && !authProblem && entries.length === 0 && <div className="rounded-xl bg-white p-8 text-center text-gray-600 shadow-sm">{noResultsMessage}</div>}
-        {!loadingEntries && !authProblem && entries.length > 0 && <DevotionalList entries={entries} categoryLabel={categoryLabel} />}
+        {!loadingEntries && !authProblem && entries.length > 0 && <DevotionalList entries={entries} categoryLabel={categoryLabel} user={user} />}
         {!loadingEntries && !authProblem && (cursorStack.length > 1 || nextCursor) && <div className="flex items-center justify-between rounded-xl bg-white p-4 shadow-sm"><button type="button" className="min-h-11 rounded-lg border border-gray-300 px-4 font-semibold disabled:opacity-50" disabled={cursorStack.length === 1} onClick={() => setCursorStack(cursorStack.slice(0, -1))}>Previous</button><span className="text-sm text-gray-600">Page {pageNumber}</span><button type="button" className="min-h-11 rounded-lg bg-gray-900 px-4 font-semibold text-white disabled:opacity-50" disabled={!nextCursor} onClick={() => setCursorStack([...cursorStack, nextCursor])}>Next</button></div>}
       </>}
     </section>

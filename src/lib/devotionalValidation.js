@@ -166,6 +166,12 @@ export function validateDevotionalEntry(entry, { requireIdentity = false, requir
     errors.push("sourceReference must be a string or null");
   }
 
+  for (const field of ["topicId", "topicLabelEn", "topicLabelKn"]) {
+    if (entry[field] !== undefined && entry[field] !== null && typeof entry[field] !== "string") {
+      errors.push(`${field} must be a string or null`);
+    }
+  }
+
   if (entry.status !== undefined && !DEVOTIONAL_STATUSES.includes(entry.status)) {
     errors.push("status must be a supported devotional status");
   }

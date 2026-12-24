@@ -59,16 +59,39 @@ function publicCategories(categories) {
 }
 
 function publicItems(items) {
-  return items.map(({ contentId, approvedRevision, categoryId, headingEn, headingKn, textArabic, displayOrder, sourceReference }) => ({
+  return items.map(({ contentId, approvedRevision, categoryId, topicId, topicLabelEn, topicLabelKn, headingEn, headingKn, textArabic, displayOrder, sourceReference }) => ({
     contentId,
     approvedRevision,
     categoryId,
+    ...(topicId ? { topicId, topicLabelEn: topicLabelEn ?? null, topicLabelKn: topicLabelKn ?? null } : {}),
     headingEn,
     headingKn,
     textArabic,
     displayOrder,
     ...(sourceReference == null ? {} : { sourceReference }),
   }));
+}
+
+function publicTopics(topics = []) {
+  return topics.map(({ topicId, categoryId, labelEn, labelKn, displayOrder, active }) => ({
+    topicId, categoryId, labelEn, labelKn, displayOrder, active,
+  }));
+}
+
+function legacyTopics(items) {
+  const map = new Map();
+  for (const item of items) {
+    if (!item.topicId || map.has(item.topicId)) continue;
+    map.set(item.topicId, {
+      topicId: item.topicId,
+      categoryId: item.categoryId,
+      labelEn: item.topicLabelEn || item.topicId,
+      labelKn: item.topicLabelKn || item.topicLabelEn || item.topicId,
+      displayOrder: item.displayOrder,
+      active: true,
+    });
+  }
+  return [...map.values()];
 }
 
 function validateReleaseMetadata(release, releaseId) {
@@ -165,8 +188,13 @@ export async function readPublishedDevotionalSnapshot(dbValue, options = {}) {
     categoryCounts[item.categoryId] += 1;
   }
   if (JSON.stringify(categoryCounts) !== JSON.stringify(release.categoryCounts)
-    || devotionalReleaseDigest(items, categoryMetadata) !== release.contentDigest) {
+    || devotionalReleaseDigest(items, categoryMetadata, release.topicMetadata) !== release.contentDigest) {
     throw new DevotionalPublicReadError("The requested release is inconsistent.", 409, "RELEASE_DIGEST_MISMATCH");
   }
-  return { ...publicMetadata(release), categories: publicCategories(categoryMetadata), entries: publicItems(items) };
+  return {
+    ...publicMetadata(release),
+    categories: publicCategories(categoryMetadata),
+    topics: publicTopics(release.topicMetadata ?? legacyTopics(items)),
+    entries: publicItems(items),
+  };
 }

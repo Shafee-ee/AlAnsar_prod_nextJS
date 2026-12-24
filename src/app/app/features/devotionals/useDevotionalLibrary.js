@@ -56,6 +56,7 @@ export function useDevotionalLibrary() {
   }, [state]);
   const categories = useMemo(() => snapshot?.categories || [], [snapshot]);
   const entries = useMemo(() => snapshot?.entries || [], [snapshot]);
+  const topics = useMemo(() => snapshot?.topics || [...new Map(entries.filter((entry) => entry.topicId).map((entry) => [entry.topicId, { topicId: entry.topicId, categoryId: entry.categoryId, labelEn: entry.topicLabelEn || entry.topicId, labelKn: entry.topicLabelKn || entry.topicLabelEn || entry.topicId, displayOrder: entry.displayOrder, active: true }])).values()], [entries, snapshot]);
   const counts = useMemo(() => Object.fromEntries(categories.map((category) => [category.categoryId, entries.filter((entry) => entry.categoryId === category.categoryId).length])), [categories, entries]);
-  return { snapshot, categories, entries, counts, state, updateState, status, synchronize };
+  return { snapshot, categories, entries, topics, counts, state, updateState, status, synchronize };
 }

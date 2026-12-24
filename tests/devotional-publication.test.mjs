@@ -27,6 +27,7 @@ const {
 const { DEVOTIONAL_CATALOG_COLLECTION, DEVOTIONAL_RELEASE_COLLECTION,
   devotionalReleaseDigest,
   generateDevotionalPublicationRelease, publishDevotionalRevision,
+  publishDevotionalEntryChange,
   unpublishDevotionalEntry, archiveDevotionalEntry, restoreArchivedDevotionalEntry,
   rollbackDevotionalRelease } = publication;
 const { createDevotionalDraft, updateDevotionalEntry, initializeDevotionalCategories } = database;
@@ -81,6 +82,10 @@ async function release(releaseId) {
 
 async function activePointer() {
   return (await db.collection(DEVOTIONAL_CATALOG_COLLECTION).doc("current").get()).data() ?? null;
+}
+
+async function releaseItems(releaseId) {
+  return sortDevotionalEntries((await db.collection(DEVOTIONAL_RELEASE_COLLECTION).doc(releaseId).collection("items").get()).docs.map((doc) => ({ contentId: doc.id, ...doc.data() })));
 }
 
 async function publish(contentId, revisionId, actor = admin) {
@@ -144,7 +149,7 @@ test("generates a complete immutable release with category metadata, counts, ord
   const items = sortDevotionalEntries((await db.collection(DEVOTIONAL_RELEASE_COLLECTION).doc(result.releaseId).collection("items").get()).docs.map((doc) => ({ contentId: doc.id, ...doc.data() })));
   assert.deepEqual(items.map(({ categoryId }) => categoryId), ["adkar", "ramadan"]);
   assert.equal(items[1].textArabic, content().textArabic);
-  assert.equal(saved.contentDigest, devotionalReleaseDigest(items, saved.categoryMetadata));
+  assert.equal(saved.contentDigest, devotionalReleaseDigest(items, saved.categoryMetadata, saved.topicMetadata));
   assert.deepEqual((await activePointer()).releaseId, result.releaseId);
 });
 
@@ -225,6 +230,189 @@ test("retries with the same operation ID do not create another active release", 
   const second = await generateDevotionalPublicationRelease(db, { actor: admin, operationId: "idempotent-release" });
   assert.equal(second.releaseId, first.releaseId);
   assert.equal((await db.collection(DEVOTIONAL_RELEASE_COLLECTION).get()).size, 1);
+});
+
+test("targeted publication adds only the requested draft while another approved entry awaits release", options, async () => {
+  const activeEntry = await create(content({ categoryId: "adkar", displayOrder: 1 }));
+  await publish(activeEntry.contentId, activeEntry.revisionId);
+  const baseline = await generateDevotionalPublicationRelease(db, { actor: admin, operationId: "targeted-baseline" });
+  const pending = await create(content({ categoryId: "dua", displayOrder: 1 }));
+  await publish(pending.contentId, pending.revisionId);
+  const target = await create(content({ categoryId: "ramadan", displayOrder: 1 }));
+  const published = await publishDevotionalEntryChange(db, target.contentId, {
+    actor: admin, action: "publish", expectedContentRevision: target.revisionId, operationId: "targeted-add-only",
+  });
+  const items = await releaseItems(published.releaseId);
+  assert.equal(published.state, "active");
+  assert.equal((await activePointer()).releaseId, published.releaseId);
+  assert.deepEqual(items.map((item) => item.contentId).sort(), [activeEntry.contentId, target.contentId].sort());
+  assert.notEqual(published.releaseId, baseline.releaseId);
+  assert.equal(items.some((item) => item.contentId === pending.contentId), false);
+});
+
+test("targeted update preserves another published entry's active revision despite its pending edit", options, async () => {
+  const target = await create(content({ categoryId: "adkar", displayOrder: 1 }));
+  const unrelated = await create(content({ categoryId: "dua", displayOrder: 1 }));
+  await publish(target.contentId, target.revisionId);
+  await publish(unrelated.contentId, unrelated.revisionId);
+  const baseline = await generateDevotionalPublicationRelease(db, { actor: admin, operationId: "targeted-update-base" });
+  const targetEdit = await updateDevotionalEntry(db, target.contentId, { headingEn: "Target update" }, {
+    actor: admin, expectedContentRevision: target.revisionId,
+  });
+  const unrelatedEdit = await updateDevotionalEntry(db, unrelated.contentId, { headingEn: "Pending unrelated edit" }, {
+    actor: admin, expectedContentRevision: unrelated.revisionId,
+  });
+  const result = await publishDevotionalEntryChange(db, target.contentId, {
+    actor: admin, action: "publish", expectedContentRevision: targetEdit.revisionId, operationId: "targeted-update-only",
+  });
+  const items = await releaseItems(result.releaseId);
+  const targetItem = items.find((item) => item.contentId === target.contentId);
+  const unrelatedItem = items.find((item) => item.contentId === unrelated.contentId);
+  assert.equal(targetItem.approvedRevision, targetEdit.revisionId);
+  assert.equal(targetItem.headingEn, "Target update");
+  assert.equal(unrelatedItem.approvedRevision, unrelated.revisionId);
+  assert.notEqual(unrelatedItem.approvedRevision, unrelatedEdit.revisionId);
+  assert.equal((await releaseItems(baseline.releaseId)).find((item) => item.contentId === target.contentId).approvedRevision, target.revisionId);
+});
+
+test("topic-only publication updates bilingual metadata without changing entries or releasing unrelated drafts", options, async () => {
+  const activeEntry = await create(content({ categoryId: "adkar", displayOrder: 1 }));
+  await publish(activeEntry.contentId, activeEntry.revisionId);
+  await generateDevotionalPublicationRelease(db, { actor: admin, operationId: "topic-release-baseline" });
+  const unrelatedDraft = await create(content({ categoryId: "dua", displayOrder: 1 }));
+  const topicRef = db.collection("devotional_topics").doc("morning-adkar");
+  await topicRef.update({ labelEn: "Morning Remembrance", labelKn: "ಬೆಳಗಿನ ಸ್ಮರಣೆ", topicRevision: 2 });
+  const result = await publication.publishDevotionalTopicChange(db, "morning-adkar", { actor: admin, topicRevision: 2, operationId: "topic-only-label-change" });
+  const items = await releaseItems(result.releaseId);
+  const saved = await release(result.releaseId);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].contentId, activeEntry.contentId);
+  assert.equal(items.some((item) => item.contentId === unrelatedDraft.contentId), false);
+  assert.equal(saved.topicMetadata.find((topic) => topic.topicId === "morning-adkar").labelEn, "Morning Remembrance");
+  assert.equal((await topicRef.get()).data().publishedTopicRevision, 2);
+});
+
+test("topic-only first publication safely creates a library snapshot without entries", options, async () => {
+  await db.collection("devotional_topics").doc("general-jalsa").update({ labelKn: "ಸಾಮಾನ್ಯ ಜಲ್ಸಾ", topicRevision: 2 });
+  const result = await publication.publishDevotionalTopicChange(db, "general-jalsa", { actor: admin, topicRevision: 2, operationId: "topic-first-release" });
+  assert.equal(result.state, "active");
+  assert.equal((await release(result.releaseId)).contentCount, 0);
+  assert.equal((await release(result.releaseId)).topicMetadata.find((topic) => topic.topicId === "general-jalsa").labelKn, "ಸಾಮಾನ್ಯ ಜಲ್ಸಾ");
+});
+
+test("targeted unpublish and archive remove only the selected entries", options, async () => {
+  const first = await create(content({ categoryId: "adkar", displayOrder: 1 }));
+  const second = await create(content({ categoryId: "dua", displayOrder: 1 }));
+  const third = await create(content({ categoryId: "ramadan", displayOrder: 1 }));
+  await publish(first.contentId, first.revisionId);
+  await publish(second.contentId, second.revisionId);
+  await publish(third.contentId, third.revisionId);
+  await generateDevotionalPublicationRelease(db, { actor: admin, operationId: "targeted-removal-base" });
+  const unpublished = await publishDevotionalEntryChange(db, first.contentId, {
+    actor: admin, action: "unpublish", expectedContentRevision: first.revisionId, operationId: "targeted-unpublish-one",
+  });
+  assert.deepEqual((await releaseItems(unpublished.releaseId)).map((item) => item.contentId).sort(), [second.contentId, third.contentId].sort());
+  const archived = await publishDevotionalEntryChange(db, second.contentId, {
+    actor: admin, action: "archive", expectedContentRevision: second.revisionId, operationId: "targeted-archive-one",
+  });
+  assert.deepEqual((await releaseItems(archived.releaseId)).map((item) => item.contentId), [third.contentId]);
+  assert.equal((await entry(first.contentId)).status, "unpublished");
+  assert.equal((await entry(second.contentId)).status, "archived");
+});
+
+test("first targeted publication safely creates a release when no active release exists", options, async () => {
+  const target = await create();
+  const result = await publishDevotionalEntryChange(db, target.contentId, {
+    actor: admin, action: "publish", expectedContentRevision: target.revisionId, operationId: "targeted-first-release",
+  });
+  assert.equal(result.state, "active");
+  assert.equal((await activePointer()).releaseId, result.releaseId);
+  assert.deepEqual((await releaseItems(result.releaseId)).map((item) => item.contentId), [target.contentId]);
+});
+
+test("concurrent targeted publications never lose an entry and stale work can retry", options, async () => {
+  const first = await create(content({ categoryId: "adkar", displayOrder: 1 }));
+  const second = await create(content({ categoryId: "dua", displayOrder: 1 }));
+  const outcomes = await Promise.allSettled([
+    publishDevotionalEntryChange(db, first.contentId, { actor: admin, action: "publish", expectedContentRevision: first.revisionId, operationId: "targeted-concurrent-a" }),
+    publishDevotionalEntryChange(db, second.contentId, { actor: superadmin, action: "publish", expectedContentRevision: second.revisionId, operationId: "targeted-concurrent-b" }),
+  ]);
+  assert.equal(outcomes.filter((item) => item.status === "fulfilled").length >= 1, true);
+  const failed = outcomes.find((item) => item.status === "rejected");
+  if (failed) {
+    assert.equal(["RELEASE_STALE", "RELEASE_BASE_STALE"].includes(failed.reason.code), true);
+    const target = failed === outcomes[0] ? first : second;
+    await publishDevotionalEntryChange(db, target.contentId, {
+      actor: admin, action: "publish", expectedContentRevision: target.revisionId, operationId: "targeted-concurrent-retry",
+    });
+  }
+  assert.deepEqual((await releaseItems((await activePointer()).releaseId)).map((item) => item.contentId).sort(), [first.contentId, second.contentId].sort());
+});
+
+test("targeted publication failure keeps the active release and a new operation retries safely", options, async () => {
+  const baselineEntry = await create(content({ categoryId: "adkar", displayOrder: 1 }));
+  await publish(baselineEntry.contentId, baselineEntry.revisionId);
+  const baseline = await generateDevotionalPublicationRelease(db, { actor: admin, operationId: "targeted-failure-base" });
+  const target = await create(content({ categoryId: "dua", displayOrder: 1 }));
+  await assert.rejects(() => publishDevotionalEntryChange(db, target.contentId, {
+    actor: admin, action: "publish", expectedContentRevision: target.revisionId, operationId: "targeted-failure-attempt", failAfterItems: 1,
+  }), (error) => error.code === "FORCED_RELEASE_FAILURE");
+  assert.equal((await activePointer()).releaseId, baseline.releaseId);
+  assert.equal((await entry(target.contentId)).status, "published");
+  const retry = await publishDevotionalEntryChange(db, target.contentId, {
+    actor: admin, action: "publish", expectedContentRevision: target.revisionId, operationId: "targeted-failure-retry",
+  });
+  assert.equal(retry.state, "active");
+  assert.deepEqual((await releaseItems(retry.releaseId)).map((item) => item.contentId).sort(), [baselineEntry.contentId, target.contentId].sort());
+});
+
+test("failed unpublish or archive reports pending removal and can safely retry", options, async () => {
+  const first = await create(content({ categoryId: "adkar", displayOrder: 1 }));
+  const second = await create(content({ categoryId: "dua", displayOrder: 1 }));
+  await publish(first.contentId, first.revisionId);
+  await publish(second.contentId, second.revisionId);
+  await generateDevotionalPublicationRelease(db, { actor: admin, operationId: "targeted-pending-removal-base" });
+  await assert.rejects(() => publishDevotionalEntryChange(db, first.contentId, {
+    actor: admin, action: "unpublish", expectedContentRevision: first.revisionId, operationId: "targeted-unpublish-failure", failAfterItems: 1,
+  }), (error) => error.code === "FORCED_RELEASE_FAILURE");
+  await assert.rejects(() => publishDevotionalEntryChange(db, second.contentId, {
+    actor: admin, action: "archive", expectedContentRevision: second.revisionId, operationId: "targeted-archive-failure", failAfterItems: 1,
+  }), (error) => error.code === "FORCED_RELEASE_FAILURE");
+  assert.equal((await entry(first.contentId)).status, "unpublished");
+  assert.equal((await entry(second.contentId)).status, "archived");
+  const unpublishRetry = await publishDevotionalEntryChange(db, first.contentId, {
+    actor: admin, action: "unpublish", expectedContentRevision: first.revisionId, operationId: "targeted-unpublish-retry",
+  });
+  const archiveRetry = await publishDevotionalEntryChange(db, second.contentId, {
+    actor: admin, action: "archive", expectedContentRevision: second.revisionId, operationId: "targeted-archive-retry",
+  });
+  assert.equal(unpublishRetry.state, "active");
+  assert.equal(archiveRetry.state, "active");
+  assert.equal((await releaseItems((await activePointer()).releaseId)).length, 0);
+});
+
+test("targeted operation IDs are idempotent and duplicate requests do not create active releases", options, async () => {
+  const target = await create();
+  const first = await publishDevotionalEntryChange(db, target.contentId, {
+    actor: admin, action: "publish", expectedContentRevision: target.revisionId, operationId: "targeted-idempotent",
+  });
+  const repeated = await publishDevotionalEntryChange(db, target.contentId, {
+    actor: admin, action: "publish", expectedContentRevision: target.revisionId, operationId: "targeted-idempotent",
+  });
+  const duplicateClick = await publishDevotionalEntryChange(db, target.contentId, {
+    actor: admin, action: "publish", expectedContentRevision: target.revisionId, operationId: "targeted-idempotent-click2",
+  });
+  assert.equal(repeated.releaseId, first.releaseId);
+  assert.equal(duplicateClick.releaseId, first.releaseId);
+  assert.equal((await db.collection(DEVOTIONAL_RELEASE_COLLECTION).get()).size, 2);
+});
+
+test("targeted publication still requires an authorized admin actor", options, async () => {
+  const target = await create();
+  await assert.rejects(() => publishDevotionalEntryChange(db, target.contentId, {
+    actor: { uid: "ordinary-user", role: "user" }, action: "publish", expectedContentRevision: target.revisionId, operationId: "targeted-unauthorized",
+  }), (error) => error.code === "ACTOR_REQUIRED");
+  assert.equal((await entry(target.contentId)).status, "draft");
 });
 
 test("superadmin rollback creates a higher immutable release and locks future rebases", options, async () => {

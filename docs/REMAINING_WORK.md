@@ -7753,3 +7753,202 @@ env -i HOME=/home/shafee-ee \
 ```
 
 The required REL-011 inventory is the pair above: the general backend authorization/Q&A suite and the Stage 2.3 account-role/session/storage suite, both expressly recorded as skipped emulator-backed security coverage in the historical acceptance notes. Other emulator suites are tied to separate feature-specific acceptance records; they were not silently counted as REL-011 checks. No production configuration, project dependency, deployment or APK was changed. No application build was run because the only code edit in this continuation was a test fixture and assertion correction.
+
+## SC-002 Stage 15 — Client scope revision and simplified publication workflow
+
+**Recorded:** 24 December 2026. **Status:** Revised scope recorded; website workflow implementation blocked before code changes by the release inclusion contract described below.
+
+The client-approved scope revision is recorded as SC-002.15 in `docs/SCOPE_CREEP.md`. It preserves the eleven categories and adds English/Kannada topics; confirms single-entry creation as primary with bulk Excel as a secondary website feature; requests source/licensing research and editable imported drafts; and extends devotional editorial management to authorized admins/Ustaads on both platforms. Editorial comment moderation's production Internal server error and relocation are tracked separately as SC-002.15-I1. Further upload requirements are SC-002.15-P1 and remain pending client clarification. Historical scope and implementation records are retained.
+
+### Current task findings
+
+- Current intended boundary: simplify only the website devotional editor/list publication workflow. Do not implement topics, external dataset research/import, mobile editorial access, moderation investigation/relocation or the pending upload requirements.
+- The current UI still requires Save draft → Approve for publication → Publish library update. The new editor submission saves draft data; the lifecycle endpoint separately approves a revision; the release panel then generates and activates a whole-library snapshot.
+- `src/lib/devotionalPublication.js::captureReleaseSource()` queries all entries with `status === published` and snapshots each entry's approved revision. The lifecycle publish operation changes the selected entry status to published. Therefore using the current whole-library generator after a single-entry approval can include unrelated approved-but-not-yet-released content. This fails the explicit no-unrelated-publication requirement.
+- The release code already retains immutable versioned releases, digest validation, an approval-epoch stale check, atomic active-pointer activation, operation idempotency/recovery, rollback, and existing local synchronization contracts. A safe single-entry workflow needs a deliberate extension to the snapshot inclusion/coordination model.
+- No source code was changed. This is the required architecture blocker report before proceeding with architectural changes, not a completed implementation.
+
+### Proposed resolution
+
+Add a protected per-entry publication orchestration using the existing immutable full-release model. Compose the next snapshot from the active release items plus only the target's exact, server-validated revision (or remove only that target for unpublish/archive); coordinate concurrent operations and recheck the expected revision and active release at activation. Preserve unrelated pending revisions, keep operation IDs idempotent, and leave the previous pointer active on partial failure. Define safe stale-pointer retry/conflict behavior and retain recovery, rollback and offline sync contracts. Add focused tests for target-only inclusion, draft-save isolation, exact revision/concurrency conflicts, duplicate operations, partial failure, authorization, unpublish/archive removal and unrelated pending-entry exclusion before exposing the one-action UI.
+
+This is a proposed architectural resolution for the project owner to review. No implementation, test, build or production operation was performed because the current inclusion model makes the requested behavior unsafe and the task requires reporting the blocker before architectural changes.
+
+### Manual acceptance checklist after resolution and implementation
+
+- [ ] Add a new entry and verify the next category display order is suggested and can be overridden.
+- [ ] Save draft; verify it remains Draft and does not alter the active public release.
+- [ ] Publish one entry with one editorial action; verify success is shown only after activation and only the target's exact revision is added.
+- [ ] Publish while another entry has an approved/pending revision; verify that unrelated revision is excluded.
+- [ ] Repeated clicks/retries produce one operation; concurrent editorial changes return a clear conflict without publishing stale text.
+- [ ] Save changes and publish a correction; verify the new public content and revision history.
+- [ ] Unpublish and archive an entry; verify each removes it from the active public library. Restore an archived entry through the appropriate recovery action.
+- [ ] Force a release failure in an isolated test fixture; verify saved content remains, success is not reported and retry is safe.
+- [ ] Verify authorization, release history/rollback/recovery and offline synchronization contracts.
+- [ ] Confirm bulk upload remains collapsed by default and its processing behavior is unchanged.
+- [ ] Manually review website layout and reader-facing preview; no production release or device acceptance is claimed by automated checks.
+
+### Remaining devotional stages
+
+1. Resolve and approve the per-entry snapshot inclusion/concurrency architecture, then implement and verify the simplified website editor/publication workflow.
+2. Implement category topics and topic management, preserving source groupings for imports.
+3. Research source reliability, Shafi'i suitability, licensing and redistribution rights; identify coverage gaps and scholar-approved sources; import independent Firebase drafts without runtime API dependency or overwriting corrections/deletions.
+4. Add authorized mobile devotional editorial access under Profile using shared backend/auth/publication paths.
+5. Investigate and relocate Editorial comment moderation under separate issue SC-002.15-I1; it was explicitly excluded from this task.
+6. Clarify SC-002.15-P1 upload requirements with the client before scope or implementation.
+
+## SC-002 Stage 15.1 — Targeted website publication implementation — 24 December 2026
+
+**Status:** Implemented locally. The architecture approval supersedes the Stage 15 blocker; this entry retains that earlier finding as history. No deployment or production data operation was performed.
+
+### Publication behavior
+
+- **Before:** an editor saved a revision, separately approved it, then used **Publish library update**. Release capture queried all Firestore entries with `status === published`, so unrelated approved-but-unreleased revisions could be included.
+- **After:** **Publish** calls the protected entry publication route. The server first applies the exact requested lifecycle revision, then creates a full immutable release using the active release items as the baseline (or an empty baseline when no release exists). For publish, only the requested entry's exact validated revision is added/replaced; for unpublish/archive, only that entry is removed. Unrelated active items and their revisions are copied unchanged, and unrelated pending approvals or edits are not read into the release.
+- Activation checks the active release ID captured when the operation began, the catalog approval epoch, and the target's current lifecycle/revision state. Concurrent stale operations fail with a retryable 409 and leave the active pointer unchanged. Retrying with a new operation ID rebases on the then-active snapshot. Duplicate operation IDs return their original result; repeated clicks with a new ID and identical content resolve to the already-active release without activating a duplicate.
+- Generation/digest validation and atomic pointer activation use the existing release structure. A failed release leaves saved editorial content intact and the previous active pointer in place. Retry uses a new operation ID. Rollback/recovery and the reader's manifest/snapshot/offline sync contracts remain unchanged.
+- Unpublish and archive now perform their lifecycle update and targeted snapshot removal as one protected request. Restore remains a revision-checked restore-to-draft operation; publishing after restoration uses the same targeted path.
+
+### Website administration
+
+- Add entry is the prominent action. New entries offer **Save draft** and **Publish**; Publish saves the entered content as a draft first and then targets only that saved revision.
+- Existing entries offer **Save changes**, **Publish** when their saved revision is not active, **Unpublish**, **Archive**, and **Restore to draft** for archived content. Dirty content must be saved before the separate Publish control can run on an existing entry.
+- The editor keeps the existing category, English/Kannada headings, Arabic text, source reference, preview and manual display order. A protected category query suggests max existing display order + 1; editors can override it.
+- Normal status labels are Draft, Published and Archived, with pending-change, pending-removal and failure/retry feedback as needed. Revision IDs and revision history are under Advanced revision history. The list no longer shows permanent content IDs.
+- Excel bulk upload is collapsed by default and its importer logic was not changed. Library-wide release history, recovery, rollback, rebase and technical controls are under an advanced disclosure. Editorial comment moderation was left as-is and was not investigated or relocated.
+
+### Files changed
+
+- `src/lib/devotionalPublication.js` — targeted full-snapshot publication, baseline/target conflict checks and idempotent duplicate handling.
+- `src/app/api/admin/devotionals/[contentId]/publication/route.js` — protected publish/unpublish/archive orchestration.
+- `src/lib/devotionalDatabase.js` and `src/app/api/admin/devotionals/next-order/route.js` — next category display-order suggestion.
+- `src/components/devotionals/DevotionalEditor.jsx`, `DevotionalList.jsx`, and `DevotionalStatusBadge.jsx` — single-entry actions, simplified statuses, preview/order retention and hidden technical identifiers.
+- `src/app/admin/devotionals/page.jsx` — collapsed bulk upload and advanced release controls.
+- `tests/devotional-publication.test.mjs` and `tests/devotional-admin-api.test.mjs` — targeted behavior and protected route regressions.
+- `docs/SC-002_ADMIN_GUIDE.md`, `docs/SCOPE_CREEP.md`, `docs/REMAINING_WORK.md`, and `docs/HANDOVER.md` — workflow, scope and implementation records.
+
+### Verification
+
+- Targeted ESLint over the changed source and test files passed with no output/errors.
+- `node --test tests/devotional-publication.test.mjs tests/devotional-admin-api.test.mjs tests/devotional-reads.test.mjs tests/devotional-local-store.test.mjs tests/devotional-validation.test.mjs` completed successfully (5 test files, no runner failures). Firestore emulator-backed cases are skipped when no loopback `FIRESTORE_EMULATOR_HOST` is configured; no emulator was started, so targeted Firestore behavior still needs execution in the already approved isolated emulator environment.
+- `npm run build` passed with Next.js 15.3.6, lint/type validation and 149 generated pages, including the new protected publication and next-order routes.
+- `git diff --check` passed.
+- No production Firebase writes, release activation, deployment, push, APK rebuild or manual website/device acceptance was performed.
+
+### Manual acceptance checklist
+
+- [ ] Save a new draft and verify it does not change the active public release.
+- [ ] Publish one new entry and verify one action is enough and only that entry is added.
+- [ ] Publish while an unrelated approved entry awaits release; verify it remains excluded.
+- [ ] Save and publish a correction while another published entry has pending edits; verify each entry's active revision is preserved correctly.
+- [ ] Unpublish/archive one entry and verify all other entries and revisions remain unchanged; restore an archived entry as a draft.
+- [ ] Test first publication with no active release.
+- [ ] Cause two admins to publish simultaneously; confirm one stale request is retryable and retry preserves both entries.
+- [ ] Force publish, unpublish and archive failures; confirm the previous release stays active, saved content remains, pending-removal state is visible where applicable and retries succeed.
+- [ ] Verify repeated clicks do not create duplicate active content/releases and success appears only after activation.
+- [ ] Confirm authorization, release history/rollback/recovery, reader synchronization/offline behavior, preview, suggested order/manual override and responsive website layout.
+- [ ] Confirm bulk upload starts collapsed and still imports drafts with existing validation behavior.
+
+### Unresolved risks and later stages
+
+- Actual transaction/concurrency regressions require the repository's isolated Firestore emulator setup. They were added but not run because this task explicitly did not authorize creating/starting test infrastructure.
+- Website visual acceptance, production publication, physical-device/offline acceptance and manual production checks remain with the project owner. No production content was created or changed.
+- SC-002.15 topic management, external dataset/licensing research and draft imports, authorized mobile editorial access, separate moderation investigation/relocation (SC-002.15-I1), and client clarification of additional upload requirements (SC-002.15-P1) remain unimplemented.
+
+## SC-002 Stage 15.2 — Open Azkar dataset and bilingual topics — 24 December 2026
+
+**Status:** Local implementation prepared; no Firebase import, deployment or physical-device acceptance performed. The prior SC-002.15.1 publication implementation remains part of the worktree and historical evidence above.
+
+### Dataset audit and source report
+
+- Pinned `ModatherAli/open-azkar` at commit `e88933583a2348c4d60e766de682a1d30193f785`; checked in the five inspected JSON files and upstream LICENSE under `data/devotional/open-azkar/`.
+- The four candidate files contain 290 adhkar records in 133 source groups, 35 Quranic duas, 55 Sunnah duas and 12 ruqyah records (392 total). IDs are unique, Arabic text is nonempty, and all 290 adhkar repetition counts are positive integers. 352 candidate records lack a reference. 102 do not have the source `counter` field. The 82 Names of Allah are not imported pending scholar category/content approval.
+- Upstream LICENSE declares CC0 1.0, while GitHub repository metadata is unclassified (`other` / `NOASSERTION`). Separate underlying source/reference attribution and redistribution rights still need scholarly/editorial review. Detailed evidence is in `docs/reports/open-azkar-dry-run.md`.
+- Dry-run GET is read-only and reports no Firebase writes or Gemini calls. Explicit admin-only import batches translate headings via the existing Gemini model, keep Arabic unchanged, write editable drafts and source metadata, and use a permanent per-record registry so re-import skips existing/editorially changed/deleted records. No actual import was run.
+
+### Topic and editorial changes
+
+- Added bilingual starter topics to the existing eleven category initialization path, import-preserved topic records, topic create/edit/reorder/delete APIs, and a website topic manager. Deleting a topic containing entries requires explicit confirmation and creates revisioned entry changes before removing the topic record.
+- Category reader includes horizontally scrollable topic chips in English/Kannada, defaults to All, and retains the existing locally cached release snapshot reader behavior. Stage 15.3 below adds topic-only snapshot activation so associated entries need no individual republish.
+- Authorized Ustaads/admins can open the shared devotional editor from Profile in the mobile app. The same protected APIs and targeted per-entry publication path serve both platforms. Bulk Excel and external dataset import remain website/admin features; Excel processing logic is unchanged.
+- Source references, repetition counts, original source grouping, source commit/file/record IDs, translation model and review flags are stored as source metadata. No automated publication is performed.
+
+### Files changed in Stage 15.2
+
+- Added dataset bundle/LICENSE and `docs/reports/open-azkar-dry-run.md`.
+- Added `src/lib/openAzkarDataset.js`, `src/lib/devotionalTopics.js`, the external import/dry-run and topic APIs, `OpenAzkarImportPanel.jsx`, and `DevotionalTopicManager.jsx`.
+- Extended `src/lib/geminiTranslate.js`, devotional database/revision/publication/read modules, validation, role helpers and AuthProvider for optional bilingual topic fields and Ustaad editorial access.
+- Updated devotional editor/admin page, mobile Profile link, category reader chips and bulk removal selection/API.
+- Added `tests/open-azkar-dataset.test.mjs`; existing devotional publication/admin test files already include Stage 15.1 targeted-release cases.
+- Existing worktree files from Stage 15.1 are preserved, including `src/components/devotionals/DevotionalList.jsx`, `DevotionalStatusBadge.jsx`, publication API, admin API and prior documentation/test changes.
+
+### Verification and limits (initial Stage 15.2 pass)
+
+- `node --test` over eight focused files exited successfully. The Firestore-backed subtests in publication, reads, database and admin API suites were skipped because no emulator was started; runnable unit assertions are enumerated in Stage 15.3 verification.
+- Focused ESLint over changed source/tests completed with **0 errors**; the configuration ignored two app files with warnings. `git diff --check` passed after normalizing the Gemini source file line endings.
+- The initial `npm run build` attempts failed with a generic webpack error. Stage 15.3 below records the root cause and final successful build after correction.
+- No Gemini request, Firebase write, emulator, production operation, deployment, push, APK rebuild or device acceptance was performed.
+
+### Manual acceptance checklist
+
+- [ ] Open the dry-run report as an authorized admin; verify counts and that no Firebase writes/Gemini requests occur.
+- [ ] In an isolated non-production Firebase project, import a small batch; verify English/Kannada titles/topic labels, exact Arabic preservation, source metadata, repetitions, references and scholar flags.
+- [ ] Retry a completed/partial import and confirm existing editorial changes and deleted records are skipped, with no duplicates.
+- [ ] Scholar-review source references, generated translations, all uncertain classifications and Shafi'i suitability before publishing any imported item.
+- [ ] Verify All is selected by default and English/Kannada chips filter offline-synchronized published entries.
+- [ ] Create, edit, reorder and delete topics; test explicit confirmation with assigned entries and verify the topic-only release updates English/Kannada chips without republishing entries.
+- [ ] Sign in as authorized Ustaad/admin in the mobile app; confirm Manage Devotionals appears under Profile and entry edits/publish use the shared backend. Confirm unauthorized users cannot see/use the tools.
+- [ ] Verify bulk archive results, per-entry failures/retries, publication integrity, release history/rollback and offline synchronization.
+- [ ] Manually inspect the website, mobile-web layout and reader preview. Production and physical-device acceptance remain owner tasks.
+
+### Remaining devotional work
+
+1. Run authorized isolated Firebase transaction regressions in existing infrastructure (do not create emulators for this task) and manually test import retry/concurrency in non-production staging.
+2. Complete scholarly licensing/attribution, translations, references, Shafi'i suitability and category coverage review. Obtain scholar-approved source material for categories not covered by the candidate dataset.
+3. Complete mobile/website physical and visual acceptance. Keep SC-002.15-I1 comment moderation investigation separate, and SC-002.15-P1 upload details pending client clarification.
+
+## SC-002 Stage 15.3 — Webpack diagnosis and topic-only release — 24 December 2026
+
+**Status:** Implemented locally and production build passed. No Firebase data was imported, no emulator was started and no deployment/APK rebuild occurred.
+
+### Webpack root cause and correction
+
+The generic build-worker failure hid this compiler diagnostic: `src/lib/openAzkarDataset.js` used `new URL("../../data/devotional/open-azkar/", import.meta.url)` and Node `readFileSync` to load a directory of source files. Webpack tried to resolve the directory URL as a module and failed with `Module not found: Can't resolve '../../data/devotional/open-azkar/'`. The source loader now uses explicit JSON imports for the five pinned files, which webpack can resolve and include in the server bundle. `next.config.mjs` was changed only temporarily to disable the webpack build worker while diagnosing the message, then restored; there is no permanent build-worker configuration change.
+
+### Topic publication behavior
+
+- Release snapshots now contain a separately digested topic catalog. Legacy releases without topic metadata retain their original digest verification and derive topic labels from item fields as a compatibility fallback.
+- Topic create/edit/reorder/delete writes a monotonically versioned topic document and invokes a topic-only publication operation. The operation starts from the active snapshot's existing entries and revisions, copies them unchanged, and applies the active topic catalog. It never queries or includes unrelated draft/approved entry content.
+- Activation checks the active release baseline and exact target topic revision. A concurrent release change returns a retryable conflict; the saved topic remains available for a new retry operation. Repeated operations do not create duplicate active digests. Topic delete is a revisioned inactive/tombstone state, preserving its history and ensuring it disappears from the published catalog only after activation.
+- Activated topic metadata changes the manifest content digest; the existing online/offline synchronization then fetches and activates the new snapshot. Category chips read their labels and ordering from this snapshot, so associated entries do not need individual republishing.
+
+### Verification
+
+- Root cause reproduced with the webpack build worker disabled temporarily; the diagnostic above was captured. The worker setting was restored.
+- Focused non-emulator regressions passed: dataset audit (2/2), local snapshot validation (2/2), and devotional validation (10/10). The publication suite now contains topic-only update and no-active-release cases, but all 23 Firestore-backed tests were skipped because no emulator was started.
+- Focused ESLint passed with 0 errors; the library category page remains ignored by repository ESLint configuration.
+- `npm run build` passed with Next.js 15.3.6, including lint/type validation, 151 generated static pages and the external-import/topic publication routes.
+- `git diff --check` passed.
+
+### Remaining acceptance
+
+- [ ] Run the publication and concurrency suite in the repository's existing authorized isolated Firestore environment; do not create/start an emulator for this task.
+- [ ] In non-production staging, edit/reorder/delete a topic with associated entries, verify one topic release changes the online snapshot, and verify offline synchronization updates the topic chips while all entry revisions stay unchanged.
+- [ ] Verify stale-baseline retry, repeated topic requests, no-active-release behavior, rollback to a prior topic catalog, and preservation of pending entry drafts.
+- [ ] Complete the Stage 15.2 scholar, license, manual website/mobile and production-owner acceptance items above.
+
+## SC-002 Stage 15.4 — Q&A language-context regression — 24 December 2026
+
+**Status:** Fixed locally. A shared public Q&A detail child (`EditorialEngagement`) was calling the mobile-only `useAppLanguage` hook. Public `/qna/[id]` pages are under the website `LanguageProvider`, not the mobile `AppLanguageProvider`, so rendering the detail page threw `useAppLanguage must be used inside AppLanguageProvider`.
+
+- Removed the mobile-context dependency from `EditorialEngagement`; its callers now pass the selected language explicitly. Website Q&A passes the `lang` selected from `?lang=en|kn`; mobile Q&A search, article and DigiPaper callers pass their existing app-context language. No new provider was added.
+- Direct Q&A page language parsing, related-question links and share links continue to carry the selected `en`/`kn` query value.
+- Added `tests/qna-language-boundary.test.mjs` to enforce the shared component boundary, mobile language handoff and direct URL language selection.
+- Focused tests: `node --test tests/qna-language-boundary.test.mjs tests/qna-submission-confirmation.test.mjs tests/mobile-auth-navigation.test.mjs tests/mobile-articles.test.mjs` — **4 files passed**.
+- `npm run build` passed with Next.js 15.3.6 and 151 generated pages, including `/qna/[id]` and `/app/qna`. `git diff --check` passed after preserving the existing CRLF file format around the changed Q&A call. This source-level regression suite does not constitute a live production, emulator or physical-device visit; no emulator/APK rebuild/deployment was used.
+
+### Manual acceptance checklist
+
+- [ ] Open public Q&A detail links directly with `?lang=en` and `?lang=kn`; verify the matching question, answer, engagement labels and share URL.
+- [ ] Open mobile Q&A detail/search results in English and Kannada; verify the app language and engagement labels remain aligned.
+- [ ] Open related-question and shared Q&A links in both languages; verify direct navigation retains the chosen language and does not throw a context error.

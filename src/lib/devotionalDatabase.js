@@ -1,6 +1,6 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDB } from "./firebaseAdmin.js";
-import { isAdminRole } from "./roles.js";
+import { isDevotionalEditorRole } from "./roles.js";
 import {
   DEVOTIONAL_SCHEMA_VERSION,
   DEVOTIONAL_STATUS,
@@ -12,14 +12,19 @@ import {
   validateDevotionalEntry,
 } from "./devotionalValidation.js";
 import { DEVOTIONAL_CATEGORY_IDS, devotionalCategoryById } from "./devotionalCategories.js";
+import { BASE_DEVOTIONAL_TOPICS, DEVOTIONAL_TOPIC_COLLECTION } from "./devotionalTopics.js";
 
 export const DEVOTIONAL_COLLECTION = "devotionals";
 export const DEVOTIONAL_CATEGORY_COLLECTION = "devotional_categories";
 export const DEVOTIONAL_AUDIT_COLLECTION = "devotional_audit";
 export const DEVOTIONAL_IMPORT_COLLECTION = "devotional_imports";
+export const DEVOTIONAL_EXTERNAL_SOURCE_COLLECTION = "devotional_external_source_records";
 
 const EDITABLE_FIELDS = Object.freeze([
   "categoryId",
+  "topicId",
+  "topicLabelEn",
+  "topicLabelKn",
   "headingEn",
   "headingKn",
   "textArabic",
@@ -47,8 +52,8 @@ function database(value) {
 
 function assertActor(actor) {
   if (!actor || typeof actor.uid !== "string" || !actor.uid.trim()
-    || typeof actor.role !== "string" || !isAdminRole(actor.role)) {
-    throw new DevotionalDatabaseError("An authorized admin actor is required", 403, "ACTOR_REQUIRED");
+    || typeof actor.role !== "string" || !isDevotionalEditorRole(actor.role)) {
+    throw new DevotionalDatabaseError("An authorized devotional editor is required", 403, "ACTOR_REQUIRED");
   }
   return { uid: actor.uid, role: actor.role };
 }
@@ -89,6 +94,9 @@ function validationError(result) {
 function entryContent(input) {
   return {
     categoryId: input?.categoryId,
+    topicId: input?.topicId ?? null,
+    topicLabelEn: input?.topicLabelEn ?? null,
+    topicLabelKn: input?.topicLabelKn ?? null,
     headingEn: input?.headingEn,
     headingKn: input?.headingKn,
     textArabic: input?.textArabic,
@@ -103,6 +111,10 @@ function revisionData({ revisionId, contentId, entry, actor, action, importId = 
     contentId,
     schemaVersion: DEVOTIONAL_SCHEMA_VERSION,
     categoryId: entry.categoryId,
+    topicId: entry.topicId ?? null,
+    topicLabelEn: entry.topicLabelEn ?? null,
+    topicLabelKn: entry.topicLabelKn ?? null,
+    sourceMetadata: entry.sourceMetadata ?? null,
     headingEn: entry.headingEn,
     headingKn: entry.headingKn,
     textArabic: entry.textArabic,
@@ -137,6 +149,10 @@ function publicEntryData(entry) {
     contentId: entry.contentId,
     schemaVersion: entry.schemaVersion,
     categoryId: entry.categoryId,
+    topicId: entry.topicId ?? null,
+    topicLabelEn: entry.topicLabelEn ?? null,
+    topicLabelKn: entry.topicLabelKn ?? null,
+    sourceMetadata: entry.sourceMetadata ?? null,
     headingEn: entry.headingEn,
     headingKn: entry.headingKn,
     textArabic: entry.textArabic,
@@ -197,6 +213,11 @@ function assertEditableChanges(changes) {
     throw new DevotionalDatabaseError("Only editable devotional fields may be changed", 400, "IMMUTABLE_FIELD", { fields: unknown });
   }
   assertCategoryId(changes.categoryId);
+  for (const field of ["topicId", "topicLabelEn", "topicLabelKn"]) {
+    if (Object.hasOwn(changes, field) && changes[field] !== null && typeof changes[field] !== "string") {
+      throw new DevotionalDatabaseError(`${field} must be a string or null`, 400, "INVALID_TOPIC");
+    }
+  }
   assertStatus(changes.status);
   if (Object.prototype.hasOwnProperty.call(changes, "status")) {
     throw new DevotionalDatabaseError("Lifecycle status changes use a separate approved operation", 400, "STATUS_CHANGE_NOT_ALLOWED");
@@ -206,8 +227,12 @@ function assertEditableChanges(changes) {
 export async function initializeDevotionalCategories(dbValue = undefined) {
   const db = database(dbValue);
   const refs = DEVOTIONAL_CATEGORY_IDS.map((id) => db.collection(DEVOTIONAL_CATEGORY_COLLECTION).doc(id));
+  const topicRefs = BASE_DEVOTIONAL_TOPICS.map((topic) => db.collection(DEVOTIONAL_TOPIC_COLLECTION).doc(topic.topicId));
   await db.runTransaction(async (transaction) => {
-    const snapshots = await Promise.all(refs.map((ref) => transaction.get(ref)));
+    const [snapshots, topicSnapshots] = await Promise.all([
+      Promise.all(refs.map((ref) => transaction.get(ref))),
+      Promise.all(topicRefs.map((ref) => transaction.get(ref))),
+    ]);
     snapshots.forEach((snapshot, index) => {
       if (snapshot.exists) return;
       const category = devotionalCategoryById(DEVOTIONAL_CATEGORY_IDS[index]);
@@ -222,11 +247,23 @@ export async function initializeDevotionalCategories(dbValue = undefined) {
         updatedAt: FieldValue.serverTimestamp(),
       });
     });
+    topicSnapshots.forEach((snapshot, index) => {
+      if (snapshot.exists) return;
+      const topic = BASE_DEVOTIONAL_TOPICS[index];
+      transaction.create(topicRefs[index], {
+        ...topic,
+        topicId: topic.topicId,
+        active: true,
+        source: "editorial-default",
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    });
   });
-  return { initialized: DEVOTIONAL_CATEGORY_IDS.length };
+  return { initialized: DEVOTIONAL_CATEGORY_IDS.length, topicsInitialized: BASE_DEVOTIONAL_TOPICS.length };
 }
 
-export async function createDevotionalDraft(dbValue, input, actorValue, { importId = null, importRow = null } = {}) {
+export async function createDevotionalDraft(dbValue, input, actorValue, { importId = null, importRow = null, externalSourceId = null, sourceMetadata = null } = {}) {
   const db = database(dbValue);
   const actor = assertActor(actorValue);
   if (importId !== null && (typeof importId !== "string" || !/^imp_[A-Za-z0-9_-]{8,127}$/.test(importId))) {
@@ -254,6 +291,9 @@ export async function createDevotionalDraft(dbValue, input, actorValue, { import
   const revisionRef = entryRef.collection("revisions").doc(revisionId);
   const auditRef = db.collection(DEVOTIONAL_AUDIT_COLLECTION).doc();
   const importRowRef = importId && importRow ? db.collection(DEVOTIONAL_IMPORT_COLLECTION).doc(importId).collection("rows").doc(String(importRow)) : null;
+  const externalSourceRef = externalSourceId ? db.collection(DEVOTIONAL_EXTERNAL_SOURCE_COLLECTION).doc(externalSourceId) : null;
+  if (externalSourceId !== null && (typeof externalSourceId !== "string" || !/^openazkar_[a-f0-9]{64}$/.test(externalSourceId))) throw new DevotionalDatabaseError("Invalid external source record ID", 400, "INVALID_EXTERNAL_SOURCE_ID");
+  candidate.sourceMetadata = sourceMetadata;
   const revision = revisionData({ revisionId, contentId, entry: candidate, actor, action: "created" });
 
   let result = null;
@@ -264,6 +304,10 @@ export async function createDevotionalDraft(dbValue, input, actorValue, { import
         result = { alreadyImported: true, contentId: previous.data().contentId, revisionId: previous.data().revisionId };
         return;
       }
+    }
+    if (externalSourceRef) {
+      const previous = await transaction.get(externalSourceRef);
+      if (previous.exists) { result = { alreadyImported: true, deleted: previous.data().deleted === true, contentId: previous.data().contentId }; return; }
     }
     transaction.create(entryRef, {
       ...candidate,
@@ -291,6 +335,15 @@ export async function createDevotionalDraft(dbValue, input, actorValue, { import
       contentId,
       revisionId,
       createdAt: FieldValue.serverTimestamp(),
+    });
+    if (externalSourceRef) transaction.create(externalSourceRef, {
+      externalSourceId,
+      source: "open-azkar",
+      sourceRecordId: sourceMetadata?.sourceRecordId ?? null,
+      contentId,
+      importedRevision: revisionId,
+      deleted: false,
+      importedAt: FieldValue.serverTimestamp(),
     });
   });
 
@@ -471,6 +524,18 @@ export async function updateDevotionalEntry(dbValue, contentId, changes, {
 
   if (result?.unchanged) return result;
   return { ...result, entry: await getDevotionalEntry(db, contentId) };
+}
+
+export async function suggestNextDevotionalDisplayOrder(dbValue, categoryId) {
+  const db = database(dbValue);
+  assertCategoryId(categoryId);
+  if (!categoryId) throw new DevotionalDatabaseError("A devotional category is required", 400, "INVALID_CATEGORY");
+  const snapshot = await db.collection(DEVOTIONAL_COLLECTION).where("categoryId", "==", categoryId).get();
+  const maximum = snapshot.docs.reduce((value, document) => {
+    const order = document.data()?.displayOrder;
+    return Number.isInteger(order) && order > value ? order : value;
+  }, 0);
+  return maximum + 1;
 }
 
 export async function listDevotionalRevisions(dbValue, contentId, { pageSize = 25, startAfter } = {}) {

@@ -37,7 +37,7 @@ export default function MobileArticleReader({ slug }) {
             </div>
             <div className="mb-5"><BookmarkButton type="article" id={article.id} /></div>
             <ArticleBody content={article.content} language={article.language} />
-            <EditorialEngagement type="article" id={article.id} />
+            <EditorialEngagement type="article" id={article.id} language={language} />
           </div>
         </article>
       ) : <ArticleStatus loading={loading} error={error} empty={copy.missing} copy={copy} retry={retry} />}

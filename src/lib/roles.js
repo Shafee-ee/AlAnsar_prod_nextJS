@@ -10,3 +10,7 @@ export const SUPPORTED_ROLES = Object.freeze(Object.values(ROLE));
 export function isAdminRole(role) {
   return role === ROLE.ADMIN || role === ROLE.SUPERADMIN;
 }
+
+export function isDevotionalEditorRole(role) {
+  return role === ROLE.USTAAD || isAdminRole(role);
+}

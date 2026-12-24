@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDB } from "./firebaseAdmin.js";
-import { isAdminRole, ROLE } from "./roles.js";
+import { isDevotionalEditorRole, ROLE } from "./roles.js";
 import {
   DEVOTIONAL_SCHEMA_VERSION,
   DEVOTIONAL_STATUS,
@@ -11,6 +11,7 @@ import {
   validateLifecycleTransition,
 } from "./devotionalValidation.js";
 import { DEVOTIONAL_CATEGORY_IDS } from "./devotionalCategories.js";
+import { readActiveDevotionalTopicMetadata, DEVOTIONAL_TOPIC_COLLECTION } from "./devotionalTopics.js";
 import {
   DEVOTIONAL_AUDIT_COLLECTION,
   DEVOTIONAL_COLLECTION,
@@ -33,8 +34,8 @@ function database(value) {
 
 function actorValue(actor) {
   if (!actor || typeof actor.uid !== "string" || !actor.uid.trim()
-    || typeof actor.role !== "string" || !isAdminRole(actor.role)) {
-    throw new DevotionalDatabaseError("An authorized admin actor is required", 403, "ACTOR_REQUIRED");
+    || typeof actor.role !== "string" || !isDevotionalEditorRole(actor.role)) {
+    throw new DevotionalDatabaseError("An authorized devotional editor is required", 403, "ACTOR_REQUIRED");
   }
   return { uid: actor.uid, role: actor.role };
 }
@@ -291,20 +292,40 @@ export function restoreArchivedDevotionalEntry(db, contentId, options) {
   });
 }
 
-function canonicalDigestInput(items, categories) {
-  return JSON.stringify({
+function canonicalDigestInput(items, categories, topics) {
+  const input = {
     schemaVersion: DEVOTIONAL_SCHEMA_VERSION,
     categories: categories.map(({ categoryId, labelEn, labelKn, displayOrder, active }) => ({
       categoryId, labelEn, labelKn, displayOrder, active,
     })),
-    items: items.map(({ contentId, approvedRevision, categoryId, headingEn, headingKn, textArabic, sourceReference, displayOrder, category }) => ({
-      contentId, approvedRevision, categoryId, headingEn, headingKn, textArabic, sourceReference, displayOrder, category,
-    })),
-  });
+    items: items.map((item) => {
+      const projected = {
+        contentId: item.contentId,
+        approvedRevision: item.approvedRevision,
+        categoryId: item.categoryId,
+        headingEn: item.headingEn,
+        headingKn: item.headingKn,
+        textArabic: item.textArabic,
+        sourceReference: item.sourceReference,
+        displayOrder: item.displayOrder,
+        category: item.category,
+      };
+      // Preserve digests created before topic fields existed. New releases
+      // include the bilingual topic labels only when the entry has a topic.
+      if (item.topicId || item.topicLabelEn || item.topicLabelKn) {
+        projected.topicId = item.topicId ?? null;
+        projected.topicLabelEn = item.topicLabelEn ?? null;
+        projected.topicLabelKn = item.topicLabelKn ?? null;
+      }
+      return projected;
+    }),
+  };
+  if (topics !== undefined) input.topics = topics.map(({ topicId, categoryId, labelEn, labelKn, displayOrder, active }) => ({ topicId, categoryId, labelEn, labelKn, displayOrder, active }));
+  return JSON.stringify(input);
 }
 
-export function devotionalReleaseDigest(items, categories) {
-  return `sha256:${createHash("sha256").update(canonicalDigestInput(items, categories), "utf8").digest("hex")}`;
+export function devotionalReleaseDigest(items, categories, topics) {
+  return `sha256:${createHash("sha256").update(canonicalDigestInput(items, categories, topics), "utf8").digest("hex")}`;
 }
 
 function releaseId() {
@@ -316,7 +337,7 @@ function releaseOperationId(operationId) {
   return operationId;
 }
 
-async function beginRelease(db, actor, operationId, { sourceReleaseId = null, acknowledgeRollback = false } = {}) {
+async function beginRelease(db, actor, operationId, { sourceReleaseId = null, acknowledgeRollback = false, targetedChange = null } = {}) {
   const opId = releaseOperationId(operationId);
   const opRef = operationRef(db, opId);
   const stateDocument = stateRef(db);
@@ -329,6 +350,9 @@ async function beginRelease(db, actor, operationId, { sourceReleaseId = null, ac
     const existing = await transaction.get(opRef);
     if (existing.exists) {
       operation = { id: existing.id, ...existing.data() };
+      if (targetedChange && JSON.stringify(operation.targetedChange || null) !== JSON.stringify(targetedChange)) {
+        throw new DevotionalDatabaseError("This publication operation ID was already used for a different entry action", 409, "OPERATION_ID_REUSED");
+      }
       return;
     }
     const [stateSnapshot, currentSnapshot] = await Promise.all([
@@ -346,6 +370,8 @@ async function beginRelease(db, actor, operationId, { sourceReleaseId = null, ac
       schemaVersion: DEVOTIONAL_SCHEMA_VERSION,
       state: "building",
       sourceApprovalEpoch: state.approvalEpoch ?? 0,
+      baselineReleaseId: targetedChange ? (currentSnapshot.exists ? currentSnapshot.data().releaseId : null) : null,
+      targetedChange,
       sourceReleaseId,
       operationId: opId,
       acknowledgeRollback: Boolean(acknowledgeRollback),
@@ -418,6 +444,7 @@ async function failRelease(db, releaseIdValue, operationId, actor, error) {
 }
 
 async function captureReleaseSource(db) {
+  const topicMetadata = await readActiveDevotionalTopicMetadata(db);
   const categorySnapshots = await Promise.all(DEVOTIONAL_CATEGORY_IDS.map((id) => db.collection("devotional_categories").doc(id).get()));
   if (categorySnapshots.some((snapshot) => !snapshot.exists)) {
     throw new DevotionalDatabaseError("All devotional categories must be initialized before release generation", 409, "CATEGORIES_NOT_INITIALIZED");
@@ -447,6 +474,9 @@ async function captureReleaseSource(db) {
       contentId: entry.contentId,
       approvedRevision: entry.publishedRevision,
       categoryId: revision.categoryId,
+      topicId: revision.topicId ?? null,
+      topicLabelEn: revision.topicLabelEn ?? null,
+      topicLabelKn: revision.topicLabelKn ?? null,
       headingEn: revision.headingEn,
       headingKn: revision.headingKn,
       textArabic: revision.textArabic,
@@ -467,7 +497,7 @@ async function captureReleaseSource(db) {
   const orderedItems = sortDevotionalEntries(items);
   const categoryCounts = Object.fromEntries(DEVOTIONAL_CATEGORY_IDS.map((id) => [id, 0]));
   orderedItems.forEach((item) => { categoryCounts[item.categoryId] += 1; });
-  return { categories, items: orderedItems, categoryCounts, contentDigest: devotionalReleaseDigest(orderedItems, categories) };
+  return { categories, items: orderedItems, topicMetadata, categoryCounts, contentDigest: devotionalReleaseDigest(orderedItems, categories, topicMetadata) };
 }
 
 async function writeReleaseItems(db, releaseIdValue, items, { failAfterItems = null } = {}) {
@@ -490,7 +520,7 @@ async function validateWrittenReleaseItems(db, releaseIdValue, source) {
   if (items.length !== source.items.length) {
     throw new DevotionalDatabaseError("Release item count changed during generation", 409, "RELEASE_ITEMS_INVALID");
   }
-  if (devotionalReleaseDigest(items, source.categories) !== source.contentDigest) {
+  if (devotionalReleaseDigest(items, source.categories, source.topicMetadata) !== source.contentDigest) {
     throw new DevotionalDatabaseError("Release item digest does not match the captured content", 409, "RELEASE_DIGEST_MISMATCH");
   }
   return items;
@@ -516,10 +546,40 @@ async function activateRelease(db, operation, actor, { rollbackReason = null } =
     }
     if (release.state !== "built") throw new DevotionalDatabaseError("Release is not complete", 409, "RELEASE_NOT_BUILT");
     const state = stateSnapshot.exists ? stateSnapshot.data() : defaultState();
-    if (state.approvalEpoch !== release.sourceApprovalEpoch) {
+    if (release.targetedChange?.type !== "topic" && state.approvalEpoch !== release.sourceApprovalEpoch) {
       throw new DevotionalDatabaseError("Approved content changed during release generation", 409, "RELEASE_STALE");
     }
     const current = currentSnapshot.exists ? currentSnapshot.data() : null;
+    if (release.targetedChange) {
+      const activeReleaseId = current?.releaseId ?? null;
+      if (activeReleaseId !== (release.baselineReleaseId ?? null)) {
+        throw new DevotionalDatabaseError("The active library changed during this publication. Retry to apply the entry change to the latest release.", 409, "RELEASE_BASE_STALE", {
+          retryable: true,
+          expectedReleaseId: release.baselineReleaseId ?? null,
+          actualReleaseId: activeReleaseId,
+        });
+      }
+      if (release.targetedChange.type === "topic") {
+        const topicRef = db.collection(DEVOTIONAL_TOPIC_COLLECTION).doc(release.targetedChange.topicId);
+        const topicSnapshot = await transaction.get(topicRef);
+        const currentRevision = topicSnapshot.exists ? topicSnapshot.data().topicRevision ?? 1 : null;
+        if (currentRevision !== release.targetedChange.topicRevision) {
+          throw new DevotionalDatabaseError("The topic changed during publication. Retry the topic update.", 409, "TOPIC_REVISION_STALE", { retryable: true });
+        }
+      } else {
+        const targetRef = db.collection(DEVOTIONAL_COLLECTION).doc(release.targetedChange.contentId);
+        const targetSnapshot = await transaction.get(targetRef);
+        if (!targetSnapshot.exists) throw new DevotionalDatabaseError("The devotional entry no longer exists", 409, "TARGET_ENTRY_STALE");
+        const target = targetSnapshot.data();
+        const expectedTargetState = release.targetedChange.action === "publish"
+          ? target.status === DEVOTIONAL_STATUS.PUBLISHED && target.publishedRevision === release.targetedChange.targetRevision
+          : target.status === release.targetedChange.action
+            && target.contentRevision === release.targetedChange.expectedContentRevision;
+        if (!expectedTargetState) {
+          throw new DevotionalDatabaseError("The devotional entry changed during publication. Reload it and retry.", 409, "TARGET_ENTRY_STALE", { retryable: true });
+        }
+      }
+    }
     if (current?.releaseNumber > release.releaseNumber) {
       transaction.update(releaseDocument, { state: "superseded", supersededAt: FieldValue.serverTimestamp(), supersededBy: current.releaseId });
       transaction.set(opDocument, { state: "superseded", completedAt: FieldValue.serverTimestamp() }, { merge: true });
@@ -528,8 +588,21 @@ async function activateRelease(db, operation, actor, { rollbackReason = null } =
     }
     if (current?.contentDigest === release.contentDigest) {
       transaction.update(releaseDocument, { state: "superseded", supersededAt: FieldValue.serverTimestamp(), supersededBy: current.releaseId });
-      transaction.set(opDocument, { state: "superseded", completedAt: FieldValue.serverTimestamp() }, { merge: true });
-      result = { state: "superseded", releaseId: operation.releaseId, releaseNumber: release.releaseNumber };
+      const duplicateTargetedPublication = Boolean(release.targetedChange);
+      transaction.set(opDocument, {
+        state: duplicateTargetedPublication ? "active" : "superseded",
+        completedAt: FieldValue.serverTimestamp(),
+        ...(duplicateTargetedPublication ? { activeReleaseId: current.releaseId } : {}),
+      }, { merge: true });
+      if (release.targetedChange?.type === "topic") {
+        transaction.update(db.collection(DEVOTIONAL_TOPIC_COLLECTION).doc(release.targetedChange.topicId), {
+          publishedTopicRevision: release.targetedChange.topicRevision,
+          publishedAt: FieldValue.serverTimestamp(),
+        });
+      }
+      result = duplicateTargetedPublication
+        ? { state: "active", releaseId: current.releaseId, releaseNumber: current.releaseNumber, unchanged: true }
+        : { state: "superseded", releaseId: operation.releaseId, releaseNumber: release.releaseNumber };
       return;
     }
     const pointer = {
@@ -550,6 +623,12 @@ async function activateRelease(db, operation, actor, { rollbackReason = null } =
     });
     transaction.set(currentDocument, pointer);
     transaction.set(opDocument, { state: "active", completedAt: FieldValue.serverTimestamp() }, { merge: true });
+    if (release.targetedChange?.type === "topic") {
+      transaction.update(db.collection(DEVOTIONAL_TOPIC_COLLECTION).doc(release.targetedChange.topicId), {
+        publishedTopicRevision: release.targetedChange.topicRevision,
+        publishedAt: FieldValue.serverTimestamp(),
+      });
+    }
     if (release.sourceReleaseId) {
       transaction.set(stateDocument, {
         rollbackLock: {
@@ -576,6 +655,211 @@ async function activateRelease(db, operation, actor, { rollbackReason = null } =
   return result;
 }
 
+async function captureTargetedReleaseSource(db, targetedChange) {
+  const currentSnapshot = await currentRef(db).get();
+  let categories;
+  let items = [];
+  if (currentSnapshot.exists) {
+    const current = currentSnapshot.data();
+    const activeReleaseRef = releaseRef(db, current.releaseId);
+    const activeReleaseSnapshot = await activeReleaseRef.get();
+    if (!activeReleaseSnapshot.exists || activeReleaseSnapshot.data().state !== "active") {
+      throw new DevotionalDatabaseError("The active devotional release is unavailable", 409, "ACTIVE_RELEASE_UNAVAILABLE", { retryable: true });
+    }
+    categories = activeReleaseSnapshot.data().categoryMetadata;
+    if (!Array.isArray(categories) || categories.length !== DEVOTIONAL_CATEGORY_IDS.length) {
+      throw new DevotionalDatabaseError("The active devotional release has incomplete category metadata", 409, "ACTIVE_RELEASE_INVALID");
+    }
+    const itemSnapshot = await activeReleaseRef.collection("items").get();
+    items = itemSnapshot.docs.map((doc) => ({ contentId: doc.id, ...doc.data() }));
+    const orderedBaseline = sortDevotionalEntries(items);
+    if (orderedBaseline.length !== current.contentCount
+      || devotionalReleaseDigest(orderedBaseline, categories, activeReleaseSnapshot.data().topicMetadata) !== current.contentDigest) {
+      throw new DevotionalDatabaseError("The active devotional release failed integrity validation", 409, "ACTIVE_RELEASE_INVALID");
+    }
+    items = orderedBaseline;
+  } else {
+    const categorySnapshots = await Promise.all(DEVOTIONAL_CATEGORY_IDS.map((id) => db.collection("devotional_categories").doc(id).get()));
+    if (categorySnapshots.some((snapshot) => !snapshot.exists)) {
+      throw new DevotionalDatabaseError("All devotional categories must be initialized before publication", 409, "CATEGORIES_NOT_INITIALIZED");
+    }
+    categories = categorySnapshots.map((snapshot) => ({
+      categoryId: snapshot.id,
+      labelEn: snapshot.data().labelEn,
+      labelKn: snapshot.data().labelKn,
+      displayOrder: snapshot.data().displayOrder,
+      active: snapshot.data().active === true,
+    }));
+  }
+
+  const byContentId = new Map(items.map((item) => [item.contentId, item]));
+  const topicMetadata = await readActiveDevotionalTopicMetadata(db);
+  if (targetedChange.type === "topic") {
+    const topicSnapshot = await db.collection(DEVOTIONAL_TOPIC_COLLECTION).doc(targetedChange.topicId).get();
+    if (!topicSnapshot.exists || (topicSnapshot.data().topicRevision ?? 1) !== targetedChange.topicRevision) {
+      throw new DevotionalDatabaseError("The topic changed while its release was being prepared. Retry the topic update.", 409, "TOPIC_REVISION_STALE", { retryable: true });
+    }
+  } else if (targetedChange.action === "publish") {
+    const targetRef = db.collection(DEVOTIONAL_COLLECTION).doc(targetedChange.contentId);
+    const targetSnapshot = await targetRef.get();
+    if (!targetSnapshot.exists) throw new DevotionalDatabaseError("Devotional entry not found", 404, "NOT_FOUND");
+    const target = targetSnapshot.data();
+    if (target.status !== DEVOTIONAL_STATUS.PUBLISHED || target.publishedRevision !== targetedChange.targetRevision) {
+      throw new DevotionalDatabaseError("The requested devotional revision is no longer approved", 409, "TARGET_ENTRY_STALE", { retryable: true });
+    }
+    const revisionSnapshot = await targetRef.collection("revisions").doc(targetedChange.targetRevision).get();
+    if (!revisionSnapshot.exists) throw new DevotionalDatabaseError("The approved devotional revision does not exist", 409, "REVISION_NOT_FOUND");
+    const revision = revisionSnapshot.data();
+    if (revision.contentId !== targetedChange.contentId || revision.revisionId !== targetedChange.targetRevision) {
+      throw new DevotionalDatabaseError("The approved devotional revision reference is inconsistent", 409, "REVISION_MISMATCH");
+    }
+    const category = categories.find((item) => item.categoryId === revision.categoryId);
+    if (!category) throw new DevotionalDatabaseError("Approved revision references an unknown category", 409, "CATEGORY_NOT_FOUND");
+    const item = {
+      contentId: target.contentId,
+      approvedRevision: targetedChange.targetRevision,
+      categoryId: revision.categoryId,
+      topicId: revision.topicId ?? null,
+      topicLabelEn: revision.topicLabelEn ?? null,
+      topicLabelKn: revision.topicLabelKn ?? null,
+      headingEn: revision.headingEn,
+      headingKn: revision.headingKn,
+      textArabic: revision.textArabic,
+      sourceReference: revision.sourceReference ?? null,
+      displayOrder: revision.displayOrder,
+      category,
+    };
+    const validation = validateDevotionalEntry({
+      ...item,
+      status: DEVOTIONAL_STATUS.PUBLISHED,
+      contentRevision: targetedChange.targetRevision,
+      publishedRevision: targetedChange.targetRevision,
+      sourceFingerprint: devotionalFingerprint(item),
+    }, { requireIdentity: true, requireRevisions: true });
+    if (!validation.valid) throw validationError(validation);
+    byContentId.set(targetedChange.contentId, item);
+  } else {
+    byContentId.delete(targetedChange.contentId);
+  }
+
+  const orderedItems = sortDevotionalEntries([...byContentId.values()]);
+  const categoryCounts = Object.fromEntries(DEVOTIONAL_CATEGORY_IDS.map((id) => [id, 0]));
+  orderedItems.forEach((item) => { categoryCounts[item.categoryId] += 1; });
+  return { categories, items: orderedItems, topicMetadata, categoryCounts, contentDigest: devotionalReleaseDigest(orderedItems, categories, topicMetadata) };
+}
+
+export async function publishDevotionalEntryChange(dbValue, contentId, {
+  actor: actorInput,
+  action,
+  expectedContentRevision,
+  operationId,
+  failAfterItems = null,
+} = {}) {
+  const db = database(dbValue);
+  const actor = actorValue(actorInput);
+  if (!["publish", "unpublish", "archive"].includes(action)) {
+    throw new DevotionalDatabaseError("A supported publication action is required", 400, "INVALID_ACTION");
+  }
+  assertOperationId(operationId);
+  assertContentId(contentId);
+  assertRevisionId(expectedContentRevision);
+
+  const targetedChange = {
+    contentId,
+    action,
+    expectedContentRevision,
+    targetRevision: action === "publish" ? expectedContentRevision : null,
+  };
+  const opSnapshot = await operationRef(db, operationId).get();
+  let operation = opSnapshot.exists ? { id: opSnapshot.id, ...opSnapshot.data() } : null;
+  if (operation && JSON.stringify(operation.targetedChange || null) !== JSON.stringify(targetedChange)) {
+    throw new DevotionalDatabaseError("This publication operation ID was already used for a different entry action", 409, "OPERATION_ID_REUSED");
+  }
+  if (operation && ["active", "superseded"].includes(operation.state)) {
+    return { ...operation, releaseId: operation.activeReleaseId || operation.releaseId, entry: await getEntry(db, contentId) };
+  }
+  if (operation?.state === "failed") {
+    throw new DevotionalDatabaseError("This publication attempt failed. Start a new retry operation.", 409, "PUBLICATION_RETRY_REQUIRED", { retryable: true });
+  }
+
+  if (!operation) {
+    const lifecycle = action === "publish" ? publishDevotionalRevision
+      : action === "unpublish" ? unpublishDevotionalEntry : archiveDevotionalEntry;
+    const lifecycleResultValue = await lifecycle(db, contentId, { actor, expectedContentRevision });
+    operation = await beginRelease(db, actor, operationId, { targetedChange });
+    if (["active", "superseded", "failed"].includes(operation.state)) return operation;
+    operation.lifecycleResult = lifecycleResultValue;
+  }
+
+  try {
+    const source = await captureTargetedReleaseSource(db, operation.targetedChange);
+    await writeReleaseItems(db, operation.releaseId, source.items, { failAfterItems });
+    await validateWrittenReleaseItems(db, operation.releaseId, source);
+    await releaseRef(db, operation.releaseId).update({
+      state: "built",
+      contentCount: source.items.length,
+      categoryCounts: source.categoryCounts,
+      categoryMetadata: source.categories,
+      topicMetadata: source.topicMetadata,
+      contentDigest: source.contentDigest,
+      builtAt: FieldValue.serverTimestamp(),
+    });
+    const activated = await activateRelease(db, { ...operation, state: "built" }, actor);
+    if (activated.state !== "active") {
+      throw new DevotionalDatabaseError("The targeted release was not activated. Retry against the current library.", 409, "RELEASE_BASE_STALE", { retryable: true });
+    }
+    return { ...activated, entry: await getEntry(db, contentId) };
+  } catch (error) {
+    return failRelease(db, operation.releaseId, operation.operationId, actor, error);
+  }
+}
+
+export async function publishDevotionalTopicChange(dbValue, topicId, {
+  actor: actorInput,
+  topicRevision,
+  operationId,
+  failAfterItems = null,
+} = {}) {
+  const db = database(dbValue);
+  const actor = actorValue(actorInput);
+  if (typeof topicId !== "string" || !/^[a-z0-9][a-z0-9_-]{0,80}$/.test(topicId)
+    || !Number.isSafeInteger(topicRevision) || topicRevision < 1) {
+    throw new DevotionalDatabaseError("A valid topic revision is required", 400, "INVALID_TOPIC_REVISION");
+  }
+  assertOperationId(operationId);
+  const targetedChange = { type: "topic", topicId, topicRevision };
+  const opSnapshot = await operationRef(db, operationId).get();
+  let operation = opSnapshot.exists ? { id: opSnapshot.id, ...opSnapshot.data() } : null;
+  if (operation && JSON.stringify(operation.targetedChange || null) !== JSON.stringify(targetedChange)) {
+    throw new DevotionalDatabaseError("This publication operation ID was already used for a different topic revision", 409, "OPERATION_ID_REUSED");
+  }
+  if (operation && ["active", "superseded"].includes(operation.state)) return operation;
+  if (operation?.state === "failed") {
+    throw new DevotionalDatabaseError("This topic publication failed. Start a new retry operation.", 409, "PUBLICATION_RETRY_REQUIRED", { retryable: true });
+  }
+  operation ||= await beginRelease(db, actor, operationId, { targetedChange });
+  if (["active", "superseded", "failed"].includes(operation.state)) return operation;
+  try {
+    const source = await captureTargetedReleaseSource(db, operation.targetedChange);
+    await writeReleaseItems(db, operation.releaseId, source.items, { failAfterItems });
+    await validateWrittenReleaseItems(db, operation.releaseId, source);
+    await releaseRef(db, operation.releaseId).update({
+      state: "built",
+      contentCount: source.items.length,
+      categoryCounts: source.categoryCounts,
+      categoryMetadata: source.categories,
+      topicMetadata: source.topicMetadata,
+      contentDigest: source.contentDigest,
+      builtAt: FieldValue.serverTimestamp(),
+    });
+    const activated = await activateRelease(db, { ...operation, state: "built" }, actor);
+    if (activated.state !== "active") throw new DevotionalDatabaseError("The topic update was saved but its release was not activated. Retry it against the current library.", 409, "RELEASE_BASE_STALE", { retryable: true });
+    return activated;
+  } catch (error) {
+    return failRelease(db, operation.releaseId, operation.operationId, actor, error);
+  }
+}
+
 export async function generateDevotionalPublicationRelease(dbValue, {
   actor: actorInput,
   operationId,
@@ -595,6 +879,7 @@ export async function generateDevotionalPublicationRelease(dbValue, {
       contentCount: source.items.length,
       categoryCounts: source.categoryCounts,
       categoryMetadata: source.categories,
+      topicMetadata: source.topicMetadata,
       contentDigest: source.contentDigest,
       builtAt: FieldValue.serverTimestamp(),
     });
@@ -615,7 +900,7 @@ async function loadReleaseItems(db, sourceReleaseId) {
   if (!Array.isArray(categories) || categories.length !== DEVOTIONAL_CATEGORY_IDS.length) {
     throw new DevotionalDatabaseError("Rollback source has incomplete category metadata", 409, "INVALID_ROLLBACK_SOURCE");
   }
-  return { source: sourceSnapshot.data(), items: sortDevotionalEntries(items), categories };
+  return { source: sourceSnapshot.data(), items: sortDevotionalEntries(items), categories, topicMetadata: sourceSnapshot.data().topicMetadata };
 }
 
 export async function rollbackDevotionalRelease(dbValue, sourceReleaseId, {
@@ -634,14 +919,15 @@ export async function rollbackDevotionalRelease(dbValue, sourceReleaseId, {
   try {
     const source = await loadReleaseItems(db, sourceReleaseId);
     await writeReleaseItems(db, operation.releaseId, source.items, { failAfterItems });
-    const digest = devotionalReleaseDigest(source.items, source.categories);
+    const digest = devotionalReleaseDigest(source.items, source.categories, source.topicMetadata);
     if (digest !== source.source.contentDigest) throw new DevotionalDatabaseError("Rollback source digest is invalid", 409, "INVALID_ROLLBACK_SOURCE");
-    await validateWrittenReleaseItems(db, operation.releaseId, { items: source.items, categories: source.categories, contentDigest: digest });
+    await validateWrittenReleaseItems(db, operation.releaseId, { items: source.items, categories: source.categories, topicMetadata: source.topicMetadata, contentDigest: digest });
     await releaseRef(db, operation.releaseId).update({
       state: "built",
       contentCount: source.items.length,
       categoryCounts: source.source.categoryCounts,
       categoryMetadata: source.categories,
+      ...(source.topicMetadata === undefined ? {} : { topicMetadata: source.topicMetadata }),
       contentDigest: digest,
       sourceReleaseId,
       rollbackReason: reason,

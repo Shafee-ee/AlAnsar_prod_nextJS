@@ -1,0 +1,36 @@
+import { FieldValue } from "firebase-admin/firestore";
+import { adminDB } from "@/lib/firebaseAdmin";
+import { DEVOTIONAL_TOPIC_COLLECTION, validateTopic } from "@/lib/devotionalTopics";
+import { DevotionalDatabaseError } from "@/lib/devotionalDatabase";
+import { publishDevotionalTopicChange } from "@/lib/devotionalPublication";
+import { ROLE } from "@/lib/roles";
+import { readJson, withDevotionalAdmin } from "@/lib/devotionalAdmin";
+
+export const GET = withDevotionalAdmin([ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADMIN], async (request) => {
+  const categoryId = new URL(request.url).searchParams.get("categoryId");
+  const snapshot = await adminDB.collection(DEVOTIONAL_TOPIC_COLLECTION).get();
+  const topics = snapshot.docs.map((doc) => ({ topicId: doc.id, ...doc.data() }))
+    .map((topic) => ({ ...topic, pendingPublication: (topic.topicRevision ?? 1) !== (topic.publishedTopicRevision ?? 0) }))
+    .filter((topic) => !categoryId || topic.categoryId === categoryId)
+    .filter((topic) => topic.active !== false || topic.pendingPublication)
+    .sort((a, b) => a.categoryId.localeCompare(b.categoryId) || a.displayOrder - b.displayOrder || a.topicId.localeCompare(b.topicId));
+  return Response.json({ topics }, { headers: { "Cache-Control": "private, no-store" } });
+});
+
+export const POST = withDevotionalAdmin([ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADMIN], async (request, { actor }) => {
+  const body = await readJson(request);
+  if (typeof body.operationId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(body.operationId)) return Response.json({ error: { code: "INVALID_OPERATION_ID", message: "A publication operation ID is required." } }, { status: 400 });
+  if (!validateTopic(body)) return Response.json({ error: { code: "INVALID_TOPIC", message: "Provide a category, topic ID, English and Kannada labels, and a positive display order." } }, { status: 400 });
+  const ref = adminDB.collection(DEVOTIONAL_TOPIC_COLLECTION).doc(body.topicId);
+  await adminDB.runTransaction(async (transaction) => {
+    const existing = await transaction.get(ref);
+    if (existing.exists) throw new DevotionalDatabaseError("That topic ID already exists.", 409, "TOPIC_EXISTS");
+    transaction.create(ref, { topicId: body.topicId, categoryId: body.categoryId, labelEn: body.labelEn.trim(), labelKn: body.labelKn.trim(), displayOrder: body.displayOrder, topicRevision: 1, active: true, createdBy: actor.uid, updatedBy: actor.uid, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  });
+  try {
+    const publication = await publishDevotionalTopicChange(undefined, body.topicId, { actor, topicRevision: 1, operationId: body.operationId });
+    return Response.json({ topicId: body.topicId, topicRevision: 1, publication }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
+  } catch (error) {
+    return Response.json({ error: { code: error?.code || "TOPIC_PUBLICATION_FAILED", message: "The topic was saved but its library update did not activate. Retry publishing the saved topic.", details: { retryable: true, topicRevision: 1 } } }, { status: error?.status || 409, headers: { "Cache-Control": "private, no-store" } });
+  }
+});

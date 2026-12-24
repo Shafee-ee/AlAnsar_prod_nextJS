@@ -1698,6 +1698,63 @@ All implementation progress, technical decisions, test results and blockers must
 
 ---
 
+### SC-002.15 — Devotional scope revision: editorial publication, topics and source content
+
+**Status:** Client-approved scope revision recorded 24 December 2026. Historical SC-002 requirements above remain preserved; this revision supersedes only conflicting devotional administration and content-entry details.
+
+#### SC-002.15.1 — Simplified website publication workflow
+
+- Individual entry creation is the primary administration workflow. The primary creation actions are **Save draft** and **Publish**, with the intended sequence Add entry → Enter content → Review preview → Publish.
+- Separate manual approval and library-release activation are removed from the normal editorial workflow. One Publish action must orchestrate the existing authorization, revision validation, approval, release generation and activation operations.
+- Excel bulk upload remains available as a secondary website feature. Its processing logic is outside the current implementation task.
+- Preserve versioned backend records, release history, recovery/rollback and offline library synchronization. Draft saves must not publish.
+- Existing published entries expose **Save changes**, **Unpublish** and **Archive**; drafts expose **Save draft**, **Publish** and **Archive**; archived entries retain an appropriate recovery action.
+- Publication must be idempotent under repeated clicks, safe under concurrent edits, tied to the exact saved revision and report success only after release activation. Partial failures must retain saved content, preserve the previous active release and expose a retry path. Unrelated drafts and pending changes must not enter the release.
+- The editor retains existing fields and reader-facing preview. Suggest the next available display order in the selected category while allowing a manual override.
+- The dashboard makes **Add entry** primary and keeps bulk upload available but collapsed by default. Normal editorial views hide technical revision identifiers. Advanced release history, recovery and technical publication controls remain available in an advanced section. User-facing states are Draft, Published and Archived, with clear pending/failed indicators where applicable.
+
+#### SC-002.15.2 — Topics
+
+Preserve the existing eleven devotional categories: Adkar, Dua, Swalath, Aurad, Prayer, Moulid, Qasida / Baith, Rathib / Mala, Jalsa, Hajj / Umrah and Ramadan. Add topics within categories. Dua examples are Travelling, Eating, Toilet and Sleeping; Adkar examples are Morning Adkar, Evening Adkar and Adkar after Salah. Each category page displays horizontally scrollable topic chips with **All** selected by default. Topic labels support English and Kannada; devotional Arabic content remains Arabic. Imports preserve the source dataset's topic groupings.
+
+#### SC-002.15.3 — External devotional sources
+
+- Research reliable devotional datasets, including Hisnul Muslim, for reduced manual entry. The intended audience follows the Shafi'i school.
+- Verify source reliability, licensing and redistribution rights before importing or redistributing content.
+- Preserve source Arabic text, references and topic grouping; prepare English and Kannada headings; import entries as editable drafts for scholarly review.
+- Store imported entries independently in Firebase. Do not add a runtime dependency on an external devotional API.
+- External updates must not overwrite editorial corrections or restore deliberately deleted entries.
+- Identify inadequately covered categories and obtain scholar-approved sources for them.
+
+#### SC-002.15.4 — Devotional editorial management on both platforms
+
+Authorized admins and Ustaads receive devotional management capabilities on both website and mobile app, using the same backend, authorization rules and publication mechanisms. They can create, edit, publish and unpublish individual Duas; review/edit imported entries; delete and restore entries; create, rename, reorder and delete topics; move entries across categories/topics; reorder entries; and bulk-remove unwanted entries. Deleting a topic that contains entries requires explicit confirmation. Deletion is recoverable and editorial history is retained. On mobile, **Manage Devotionals** is under Profile and visible only to authorized users. Excel upload remains website-only. This scope is specifically devotional management and does not require the full website administration panel on mobile.
+
+#### SC-002.15.5 — Separate administration issue and pending details
+
+- **SC-002.15-I1:** Editorial comment moderation currently appears inside devotional administration and shows an Internal server error in production. Investigate the production failure and relocate moderation to an appropriate administration section as a separate issue. This task does not investigate or fix it.
+- **SC-002.15-P1:** Further client upload requirements are pending clarification. Record details when communicated; do not infer or implement them before then.
+
+#### SC-002.15.6 — Open Azkar dataset, bilingual topics and shared editorial access
+
+**Client direction:** Use `ModatherAli/open-azkar` as the initial candidate; preserve its source groupings, Arabic, identifiers, references and repetition counts. Reuse the Gemini translation pipeline to generate English/Kannada topic headings and entry titles and persist them with editable Firebase records. Keep imports as drafts, preserve editorial corrections and deleted-record tombstones across re-import, and do not create a runtime dependency on the upstream API.
+
+**Local implementation status (24 December 2026):** A pinned local source bundle and read-only dry-run report cover 392 records from adhkar, Quranic dua, Sunnah dua and ruqyah. All 133 adhkar source groups remain represented. Source classifications and missing references are flagged for scholar review. The 82 Names of Allah are excluded pending a scholar-approved classification. An authenticated, repeat-safe batched import endpoint saves bilingual headings, source metadata and Arabic-preserving drafts; it was not run against Firebase during implementation. Website topic management and bilingual reader chips are implemented, with authorized Ustaads/admins entering the same devotional editor from Profile on mobile. External import remains admin-only.
+
+**Licensing evidence:** The upstream checked-in LICENSE declares CC0 1.0. GitHub's repository metadata is unclassified (`other` / `NOASSERTION`), so individual source/reference attribution and redistribution review remains required. See `docs/reports/open-azkar-dry-run.md` for file counts, gaps and pinned source links.
+
+**Review limitation:** Translations are generated by Gemini and remain editable, but translation correctness and Shafi'i suitability require scholar review before publication. Topic label changes use a separate topic-only targeted release over the active snapshot. They do not require republishing associated entries and do not include unrelated drafts.
+
+#### Current implementation boundary and release-architecture blocker
+
+The current task is limited to the simplified website upload/publication workflow. Topics, source dataset research/import, mobile editorial access, moderation relocation/investigation and pending upload requirements are not part of it.
+
+The current release architecture cannot safely meet per-entry Publish as specified without an architectural change: `captureReleaseSource()` in `src/lib/devotionalPublication.js` selects every Firestore entry with `status === published`, and lifecycle approval changes an entry to that status before the whole-library release is generated. Thus an entry-level Publish that calls the current release generator would include every other approved-but-not-yet-released revision, contrary to the requirement not to publish unrelated pending changes. No publication architecture or UI changes were made pending a proposed resolution.
+
+**Architecture approved by the client on 24 December 2026 and implemented in Stage 15.1:** retain full immutable release snapshots. A protected, idempotent entry-level orchestration builds from the active release items (or an empty baseline) and applies only the requested entry's exact validated revision, or removes only that entry for unpublish/archive. Activation rechecks the baseline release pointer, the lifecycle state and target revision; a stale concurrent change fails safely with a retryable conflict. Failed attempts retain editorial content and the old active pointer. Existing release history, rollback/recovery and local synchronization continue to use the same immutable full-release format. Focused regression cases were added; emulator-backed cases remain gated because no emulator was started.
+
+---
+
 ## SC-003 — Islamic Daily Utilities, Daily Routine, Streaks and XP
 
 **Status:** LOCKED — Functional scope agreed

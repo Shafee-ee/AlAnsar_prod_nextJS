@@ -199,7 +199,7 @@ export default function QnaContent({ id, data, lang }) {
           <div className="mt-8 flex justify-center">
             <QnaShareButton id={id} lang={lang} />
           </div>
-          <EditorialEngagement type="qna" id={id} />
+          <EditorialEngagement type="qna" id={id} language={lang} />
 
           {/* RELATED */}
           {(relatedLoading || relatedQuestions.length > 0) && (

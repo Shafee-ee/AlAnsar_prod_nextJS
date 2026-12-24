@@ -33,7 +33,7 @@ export default function DigiPaperReader({ slug, title, filters }) {
       ) : (
         <p role="status" className="p-4 text-[#142C54]">{t.missing}</p>
       )}
-      {slug && <div className="shrink-0 px-4 pb-4"><EditorialEngagement type="digipaper" id={slug} /></div>}
+      {slug && <div className="shrink-0 px-4 pb-4"><EditorialEngagement type="digipaper" id={slug} language={language} /></div>}
     </main>
   );
 }

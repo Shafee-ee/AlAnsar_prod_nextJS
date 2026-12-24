@@ -5,10 +5,9 @@ import { Heart, MessageCircle, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { useAuth } from "@/components/AuthProvider";
-import { useAppLanguage } from "../../AppLanguageContext";
 
-export default function EditorialEngagement({ type, id }) {
-  const { language } = useAppLanguage(); const { user } = useAuth(); const kn = language === "kn";
+export default function EditorialEngagement({ type, id, language = "en" }) {
+  const { user } = useAuth(); const kn = language === "kn";
   const [data, setData] = useState({ likeCount: 0, commentCount: 0, liked: false, comments: [] }); const [body, setBody] = useState(""); const [error, setError] = useState(null); const [busy, setBusy] = useState(false);
   useEffect(() => { const controller = new AbortController(); fetch(`/api/engagement?type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`, { signal: controller.signal, cache: "no-store" }).then((response) => response.ok ? response.json() : Promise.reject(new Error("unavailable"))).then(setData).catch(() => {}); return () => controller.abort(); }, [id, type]);
   async function action(actionName, extra = {}) { if (!user) return; setBusy(true); setError(null); try { const response = await authenticatedFetch("/api/engagement", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, id, action: actionName, ...extra }) }, user); const result = await response.json().catch(() => null); if (!response.ok) throw new Error(result?.error || "Unavailable"); setData((current) => ({ ...current, liked: actionName === "like", likeCount: Math.max(0, current.likeCount + (actionName === "like" ? 1 : -1)), commentCount: actionName === "comment" ? current.commentCount + 1 : current.commentCount })); if (actionName === "comment") { setBody(""); const refreshed = await fetch(`/api/engagement?type=${type}&id=${id}`, { cache: "no-store" }); if (refreshed.ok) setData(await refreshed.json()); } } catch (caught) { setError(caught.message); } finally { setBusy(false); } }

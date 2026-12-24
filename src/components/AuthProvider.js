@@ -6,7 +6,7 @@ import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { Capacitor } from "@capacitor/core";
 import { auth } from "@/lib/firebaseClient";
 import { authenticatedFetch, SESSION_CHECK_EVENT, SESSION_ERROR_CODES } from "@/lib/authenticatedFetch";
-import { isAdminRole } from "@/lib/roles";
+import { isAdminRole, isDevotionalEditorRole } from "@/lib/roles";
 import { clearNativePushTray, detachNativePush } from "@/app/app/features/notifications/nativePushClient";
 
 const AuthContext = createContext();
@@ -273,7 +273,7 @@ export default function AuthProviderWrapper({ children }) {
   const { user, profile, loading } = session;
   const role = profile?.role ?? null;
   return <AuthContext.Provider value={{
-    user, profile, role, loading, authReady: !loading, isAdmin: isAdminRole(role), needsProfileSetup: Boolean(profile?.profileSetupComplete === false && user?.providerData?.some((provider) => provider.providerId === "google.com")), login, register, googleSignIn, logout, retryProfile, sendVerificationEmail, refreshSession, saveDisplayName, saveProfileSetup, setPassword, verificationNotice,
+    user, profile, role, loading, authReady: !loading, isAdmin: isAdminRole(role), isDevotionalEditor: isDevotionalEditorRole(role), needsProfileSetup: Boolean(profile?.profileSetupComplete === false && user?.providerData?.some((provider) => provider.providerId === "google.com")), login, register, googleSignIn, logout, retryProfile, sendVerificationEmail, refreshSession, saveDisplayName, saveProfileSetup, setPassword, verificationNotice,
     authError: failure?.message ?? null, authErrorCode: failure?.code ?? null,
   }}>{children}</AuthContext.Provider>;
 }

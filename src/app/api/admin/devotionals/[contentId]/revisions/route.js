@@ -2,7 +2,7 @@ import { ROLE } from "@/lib/roles";
 import { decodeCursor, encodeCursor, parsePageSize, withDevotionalAdmin } from "@/lib/devotionalAdmin";
 import { listDevotionalRevisions } from "@/lib/devotionalDatabase";
 
-export const GET = withDevotionalAdmin([ROLE.ADMIN, ROLE.SUPERADMIN], async (request, { params }) => {
+export const GET = withDevotionalAdmin([ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADMIN], async (request, { params }) => {
   const { contentId } = await params;
   const query = new URL(request.url).searchParams;
   const cursor = decodeCursor(query.get("cursor"));

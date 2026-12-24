@@ -1,0 +1,49 @@
+import { createHash } from "node:crypto";
+import { DEVOTIONAL_CATEGORIES } from "./devotionalCategories.js";
+
+export const DEVOTIONAL_TOPIC_COLLECTION = "devotional_topics";
+
+export const BASE_DEVOTIONAL_TOPICS = Object.freeze([
+  ["adkar", "morning-adkar", "Morning Adkar", "ಬೆಳಗಿನ ಅದ್ಕಾರ್"],
+  ["adkar", "evening-adkar", "Evening Adkar", "ಸಂಜೆಯ ಅದ್ಕಾರ್"],
+  ["adkar", "after-salah", "Adkar after Salah", "ನಮಾಝಿನ ನಂತರದ ಅದ್ಕಾರ್"],
+  ["dua", "travelling", "Travelling", "ಪ್ರಯಾಣ"],
+  ["dua", "eating", "Eating", "ಊಟ"],
+  ["dua", "toilet", "Toilet", "ಶೌಚಾಲಯ"],
+  ["dua", "sleeping", "Sleeping", "ನಿದ್ರೆ"],
+  ["swalath", "general-swalath", "General Swalath", "ಸಾಮಾನ್ಯ ಸ್ವಲಾತ್"],
+  ["aurad", "general-aurad", "General Aurad", "ಸಾಮಾನ್ಯ ಔರಾದ್"],
+  ["prayer", "general-prayer", "General Prayer", "ಸಾಮಾನ್ಯ ಪ್ರಾರ್ಥನೆ"],
+  ["moulid", "general-moulid", "General Moulid", "ಸಾಮಾನ್ಯ ಮೌಲಿದ್"],
+  ["qasida-baith", "general-qasida-baith", "General Qasida / Baith", "ಸಾಮಾನ್ಯ ಖಸೀದ / ಬೈತ್"],
+  ["rathib-mala", "general-rathib-mala", "General Rathib / Mala", "ಸಾಮಾನ್ಯ ರಾತಿಬ್ / ಮಾಲ"],
+  ["jalsa", "general-jalsa", "General Jalsa", "ಸಾಮಾನ್ಯ ಜಲ್ಸಾ"],
+  ["hajj-umrah", "general-hajj-umrah", "General Hajj / Umrah", "ಸಾಮಾನ್ಯ ಹಜ್ಜ್ / ಉಮ್ರಾ"],
+  ["ramadan", "general-ramadan", "General Ramadan", "ಸಾಮಾನ್ಯ ರಮದಾನ್"],
+].map(([categoryId, topicId, labelEn, labelKn], index) => Object.freeze({ categoryId, topicId, labelEn, labelKn, displayOrder: index + 1 })));
+
+export function openAzkarTopicId(categoryId, sourceTopic) {
+  const digest = createHash("sha256").update(`${categoryId}\n${sourceTopic}`, "utf8").digest("hex").slice(0, 16);
+  return `openazkar_${digest}`;
+}
+
+export function topicLabel(topic, language) {
+  return language === "kn" ? topic.labelKn : topic.labelEn;
+}
+
+export async function readActiveDevotionalTopicMetadata(db) {
+  const snapshot = await db.collection(DEVOTIONAL_TOPIC_COLLECTION).get();
+  return snapshot.docs.map((doc) => ({ topicId: doc.id, ...doc.data() }))
+    .filter((topic) => topic.active !== false)
+    .map(({ topicId, categoryId, labelEn, labelKn, displayOrder }) => ({ topicId, categoryId, labelEn, labelKn, displayOrder, active: true }))
+    .sort((left, right) => left.categoryId.localeCompare(right.categoryId) || left.displayOrder - right.displayOrder || left.topicId.localeCompare(right.topicId));
+}
+
+export function validateTopic(input) {
+  if (!input || !DEVOTIONAL_CATEGORIES.some((category) => category.id === input.categoryId)
+    || typeof input.topicId !== "string" || !/^[a-z0-9][a-z0-9_-]{0,80}$/.test(input.topicId)
+    || typeof input.labelEn !== "string" || !input.labelEn.trim()
+    || typeof input.labelKn !== "string" || !input.labelKn.trim()
+    || !Number.isInteger(input.displayOrder) || input.displayOrder < 1) return false;
+  return true;
+}

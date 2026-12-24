@@ -41,6 +41,7 @@ export function validateDevotionalSnapshot(snapshot) {
     previousOrder = { categoryId: entry.categoryId, order: entry.displayOrder };
   }
   if (snapshot.entries.length !== snapshot.contentCount || typeof snapshot.contentDigest !== "string") throw new Error("The devotional release metadata is invalid");
+  if (snapshot.topics !== undefined && (!Array.isArray(snapshot.topics) || snapshot.topics.some((topic) => !topic || typeof topic.topicId !== "string" || !categories.has(topic.categoryId) || typeof topic.labelEn !== "string" || typeof topic.labelKn !== "string" || !Number.isInteger(topic.displayOrder) || topic.displayOrder < 1))) throw new Error("The devotional topics are invalid");
   return snapshot;
 }
 

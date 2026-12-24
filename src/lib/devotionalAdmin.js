@@ -37,8 +37,8 @@ function database(value) {
 
 export function actorFromIdentity(identity) {
   const role = identity?.roles?.[0];
-  if (typeof identity?.uid !== "string" || !identity.uid || ![ROLE.ADMIN, ROLE.SUPERADMIN].includes(role)) {
-    throw new DevotionalAdminError("An authorized admin actor is required", 403, "ACTOR_REQUIRED");
+  if (typeof identity?.uid !== "string" || !identity.uid || ![ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADMIN].includes(role)) {
+    throw new DevotionalAdminError("An authorized devotional editor is required", 403, "ACTOR_REQUIRED");
   }
   return { uid: identity.uid, role };
 }
@@ -159,8 +159,9 @@ export async function readAdminCategories(dbValue = undefined) {
 
 function releaseProjection(releaseItem, entry) {
   if (!entry) return "unpublished";
-  if (entry.status === DEVOTIONAL_STATUS.ARCHIVED) return "archived";
-  if (entry.status === DEVOTIONAL_STATUS.UNPUBLISHED) return "unpublished";
+  if (entry.status === DEVOTIONAL_STATUS.ARCHIVED || entry.status === DEVOTIONAL_STATUS.UNPUBLISHED) {
+    return releaseItem ? "removal_pending" : entry.status === DEVOTIONAL_STATUS.ARCHIVED ? "archived" : "unpublished";
+  }
   if (entry.status === DEVOTIONAL_STATUS.DRAFT) return "draft";
   if (entry.contentRevision !== entry.publishedRevision) return "unapproved_changes";
   if (!releaseItem || releaseItem.approvedRevision !== entry.publishedRevision) return "approved_awaiting_release";
@@ -249,6 +250,7 @@ export async function listAdminReleases(dbValue = undefined, { limit = 50 } = {}
     current: 0,
     approvedAwaitingRelease: 0,
     unapprovedChanges: 0,
+    removalPending: 0,
     draft: 0,
     unpublished: 0,
     archived: 0,
@@ -259,6 +261,7 @@ export async function listAdminReleases(dbValue = undefined, { limit = 50 } = {}
     if (state === "current") readiness.current += 1;
     else if (state === "approved_awaiting_release") readiness.approvedAwaitingRelease += 1;
     else if (state === "unapproved_changes") readiness.unapprovedChanges += 1;
+    else if (state === "removal_pending") readiness.removalPending += 1;
     else if (state === "draft") readiness.draft += 1;
     else if (state === "unpublished") readiness.unpublished += 1;
     else if (state === "archived") readiness.archived += 1;

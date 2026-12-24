@@ -702,7 +702,7 @@ export default function AppHome() {
               />
               <QnaShareButton id={selectedResult.id} lang={language} />
             </div>
-            <EditorialEngagement type="qna" id={selectedResult.id} />
+            <EditorialEngagement type="qna" id={selectedResult.id} language={language} />
           </article>
           {selectedResult.relatedQuestions?.length > 0 && (
             <section className="mt-6" aria-label={t.relatedQuestions}>
@@ -938,7 +938,7 @@ export default function AppHome() {
                       />
                       <QnaShareButton id={bestResult.id} lang={language} />
                     </div>
-                    <EditorialEngagement type="qna" id={bestResult.id} />
+                    <EditorialEngagement type="qna" id={bestResult.id} language={language} />
                   </article>
                 )}
                 {status === "done" && results.length > 0 && (

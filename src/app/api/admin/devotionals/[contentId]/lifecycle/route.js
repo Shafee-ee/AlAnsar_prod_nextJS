@@ -14,7 +14,7 @@ const actions = {
   restore: restoreArchivedDevotionalEntry,
 };
 
-export const POST = withDevotionalAdmin([ROLE.ADMIN, ROLE.SUPERADMIN], async (request, { actor, params }) => {
+export const POST = withDevotionalAdmin([ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADMIN], async (request, { actor, params }) => {
   const { contentId } = await params;
   const body = await readJson(request);
   if (typeof body.action !== "string" || !actions[body.action]) {

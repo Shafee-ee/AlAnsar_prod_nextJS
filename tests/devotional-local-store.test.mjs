@@ -10,6 +10,7 @@ function snapshot(overrides = {}) {
 
 test("published devotional snapshots validate their categories, IDs, ordering and counts", () => {
   assert.equal(validateDevotionalSnapshot(snapshot()).releaseId, "release_one");
+  assert.equal(validateDevotionalSnapshot(snapshot({ topics: [{ topicId: "morning", categoryId: "category-0", labelEn: "Morning", labelKn: "ಬೆಳಗ್ಗೆ", displayOrder: 1, active: true }] })).topics[0].labelKn, "ಬೆಳಗ್ಗೆ");
   assert.equal(DEVOTIONAL_LOCAL_DB, "alansar-devotional-library");
 });
 
@@ -17,4 +18,5 @@ test("invalid snapshots are rejected before local activation", () => {
   assert.throws(() => validateDevotionalSnapshot(snapshot({ contentCount: 2 })), /metadata/);
   assert.throws(() => validateDevotionalSnapshot(snapshot({ entries: [{ ...snapshot().entries[0], categoryId: "unknown" }] })), /entries/);
   assert.throws(() => validateDevotionalSnapshot(snapshot({ categories: snapshot().categories.slice(0, 10) })), /invalid/);
+  assert.throws(() => validateDevotionalSnapshot(snapshot({ topics: [{ topicId: "bad", categoryId: "unknown", labelEn: "Bad", labelKn: "ತಪ್ಪು", displayOrder: 1 }] })), /topics/);
 });

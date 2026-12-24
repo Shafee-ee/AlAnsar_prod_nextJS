@@ -1,6 +1,8 @@
 import DevotionalStatusBadge from "./DevotionalStatusBadge";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { authenticatedFetch } from "@/lib/authenticatedFetch";
 
 function formatDate(value) {
   if (!value) return "—";
@@ -8,8 +10,25 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
-export default function DevotionalList({ entries, categoryLabel }) {
+export default function DevotionalList({ entries, categoryLabel, user }) {
   const router = useRouter();
+  const [selected, setSelected] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  async function bulkRemove() {
+    const targets = entries.filter((entry) => selected.includes(entry.contentId));
+    if (!targets.length || !window.confirm(`Archive ${targets.length} selected entries? Published entries will be removed from the active library one at a time. Each result is recorded.`)) return;
+    setBusy(true); setNotice("");
+    try {
+      const response = await authenticatedFetch("/api/admin/devotionals/bulk-remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entries: targets.map((entry) => ({ contentId: entry.contentId, expectedContentRevision: entry.contentRevision })) }) }, user);
+      const body = await response.json();
+      if (!response.ok) throw new Error(body?.error?.message || "Bulk removal failed.");
+      setNotice(`${body.archived} archived; ${body.failed} failed. Refresh to see current states.`);
+      setSelected([]);
+    } catch (error) { setNotice(error.message); }
+    finally { setBusy(false); }
+  }
 
   function openEntry(event, contentId) {
     if (event.target.closest("a,button,input,select,textarea")) return;
@@ -24,10 +43,11 @@ export default function DevotionalList({ entries, categoryLabel }) {
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
+    <div className="overflow-x-auto rounded-xl bg-white shadow-sm">{selected.length > 0 && <div className="flex flex-wrap items-center gap-3 border-b p-3"><span>{selected.length} selected</span><button type="button" onClick={bulkRemove} disabled={busy} className="min-h-10 rounded-lg bg-red-700 px-4 font-semibold text-white disabled:opacity-50">{busy ? "Removing…" : "Archive selected"}</button><button type="button" onClick={() => setSelected([])} className="min-h-10 rounded-lg border px-3">Clear selection</button>{notice && <span role="status">{notice}</span>}</div>}
       <table className="min-w-full text-left text-sm">
         <thead className="border-b bg-gray-50 text-xs uppercase tracking-wide text-gray-600">
           <tr>
+            <th className="px-4 py-3"><span className="sr-only">Select</span></th>
             <th className="px-4 py-3">Headings</th>
             <th className="px-4 py-3">Category</th>
             <th className="px-4 py-3">Order</th>
@@ -42,14 +62,14 @@ export default function DevotionalList({ entries, categoryLabel }) {
               className="align-top cursor-pointer transition-colors hover:bg-slate-50 focus:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-slate-500"
               role="link"
               tabIndex={0}
-              aria-label={`Open devotional ${entry.headingEn || entry.contentId}`}
+              aria-label={`Open devotional ${entry.headingEn || "entry"}`}
               onClick={(event) => openEntry(event, entry.contentId)}
               onKeyDown={(event) => openEntryWithKeyboard(event, entry.contentId)}
             >
+              <td className="px-4 py-4"><input type="checkbox" aria-label={`Select ${entry.headingEn}`} checked={selected.includes(entry.contentId)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, entry.contentId] : current.filter((id) => id !== entry.contentId))} onClick={(event) => event.stopPropagation()} /></td>
               <td className="max-w-md px-4 py-4">
                 <Link className="font-semibold text-gray-900 hover:underline" href={`/admin/devotionals/${entry.contentId}`}>{entry.headingEn || "Untitled English heading"}</Link>
                 <div className="mt-1 text-gray-700" lang="kn">{entry.headingKn || "—"}</div>
-                <div className="mt-2 text-xs text-gray-500">ID: {entry.contentId}</div>
               </td>
               <td className="whitespace-nowrap px-4 py-4">{categoryLabel(entry.categoryId)}</td>
               <td className="px-4 py-4">{entry.displayOrder ?? "—"}</td>
@@ -59,6 +79,7 @@ export default function DevotionalList({ entries, categoryLabel }) {
           ))}
         </tbody>
       </table>
+      {notice && selected.length === 0 && <p role="status" className="border-t p-3 text-sm">{notice}</p>}
     </div>
   );
 }

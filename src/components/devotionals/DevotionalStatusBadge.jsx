@@ -1,9 +1,10 @@
 const STATUS_LABELS = Object.freeze({
   draft: "Draft",
   current: "Published",
-  unapproved_changes: "Published with unapproved changes",
-  approved_awaiting_release: "Approved, awaiting release",
-  unpublished: "Unpublished",
+  unapproved_changes: "Published · changes pending",
+  approved_awaiting_release: "Publication pending",
+  removal_pending: "Removal pending",
+  unpublished: "Draft",
   archived: "Archived",
 });
 
@@ -12,6 +13,7 @@ const STATUS_STYLES = Object.freeze({
   current: "bg-green-100 text-green-800",
   unapproved_changes: "bg-amber-100 text-amber-900",
   approved_awaiting_release: "bg-blue-100 text-blue-800",
+  removal_pending: "bg-amber-100 text-amber-900",
   unpublished: "bg-orange-100 text-orange-900",
   archived: "bg-gray-200 text-gray-700",
 });

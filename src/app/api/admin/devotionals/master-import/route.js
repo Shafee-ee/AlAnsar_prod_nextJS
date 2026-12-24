@@ -4,6 +4,7 @@ import { createDevotionalDraft, DEVOTIONAL_EXTERNAL_SOURCE_COLLECTION } from "@/
 import { DEVOTIONAL_TOPIC_COLLECTION } from "@/lib/devotionalTopics";
 import { MASTER_DEVOTIONAL_IMPORT_SOURCE, auditMasterDevotionalDataset, masterDatasetDigest, masterExternalSourceId, masterTopicId, readMasterDevotionalDataset } from "@/lib/masterDevotionalDataset";
 import { MASTER_CLEANUP_BACKUP_COLLECTION, MASTER_IMPORT_BATCH_LIMIT, readMasterDryRun } from "@/lib/masterDevotionalImport";
+import { isUnmodifiedOpenAzkarTopic } from "@/lib/openAzkarTopicCleanup";
 import { ROLE } from "@/lib/roles";
 import { readJson, withDevotionalAdmin } from "@/lib/devotionalAdmin";
 
@@ -113,17 +114,18 @@ export const POST = withDevotionalAdmin([ROLE.ADMIN, ROLE.SUPERADMIN], async (re
       });
     }
     let topicsRemoved = 0;
-    const topicRefsToDelete = [];
     for (const topicId of plan.topicIds) {
       const topicRef = adminDB.collection(DEVOTIONAL_TOPIC_COLLECTION).doc(topicId);
-      const topicSnapshot = await topicRef.get();
-      const remainingReferences = await adminDB.collection("devotionals").where("topicId", "==", topicId).limit(1).get();
-      if (topicSnapshot.exists && topicSnapshot.data().source === "open-azkar" && topicSnapshot.data().topicRevision === undefined && topicSnapshot.data().updatedBy === topicSnapshot.data().createdBy && remainingReferences.empty) {
-        topicRefsToDelete.push(topicRef);
-        topicsRemoved += 1;
-      }
+      const removed = await adminDB.runTransaction(async (transaction) => {
+        const topicSnapshot = await transaction.get(topicRef);
+        const remainingReferences = await transaction.get(adminDB.collection("devotionals").where("topicId", "==", topicId).limit(1));
+        if (!topicSnapshot.exists || !isUnmodifiedOpenAzkarTopic({ topicId: topicSnapshot.id, ...topicSnapshot.data() }) || !remainingReferences.empty) return false;
+        transaction.delete(topicRef);
+        return true;
+      });
+      if (removed) topicsRemoved += 1;
     }
-    const deleteRefs = [...plan.auditIds.map((id) => adminDB.collection("devotional_audit").doc(id)), ...topicRefsToDelete];
+    const deleteRefs = plan.auditIds.map((id) => adminDB.collection("devotional_audit").doc(id));
     for (let offset = 0; offset < deleteRefs.length; offset += 400) {
       const deleteBatch = adminDB.batch();
       deleteRefs.slice(offset, offset + 400).forEach((ref) => deleteBatch.delete(ref));

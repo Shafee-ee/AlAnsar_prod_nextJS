@@ -4098,3 +4098,15 @@ Before submission, reuse the existing semantic Q&A search to recommend similar a
 - This audit did not modify application code, deploy, rebuild an APK, create a scheduler, or modify production data.
 
 ---
+
+#### SC-002.15.9 — Replace Open Azkar import with the master devotional dataset
+
+**Client direction:** Replace the previous Open Azkar import with the supplied root file `AlAnsar_Master_Devotionals_v1.json`.
+
+- Validate the supplied curated JSON against the existing devotional schema. Import its 321 regular entries as unpublished, unreviewed editable drafts, map its 24 bilingual topics to existing category IDs, preserve Arabic/headings/references/source metadata, use stable IDs and safe retry/deduplication, and make no Gemini or translation API requests.
+- Keep the three structured work candidates outside this regular-entry import for separate review. Do not create empty public topic chips.
+- Identify records specifically registered to Open Azkar. Only delete records proven unpublished and unmodified, after a complete backup of affected entries, revisions, source registry and related audit records. Remove only unused, unmodified Open Azkar topic records. Preserve modified, published, missing/unverifiable records, manually created records and unrelated topics.
+- Replace the old Open Azkar admin import option. The authenticated read-only dry-run must report dataset validation, current source cleanup eligibility, conflicts and intended counts before an explicit cleanup/import approval. No production mutation is allowed before the report is reviewed and approved.
+- Preserve the existing 11 categories, publication safeguards, published library and offline synchronization. Keep Devotionals Manager redesign, entry/topic reordering, PDF extraction and Ramadan dashboard in the backlog; none is part of this stage.
+
+**Implementation status (25 December 2026):** Local dataset validation, dry-run reporting, protected/repeat-safe batch import, backup-first digest-bound Open Azkar cleanup, old UI/API retirement, and nonempty published-topic filtering are implemented. The supplied file audits as 321 unique valid drafts, 24 bilingual topics, 317 source references, four missing references, zero duplicate record IDs, zero exact Arabic duplicate groups and three separately retained structured works. Production inventory was not queried during this implementation; no cleanup or import has run. The protected website dry-run must be reviewed and explicitly approved before either production action.

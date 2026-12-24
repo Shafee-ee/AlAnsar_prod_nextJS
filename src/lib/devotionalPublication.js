@@ -11,6 +11,7 @@ import {
   validateLifecycleTransition,
 } from "./devotionalValidation.js";
 import { DEVOTIONAL_CATEGORY_IDS } from "./devotionalCategories.js";
+import { topicsUsedByPublishedItems } from "./devotionalReleaseTopicFilter.js";
 import { readActiveDevotionalTopicMetadata, DEVOTIONAL_TOPIC_COLLECTION } from "./devotionalTopics.js";
 import {
   DEVOTIONAL_AUDIT_COLLECTION,
@@ -497,9 +498,10 @@ async function captureReleaseSource(db) {
     items.push(item);
   }
   const orderedItems = sortDevotionalEntries(items);
+  const publishedTopics = topicsUsedByPublishedItems(topicMetadata, orderedItems);
   const categoryCounts = Object.fromEntries(DEVOTIONAL_CATEGORY_IDS.map((id) => [id, 0]));
   orderedItems.forEach((item) => { categoryCounts[item.categoryId] += 1; });
-  return { categories, items: orderedItems, topicMetadata, categoryCounts, contentDigest: devotionalReleaseDigest(orderedItems, categories, topicMetadata) };
+  return { categories, items: orderedItems, topicMetadata: publishedTopics, categoryCounts, contentDigest: devotionalReleaseDigest(orderedItems, categories, publishedTopics) };
 }
 
 async function writeReleaseItems(db, releaseIdValue, items, { failAfterItems = null } = {}) {
@@ -746,9 +748,10 @@ async function captureTargetedReleaseSource(db, targetedChange) {
   }
 
   const orderedItems = sortDevotionalEntries([...byContentId.values()]);
+  const publishedTopics = topicsUsedByPublishedItems(topicMetadata, orderedItems);
   const categoryCounts = Object.fromEntries(DEVOTIONAL_CATEGORY_IDS.map((id) => [id, 0]));
   orderedItems.forEach((item) => { categoryCounts[item.categoryId] += 1; });
-  return { categories, items: orderedItems, topicMetadata, categoryCounts, contentDigest: devotionalReleaseDigest(orderedItems, categories, topicMetadata) };
+  return { categories, items: orderedItems, topicMetadata: publishedTopics, categoryCounts, contentDigest: devotionalReleaseDigest(orderedItems, categories, publishedTopics) };
 }
 
 export async function publishDevotionalEntryChange(dbValue, contentId, {

@@ -233,7 +233,7 @@ test("retries with the same operation ID do not create another active release", 
 });
 
 test("targeted publication adds only the requested draft while another approved entry awaits release", options, async () => {
-  const activeEntry = await create(content({ categoryId: "adkar", displayOrder: 1 }));
+  const activeEntry = await create(content({ categoryId: "adkar", topicId: "morning-adkar", topicLabelEn: "Morning Adkar", topicLabelKn: "ಬೆಳಗಿನ ಅದ್ಕಾರ್", displayOrder: 1 }));
   await publish(activeEntry.contentId, activeEntry.revisionId);
   const baseline = await generateDevotionalPublicationRelease(db, { actor: admin, operationId: "targeted-baseline" });
   const pending = await create(content({ categoryId: "dua", displayOrder: 1 }));
@@ -292,12 +292,12 @@ test("topic-only publication updates bilingual metadata without changing entries
   assert.equal((await topicRef.get()).data().publishedTopicRevision, 2);
 });
 
-test("topic-only first publication safely creates a library snapshot without entries", options, async () => {
+test("topic-only first publication does not expose a topic chip without a published entry", options, async () => {
   await db.collection("devotional_topics").doc("general-jalsa").update({ labelKn: "ಸಾಮಾನ್ಯ ಜಲ್ಸಾ", topicRevision: 2 });
   const result = await publication.publishDevotionalTopicChange(db, "general-jalsa", { actor: admin, topicRevision: 2, operationId: "topic-first-release" });
   assert.equal(result.state, "active");
   assert.equal((await release(result.releaseId)).contentCount, 0);
-  assert.equal((await release(result.releaseId)).topicMetadata.find((topic) => topic.topicId === "general-jalsa").labelKn, "ಸಾಮಾನ್ಯ ಜಲ್ಸಾ");
+  assert.equal((await release(result.releaseId)).topicMetadata.some((topic) => topic.topicId === "general-jalsa"), false);
 });
 
 test("targeted unpublish and archive remove only the selected entries", options, async () => {

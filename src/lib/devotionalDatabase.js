@@ -298,7 +298,7 @@ export async function createDevotionalDraft(dbValue, input, actorValue, { import
   const auditRef = db.collection(DEVOTIONAL_AUDIT_COLLECTION).doc();
   const importRowRef = importId && importRow ? db.collection(DEVOTIONAL_IMPORT_COLLECTION).doc(importId).collection("rows").doc(String(importRow)) : null;
   const externalSourceRef = externalSourceId ? db.collection(DEVOTIONAL_EXTERNAL_SOURCE_COLLECTION).doc(externalSourceId) : null;
-  if (externalSourceId !== null && (typeof externalSourceId !== "string" || !/^openazkar_[a-f0-9]{64}$/.test(externalSourceId))) throw new DevotionalDatabaseError("Invalid external source record ID", 400, "INVALID_EXTERNAL_SOURCE_ID");
+  if (externalSourceId !== null && (typeof externalSourceId !== "string" || !/^(?:openazkar|masterv1)_[a-f0-9]{64}$/.test(externalSourceId))) throw new DevotionalDatabaseError("Invalid external source record ID", 400, "INVALID_EXTERNAL_SOURCE_ID");
   candidate.sourceMetadata = sourceMetadata;
   const revision = revisionData({ revisionId, contentId, entry: candidate, actor, action: "created" });
 
@@ -344,7 +344,7 @@ export async function createDevotionalDraft(dbValue, input, actorValue, { import
     });
     if (externalSourceRef) transaction.create(externalSourceRef, {
       externalSourceId,
-      source: "open-azkar",
+      source: sourceMetadata?.source || "open-azkar",
       sourceRecordId: sourceMetadata?.sourceRecordId ?? null,
       contentId,
       importedRevision: revisionId,

@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import EditorialModeration from "@/components/devotionals/EditorialModeration";
-import OpenAzkarImportPanel from "@/components/devotionals/OpenAzkarImportPanel";
+import MasterDevotionalImportPanel from "@/components/devotionals/MasterDevotionalImportPanel";
 import DevotionalTopicManager from "@/components/devotionals/DevotionalTopicManager";
 
 function errorMessage(body, fallback) {
@@ -190,7 +190,7 @@ export default function DevotionalsAdminPage() {
           <summary className="cursor-pointer text-sm font-semibold text-slate-800">Bulk upload (Excel)</summary>
           <div className="mt-4"><DevotionalBulkImport user={user} onImported={() => { setRetryKey((value) => value + 1); loadReleases().catch(() => {}); }} /></div>
         </details>}
-        {isAdmin && <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-semibold text-slate-800">External dataset import (advanced)</summary><div className="mt-4"><OpenAzkarImportPanel user={user} /></div></details>}
+        {isAdmin && <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Master dataset import and source cleanup (advanced)</summary><div className="mt-4"><MasterDevotionalImportPanel user={user} role={role} /></div></details>}
         <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Manage topics</summary><div className="mt-4"><DevotionalTopicManager user={user} /></div></details>
         <EditorialModeration user={user} />
         {isAdmin && <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">

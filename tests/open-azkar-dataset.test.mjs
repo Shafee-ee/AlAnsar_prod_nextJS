@@ -33,14 +33,10 @@ test("dataset license file contains upstream CC0 declaration and dry run is offl
   assert.doesNotMatch(dryRunHandler, /geminiTranslateBatch|adminDB\.runTransaction|createDevotionalDraft/);
 });
 
-test("external import uses stable source IDs, preserves existing records and Arabic", () => {
+test("retired Open Azkar import cannot create records and directs admins to the master workflow", () => {
   const route = readFileSync(new URL("../src/app/api/admin/devotionals/external-import/route.js", import.meta.url), "utf8");
-  assert.match(route, /entry:\$\{sourceId\}/);
-  assert.match(route, /DEVOTIONAL_EXTERNAL_SOURCE_COLLECTION/);
-  assert.match(route, /alreadyImported: existing\.exists/);
-  assert.match(route, /textArabic: record\.textArabic/);
-  assert.match(route, /current\.labelEn/);
-  assert.match(route, /current\.labelKn/);
-  assert.match(route, /retryOffset/);
-  assert.doesNotMatch(route, /entry_\$\{index\}/);
+  assert.match(route, /mode: "retired"/);
+  assert.match(route, /master-import/);
+  assert.match(route, /status: 410/);
+  assert.doesNotMatch(route, /createDevotionalDraft|geminiTranslateBatch/);
 });

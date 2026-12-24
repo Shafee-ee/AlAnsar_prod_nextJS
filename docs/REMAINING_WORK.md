@@ -8031,3 +8031,25 @@ The deployed manual acceptance is still **not verified** by this local source/bu
 ### SC-002 Stage 15.7 topic-save submission fix — 25 December 2026
 
 The website inline topic editor had a nested `<form>` inside the Add Entry form. Its Save topic submit button therefore triggered the outer devotional submission in browsers that ignore nested forms. Replaced it with non-submit controls and an explicit handler, added a selected-category and bilingual-label guard, and kept API topic creation and entry state separate. Mobile topic save is likewise an explicit non-submit action with category/name validation. Successful creation refreshes the topic data and selects the new topic without replacing the in-progress entry form. Focused integration coverage now checks the form boundary and button types. Full focused tests/build/diff results are recorded in the handover after completion.
+
+## SC-002 Stage 15.9 — Master devotional dataset replacement — 25 December 2026
+
+### Scope and local implementation
+
+The replacement approval is recorded as SC-002.15.9 in `docs/SCOPE_CREEP.md`. `AlAnsar_Master_Devotionals_v1.json` is the new source; the Open Azkar import UI was removed and its API is retired (HTTP 410). The previous pinned Open Azkar source audit remains historical.
+
+Added `src/lib/masterDevotionalDataset.js` for schema validation, stable source/topic IDs, digesting and source counts; `src/lib/masterDevotionalImport.js` for the read-only inventory/cleanup plan; and `/api/admin/devotionals/master-import` for authenticated dry-run, digest-approved bounded imports and superadmin-only cleanup. The website advanced admin panel requires a read-only report and explicit confirmation. Import batches use the existing `createDevotionalDraft` transaction and permanent external source registry, do not call Gemini, preserve source content/metadata and skip existing/tombstoned IDs. Existing bilingual headings are copied unchanged. Topics are created only after a linked draft save. Publication snapshot topic metadata now includes only topics referenced by published entries, preventing draft-only or otherwise unused topics from becoming empty public chips.
+
+Open Azkar cleanup eligibility is source-specific and conservative: registry `source=open-azkar`, current entry is still a draft, current revision equals the registry’s imported revision, source metadata remains Open Azkar, and source fingerprint matches the imported revision. Modified, published, missing, deleted or unverifiable items are blocked/preserved. The cleanup plan is digest-bound. Before deletion, a protected Firestore backup stores each eligible entry, all revisions, registry rows, related audit records and candidate unused topics. Entry/revision/registry deletion is transaction-checked and resumable from the saved plan; topic deletion rechecks source ownership and remaining entry references.
+
+### Dataset-only dry-run results
+
+See `docs/reports/master-devotionals-dry-run.md`. Local audit passed: 321 unique regular entries; 24 bilingual topic records; 317 references present and four missing; 0 duplicate record IDs; 0 exact Arabic duplicate groups; all records remain unreviewed drafts; three structured work candidates remain separate. Category counts: Adkar 107, Dua 89, Swalath 5, Prayer 96, Jalsa 1, Hajj/Umrah 17 and Ramadan 6; the remaining four categories have zero regular entries. All 24 topics have at least one regular entry. Dataset digest: `dde0a6dbf0bd1075313b014c947e522c0c9c1e8f3fc856ebdc17c0edefe07fb8`.
+
+**Production Open Azkar inventory was not queried by this task. No production data was changed.** The authenticated read-only admin report now supplies actual current eligibility/conflict counts when requested. Review and approve that report before using either production cleanup or import action. Do not infer that production Open Azkar records are all safe to delete from the local source-only report.
+
+### Explicitly deferred
+
+Keep the Devotionals Manager tab redesign, entry/topic reordering, PDF extraction and Ramadan dashboard in the backlog. Do not implement them in this stage.
+
+Verification for SC-002 Stage 15.9: seven focused test files passed with zero failures (`master-devotional-dataset`, `open-azkar-dataset`, `devotional-importer`, `devotional-validation`, `devotional-publication`, `devotional-reads`, `devotional-admin-api`). Emulator-backed Firestore cases were not run. `npm run build` passed with Next.js 15.3.6 and 152 generated pages. `git diff --check` passed. No production report endpoint was called and no production data was read or changed during implementation; the local dry-run report does not establish actual production cleanup eligibility.

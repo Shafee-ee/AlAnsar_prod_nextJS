@@ -27,10 +27,15 @@ test("website and mobile topic selectors offer bilingual category topics and use
   assert.match(webEditor, /topic\.categoryId === form\.categoryId/);
   assert.match(webEditor, /topic\.labelEn\} · \{topic\.labelKn/);
   assert.match(webEditor, /\+ Add topic/);
+  assert.doesNotMatch(webEditor, /topicDraft && <form/);
+  assert.match(webEditor, /disabled=\{!form\.categoryId\}/);
+  assert.match(webEditor, /setForm\(\(current\) => \(\{ \.\.\.current, topicId, topicLabelEn: topic\.labelEn/);
   assert.match(mobileEditor, /method: existing \? "PATCH" : "POST"/);
   assert.match(mobileEditor, /item\.categoryId === editor\.form\.categoryId/);
   assert.match(mobileEditor, /item\.labelEn\} · \{item\.labelKn/);
   assert.match(mobileEditor, /topicForm\.forEntry/);
+  assert.match(mobileEditor, /if \(!topicForm\.categoryId\)/);
+  assert.match(mobileEditor, /<button type="button" disabled=\{busy\} onClick=\{\(\) => void saveTopic\(\)\}/);
   assert.doesNotMatch(webEditor, /Topic in English<input/);
   assert.doesNotMatch(webEditor, /ವಿಷಯ ಕನ್ನಡದಲ್ಲಿ<input/);
 });

@@ -8027,3 +8027,7 @@ Website and mobile topic entry now use category-filtered bilingual dropdowns and
 Verification: `node --test tests/devotional-editor-integration.test.mjs tests/devotional-structure.test.mjs tests/devotional-validation.test.mjs tests/devotional-local-store.test.mjs tests/devotional-publication.test.mjs` passed (**5 files, 0 failures, 0 skipped**); `npm run build` passed with 152 generated pages; `git diff --check` passed. No deployment/emulator/APK rebuild.
 
 The deployed manual acceptance is still **not verified** by this local source/build work. Publish through the separately authorized release process and repeat the website acceptance checklist. No deployment was performed here.
+
+### SC-002 Stage 15.7 topic-save submission fix — 25 December 2026
+
+The website inline topic editor had a nested `<form>` inside the Add Entry form. Its Save topic submit button therefore triggered the outer devotional submission in browsers that ignore nested forms. Replaced it with non-submit controls and an explicit handler, added a selected-category and bilingual-label guard, and kept API topic creation and entry state separate. Mobile topic save is likewise an explicit non-submit action with category/name validation. Successful creation refreshes the topic data and selects the new topic without replacing the in-progress entry form. Focused integration coverage now checks the form boundary and button types. Full focused tests/build/diff results are recorded in the handover after completion.

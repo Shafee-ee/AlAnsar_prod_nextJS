@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validateDevotionalSnapshot, DEVOTIONAL_LOCAL_DB } from "../src/lib/devotionalLocalStore.js";
+import { validateDevotionalSnapshot, DEVOTIONAL_LOCAL_DB, toggleSavedDevotionalId } from "../src/lib/devotionalLocalStore.js";
 
 function snapshot(overrides = {}) {
   const categories = Array.from({ length: 11 }, (_, index) => ({ categoryId: `category-${index}`, labelEn: `Category ${index}`, labelKn: `ವರ್ಗ ${index}`, displayOrder: index + 1, active: true }));
@@ -19,4 +19,12 @@ test("invalid snapshots are rejected before local activation", () => {
   assert.throws(() => validateDevotionalSnapshot(snapshot({ entries: [{ ...snapshot().entries[0], categoryId: "unknown" }] })), /entries/);
   assert.throws(() => validateDevotionalSnapshot(snapshot({ categories: snapshot().categories.slice(0, 10) })), /invalid/);
   assert.throws(() => validateDevotionalSnapshot(snapshot({ topics: [{ topicId: "bad", categoryId: "unknown", labelEn: "Bad", labelKn: "ತಪ್ಪು", displayOrder: 1 }] })), /topics/);
+});
+
+test("local devotional bookmarks toggle by stable content ID without disturbing other saved IDs", () => {
+  const saved = ["dv_one", "dv_two"];
+  assert.deepEqual(toggleSavedDevotionalId(saved, "dv_one"), ["dv_two"]);
+  assert.deepEqual(toggleSavedDevotionalId(saved, "dv_three"), ["dv_one", "dv_two", "dv_three"]);
+  assert.deepEqual(toggleSavedDevotionalId(null, "dv_one"), ["dv_one"]);
+  assert.deepEqual(toggleSavedDevotionalId(saved, ""), saved);
 });

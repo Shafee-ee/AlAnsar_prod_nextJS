@@ -70,6 +70,12 @@ export async function writeLocalDevotionalState(state) {
   });
 }
 
+export function toggleSavedDevotionalId(savedIds, contentId) {
+  const current = Array.isArray(savedIds) ? savedIds.filter((id) => typeof id === "string" && id) : [];
+  if (typeof contentId !== "string" || !contentId) return current;
+  return current.includes(contentId) ? current.filter((id) => id !== contentId) : [...current, contentId];
+}
+
 export async function activateLocalDevotionalSnapshot(snapshot, syncedAt = new Date().toISOString()) {
   validateDevotionalSnapshot(snapshot);
   const db = await openDatabase();

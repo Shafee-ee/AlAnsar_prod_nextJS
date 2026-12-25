@@ -1,5 +1,31 @@
 # Al Ansar Weekly — Additional Scope Requirements
 
+## Approved public Devotionals upgrade — Stages 1–3 — 25 December 2026
+
+The client approved a staged upgrade to public devotional browsing and reading. Stage 1 is the only implementation authorized in this step. Do not add onboarding, tutorials or instructional popups. Keep the public published snapshot as the content source, preserve entry IDs/content, do not change publication logic or the devotional admin interface, and do not expose controls for later stages before they are implemented.
+
+### Stage 1 — Reading foundations (implemented locally)
+
+- Keep all eleven collections browsable inline and show compact entry cards with the selected-language heading and Arabic preview.
+- Provide one-tap local bookmarks and an accessible Saved section spanning all categories. Persist stable devotional content IDs in the existing IndexedDB state store and support offline use.
+- Preserve collection, topic, search and scroll state when returning from the shared reader.
+- Use the shared reader for Arabic-first display, local bookmark, share, copy, adjustable Arabic font size, focus mode and adjustable auto-scroll. Preserve structured chapters, verse/couplet rows, chorus markers and repetition counts. Previous/next follows the active topic.
+- Support English/Kannada and light/dark themes, with Android top/bottom safe areas and readable contrast.
+
+### Stage 2 — Recitation support (planned; controls not exposed)
+
+- Add an inline recitation counter for a devotional.
+- Add user-managed personal recitation targets with persistent progress and clear completion/reset behavior.
+- Add scheduled and prayer-relative reminders through approved reminder infrastructure, including permission, timezone, offline, retry and cancellation behavior.
+
+### Stage 3 — My Routine (planned; controls not exposed)
+
+- Add a personal routine assembled from devotional entries and recitation targets.
+- Persist daily completion progress locally and support offline updates and safe day-boundary handling.
+- Present routine progress without modifying published content or making it a social feed.
+
+Subsequent stages require their own implementation and acceptance. This staging does not authorize backend/publication/admin changes or APK rebuilds.
+
 ## Notification preference compact controls — 24 December 2026
 
 Approved UI refinements are implemented locally: the prayer sound picker is a grouped single-line list with aligned preview/tick slots; Silent has no preview action. Prayer modes use five rows and four icon columns with a shared translated legend and accessible button names. Existing sound/mode handlers, permissions and scheduling are preserved. The general preferences list uses theme variables, and the bottom navigation background fills the viewport through the safe area. Broader dark-mode inconsistencies remain low-priority; this change is limited to the notification settings surface. Temporary privacy-safe push registration diagnostics are preserved and remain marked for removal after the issue is resolved. Existing tests passed 4/4; `npm run build` passed with 148 generated pages; `git diff --check` passed. Physical Android acceptance remains pending.

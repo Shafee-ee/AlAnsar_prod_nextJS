@@ -2,6 +2,14 @@
 
 **As of:** 25 December 2026. This handover reports repository evidence, not a new release certification.
 
+## Public Devotionals upgrade — Stage 1 — 25 December 2026
+
+Stage 1 is implemented locally in `DevotionalLibrary.jsx`, the shared `ArabicReader.jsx`, the public reader route, `useDevotionalLibrary.js`, `devotionalLocalStore.js` and `devotionalReaderText.js`. The public collection screen uses compact cards with bilingual headings, Arabic previews and local bookmark buttons. Its Saved view spans all 11 categories. Saved IDs use the stable public `contentId` and are stored with reader preferences in the existing IndexedDB state record, so saved content resolves from the locally cached published snapshot offline. The collection/topic/search/search-open/scroll context is persisted before opening an entry and restored on return.
+
+The reader keeps the Arabic body prominent. Save, Web Share/clipboard fallback, copy, font sizing, light/sepia/dark reader surface, focus mode and speed-controlled auto-scroll are available without tutorial overlays; secondary controls are under More. Structured content renders chapter headings, couplet/verse cells, chorus markers and repetition counts. Previous/next uses the selected topic sequence. Stage 2 counters, personal targets and reminders and Stage 3 My Routine are documented in `SCOPE_CREEP.md` and remain hidden/unimplemented.
+
+Focused local tests passed: `public-devotional-stage-one`, `devotional-local-store` and `devotional-reads` (3/3). `npm run build` passed with 152 generated pages. `git diff --check` passed. Local visual approval preview is at `http://localhost:3000/app/library`; use the app language and Appearance controls to review English/Kannada and light/dark. No production content, admin UI, backend, publication logic, deployment or APK changed.
+
 ## Public devotional collections inline view — 25 December 2026
 
 On the public `/app/library` screen, collection tiles now select one of the 11 categories in place. The selected collection shows its active bilingual topics, entries from the same published devotional snapshot, and category search without navigating to `/app/library/category/[categoryId]`. Selecting an entry still opens the existing individual reader. The all-library search and offline snapshot behavior remain in place, and search result category labels now follow English/Kannada app language. The admin interface, backend APIs and data were not changed. Implementation: `src/app/app/features/devotionals/DevotionalLibrary.jsx`.

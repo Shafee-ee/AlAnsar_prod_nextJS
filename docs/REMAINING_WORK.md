@@ -1,5 +1,11 @@
 # AlAnsarWeekly remaining work
 
+## Public Devotionals upgrade — Stage 1 — 25 December 2026
+
+**Implemented locally:** compact English/Kannada collection browsing, topic-filtered cards with Arabic previews and one-tap local bookmarks. Saved devotionals are available from the library across all 11 categories; stable content IDs and saved IDs live in the existing IndexedDB state and remain usable offline. Reader return state (collection, topic, both search fields/open state and scroll position) is persisted. The shared reader prioritizes Arabic, provides bookmark/share/copy/font size, focus mode and adjustable auto-scroll in a compact More menu, displays structured chapter headings/couplets/chorus/repetition counts, and navigates previous/next within the selected topic. Light/dark theme and Android safe-area spacing use existing app appearance/navigation tokens. No onboarding or instructional popups were added. No later-stage controls are exposed.
+
+**Stage 2 — planned:** inline recitation counter, personal targets and scheduled/prayer-relative reminders. **Stage 3 — planned:** My Routine and persistent daily progress. Both remain unimplemented and hidden. Full stage definitions are recorded in `SCOPE_CREEP.md`. Focused tests and `npm run build` are required for this stage; local previews are prepared for English/Kannada and light/dark visual acceptance. No publication data, admin interface, backend logic, deployment or APK was changed.
+
 ## Public devotional collections inline view — 25 December 2026
 
 **Implemented locally:** choosing any of the 11 collections on the public `/app/library` screen now shows its active topics, published entries, and category search inline without routing through the separate category page. Topic filtering and reader links remain; collection and search result labels use English or Kannada based on the current app language. The original public published snapshot remains the data source. The admin interface, backend and data were not changed.

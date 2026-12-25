@@ -6,14 +6,20 @@ import { activateLocalDevotionalSnapshot, hasDevotionalIndexedDb, readLocalDevot
 export function useDevotionalLibrary() {
   const [snapshot, setSnapshot] = useState(null);
   const snapshotRef = useRef(null);
-  const [state, setState] = useState({ entryId: null, fontSize: 26, background: "white", textColor: "ink" });
+  const initialState = { entryId: null, fontSize: 26, background: "white", textColor: "ink", savedDevotionalIds: [], selectedCategoryId: null, selectedTopicId: "all", categorySearch: "", search: "", searchOpen: false, libraryScrollY: 0 };
+  const [state, setState] = useState(initialState);
+  const stateRef = useRef(initialState);
   const [status, setStatus] = useState({ loading: true, syncing: false, offline: false, error: null, syncedAt: null });
 
   const loadLocal = useCallback(async () => {
     if (!hasDevotionalIndexedDb()) return;
     const [localSnapshot, localState] = await Promise.all([readLocalDevotionalSnapshot(), readLocalDevotionalState()]);
     if (localSnapshot) { validateDevotionalSnapshot(localSnapshot); snapshotRef.current = localSnapshot; setSnapshot(localSnapshot); setStatus((current) => ({ ...current, loading: false, syncedAt: localSnapshot.syncedAt || null })); }
-    if (localState) setState((current) => ({ ...current, ...localState }));
+    if (localState) {
+      const next = { ...initialState, ...localState, savedDevotionalIds: Array.isArray(localState.savedDevotionalIds) ? localState.savedDevotionalIds : [] };
+      stateRef.current = next;
+      setState(next);
+    }
   }, []);
 
   const synchronize = useCallback(async () => {
@@ -50,10 +56,11 @@ export function useDevotionalLibrary() {
   }, [loadLocal, synchronize]);
 
   const updateState = useCallback(async (changes) => {
-    const next = { ...state, ...changes };
+    const next = { ...stateRef.current, ...changes };
+    stateRef.current = next;
     setState(next);
     await writeLocalDevotionalState(next).catch(() => {});
-  }, [state]);
+  }, []);
   const categories = useMemo(() => snapshot?.categories || [], [snapshot]);
   const entries = useMemo(() => snapshot?.entries || [], [snapshot]);
   const topics = useMemo(() => snapshot?.topics || [...new Map(entries.filter((entry) => entry.topicId).map((entry) => [entry.topicId, { topicId: entry.topicId, categoryId: entry.categoryId, labelEn: entry.topicLabelEn || entry.topicId, labelKn: entry.topicLabelKn || entry.topicLabelEn || entry.topicId, displayOrder: entry.displayOrder, active: true }])).values()], [entries, snapshot]);

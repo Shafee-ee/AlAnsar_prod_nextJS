@@ -1,6 +1,14 @@
 # Al Ansar Weekly — Development handover
 
-**As of:** 25 December 2026. This handover reports repository evidence, not a new release certification.
+**As of:** 26 December 2026. This handover reports repository evidence, not a new release certification.
+
+## Public Devotionals upgrade — Stage 2 counter — 26 December 2026
+
+Implemented locally in the shared Arabic reader. A compact Counter action opens an inline panel and leaves the reader in place; closing it hides the controls while retaining progress. Each stable `contentId` has independent unlimited count, optional personal target and haptic preference. Increment, one-step latest-increment undo and reset are available. Progress is stored in the existing IndexedDB reader state and works offline without login. Local-date count buckets are retained for future Stage 3 daily progress; this stage adds no routine, reminder or scheduling controls.
+
+Targets are labeled as personal and are never set automatically. Structured repetition marks are surfaced as metadata when present; they do not prescribe or silently populate a target. The Arabic reading area remains below the compact counter panel. Stage 1 collection layout and existing content, admin, publication and backend behavior were not changed.
+
+Focused verification: `node --test tests/devotional-counter.test.mjs tests/public-devotional-stage-one.test.mjs tests/devotional-local-store.test.mjs tests/tasbih.test.mjs` passed 4/4 files. `npm run build` passed and generated 152 static pages; `git diff --check` passed. Local preview is running at `http://localhost:3000/app/library` (HTTP 200); open any devotional to try the counter. No deployment or APK rebuild occurred.
 
 ## Stage 1 compact collection entries and heading audit — 25 December 2026
 

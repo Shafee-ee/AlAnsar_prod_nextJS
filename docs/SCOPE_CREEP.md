@@ -18,10 +18,10 @@ The client approved a staged upgrade to public devotional browsing and reading. 
 - Use the shared reader for Arabic-first display, local bookmark, share, copy, adjustable Arabic font size, focus mode and adjustable auto-scroll. Preserve structured chapters, verse/couplet rows, chorus markers and repetition counts. Previous/next follows the active topic.
 - Support English/Kannada and light/dark themes, with Android top/bottom safe areas and readable contrast.
 
-### Stage 2 — Recitation support (planned; controls not exposed)
+### Stage 2 — Recitation support (counter implemented locally; reminders remain unimplemented)
 
-- Add an inline recitation counter for a devotional.
-- Add user-managed personal recitation targets with persistent progress and clear completion/reset behavior.
+- Add an inline recitation counter for a devotional. **Implemented locally:** compact reader counter with unlimited count, one-step undo, reset, independent optional personal target and haptic preference. Count and target are stored per stable devotional ID in the existing offline IndexedDB reader state. Dated local count buckets support later daily routine progress.
+- Add user-managed personal recitation targets with persistent progress and clear completion/reset behavior. Targets are explicitly labeled personal and are never inferred from religious practice.
 - Add scheduled and prayer-relative reminders through approved reminder infrastructure, including permission, timezone, offline, retry and cancellation behavior.
 
 ### Stage 3 — My Routine (planned; controls not exposed)

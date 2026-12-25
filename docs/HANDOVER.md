@@ -2,6 +2,12 @@
 
 **As of:** 25 December 2026. This handover reports repository evidence, not a new release certification.
 
+## Public devotional collections inline view — 25 December 2026
+
+On the public `/app/library` screen, collection tiles now select one of the 11 categories in place. The selected collection shows its active bilingual topics, entries from the same published devotional snapshot, and category search without navigating to `/app/library/category/[categoryId]`. Selecting an entry still opens the existing individual reader. The all-library search and offline snapshot behavior remain in place, and search result category labels now follow English/Kannada app language. The admin interface, backend APIs and data were not changed. Implementation: `src/app/app/features/devotionals/DevotionalLibrary.jsx`.
+
+`npm run build` passed with Next.js 15.3.6 and 152 generated pages. The local preview server is running at `http://localhost:3000/app/library`; existing application authentication applies. No deployment or production data change occurred.
+
 ## Devotional bulk publication preparation — 25 December 2026
 
 The desktop admin Library publication panel now offers **Preview and publish drafts**. Preview reads the devotional collection and returns the eligible draft count, excluded flagged draft count and a SHA-256 plan digest without writes. Confirmation starts a durable job in `devotional_bulk_publication_jobs`; one API request processes no more than 20 planned records. It rechecks status, revision and exclusion markers at processing time, then calls the existing `publishDevotionalRevision` lifecycle function, retaining validation, expected-revision checks and audit events. Once all planned batches finish, one stable operation ID is passed to `generateDevotionalPublicationRelease`, retaining the existing immutable snapshot, digest validation and activation safeguards. Job progress reports eligible, published, skipped and failed entries and can resume after an interrupted browser session.

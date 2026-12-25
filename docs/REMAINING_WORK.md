@@ -1,5 +1,11 @@
 # AlAnsarWeekly remaining work
 
+## Public devotional collections inline view — 25 December 2026
+
+**Implemented locally:** choosing any of the 11 collections on the public `/app/library` screen now shows its active topics, published entries, and category search inline without routing through the separate category page. Topic filtering and reader links remain; collection and search result labels use English or Kannada based on the current app language. The original public published snapshot remains the data source. The admin interface, backend and data were not changed.
+
+`npm run build` and `git diff --check` are the focused validation. A local authenticated preview at `/app/library` is being prepared for visual approval. No deployment or production data change occurred.
+
 ## Devotional bulk publication — 25 December 2026
 
 **Prepared locally, awaiting explicit dashboard confirmation:** the admin Library publication panel now has a read-only draft preview with a content digest and a separate confirmation dialog. Confirmed jobs approve saved revisions through the existing lifecycle validation/audit path in resumable batches of 20, then invoke the existing immutable whole-library release builder and activation safeguards. Reports include eligible, published, skipped and failed counts; a persisted job can resume after a browser interruption. Withheld/source-queue markers are excluded; only draft records enter a plan, so archived and pending-removal records are untouched. Categories, topics, ordering and entry content remain sourced from existing records/revisions. No dataset reimport, translation or deletion occurs.

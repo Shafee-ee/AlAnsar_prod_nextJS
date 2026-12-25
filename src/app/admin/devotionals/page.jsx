@@ -24,7 +24,10 @@ export default function DevotionalsAdminPage() {
   const [categories, setCategories] = useState([]);
   const [initialized, setInitialized] = useState(null);
   const [categoryId, setCategoryId] = useState("");
-  const [status, setStatus] = useState("");
+  const [topicId, setTopicId] = useState("");
+  const [topics, setTopics] = useState([]);
+  const [status, setStatus] = useState("draft");
+  const [activeTool, setActiveTool] = useState("");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [cursorStack, setCursorStack] = useState([null]);
@@ -68,6 +71,17 @@ export default function DevotionalsAdminPage() {
     if (authReady && isDevotionalEditor && user) loadCategories();
   }, [authReady, isDevotionalEditor, user, loadCategories]);
 
+  useEffect(() => {
+    if (!authReady || !isDevotionalEditor || !user || initialized !== true) return;
+    const params = categoryId ? `?categoryId=${encodeURIComponent(categoryId)}` : "";
+    authenticatedFetch(`/api/admin/devotionals/topics${params}`, {}, user)
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (response.ok) setTopics(body.topics || []);
+      })
+      .catch(() => {});
+  }, [authReady, isDevotionalEditor, user, initialized, categoryId]);
+
   const loadReleases = useCallback(async () => {
     setReleaseLoading(true);
     setReleaseError(null);
@@ -101,31 +115,36 @@ export default function DevotionalsAdminPage() {
     resetPaging();
   }, [categoryId, status, debouncedSearch, resetPaging]);
 
+  useEffect(() => setTopicId(""), [categoryId]);
+
   useEffect(() => {
     if (!authReady || !isDevotionalEditor || !user || initialized !== true) return undefined;
     const controller = new AbortController();
     const currentRequest = ++requestId.current;
     const params = new URLSearchParams({ pageSize: "25" });
     if (categoryId) params.set("categoryId", categoryId);
+    if (topicId) params.set("topicId", topicId);
     if (status) params.set("status", status);
     if (debouncedSearch) params.set("search", debouncedSearch);
     if (currentCursor) params.set("cursor", currentCursor);
     setLoadingEntries(true);
     setError(null);
 
-    authenticatedFetch(`/api/admin/devotionals?${params.toString()}`, { signal: controller.signal }, user)
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          const requestError = new Error(errorMessage(body, "Unable to load devotional entries."));
-          requestError.status = response.status;
-          requestError.code = body?.error?.code;
-          throw requestError;
-        }
-        if (currentRequest !== requestId.current) return;
-        setEntries(body.entries || []);
-        setNextCursor(body.nextCursor || null);
-      })
+    (async () => {
+      const loadedEntries = [];
+      const response = await authenticatedFetch(`/api/admin/devotionals?${params.toString()}`, { signal: controller.signal }, user);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const requestError = new Error(errorMessage(body, "Unable to load devotional entries."));
+        requestError.status = response.status;
+        requestError.code = body?.error?.code;
+        throw requestError;
+      }
+      loadedEntries.push(...(body.entries || []));
+      if (currentRequest !== requestId.current) return;
+      setEntries(loadedEntries);
+      setNextCursor(body.nextCursor || null);
+    })()
       .catch((loadError) => {
         if (loadError.name === "AbortError" || currentRequest !== requestId.current) return;
         setEntries([]);
@@ -137,7 +156,7 @@ export default function DevotionalsAdminPage() {
       });
 
     return () => controller.abort();
-  }, [authReady, isDevotionalEditor, user, initialized, categoryId, status, debouncedSearch, currentCursor, retryKey]);
+  }, [authReady, isDevotionalEditor, user, initialized, categoryId, topicId, status, debouncedSearch, currentCursor, retryKey]);
 
   async function initializeCategories() {
     setInitializing(true);
@@ -159,18 +178,27 @@ export default function DevotionalsAdminPage() {
     return category ? `${category.labelEn} · ${category.labelKn}` : id;
   };
   const pageNumber = cursorStack.length;
-  const noResultsMessage = debouncedSearch ? "No devotional headings match this search." : categoryId ? "This category has no entries yet." : "The devotional library is empty.";
+  const visibleEntries = useMemo(() => topicId ? entries.filter((entry) => entry.topicId === topicId) : entries, [entries, topicId]);
+  const noResultsMessage = topicId ? "No entries match this topic." : debouncedSearch ? "No devotional headings match this search." : categoryId ? "This category has no entries yet." : "The devotional library is empty.";
   const authProblem = error?.status === 401 ? "Your session has expired. Sign in again to continue." : error?.status === 403 ? "You are not authorized to manage devotional content." : error?.status === 413 || error?.code === "SEARCH_SCOPE_TOO_LARGE" ? "This search scope is too large. Narrow the category, status or heading search and try again." : error?.message;
 
   if (!authReady || !isDevotionalEditor) return null;
 
   return (
-    <section className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Devotionals</h1>
-        <p className="mt-2 max-w-3xl text-gray-600">Create and publish individual entries across the eleven approved categories. Publication applies only to the selected entry.</p>
-        <div className="mt-4 flex flex-wrap gap-3"><Link className="inline-flex min-h-11 items-center rounded-lg bg-gray-900 px-4 font-semibold text-white" href={`/admin/devotionals/new${categoryId ? `?categoryId=${encodeURIComponent(categoryId)}` : ""}`}>Add entry</Link><a className="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-4 font-semibold text-gray-800" href="#bulk-upload-section">Bulk upload</a></div>
-      </div>
+    <section className="mx-auto max-w-7xl space-y-5 pb-10">
+      <header className="rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-7">
+        <p className="text-sm font-semibold uppercase tracking-[0.12em] text-blue-700">Content manager</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950">Devotionals</h1>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Create and manage devotional entries across the approved categories. Publishing an entry remains an individual editorial action.</p>
+        <nav className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4" aria-label="Devotional manager">
+          {[{ value: "draft", label: "Drafts" }, { value: "published", label: "Published" }].map((tab) => <button key={tab.value} type="button" aria-pressed={status === tab.value} onClick={() => setStatus(tab.value)} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition ${status === tab.value ? "bg-blue-700 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>{tab.label}</button>)}
+          <span className="mx-1 hidden h-7 border-l border-slate-200 sm:block" />
+          <Link className="inline-flex min-h-10 items-center rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-700" href={`/admin/devotionals/new${categoryId ? `?categoryId=${encodeURIComponent(categoryId)}` : ""}`}>Add entry</Link>
+          {isAdmin && <button type="button" aria-expanded={activeTool === "bulk"} onClick={() => setActiveTool((value) => value === "bulk" ? "" : "bulk")} className={`min-h-10 rounded-lg border px-4 text-sm font-semibold ${activeTool === "bulk" ? "border-blue-300 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>Bulk upload</button>}
+          <button type="button" aria-expanded={activeTool === "topics"} onClick={() => setActiveTool((value) => value === "topics" ? "" : "topics")} className={`min-h-10 rounded-lg border px-4 text-sm font-semibold ${activeTool === "topics" ? "border-blue-300 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>Manage topics</button>
+          <button type="button" aria-expanded={activeTool === "more"} onClick={() => setActiveTool((value) => value === "more" ? "" : "more")} className={`min-h-10 rounded-lg border px-4 text-sm font-semibold ${activeTool === "more" ? "border-blue-300 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>More</button>
+        </nav>
+      </header>
 
       {searchParams.get("saved") && <div className="rounded-xl border border-green-200 bg-green-50 p-4 text-green-800" role="status">Draft saved successfully.</div>}
 
@@ -186,26 +214,20 @@ export default function DevotionalsAdminPage() {
       )}
 
       {!loadingCategories && !categoryError && initialized === true && <>
-        {isAdmin && <details id="bulk-upload-section" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <summary className="cursor-pointer text-sm font-semibold text-slate-800">Bulk upload (Excel)</summary>
-          <div className="mt-4"><DevotionalBulkImport user={user} onImported={() => { setRetryKey((value) => value + 1); loadReleases().catch(() => {}); }} /></div>
-        </details>}
-        {isAdmin && <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Master dataset import and source cleanup (advanced)</summary><div className="mt-4"><MasterDevotionalImportPanel user={user} role={role} /></div></details>}
-        <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Manage topics</summary><div className="mt-4"><DevotionalTopicManager user={user} /></div></details>
-        <EditorialModeration user={user} />
-        {isAdmin && <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <summary className="cursor-pointer text-sm font-semibold text-slate-800">Advanced release history, recovery and technical controls</summary>
-          <div className="mt-4"><DevotionalReleasePanel releaseData={releaseData} releaseLoading={releaseLoading} releaseError={releaseError} allCategories={allCategories} role={role} user={user} onRefresh={loadReleases} onEntriesRefresh={() => { setRetryKey((value) => value + 1); return Promise.resolve(); }} /></div>
-        </details>}
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6" aria-label="Devotional categories">
-          <button type="button" className={`min-h-11 rounded-lg border px-3 text-left text-sm font-semibold ${!categoryId ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 bg-white text-gray-700"}`} onClick={() => setCategoryId("")}>All categories</button>
-          {allCategories.map((category) => <button type="button" key={category.id} className={`min-h-11 rounded-lg border px-3 text-left text-sm ${categoryId === category.id ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 bg-white text-gray-700"}`} onClick={() => setCategoryId(category.id)}>{category.labelEn}<span className="ml-1" lang="kn">· {category.labelKn}</span></button>)}
-        </div>
-        <DevotionalFilters categories={allCategories} categoryId={categoryId} status={status} search={search} onCategoryChange={setCategoryId} onStatusChange={setStatus} onSearchChange={setSearch} />
+        {activeTool === "bulk" && isAdmin && <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><DevotionalBulkImport user={user} onImported={() => { setRetryKey((value) => value + 1); loadReleases().catch(() => {}); }} /></div>}
+        {activeTool === "topics" && <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><DevotionalTopicManager user={user} /></div>}
+        {activeTool === "more" && <section className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5" aria-label="More devotional management tools">
+          <div><h2 className="text-lg font-semibold text-slate-900">More</h2><p className="text-sm text-slate-600">Imports, release history, recovery and comment moderation.</p></div>
+          <div className="flex flex-wrap gap-2" aria-label="Additional entry statuses">{[{ value: "", label: "All entries" }, { value: "unpublished", label: "Unpublished" }, { value: "archived", label: "Archived" }].map((tab) => <button key={tab.label} type="button" onClick={() => setStatus(tab.value)} className={`min-h-10 rounded-lg border px-3 text-sm font-semibold ${status === tab.value ? "border-slate-800 bg-slate-800 text-white" : "border-slate-200 bg-white text-slate-700"}`}>{tab.label}</button>)}</div>
+          {isAdmin && <div className="rounded-xl border border-slate-200 bg-white p-4"><h3 className="font-semibold text-slate-900">External dataset imports</h3><div className="mt-3"><MasterDevotionalImportPanel user={user} role={role} /></div></div>}
+          {isAdmin && <div className="rounded-xl border border-slate-200 bg-white p-4"><h3 className="font-semibold text-slate-900">Release history and recovery</h3><div className="mt-3"><DevotionalReleasePanel releaseData={releaseData} releaseLoading={releaseLoading} releaseError={releaseError} allCategories={allCategories} role={role} user={user} onRefresh={loadReleases} onEntriesRefresh={() => { setRetryKey((value) => value + 1); return Promise.resolve(); }} /></div></div>}
+          <div className="rounded-xl border border-slate-200 bg-white p-4"><EditorialModeration user={user} /></div>
+        </section>}
+        <DevotionalFilters categories={allCategories} topics={topics} categoryId={categoryId} topicId={topicId} search={search} onCategoryChange={setCategoryId} onTopicChange={(value) => { setTopicId(value); setCursorStack([null]); }} onSearchChange={setSearch} />
         {loadingEntries && <div className="rounded-xl bg-white p-6 text-gray-600 shadow-sm" role="status">Loading devotional entries…</div>}
         {!loadingEntries && authProblem && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800" role="alert"><p>{authProblem}</p><button type="button" className="mt-3 min-h-11 rounded-lg bg-red-700 px-4 font-semibold text-white" onClick={() => setRetryKey((value) => value + 1)}>Retry</button></div>}
-        {!loadingEntries && !authProblem && entries.length === 0 && <div className="rounded-xl bg-white p-8 text-center text-gray-600 shadow-sm">{noResultsMessage}</div>}
-        {!loadingEntries && !authProblem && entries.length > 0 && <DevotionalList entries={entries} categoryLabel={categoryLabel} user={user} />}
+        {!loadingEntries && !authProblem && visibleEntries.length === 0 && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-gray-600 shadow-sm">{noResultsMessage}</div>}
+        {!loadingEntries && !authProblem && visibleEntries.length > 0 && <DevotionalList entries={visibleEntries} categoryLabel={categoryLabel} user={user} />}
         {!loadingEntries && !authProblem && (cursorStack.length > 1 || nextCursor) && <div className="flex items-center justify-between rounded-xl bg-white p-4 shadow-sm"><button type="button" className="min-h-11 rounded-lg border border-gray-300 px-4 font-semibold disabled:opacity-50" disabled={cursorStack.length === 1} onClick={() => setCursorStack(cursorStack.slice(0, -1))}>Previous</button><span className="text-sm text-gray-600">Page {pageNumber}</span><button type="button" className="min-h-11 rounded-lg bg-gray-900 px-4 font-semibold text-white disabled:opacity-50" disabled={!nextCursor} onClick={() => setCursorStack([...cursorStack, nextCursor])}>Next</button></div>}
       </>}
     </section>

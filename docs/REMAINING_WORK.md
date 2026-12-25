@@ -1,10 +1,22 @@
 # AlAnsarWeekly remaining work
 
+## Desktop Devotionals Manager UI refactor — 25 December 2026
+
+**Implemented locally:** compact Drafts/Published navigation, Add entry, Bulk upload, Manage topics and More actions modeled on the Q&A Manager layout. The listing exposes one category selector, one topic selector and one heading search. Existing editor/import components, release and publication behavior, access gates, APIs, datasets, schemas and mobile screens remain in use/unchanged. External dataset imports, release history/recovery and comment moderation are under More.
+
+Four focused existing devotional suites passed; `npm run build` passed (152 generated pages). Local preview: `http://localhost:3000/admin/devotionals` while the development server is running; existing local authentication applies. Visual approval remains pending. No deployment or database change occurred.
+
 ## Structured devotional supplement importer — 25 December 2026
 
 **Implemented locally:** admin-only read-only dry-run and explicit import flow for the 8 eligible structured works in `AlAnsar_Structured_Devotionals_Supplement_v1.json`. Mapping audit covers 417 source rows, 5 bilingual topics and the existing structured prose/baith block schema, preserving chapter/section headings, bilingual titles, Arabic paragraphs/couplets, repetition counts, Quran/source references and complete source/review provenance. Stable namespaced IDs prevent duplicate drafts. The withheld work and all 8 acquisition-queue items are excluded. Existing entries/topics are not updated or deleted; import makes unpublished drafts and missing supplement topics only, with no translation or publication. See `HANDOVER.md` for component and API details.
 
 Focused mapping/schema/import/mobile suites passed 6/6; `npm run build` passed with 152 generated static pages. The actual draft import has not been run. An authorized admin can prepare the read-only report and explicitly start the import; the 8 drafts then require normal editorial review before any publication. No production data change or deployment was made.
+
+## Devotional topic pagination fix — 25 December 2026
+
+**Implemented locally:** topic ID now filters the full matching topic set before category/status/search sorting and cursor pagination in the existing admin list query. Desktop and mobile admin clients use that filter. The public category page already filters the full published snapshot without pagination. Read-only Firestore checks confirmed all Adhkar and Dua topics have associated draft entries, including entries after the old first 50. No production content or topic records were modified.
+
+Added regression coverage for topic entries beyond the first page and successive cursors. Five focused suites passed 5/5; `npm run build` passed with 152 generated pages; `git diff --check` passed.
 
 ## Notification controls and dark-mode refinement — 24 December 2026
 

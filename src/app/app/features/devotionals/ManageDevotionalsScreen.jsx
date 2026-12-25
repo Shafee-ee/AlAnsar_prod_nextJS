@@ -66,6 +66,7 @@ function ManageDevotionalsContent({ session }) {
     setLoading(true); setError("");
     try {
       const params = new URLSearchParams({ pageSize: "50", categoryId });
+      if (topicId) params.set("topicId", topicId);
       if (status) params.set("status", status);
       if (search.trim()) params.set("search", search.trim());
       if (pageCursor) params.set("cursor", pageCursor);
@@ -76,7 +77,7 @@ function ManageDevotionalsContent({ session }) {
       setNextCursor(body.nextCursor || null);
     } catch (caught) { setError(caught.message || t.error); }
     finally { setLoading(false); }
-  }, [categoryId, search, session.user, status, t.error]);
+  }, [categoryId, search, session.user, status, topicId, t.error]);
 
   useEffect(() => { void loadTopics().catch((caught) => setError(caught.message || t.error)); }, [loadTopics, t.error]);
   useEffect(() => { void loadEntries(); }, [loadEntries]);

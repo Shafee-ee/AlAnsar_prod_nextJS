@@ -366,6 +366,7 @@ export async function getDevotionalEntry(dbValue, contentId) {
 
 export async function listDevotionalEntries(dbValue, {
   categoryId,
+  topicId,
   status,
   search,
   pageSize = 25,
@@ -373,6 +374,9 @@ export async function listDevotionalEntries(dbValue, {
 } = {}) {
   const db = database(dbValue);
   assertCategoryId(categoryId);
+  if (topicId !== undefined && (typeof topicId !== "string" || !/^[a-z0-9][a-z0-9_-]{0,80}$/i.test(topicId))) {
+    throw new DevotionalDatabaseError("Invalid devotional topic", 400, "INVALID_TOPIC");
+  }
   assertStatus(status);
   const limit = pageSizeValue(pageSize);
   const cursor = cursorValues(startAfter);
@@ -382,6 +386,51 @@ export async function listDevotionalEntries(dbValue, {
   }
   if (searchTerm.length > 80) {
     throw new DevotionalDatabaseError("Search must be 80 characters or fewer", 400, "INVALID_SEARCH");
+  }
+  if (topicId) {
+    // Fetch the complete topic match set first; category/status/search and the
+    // page boundary are applied afterward so entries cannot disappear on later pages.
+    const topicSnapshot = await db.collection(DEVOTIONAL_COLLECTION).where("topicId", "==", topicId).get();
+    let matches = topicSnapshot.docs.map(readEntry)
+      .filter((entry) => (!categoryId || entry.categoryId === categoryId) && (!status || entry.status === status));
+    if (searchTerm && matches.length > DEVOTIONAL_SEARCH_SCOPE_MAX) {
+      throw new DevotionalDatabaseError(
+        "The selected devotional search scope is too large; narrow the category or status filter",
+        413,
+        "SEARCH_SCOPE_TOO_LARGE",
+        { scopeLimit: DEVOTIONAL_SEARCH_SCOPE_MAX },
+      );
+    }
+    if (searchTerm) {
+      const normalizedSearch = searchTerm.toLocaleLowerCase("en-US").replace(/\s+/gu, " ");
+      matches = matches.filter((entry) => [entry.headingEn, entry.headingKn]
+        .some((heading) => typeof heading === "string"
+          && heading.toLocaleLowerCase("en-US").replace(/\s+/gu, " ").includes(normalizedSearch)));
+    }
+    matches.sort((left, right) => {
+      const order = sortDevotionalEntries([left, right]);
+      return order[0] === left ? -1 : 1;
+    });
+    const cursorIndex = cursor
+      ? matches.findIndex((entry) => entry.categoryId === startAfter.categoryId
+        && entry.displayOrder === startAfter.displayOrder
+        && entry.contentId === startAfter.contentId)
+      : -1;
+    if (cursor && cursorIndex < 0) {
+      throw new DevotionalDatabaseError("Topic page cursor is not in the selected result set", 400, "INVALID_CURSOR");
+    }
+    const startIndex = cursor ? cursorIndex + 1 : 0;
+    const page = matches.slice(startIndex, startIndex + limit);
+    const last = page.at(-1);
+    return {
+      entries: page,
+      nextCursor: startIndex + limit < matches.length && last ? {
+        categoryId: last.categoryId,
+        displayOrder: last.displayOrder,
+        contentId: last.contentId,
+      } : null,
+      search: searchTerm ? { scopeReadLimit: DEVOTIONAL_SEARCH_SCOPE_MAX, scopeCount: topicSnapshot.size } : null,
+    };
   }
   let query = db.collection(DEVOTIONAL_COLLECTION);
   if (categoryId) query = query.where("categoryId", "==", categoryId);

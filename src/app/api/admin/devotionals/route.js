@@ -13,6 +13,7 @@ export const GET = withDevotionalAdmin([ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADMIN
   const params = new URL(request.url).searchParams;
   const result = await listAdminDevotionals(undefined, {
     categoryId: params.get("categoryId") || undefined,
+    topicId: params.get("topicId") || undefined,
     status: params.get("status") || undefined,
     search: params.has("search") ? params.get("search") : undefined,
     pageSize: parsePageSize(params.get("pageSize")),

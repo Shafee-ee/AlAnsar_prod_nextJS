@@ -1,12 +1,24 @@
 # Al Ansar Weekly — Development handover
 
-**As of:** 24 December 2026. This handover reports repository evidence, not a new release certification.
+**As of:** 25 December 2026. This handover reports repository evidence, not a new release certification.
+
+## Desktop Devotionals Manager UI refactor — 25 December 2026
+
+Refactored only the desktop manager layout to a compact Q&A Manager-style header/navigation: Drafts, Published, Add entry, Bulk upload, Manage topics, and More. The listing has one category selector, one topic selector and one search field; topic filtering reuses the existing paginated API. External dataset imports, release history/recovery and editorial comment moderation are inside More. Add entry retains the existing editor route and bulk upload reuses the existing importer component. Existing role gates and publication behavior are unchanged. No dataset, schema, mobile screen, or database-record changes were made.
+
+Focused existing devotional admin/publication/import/mobile suites passed 4/4. `npm run build` passed with 152 generated pages. The local visual preview is available at `http://localhost:3000/admin/devotionals` while the development server is running. Preview access uses the existing local app authentication. No deployment or data mutation occurred.
 
 ## Structured devotional supplement importer — 25 December 2026
 
 Implemented the admin-only read-only dry-run and explicit draft import for `AlAnsar_Structured_Devotionals_Supplement_v1.json`. The mapper validates all 8 eligible works and 417 source rows, creates namespaced stable source/topic IDs, and maps each chapter section into the existing structured prose/baith blocks. Bilingual work and chapter headings, Arabic rows and couplet halves, explicit repetition counts, Quran/source row references, topic labels, chapter/section headings, source URLs, and the full original source work/review metadata are retained. The shared structured editor now accepts Qasida/Baith, Aurad, and Rathib/Mala entries and displays chapter headings and repetition counts. Withheld works and the source acquisition queue are excluded. Existing devotional entries and topics are only read during dry-run; the import path creates drafts and missing namespaced topics, and makes no translation, publish, update, or delete requests.
 
 Added `tests/structured-devotional-supplement.test.mjs` for eligibility counts, source-to-editor mapping, repetition preservation and stable IDs. Focused verification passed: six devotional suites (including mapping, schema, local store, mobile management and existing import paths) passed 6/6; `npm run build` passed with 152 generated static pages. No import request, Firebase production mutation, deployment, or APK rebuild was performed. Importing the drafts in an authorized admin session and editorial review/publication remain future operator steps.
+
+## Devotional topic pagination fix — 25 December 2026
+
+Read-only Firestore queries against `alansarweekly-a8d84` confirmed the Adhkar topics have 33, 21, 11, 9, 15, 12 and 8 associated entries; the Dua topics have 19, 12, 15, 14, 6 and 24. Each associated record is currently a draft. The mobile manager had requested 50 category records, filtered that page by topic, then paginated; later topic matches were therefore omitted from the first result page. The shared devotional query now reads by the single-field `topicId` first, applies category/status/search, sorts and then slices by cursor. Mobile and desktop admin clients send `topicId` to that query. No index, topic, or devotional record was changed.
+
+The public category screen receives the complete published snapshot and filters it locally; it has no pagination/Load more path, so it did not have this bug. Added `tests/devotional-topic-pagination.test.mjs` with results positioned at orders 51–56, cursor-page checks, and client/API wiring assertions. Verification: five focused suites passed 5/5; `npm run build` passed with 152 generated pages; `git diff --check` passed. Firestore inspection was read-only.
 
 ## SC-002 Stage 15.1 — Targeted devotional publication — 24 December 2026
 

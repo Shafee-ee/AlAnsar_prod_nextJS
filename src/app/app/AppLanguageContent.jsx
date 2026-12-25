@@ -15,6 +15,7 @@ import { usePrayerAdjustmentPreferences } from "./features/prayer/usePrayerAdjus
 import { prayerLocationPreferenceKey } from "../../lib/prayerAdjustmentPreferences.js";
 import PrayerReminderCoordinator from "./features/prayer/PrayerReminderCoordinator.jsx";
 import CalendarReminderCoordinator from "./features/calendar/CalendarReminderCoordinator.jsx";
+import DevotionalReminderCoordinator from "./features/devotionals/DevotionalReminderCoordinator.jsx";
 import { useAppearance } from "./AppearanceContext";
 import SystemBarAppearance from "./SystemBarAppearance";
 import { HomeSnapshotProvider } from "./features/home/HomeSnapshotProvider";
@@ -70,6 +71,7 @@ export default function AppLanguageContent({ children }) {
       <PrayerAdjustmentInitializer />
       <PrayerReminderCoordinator />
       <CalendarReminderCoordinator />
+      <DevotionalReminderCoordinator />
       <NativeBackHandler />
       <NativePushProvider>
         <AudioProvider><HomeSnapshotProvider><SystemBarAppearance /><div className="app-container min-h-screen" data-mobile-theme={theme} data-mobile-color-theme={colourTheme}>

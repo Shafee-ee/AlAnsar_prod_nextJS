@@ -16,7 +16,7 @@ test("structured devotional copy retains chapter, verses, repetition and chorus 
   assert.equal((text.match(/Opening/g) || []).length, 1);
 });
 
-test("public devotional UI persists local collection context and exposes only Stage 1 controls", async () => {
+test("public devotional UI preserves Stage 1 controls and integrates later stages", async () => {
   const library = await readFile(new URL("../src/app/app/features/devotionals/DevotionalLibrary.jsx", import.meta.url), "utf8");
   const legacyCategory = await readFile(new URL("../src/app/app/library/category/[categoryId]/page.jsx", import.meta.url), "utf8");
   const reader = await readFile(new URL("../src/components/ArabicReader.jsx", import.meta.url), "utf8");
@@ -39,7 +39,10 @@ test("public devotional UI persists local collection context and exposes only St
   assert.match(reader, /autoScrollSpeed/);
   assert.match(reader, /Focus reading/);
   assert.match(page, /item\.topicId === state\.selectedTopicId/);
-  assert.doesNotMatch(library + reader, /recitation target|My Routine|prayer-relative reminder/i);
+  assert.match(library, /My Routine/);
+  assert.match(library, /dailyTargetsById/);
+  assert.match(reader, /Remind me/);
+  assert.match(reader, /Counter settings/);
 });
 
 test("language changes only switch headings and keep Arabic entry text intact", () => {

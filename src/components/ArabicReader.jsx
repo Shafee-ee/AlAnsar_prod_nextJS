@@ -1,16 +1,24 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Bookmark, Copy, Minus, MoreHorizontal, Moon, Plus, RotateCcw, Share2, Sun, Vibrate } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bell, Bookmark, Copy, Minus, MoreHorizontal, Moon, Pencil, Plus, RotateCcw, Settings2, Share2, Sun, Trash2, Vibrate } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { devotionalReaderText } from "@/lib/devotionalReaderText";
+import { MobileBottomSheet } from "@/app/app/components/MobilePrimitives";
 import { getDevotionalCounterProgress, getVerifiedRepetitionCounts, incrementDevotionalCounter, resetDevotionalCounter, setDevotionalCounterHaptics, setDevotionalCounterTarget, undoDevotionalCounter } from "@/lib/devotionalCounter";
+import { deleteDevotionalReminder, localDevotionalDateKey, normalizeDevotionalReminder, readDevotionalReminders, setDevotionalReminderEnabled, upsertDevotionalReminder, writeDevotionalReminders } from "@/app/app/features/devotionals/devotionalReminders";
+import { requestDevotionalReminderPermission } from "@/app/app/features/devotionals/devotionalReminderNative";
 
 export default function ArabicReader({ entry, categoryLabel, language, previous, next, onPrevious, onNext, state, updateState, isSaved, onToggleSaved, onBack }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [focusMode, setFocusMode] = useState(false);
-  const [counterOpen, setCounterOpen] = useState(false);
+  const [counterVisible, setCounterVisible] = useState(false);
+  const [counterSettingsOpen, setCounterSettingsOpen] = useState(false);
   const [targetDraft, setTargetDraft] = useState("");
+  const [remindersOpen, setRemindersOpen] = useState(false);
+  const [reminderState, setReminderState] = useState({ version: 1, reminders: [] });
+  const [reminderDraft, setReminderDraft] = useState(null);
+  const [reminderStatus, setReminderStatus] = useState("");
   const fontSize = Number.isFinite(state.fontSize) ? state.fontSize : 26;
   const dark = state.background === "dark";
   const background = state.background === "sepia" ? "bg-[#F5EBD8] text-[#3D3022]" : dark ? "bg-[#101E2B] text-[#F6F0E4]" : "bg-[var(--mobile-surface)] text-[var(--mobile-text)]";
@@ -20,8 +28,17 @@ export default function ArabicReader({ entry, categoryLabel, language, previous,
   const progressById = state.devotionalProgressById || {};
   const progress = getDevotionalCounterProgress(progressById, entry.contentId);
   const repetitionCounts = useMemo(() => getVerifiedRepetitionCounts(entry), [entry]);
+  const entryReminders = useMemo(() => reminderState.reminders.filter((reminder) => reminder.contentId === entry.contentId), [entry.contentId, reminderState]);
 
   useEffect(() => setTargetDraft(progress.target === null ? "" : String(progress.target)), [entry.contentId, progress.target]);
+
+  useEffect(() => {
+    const refresh = () => setReminderState(readDevotionalReminders());
+    refresh();
+    window.addEventListener("alansar:devotional-reminders-changed", refresh);
+    window.addEventListener("storage", refresh);
+    return () => { window.removeEventListener("alansar:devotional-reminders-changed", refresh); window.removeEventListener("storage", refresh); };
+  }, []);
 
   useEffect(() => {
     const speed = Number(state.autoScrollSpeed) || 0;
@@ -62,39 +79,125 @@ export default function ArabicReader({ entry, categoryLabel, language, previous,
     const target = clean ? Number(clean) : null;
     if (target !== null && (!/^\d+$/.test(clean) || !Number.isSafeInteger(target) || target <= 0)) return;
     void updateState({ devotionalProgressById: setDevotionalCounterTarget(progressById, entry.contentId, target) });
+    setTargetDraft(target === null ? "" : String(target));
   }
 
-  const counterAction = <button type="button" aria-expanded={counterOpen} aria-controls="devotional-counter" onClick={() => setCounterOpen((open) => !open)} className={`${control} border-current/15`}><Plus size={16} />{language === "kn" ? "ಎಣಿಕೆ" : "Counter"}<span className="tabular-nums">{progress.count}</span></button>;
+  function openCounterSettings() {
+    setTargetDraft(progress.target === null ? "" : String(progress.target));
+    setCounterSettingsOpen(true);
+  }
 
-  return <article className={`al-library-reader overflow-hidden rounded-2xl border border-[var(--mobile-border)] ${background}`}>
+  function createReminderDraft(reminder = null) {
+    const now = new Date();
+    const cleanTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    setReminderDraft(reminder ? { ...reminder } : {
+      id: globalThis.crypto?.randomUUID?.() || `dvrem_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+      contentId: entry.contentId, headingEn: entry.headingEn, headingKn: entry.headingKn,
+      frequency: "daily", kind: "clock", enabled: true, time: cleanTime, prayer: "Fajr", offsetMinutes: 0,
+      date: localDevotionalDateKey(), weekday: now.getDay(), createdAt: Date.now(),
+    });
+  }
+
+  async function saveReminder(event) {
+    event.preventDefault();
+    if (!reminderDraft) return;
+    const cleaned = { ...reminderDraft, headingEn: entry.headingEn, headingKn: entry.headingKn };
+    const normalized = normalizeDevotionalReminder(cleaned);
+    if (!normalized) { setReminderStatus(language === "kn" ? "ಜ್ಞಾಪನೆ ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ." : "Check the reminder details."); return; }
+    let permission = { available: false, permission: "unavailable" };
+    try { permission = await requestDevotionalReminderPermission(); } catch { permission = { available: true, permission: "unavailable" }; }
+    const next = upsertDevotionalReminder(reminderState, normalized);
+    const saved = writeDevotionalReminders(next);
+    if (!saved) { setReminderStatus(language === "kn" ? "ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಲಾಗಲಿಲ್ಲ." : "Could not save on this device."); return; }
+    setReminderState(saved);
+    window.dispatchEvent(new CustomEvent("alansar:devotional-reminders-changed"));
+    window.dispatchEvent(new CustomEvent("alansar:devotional-reminder-permission-changed"));
+    setReminderDraft(null);
+    setReminderStatus(permission.permission === "granted" ? (language === "kn" ? "ಉಳಿಸಲಾಗಿದೆ" : "Saved") : permission.permission === "unavailable" ? (language === "kn" ? "ಉಳಿಸಲಾಗಿದೆ · ಸ್ಥಳೀಯ ಅಧಿಸೂಚನೆಗಳು ಲಭ್ಯವಿಲ್ಲ" : "Saved · local notifications unavailable") : (language === "kn" ? "ಉಳಿಸಲಾಗಿದೆ · ಅಧಿಸೂಚನೆ ಅನುಮತಿ ಅಗತ್ಯ" : "Saved · notification permission needed"));
+  }
+
+  function mutateReminders(next) {
+    const saved = writeDevotionalReminders(next);
+    if (!saved) { setReminderStatus(language === "kn" ? "ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಲಾಗಲಿಲ್ಲ." : "Could not save on this device."); return; }
+    setReminderState(saved);
+    window.dispatchEvent(new CustomEvent("alansar:devotional-reminders-changed"));
+  }
+
+  function updateReminderDraft(changes) { setReminderDraft((current) => current ? { ...current, ...changes } : current); }
+  function setPrayerOffset(direction, amount = Math.abs(Number(reminderDraft?.offsetMinutes) || 0)) {
+    const entered = Math.min(120, Math.max(0, Number(amount) || 0));
+    const value = direction !== "at" && entered === 0 ? 5 : entered;
+    updateReminderDraft({ offsetMinutes: direction === "before" ? -value : direction === "after" ? value : 0 });
+  }
+
+  const prayerNames = language === "kn"
+    ? [["Fajr", "ಫಜ್ರ್"], ["Dhuhr", "ದುಹರ್"], ["Asr", "ಅಸರ್"], ["Maghrib", "ಮಗ್ರಿಬ್"], ["Isha", "ಇಶಾ"]]
+    : [["Fajr", "Fajr"], ["Dhuhr", "Dhuhr"], ["Asr", "Asr"], ["Maghrib", "Maghrib"], ["Isha", "Isha"]];
+  const weekdayNames = language === "kn" ? ["ಭಾನುವಾರ", "ಸೋಮವಾರ", "ಮಂಗಳವಾರ", "ಬುಧವಾರ", "ಗುರುವಾರ", "ಶುಕ್ರವಾರ", "ಶನಿವಾರ"] : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  const counterAction = <button type="button" aria-expanded={counterVisible} aria-controls="devotional-counter" onClick={() => setCounterVisible((visible) => !visible)} className={`${control} border-current/15`}><Plus size={16} />{language === "kn" ? "ಎಣಿಕೆ" : "Counter"}<span className="tabular-nums">{progress.count}{progress.target !== null ? ` / ${progress.target}` : ""}</span></button>;
+
+  return <article className={`al-library-reader relative rounded-2xl border border-[var(--mobile-border)] ${background}`}>
     <header className={`border-b border-current/10 px-4 py-3 ${focusMode ? "flex items-center justify-between" : ""}`}>
-      {focusMode ? <><button type="button" className={`${control} border-current/15`} onClick={() => setFocusMode(false)}>{language === "kn" ? "ಗಮನ ಓದಿನಿಂದ ಹೊರಬನ್ನಿ" : "Exit focus"}</button><div className="flex items-center gap-2">{counterAction}<button type="button" aria-label={savedLabel} aria-pressed={isSaved} onClick={onToggleSaved} className="grid size-10 place-items-center rounded-full border border-current/20"><Bookmark size={19} fill={isSaved ? "currentColor" : "none"} /></button></div></> : <>
+      {focusMode ? <><button type="button" className={`${control} border-current/15`} onClick={() => setFocusMode(false)}>{language === "kn" ? "ಗಮನ ಓದಿನಿಂದ ಹೊರಬನ್ನಿ" : "Exit focus"}</button><div className="flex items-center gap-2"><button type="button" aria-label={language === "kn" ? "ಜ್ಞಾಪನೆಗಳು" : "Remind me"} onClick={() => { setReminderDraft(null); setReminderStatus(""); setRemindersOpen(true); }} className="grid size-10 place-items-center rounded-full border border-current/20"><Bell size={18} /></button>{counterAction}<button type="button" aria-label={savedLabel} aria-pressed={isSaved} onClick={onToggleSaved} className="grid size-10 place-items-center rounded-full border border-current/20"><Bookmark size={19} fill={isSaved ? "currentColor" : "none"} /></button></div></> : <>
         <p className="text-xs font-semibold text-[var(--mobile-text-muted)]">{categoryLabel}</p>
         <div className="mt-1 flex items-start gap-2"><h1 className="min-w-0 flex-1 font-serif text-xl font-semibold leading-7">{language === "kn" ? entry.headingKn : entry.headingEn}</h1><button type="button" aria-label={savedLabel} aria-pressed={isSaved} onClick={onToggleSaved} className="grid size-10 shrink-0 place-items-center rounded-full border border-current/20"><Bookmark size={19} fill={isSaved ? "currentColor" : "none"} /></button></div>
       </>}
     </header>
     {!focusMode && <div className="flex items-center justify-between gap-2 border-b border-current/10 px-3 py-2"><button type="button" className={`${control} border-current/15`} onClick={onBack}><ArrowLeft size={16} />{language === "kn" ? "ಹಿಂದೆ" : "Back"}</button><div className="flex items-center gap-2">{counterAction}<details className="relative" open={moreOpen} onToggle={(event) => setMoreOpen(event.currentTarget.open)}><summary className={`${control} list-none [&::-webkit-details-marker]:hidden`}><MoreHorizontal size={18} />{language === "kn" ? "ಇನ್ನಷ್ಟು" : "More"}</summary><div className="absolute right-0 z-20 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-2xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] p-3 text-[var(--mobile-text)] shadow-[var(--mobile-shadow-overlay)]">
         <div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => void shareArabic()} className={`${control} border-[var(--mobile-border)]`}><Share2 size={16} />{language === "kn" ? "ಹಂಚಿ" : "Share"}</button><button type="button" onClick={() => void copyArabic()} className={`${control} border-[var(--mobile-border)]`}><Copy size={16} />{language === "kn" ? "ನಕಲಿಸಿ" : "Copy"}</button></div>
+        <button type="button" onClick={() => { setMoreOpen(false); setReminderDraft(null); setReminderStatus(""); setRemindersOpen(true); }} className={`${control} mt-2 w-full border-[var(--mobile-border)]`}><Bell size={16} />{language === "kn" ? "ಜ್ಞಾಪಿಸಿ" : "Remind me"}{entryReminders.length > 0 && <span className="text-xs text-[var(--mobile-text-muted)]">{entryReminders.length}</span>}</button>
         <div className="mt-3 flex items-center justify-between gap-2"><span className="text-sm font-semibold">{language === "kn" ? "ಅರಬಿ ಗಾತ್ರ" : "Arabic size"}</span><div className="flex items-center gap-1"><button type="button" aria-label={language === "kn" ? "ಅರಬಿ ಅಕ್ಷರ ಗಾತ್ರ ಕಡಿಮೆ ಮಾಡಿ" : "Decrease Arabic text size"} className="grid size-9 place-items-center rounded-lg border border-[var(--mobile-border)]" onClick={() => void updateState({ fontSize: Math.max(18, fontSize - 2) })}><Minus size={16} /></button><span className="min-w-8 text-center text-sm">{fontSize}</span><button type="button" aria-label={language === "kn" ? "ಅರಬಿ ಅಕ್ಷರ ಗಾತ್ರ ಹೆಚ್ಚಿಸಿ" : "Increase Arabic text size"} className="grid size-9 place-items-center rounded-lg border border-[var(--mobile-border)]" onClick={() => void updateState({ fontSize: Math.min(46, fontSize + 2) })}><Plus size={16} /></button></div></div>
         <div className="mt-3 flex items-center justify-between gap-2"><span className="text-sm font-semibold">{language === "kn" ? "ಓದುವ ಬಣ್ಣ" : "Reading colour"}</span><div className="flex items-center gap-1"><button type="button" aria-label={language === "kn" ? "ತಿಳಿ ಹಿನ್ನೆಲೆ" : "Light background"} aria-pressed={state.background === "white"} onClick={() => void updateState({ background: "white", textColor: "ink" })} className={`grid size-9 place-items-center rounded-lg border ${state.background === "white" ? "border-[var(--mobile-focus)] bg-[var(--mobile-selected)]" : "border-[var(--mobile-border)]"}`}><Sun size={16} /></button><button type="button" aria-label={language === "kn" ? "ಸೆಪಿಯಾ ಹಿನ್ನೆಲೆ" : "Sepia background"} aria-pressed={state.background === "sepia"} onClick={() => void updateState({ background: "sepia", textColor: "warm" })} className={`grid size-9 place-items-center rounded-lg border ${state.background === "sepia" ? "border-[var(--mobile-focus)] bg-[var(--mobile-selected)]" : "border-[var(--mobile-border)]"}`}>◐</button><button type="button" aria-label={language === "kn" ? "ಕತ್ತಲೆ ಹಿನ್ನೆಲೆ" : "Dark background"} aria-pressed={state.background === "dark"} onClick={() => void updateState({ background: "dark", textColor: "soft" })} className={`grid size-9 place-items-center rounded-lg border ${state.background === "dark" ? "border-[var(--mobile-focus)] bg-[var(--mobile-selected)]" : "border-[var(--mobile-border)]"}`}><Moon size={16} /></button></div></div>
         <button type="button" onClick={() => { setFocusMode(true); setMoreOpen(false); }} className={`${control} mt-3 w-full border-[var(--mobile-border)]`}>{language === "kn" ? "ಗಮನ ಓದು" : "Focus reading"}</button>
         <div className="mt-3"><div className="flex items-center justify-between text-sm font-semibold"><label htmlFor="devotional-auto-scroll">{language === "kn" ? "ಸ್ವಯಂ ಸ್ಕ್ರೋಲ್" : "Auto-scroll"}</label><span>{Number(state.autoScrollSpeed) ? `${state.autoScrollSpeed}/5` : (language === "kn" ? "ಆಫ್" : "Off")}</span></div><input id="devotional-auto-scroll" type="range" min="0" max="5" step="1" value={Number(state.autoScrollSpeed) || 0} onChange={(event) => void updateState({ autoScrollSpeed: Number(event.target.value) })} className="mt-2 w-full accent-[var(--mobile-brand)]" /><p className="text-xs text-[var(--mobile-text-muted)]">{language === "kn" ? "ವೇಗ ಆಯ್ಕೆಮಾಡಿ; 0 ನಿಲ್ಲಿಸುತ್ತದೆ." : "Choose a speed; 0 stops scrolling."}</p></div>
       </div></details></div></div>}
-    {counterOpen && <section id="devotional-counter" aria-label={language === "kn" ? "ದುಆ ಎಣಿಕೆ" : "Devotional counter"} className="border-b border-current/10 px-4 py-3 sm:px-7">
-      <div className="mx-auto max-w-3xl rounded-xl border border-current/15 bg-current/[.035] p-3">
-        <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold text-[var(--mobile-text-muted)]">{language === "kn" ? "ವೈಯಕ್ತಿಕ ಎಣಿಕೆ" : "Personal count"}</p><p aria-live="polite" className="mt-1 text-3xl font-semibold tabular-nums">{progress.count}</p></div><button type="button" onClick={() => void countOnce()} className="grid size-14 shrink-0 place-items-center rounded-full bg-[var(--mobile-brand)] text-white shadow-sm" aria-label={language === "kn" ? "ಎಣಿಕೆಗೆ ಸೇರಿಸಿ" : "Increment count"}><Plus size={27} /></button></div>
-        <div className="mt-3 grid grid-cols-3 gap-2"><button type="button" disabled={progress.undoCount === null} onClick={() => void updateState({ devotionalProgressById: undoDevotionalCounter(progressById, entry.contentId) })} className={`${control} border-current/15 disabled:opacity-40`}><RotateCcw size={15} />{language === "kn" ? "ಹಿಂದಕ್ಕೆ" : "Undo"}</button><button type="button" onClick={() => void updateState({ devotionalProgressById: resetDevotionalCounter(progressById, entry.contentId) })} className={`${control} border-current/15`}><RotateCcw size={15} />{language === "kn" ? "ಮರುಹೊಂದಿಸಿ" : "Reset"}</button><button type="button" aria-pressed={progress.hapticsEnabled} onClick={() => void updateState({ devotionalProgressById: setDevotionalCounterHaptics(progressById, entry.contentId, !progress.hapticsEnabled) })} className={`${control} border-current/15 ${progress.hapticsEnabled ? "bg-[var(--mobile-selected)]" : ""}`}><Vibrate size={15} />{language === "kn" ? "ಸ್ಪರ್ಶ" : "Haptics"}</button></div>
-        <form onSubmit={savePersonalTarget} className="mt-3 flex items-end gap-2"><label className="min-w-0 flex-1 text-xs font-semibold">{language === "kn" ? "ನನ್ನ ವೈಯಕ್ತಿಕ ಗುರಿ (ಐಚ್ಛಿಕ)" : "My personal target (optional)"}<input inputMode="numeric" pattern="[0-9]*" value={targetDraft} onChange={(event) => setTargetDraft(event.target.value)} placeholder={language === "kn" ? "ಗುರಿ ಇಲ್ಲ" : "No target"} className="mt-1 min-h-10 w-full rounded-lg border border-current/20 bg-transparent px-3 text-sm" /></label><button type="submit" className={`${control} border-current/15`}>{language === "kn" ? "ಉಳಿಸಿ" : "Save"}</button></form>
-        {progress.target !== null && <p className="mt-2 text-xs text-[var(--mobile-text-muted)]">{language === "kn" ? `ವೈಯಕ್ತಿಕ ಗುರಿ ಪ್ರಗತಿ: ${progress.count} / ${progress.target}` : `Personal target progress: ${progress.count} / ${progress.target}`}</p>}
-        {repetitionCounts.length > 0 && <p className="mt-2 text-xs text-[var(--mobile-text-muted)]">{language === "kn" ? `ಈ ಪಠ್ಯದಲ್ಲಿನ ಗುರುತಿಸಲಾದ ಪುನರಾವರ್ತನೆಗಳು: ${repetitionCounts.map((count) => `× ${count}`).join(", ")}` : `Repetition counts marked in this text: ${repetitionCounts.map((count) => `× ${count}`).join(", ")}`}</p>}
-      </div>
-    </section>}
-    <div className={`px-4 py-8 sm:px-7 ${focusMode ? "min-h-[65dvh] py-12" : ""}`}>
+    <div className={`px-4 py-8 sm:px-7 ${focusMode ? "min-h-[65dvh] py-12" : ""} ${counterVisible ? "pb-[calc(6rem+var(--app-nav-clearance))]" : ""}`}>
       {Array.isArray(entry.moulidBlocks) && entry.moulidBlocks.length ? <StructuredContent blocks={entry.moulidBlocks} language={language} fontSize={fontSize} /> : <p dir="rtl" lang="ar" style={{ fontSize: `${fontSize}px` }} className="quran-arabic mx-auto max-w-3xl whitespace-pre-wrap text-right leading-[2.45]">{entry.textArabic}</p>}
       {entry.sourceReference && <p className="mx-auto mt-8 max-w-3xl border-t border-current/10 pt-4 text-xs opacity-75">{entry.sourceReference}</p>}
     </div>
     {message && <p aria-live="polite" className="border-t border-current/10 px-4 py-2 text-center text-xs">{message}</p>}
     <footer className="flex items-center justify-between gap-2 border-t border-current/10 p-3"><button type="button" disabled={!previous} onClick={onPrevious} className={`${control} disabled:opacity-40`}><ArrowLeft size={16} />{language === "kn" ? "ಹಿಂದಿನದು" : "Previous"}</button><button type="button" disabled={!next} onClick={onNext} className={`${control} disabled:opacity-40`}>{language === "kn" ? "ಮುಂದಿನದು" : "Next"}<ArrowRight size={16} /></button></footer>
+    {counterVisible && <div id="devotional-counter" className="fixed inset-x-0 bottom-[var(--app-nav-clearance)] z-30 mx-auto max-w-3xl px-3 pb-2">
+      <div className="relative flex min-h-[68px] items-center gap-2 rounded-2xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-3 py-2 text-[var(--mobile-text)] shadow-[var(--mobile-shadow-overlay)]">
+        <div className="min-w-0 flex-1">
+          <div aria-live="polite" className="truncate text-base font-semibold tabular-nums">{progress.count}{progress.target !== null ? ` / ${progress.target}` : ""}</div>
+          {progress.target !== null && <div role="progressbar" aria-label={language === "kn" ? "ವೈಯಕ್ತಿಕ ಗುರಿ ಪ್ರಗತಿ" : "Personal target progress"} aria-valuemin={0} aria-valuemax={progress.target} aria-valuenow={Math.min(progress.count, progress.target)} className="mt-1 h-1 overflow-hidden rounded-full bg-[var(--mobile-border)]"><div className="h-full rounded-full bg-[var(--mobile-brand)] transition-[width]" style={{ width: `${Math.min(100, progress.count / progress.target * 100)}%` }} /></div>}
+        </div>
+        <button type="button" onClick={() => void countOnce()} className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[var(--mobile-brand)] text-[var(--mobile-on-brand)] active:scale-[.97]" aria-label={language === "kn" ? "ಎಣಿಕೆಗೆ ಸೇರಿಸಿ" : "Increment count"}><Plus size={27} /></button>
+        <button type="button" disabled={progress.undoCount === null} onClick={() => void updateState({ devotionalProgressById: undoDevotionalCounter(progressById, entry.contentId) })} className="grid size-10 shrink-0 place-items-center rounded-xl text-[var(--mobile-text-secondary)] disabled:opacity-35" aria-label={language === "kn" ? "ಹಿಂದಿನ ಎಣಿಕೆ ಹಿಂತೆಗೆದುಕೊಳ್ಳಿ" : "Undo last count"}><RotateCcw size={19} /></button>
+        <button type="button" onClick={openCounterSettings} className="grid size-10 shrink-0 place-items-center rounded-xl text-[var(--mobile-text-secondary)]" aria-label={language === "kn" ? "ಎಣಿಕೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು" : "Counter settings"}><Settings2 size={19} /></button>
+      </div>
+    </div>}
+    <MobileBottomSheet open={counterSettingsOpen} title={language === "kn" ? "ಎಣಿಕೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು" : "Counter settings"} onClose={() => setCounterSettingsOpen(false)}>
+      <form onSubmit={savePersonalTarget} className="flex items-end gap-2">
+        <label className="min-w-0 flex-1 text-sm font-semibold">{language === "kn" ? "ವೈಯಕ್ತಿಕ ಗುರಿ" : "Personal target"}<input type="text" inputMode="numeric" pattern="[0-9]*" value={targetDraft} onChange={(event) => setTargetDraft(event.target.value)} placeholder={language === "kn" ? "ಇಲ್ಲ" : "None"} className="mt-1 min-h-11 w-full rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-3 text-base" /></label>
+        <button type="submit" className="min-h-11 rounded-xl bg-[var(--mobile-brand)] px-4 text-sm font-semibold text-[var(--mobile-on-brand)]">{language === "kn" ? "ಉಳಿಸಿ" : "Save"}</button>
+      </form>
+      {repetitionCounts.length > 0 && <p className="mt-2 text-xs text-[var(--mobile-text-muted)]">{language === "kn" ? `ಪಠ್ಯದ ಪುನರಾವರ್ತನೆಗಳು ${repetitionCounts.map((count) => `×${count}`).join(" · ")}` : `Text repetitions ${repetitionCounts.map((count) => `×${count}`).join(" · ")}`}</p>}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button type="button" aria-pressed={progress.hapticsEnabled} onClick={() => void updateState({ devotionalProgressById: setDevotionalCounterHaptics(progressById, entry.contentId, !progress.hapticsEnabled) })} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--mobile-border)] px-3 text-sm font-semibold ${progress.hapticsEnabled ? "bg-[var(--mobile-selected)]" : ""}`}><Vibrate size={17} />{language === "kn" ? "ಸ್ಪರ್ಶ" : "Haptics"}</button>
+        <button type="button" onClick={() => void updateState({ devotionalProgressById: resetDevotionalCounter(progressById, entry.contentId) })} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--mobile-border)] px-3 text-sm font-semibold"><RotateCcw size={17} />{language === "kn" ? "ಮರುಹೊಂದಿಸಿ" : "Reset"}</button>
+      </div>
+      <button type="button" onClick={() => { setCounterSettingsOpen(false); setCounterVisible(false); }} className="mt-2 min-h-10 w-full rounded-xl px-3 text-sm font-semibold text-[var(--mobile-text-secondary)]">{language === "kn" ? "ಎಣಿಕೆ ಮರೆಮಾಡಿ" : "Hide counter"}</button>
+    </MobileBottomSheet>
+    <MobileBottomSheet open={remindersOpen} title={language === "kn" ? "ಜ್ಞಾಪನೆ" : "Reminder"} onClose={() => { setRemindersOpen(false); setReminderDraft(null); }}>
+      {reminderDraft ? <form onSubmit={(event) => void saveReminder(event)} className="space-y-3">
+        <div className="grid grid-cols-2 gap-2">
+          <label className="text-xs font-semibold">{language === "kn" ? "ಮರುಕಳಿಕೆ" : "Repeat"}<select value={reminderDraft.frequency} onChange={(event) => updateReminderDraft({ frequency: event.target.value })} className="mt-1 min-h-11 w-full rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-2 text-sm"><option value="once">{language === "kn" ? "ಒಮ್ಮೆ" : "Once"}</option><option value="daily">{language === "kn" ? "ಪ್ರತಿದಿನ" : "Daily"}</option><option value="weekly">{language === "kn" ? "ವಾರಕ್ಕೊಮ್ಮೆ" : "Weekly"}</option></select></label>
+          <label className="text-xs font-semibold">{language === "kn" ? "ಸಮಯದ ಪ್ರಕಾರ" : "Timing"}<select value={reminderDraft.kind} onChange={(event) => updateReminderDraft({ kind: event.target.value })} className="mt-1 min-h-11 w-full rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-2 text-sm"><option value="clock">{language === "kn" ? "ಗಡಿಯಾರದ ಸಮಯ" : "Clock time"}</option><option value="prayer">{language === "kn" ? "ನಮಾಝ್ ಸಮಯ" : "Prayer time"}</option></select></label>
+        </div>
+        {reminderDraft.frequency === "once" && <label className="block text-xs font-semibold">{language === "kn" ? "ದಿನಾಂಕ" : "Date"}<input type="date" value={reminderDraft.date || ""} onChange={(event) => updateReminderDraft({ date: event.target.value })} className="mt-1 min-h-11 w-full rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-3 text-sm" /></label>}
+        {reminderDraft.frequency === "weekly" && <label className="block text-xs font-semibold">{language === "kn" ? "ವಾರದ ದಿನ" : "Day of week"}<select value={reminderDraft.weekday} onChange={(event) => updateReminderDraft({ weekday: Number(event.target.value) })} className="mt-1 min-h-11 w-full rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-3 text-sm">{weekdayNames.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label>}
+        {reminderDraft.kind === "clock" ? <label className="block text-xs font-semibold">{language === "kn" ? "ಸಮಯ" : "Time"}<input type="time" value={reminderDraft.time || ""} onChange={(event) => updateReminderDraft({ time: event.target.value })} className="mt-1 min-h-11 w-full rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-3 text-base" /></label> : <div className="grid grid-cols-2 gap-2"><label className="text-xs font-semibold">{language === "kn" ? "ನಮಾಝ್" : "Prayer"}<select value={reminderDraft.prayer} onChange={(event) => updateReminderDraft({ prayer: event.target.value })} className="mt-1 min-h-11 w-full rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-2 text-sm">{prayerNames.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="text-xs font-semibold">{language === "kn" ? "ಸಂಬಂಧ" : "Relative to prayer"}<select value={reminderDraft.offsetMinutes < 0 ? "before" : reminderDraft.offsetMinutes > 0 ? "after" : "at"} onChange={(event) => setPrayerOffset(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-2 text-sm"><option value="before">{language === "kn" ? "ಮೊದಲು" : "Before"}</option><option value="at">{language === "kn" ? "ಸಮಯಕ್ಕೆ" : "At prayer"}</option><option value="after">{language === "kn" ? "ನಂತರ" : "After"}</option></select></label>{reminderDraft.offsetMinutes !== 0 && <label className="col-span-2 text-xs font-semibold">{language === "kn" ? "ನಿಮಿಷಗಳು" : "Minutes"}<input type="number" min="1" max="120" step="5" value={Math.abs(reminderDraft.offsetMinutes)} onChange={(event) => setPrayerOffset(reminderDraft.offsetMinutes < 0 ? "before" : "after", event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-3 text-sm" /></label>}</div>}
+        <div className="grid grid-cols-2 gap-2 pt-1"><button type="button" onClick={() => setReminderDraft(null)} className="min-h-11 rounded-xl border border-[var(--mobile-border)] px-3 text-sm font-semibold">{language === "kn" ? "ಹಿಂದೆ" : "Back"}</button><button type="submit" className="min-h-11 rounded-xl bg-[var(--mobile-brand)] px-3 text-sm font-semibold text-[var(--mobile-on-brand)]">{language === "kn" ? "ಉಳಿಸಿ" : "Save"}</button></div>
+      </form> : <>
+        {entryReminders.length > 0 && <ul className="space-y-2">{entryReminders.map((reminder) => <li key={reminder.id} className="flex min-h-12 items-center gap-2 rounded-xl border border-[var(--mobile-border)] px-2"><button type="button" aria-label={reminder.enabled ? (language === "kn" ? "ಜ್ಞಾಪನೆಯನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ" : "Disable reminder") : (language === "kn" ? "ಜ್ಞಾಪನೆಯನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿ" : "Enable reminder")} aria-pressed={reminder.enabled} onClick={() => mutateReminders(setDevotionalReminderEnabled(reminderState, reminder.id, !reminder.enabled))} className={`grid size-9 shrink-0 place-items-center rounded-lg ${reminder.enabled ? "bg-[var(--mobile-selected)] text-[var(--mobile-brand)]" : "text-[var(--mobile-text-muted)]"}`}><Bell size={17} /></button><span className={`min-w-0 flex-1 truncate text-xs font-semibold ${reminder.enabled ? "" : "text-[var(--mobile-text-muted)]"}`}>{reminder.frequency === "once" ? (language === "kn" ? "ಒಮ್ಮೆ" : "Once") : reminder.frequency === "daily" ? (language === "kn" ? "ಪ್ರತಿದಿನ" : "Daily") : weekdayNames[reminder.weekday]} · {reminder.kind === "clock" ? reminder.time : `${prayerNames.find(([value]) => value === reminder.prayer)?.[1] || reminder.prayer} ${reminder.offsetMinutes > 0 ? "+" : ""}${reminder.offsetMinutes}m`}</span><button type="button" aria-label={language === "kn" ? "ಜ್ಞಾಪನೆ ಸಂಪಾದಿಸಿ" : "Edit reminder"} onClick={() => createReminderDraft(reminder)} className="grid size-9 place-items-center rounded-lg"><Pencil size={16} /></button><button type="button" aria-label={language === "kn" ? "ಜ್ಞಾಪನೆ ಅಳಿಸಿ" : "Delete reminder"} onClick={() => mutateReminders(deleteDevotionalReminder(reminderState, reminder.id))} className="grid size-9 place-items-center rounded-lg text-[var(--mobile-text-secondary)]"><Trash2 size={16} /></button></li>)}</ul>}
+        {entryReminders.length === 0 && <div className="py-2" />}
+        <button type="button" onClick={() => createReminderDraft()} className="mt-2 min-h-11 w-full rounded-xl bg-[var(--mobile-brand)] px-4 text-sm font-semibold text-[var(--mobile-on-brand)]">{language === "kn" ? "ಜ್ಞಾಪನೆ ಸೇರಿಸಿ" : "Add reminder"}</button>
+        {reminderStatus && <p aria-live="polite" className="pt-1 text-xs text-[var(--mobile-text-muted)]">{reminderStatus}</p>}
+      </>}
+    </MobileBottomSheet>
   </article>;
 }
 

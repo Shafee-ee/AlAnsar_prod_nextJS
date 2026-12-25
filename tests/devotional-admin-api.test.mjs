@@ -61,6 +61,7 @@ before(async () => {
     release: await import("../src/app/api/admin/devotionals/releases/[releaseId]/route.js"),
     rollback: await import("../src/app/api/admin/devotionals/releases/[releaseId]/rollback/route.js"),
     rebase: await import("../src/app/api/admin/devotionals/releases/rebase/route.js"),
+    permanentDelete: await import("../src/app/api/admin/devotionals/permanent-delete/route.js"),
   };
 });
 
@@ -113,6 +114,31 @@ test("protected routes reject missing, invalid and unauthorized authentication",
   const response = await request("categories", "GET", { actor: "stage5b-admin" });
   assert.equal(response.status, 200);
   assert.match(response.headers.get("cache-control"), /private, no-store/);
+});
+
+test("permanent deletion API is superadmin-only and removes only an eligible draft", options, async () => {
+  const draft = await create({ headingEn: "Never published draft" });
+  const denied = await request("permanentDelete", "POST", { actor: "stage5b-admin", body: { contentIds: [draft.contentId] } });
+  assert.equal(denied.status, 403);
+  const deleted = await request("permanentDelete", "POST", { actor: "stage5b-superadmin", body: { contentIds: [draft.contentId] } });
+  assert.equal(deleted.status, 200);
+  assert.equal((await deleted.json()).deleted, 1);
+  assert.equal((await db.collection("devotionals").doc(draft.contentId).get()).exists, false);
+  const audit = await db.collection("devotional_audit").where("targetContentId", "==", draft.contentId).get();
+  assert.equal(audit.docs.some((item) => item.data().event === "devotional_permanently_deleted"), true);
+});
+
+test("permanent deletion API preserves entries with published history or release references", options, async () => {
+  const { contentId } = await create({ headingEn: "Protected published history" });
+  await db.collection("devotionals").doc(contentId).update({ publishedRevision: "rev_00000000-0000-4000-8000-000000000000", publishedAt: new Date() });
+  const response = await request("permanentDelete", "POST", { actor: "stage5b-superadmin", body: { contentIds: [contentId] } });
+  assert.equal(response.status, 409);
+  assert.equal((await db.collection("devotionals").doc(contentId).get()).exists, true);
+  await db.collection("devotionals").doc(contentId).update({ publishedRevision: null, publishedAt: null });
+  await db.collection("devotional_publication_releases").doc("release_fixture").collection("items").doc(contentId).set({ contentId });
+  const releaseResponse = await request("permanentDelete", "POST", { actor: "stage5b-superadmin", body: { contentIds: [contentId] } });
+  assert.equal(releaseResponse.status, 409);
+  assert.equal((await db.collection("devotionals").doc(contentId).get()).exists, true);
 });
 
 test("uninitialized category retrieval preserves eleven null slots without claiming initialization", options, async () => {

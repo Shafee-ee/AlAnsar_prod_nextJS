@@ -1,5 +1,21 @@
 # AlAnsarWeekly remaining work
 
+## Devotional permanent deletion — 26 December 2026
+
+Implemented locally in both admin interfaces with a shared superadmin-only deletion endpoint. Draft and Archived listings have explicit confirmation for one or selected entries. The server rechecks status, publication metadata, publication audit events and all release item references transactionally, then removes the entry, its revisions and associated external source registry records while retaining audit history. No production records were deleted.
+
+Pure eligibility tests passed. Emulator-backed API cases are present but were skipped locally because Firestore Emulator was not configured. Run those cases against the local emulator and manually verify confirmation, refresh and archive/restore behavior in desktop and mobile admin. Production build and diff-check were run for this change; see the handover verification notes.
+
+## Public Devotionals upgrade — Stage 3 — 26 December 2026
+
+Stage 3 is implemented locally. Reader reminders support one-time/daily/weekly clock schedules, prayer-relative schedules, edit/disable/delete and notification permission handling. Daily/weekly clock schedules use native repeating notifications. One-time and prayer-relative schedules use the existing Capacitor plugin, stable IDs, pending-notification reconciliation and a seven-day rolling prayer horizon refreshed on launch/resume, foreground, connectivity and six-hour active intervals. A tap opens the related devotional. Definitions persist locally and remain editable offline.
+
+My Routine is in the public library. It lists enabled reminder entries, optional personal daily targets and today's count from Stage 2's local-date `dailyCounts`. Historical count buckets stay in IndexedDB. Daily target preferences use the existing local reader state; reminder definitions use localStorage. Clock schedules refresh for the current device timezone; prayer-relative schedules use the selected prayer location and existing effective timing calculation.
+
+Focused Stage 1–3 tests passed (6/6 files): `tests/public-devotional-stage-three.test.mjs`, `tests/devotional-reminders.test.mjs`, `tests/devotional-counter.test.mjs`, `tests/public-devotional-stage-one.test.mjs`, `tests/devotional-local-store.test.mjs`, and `tests/tasbih.test.mjs`. `npm run build` passed with 152 generated pages; `git diff --check` passed. Manual phone acceptance remains deferred to final testing. No backend, published content, admin, production data or deployment changes were made.
+
+Native status: no Android source or manifest changes are required. The existing Capacitor Local Notifications plugin is already integrated; its merged manifest includes notification permissions and a boot restore receiver. A future APK package must include the updated web assets. No APK was rebuilt. Android repeating notifications are subject to the existing plugin/platform's Doze behavior; exact reminders use the plugin's inexact fallback when exact-alarm access is unavailable.
+
 ## Stage 1 collection row and heading audit correction — 25 December 2026
 
 Public collection rows now contain only the localized heading and local bookmark control. `Saved` follows `All` in each category's topic row; active All/Saved/topic states share the same high-contrast treatment in light and dark modes. Search, topic filtering, reader navigation, local bookmarks and offline published snapshots remain. The legacy direct category route uses the same compact row/filter behavior. Back-button consistency is deferred as requested.
@@ -10,9 +26,9 @@ Focused public/local-store/read/publication tests passed 4/4; production build p
 
 ## Public Devotionals upgrade — Stage 1 — 25 December 2026
 
-**Implemented locally:** compact English/Kannada collection browsing, topic-filtered heading rows and one-tap local bookmarks. Saved devotionals are available from the library across all 11 categories; stable content IDs and saved IDs live in the existing IndexedDB state and remain usable offline. Reader return state (collection, topic, both search fields/open state and scroll position) is persisted. The shared reader prioritizes Arabic, provides bookmark/share/copy/font size, focus mode and adjustable auto-scroll in a compact More menu, displays structured chapter headings/couplets/chorus/repetition counts, and navigates previous/next within the selected topic. Light/dark theme and Android safe-area spacing use existing app appearance/navigation tokens. No onboarding or instructional popups were added. No later-stage controls are exposed.
+**Implemented locally:** compact English/Kannada collection browsing, topic-filtered heading rows and one-tap local bookmarks. Saved devotionals are available from the library across all 11 categories; stable content IDs and saved IDs live in the existing IndexedDB state and remain usable offline. Reader return state (collection, topic, both search fields/open state and scroll position) is persisted. The shared reader prioritizes Arabic, provides bookmark/share/copy/font size, focus mode and adjustable auto-scroll in a compact More menu, displays structured chapter headings/couplets/chorus/repetition counts, and navigates previous/next within the selected topic. Light/dark theme and Android safe-area spacing use existing app appearance/navigation tokens. No onboarding or instructional popups were added. Subsequent Stage 2/3 controls are documented in their own sections.
 
-**Stage 2 — partly implemented:** the inline counter and personal targets are recorded in the Stage 2 handover section; reminders remain planned and hidden. **Stage 3 — planned:** My Routine and persistent daily progress. No routine controls are exposed. Full stage definitions are recorded in `SCOPE_CREEP.md`.
+**Stages 2 and 3:** locally implemented; current behavior, verification and remaining manual acceptance are recorded in the 26 December Stage 2/3 sections of `HANDOVER.md` and in `SCOPE_CREEP.md`.
 
 ## Public devotional collections inline view — 25 December 2026
 

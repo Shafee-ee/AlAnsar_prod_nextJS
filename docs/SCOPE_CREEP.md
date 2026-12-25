@@ -18,17 +18,19 @@ The client approved a staged upgrade to public devotional browsing and reading. 
 - Use the shared reader for Arabic-first display, local bookmark, share, copy, adjustable Arabic font size, focus mode and adjustable auto-scroll. Preserve structured chapters, verse/couplet rows, chorus markers and repetition counts. Previous/next follows the active topic.
 - Support English/Kannada and light/dark themes, with Android top/bottom safe areas and readable contrast.
 
-### Stage 2 — Recitation support (counter implemented locally; reminders remain unimplemented)
+### Stage 2 — Recitation support (implemented locally)
 
-- Add an inline recitation counter for a devotional. **Implemented locally:** compact reader counter with unlimited count, one-step undo, reset, independent optional personal target and haptic preference. Count and target are stored per stable devotional ID in the existing offline IndexedDB reader state. Dated local count buckets support later daily routine progress.
+- Add a compact reader counter for a devotional. **Implemented locally:** sticky reader bar with unlimited count, one-step undo, reset, independent optional personal target and haptic preference. Settings and target configuration open in a compact bottom sheet. Count and target are stored per stable devotional ID in the existing offline IndexedDB reader state. Dated local count buckets support daily routine progress.
 - Add user-managed personal recitation targets with persistent progress and clear completion/reset behavior. Targets are explicitly labeled personal and are never inferred from religious practice.
-- Add scheduled and prayer-relative reminders through approved reminder infrastructure, including permission, timezone, offline, retry and cancellation behavior.
+- Reminder scheduling moved to Stage 3. No reminder controls were part of the original Stage 2 counter implementation.
 
-### Stage 3 — My Routine (planned; controls not exposed)
+### Stage 3 — Devotional reminders and My Routine (implemented locally; final manual acceptance pending)
 
-- Add a personal routine assembled from devotional entries and recitation targets.
-- Persist daily completion progress locally and support offline updates and safe day-boundary handling.
-- Present routine progress without modifying published content or making it a social feed.
+- Add one-time, daily and weekly reminders in the shared reader. Clock-time recurring reminders use the existing Capacitor Local Notifications plugin's native repeat schedules. One-time and prayer-relative reminders use stable one-shot IDs, a seven-day rolling prayer timing horizon and reconciliation on app launch/resume, visibility, connectivity and six-hour active intervals. Prayer-relative scheduling uses the app's current location, calculation method and offsets. Notification taps open the related devotional reader.
+- Persist reminder definitions locally, support edit/enable/disable/delete, request notification permission, replace stale schedules, and reconcile against OS pending notifications without duplicate IDs. Clock schedules are recalculated in the device's current timezone; prayer schedules use the selected prayer location timezone.
+- Add My Routine to the public library. It lists reminders, optional daily targets and today's count from Stage 2 `dailyCounts`, keyed by local date. Historical date buckets remain in IndexedDB; a new local date displays a fresh tally without deleting history.
+- Keep reminders and routine preferences local/offline with no login. Do not modify publication data, admin functionality, notification backend APIs or prayer preferences.
+- Final manual phone acceptance of Stages 1–3 remains pending. No deployment or APK rebuild occurred.
 
 Subsequent stages require their own implementation and acceptance. This staging does not authorize backend/publication/admin changes or APK rebuilds.
 

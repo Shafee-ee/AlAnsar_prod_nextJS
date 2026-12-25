@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Bookmark, Search, X } from "lucide-react";
+import { ArrowLeft, Bell, Bookmark, Search, Settings2, Target, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAppLanguage } from "../../AppLanguageContext";
@@ -12,6 +12,9 @@ import { toggleSavedDevotionalId } from "../../../../lib/devotionalLocalStore";
 import { useDevotionalLibrary } from "./useDevotionalLibrary";
 import { devotionalCopy } from "./devotionalCopy";
 import LibraryIcon, { libraryIconById } from "./LibraryIcons";
+import { getDevotionalCounterProgress } from "../../../../lib/devotionalCounter.js";
+import { buildDevotionalRoutineEntries, localDevotionalDateKey, normalizeDevotionalRoutinePreferences, readDevotionalReminders, setDevotionalDailyTarget } from "./devotionalReminders.js";
+import { MobileBottomSheet } from "../../components/MobilePrimitives.jsx";
 
 const groups = [
   { key: "daily", ids: ["adkar", "dua", "swalath"] },
@@ -58,11 +61,25 @@ export default function DevotionalLibrary() {
   const [selectedTopicId, setSelectedTopicId] = useState("all");
   const [savedOnly, setSavedOnly] = useState(false);
   const [categorySearch, setCategorySearch] = useState("");
+  const [todayKey, setTodayKey] = useState("");
+  const [reminderState, setReminderState] = useState({ version: 1, reminders: [] });
+  const [targetEntry, setTargetEntry] = useState(null);
+  const [dailyTargetDraft, setDailyTargetDraft] = useState("");
   const restored = useRef(false);
   const categoryFor = (id) => DEVOTIONAL_CATEGORIES.find((category) => category.id === id);
   const selectedCategory = categoryFor(selectedCategoryId);
   const savedIds = Array.isArray(state.savedDevotionalIds) ? state.savedDevotionalIds : [];
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
+  const routinePreferences = normalizeDevotionalRoutinePreferences(state.devotionalRoutinePreferences);
+
+  useEffect(() => {
+    const refresh = () => { setTodayKey(localDevotionalDateKey()); setReminderState(readDevotionalReminders()); };
+    refresh();
+    const midnightRefresh = window.setInterval(refresh, 60_000);
+    window.addEventListener("alansar:devotional-reminders-changed", refresh);
+    window.addEventListener("storage", refresh);
+    return () => { window.clearInterval(midnightRefresh); window.removeEventListener("alansar:devotional-reminders-changed", refresh); window.removeEventListener("storage", refresh); };
+  }, []);
 
   useEffect(() => {
     if (status.loading || restored.current) return;
@@ -84,6 +101,7 @@ export default function DevotionalLibrary() {
     .filter((entry) => selectedCategoryId === "saved" || selectedTopicId === "all" || entry.topicId === selectedTopicId)
     .filter((entry) => !categorySearch.trim() || `${entry.headingEn} ${entry.headingKn} ${entry.textArabic}`.toLocaleLowerCase().includes(categorySearch.trim().toLocaleLowerCase())),
   [categorySearch, entries, savedOnly, savedSet, selectedCategoryId, selectedTopicId]);
+  const routineEntries = useMemo(() => buildDevotionalRoutineEntries({ entries, reminders: reminderState.reminders, progressById: state.devotionalProgressById, dailyTargetsById: routinePreferences.dailyTargetsById, todayKey }), [entries, reminderState.reminders, routinePreferences.dailyTargetsById, state.devotionalProgressById, todayKey]);
 
   function saveContext(changes) { void updateState(changes); }
   function selectCategory(id) {
@@ -101,23 +119,54 @@ export default function DevotionalLibrary() {
     const targetTopic = fromSaved || selectedCategoryId === "saved" ? entry.topicId || "all" : selectedTopicId;
     saveContext({ entryId: entry.contentId, selectedCategoryId: targetCategory, selectedTopicId: targetTopic, savedOnly: fromSaved ? false : savedOnly, categorySearch: fromSaved ? "" : categorySearch, search, searchOpen, libraryScrollY: window.scrollY });
   }
+  function openRoutineEntry(entry) {
+    saveContext({ entryId: entry.contentId, selectedCategoryId: "routine", selectedTopicId: "all", savedOnly: false, libraryScrollY: window.scrollY });
+  }
+  function openDailyTarget(entry) { setTargetEntry(entry); setDailyTargetDraft(routinePreferences.dailyTargetsById[entry.contentId] ? String(routinePreferences.dailyTargetsById[entry.contentId]) : ""); }
+  function saveDailyTarget(event) {
+    event.preventDefault();
+    const clean = dailyTargetDraft.trim();
+    const target = clean ? Number(clean) : null;
+    if (target !== null && (!/^\d+$/.test(clean) || !Number.isSafeInteger(target) || target < 1)) return;
+    void updateState({ devotionalRoutinePreferences: setDevotionalDailyTarget(routinePreferences, targetEntry.contentId, target) });
+    setTargetEntry(null);
+  }
+  function remindersForEntry(contentId) { return reminderState.reminders.filter((reminder) => reminder.contentId === contentId && reminder.enabled); }
   const collectionTitle = selectedCategory ? (language === "kn" ? selectedCategory.labelKn : selectedCategory.labelEn) : null;
   const savedTitle = language === "kn" ? "ಉಳಿಸಿದ ಬರಹಗಳು" : "Saved devotionals";
   const savedEmpty = language === "kn" ? "ಉಳಿಸಿದ ಬರಹಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ." : "Your saved devotionals will appear here.";
   const savedButtonLabel = language === "kn" ? `ಉಳಿಸಿದವು ${savedIds.length}` : `Saved ${savedIds.length}`;
+  const routineButtonLabel = language === "kn" ? "ನನ್ನ ದಿನಚರಿ" : "My Routine";
+  const todayLabel = todayKey ? new Intl.DateTimeFormat(language === "kn" ? "kn-IN" : "en-IN", { dateStyle: "medium" }).format(new Date(`${todayKey}T12:00:00`)) : "";
   const currentHeading = selectedCategoryId === "saved" ? savedTitle : collectionTitle;
 
   return <main data-theme={theme} className="al-library-shell min-h-[100dvh] pb-[calc(1.5rem+var(--mobile-safe-bottom))] pt-[calc(var(--mobile-safe-top)+4px)]">
     <header className="flex items-center gap-2 px-4 pb-3 pt-2"><Link href="/app" aria-label={t.back} className="grid size-10 shrink-0 place-items-center rounded-full border border-[var(--library-rule)] text-[var(--library-primary)]"><ArrowLeft size={18} /></Link><div className="min-w-0 flex-1"><h1 className="font-serif text-[25px] font-semibold leading-8">{language === "kn" ? "ಇಸ್ಲಾಮಿಕ್ ಗ್ರಂಥಾಲಯ" : "Islamic Library"}</h1><p className="mt-0.5 text-xs library-muted">{language === "kn" ? "ಓದಲು ಮತ್ತು ಸ್ಮರಿಸಲು" : "For reading and remembrance"}</p></div><button type="button" onClick={() => { const next = !searchOpen; setSearchOpen(next); saveContext({ searchOpen: next, libraryScrollY: window.scrollY }); }} aria-label={searchOpen ? (language === "kn" ? "ಹುಡುಕಾಟ ಮುಚ್ಚಿ" : "Close search") : (language === "kn" ? "ಹುಡುಕಿ" : "Search")} className="grid size-10 shrink-0 place-items-center rounded-full border border-[var(--library-rule)] text-[var(--library-primary)]">{searchOpen ? <X size={18} /> : <Search size={18} />}</button></header>
     {searchOpen && <section className="relative mx-4 mb-2"><label className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--library-rule)] bg-[var(--library-surface)] px-3"><Search size={16} /><input autoFocus value={search} onChange={(event) => changeSearch(event.target.value)} placeholder={t.search} className="min-w-0 flex-1 bg-transparent text-sm outline-none" /></label>{results.length > 0 && <div className="absolute inset-x-0 top-12 z-10 rounded-xl border border-[var(--library-rule)] bg-[var(--library-background)] p-2 shadow-lg">{results.map((entry) => <Link key={entry.contentId} href={`/app/library/${encodeURIComponent(entry.contentId)}`} onClick={() => prepareReader(entry, true)} className="flex gap-2 border-b border-[var(--library-rule)] px-2 py-2 text-sm last:border-0"><span className="min-w-0 flex-1">{language === "kn" ? entry.headingKn : entry.headingEn}</span><span className="text-xs text-[var(--library-accent)]">{language === "kn" ? categoryFor(entry.categoryId)?.labelKn : categoryFor(entry.categoryId)?.labelEn}</span></Link>)}</div>}</section>}
     <AudioIsland language={language} />
-    <div className="px-4 pt-3"><button type="button" onClick={() => selectCategory("saved")} aria-pressed={selectedCategoryId === "saved"} className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm font-semibold ${selectedCategoryId === "saved" ? "border-[var(--library-accent)] bg-[var(--library-strong-surface)] text-[var(--library-on-strong)]" : "border-[var(--library-rule)] bg-[var(--library-surface)] text-[var(--library-primary)]"}`}><Bookmark size={16} fill={selectedCategoryId === "saved" ? "currentColor" : "none"} />{savedButtonLabel}</button></div>
-    {selectedCategory || selectedCategoryId === "saved" ? <section className="px-4 pt-5" aria-labelledby="selected-library-category">
+    <div className="flex gap-2 px-4 pt-3"><button type="button" onClick={() => selectCategory("saved")} aria-pressed={selectedCategoryId === "saved"} className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm font-semibold ${selectedCategoryId === "saved" ? "border-[var(--library-accent)] bg-[var(--library-strong-surface)] text-[var(--library-on-strong)]" : "border-[var(--library-rule)] bg-[var(--library-surface)] text-[var(--library-primary)]"}`}><Bookmark size={16} fill={selectedCategoryId === "saved" ? "currentColor" : "none"} />{savedButtonLabel}</button><button type="button" onClick={() => selectCategory("routine")} aria-pressed={selectedCategoryId === "routine"} className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm font-semibold ${selectedCategoryId === "routine" ? "border-[var(--library-accent)] bg-[var(--library-strong-surface)] text-[var(--library-on-strong)]" : "border-[var(--library-rule)] bg-[var(--library-surface)] text-[var(--library-primary)]"}`}><Target size={16} />{routineButtonLabel}</button></div>
+    {selectedCategoryId === "routine" ? <section className="px-4 pt-5" aria-labelledby="devotional-routine-heading">
+      <div className="mb-3 flex items-baseline justify-between gap-2"><h2 id="devotional-routine-heading" className="font-serif text-xl font-semibold">{routineButtonLabel}</h2><span className="text-xs library-muted">{todayLabel}</span></div>
+      {routineEntries.length ? <ul className="space-y-2.5">{routineEntries.map((entry) => {
+        const progress = getDevotionalCounterProgress(state.devotionalProgressById, entry.contentId);
+        const todayCount = Number(progress.dailyCounts[todayKey]) || 0;
+        const dailyTarget = routinePreferences.dailyTargetsById[entry.contentId] || null;
+        const activeReminders = remindersForEntry(entry.contentId);
+        return <li key={entry.contentId} className="rounded-xl border border-[var(--library-rule)] bg-[var(--library-surface)] px-3 py-2 text-[var(--library-primary)] shadow-[var(--mobile-shadow-card)]">
+          <div className="flex min-h-11 items-center gap-2"><Link href={`/app/library/${encodeURIComponent(entry.contentId)}`} onClick={() => openRoutineEntry(entry)} className="min-w-0 flex-1 rounded-lg py-1 font-serif text-[15px] font-semibold leading-5">{language === "kn" ? entry.headingKn : entry.headingEn}</Link><span className="shrink-0 text-sm font-semibold tabular-nums">{todayCount}{dailyTarget ? ` / ${dailyTarget}` : ""}</span><button type="button" onClick={() => openDailyTarget(entry)} aria-label={language === "kn" ? "ದೈನಂದಿನ ಗುರಿ ಬದಲಿಸಿ" : "Set daily target"} className="grid size-10 shrink-0 place-items-center rounded-full text-[var(--library-primary)]"><Settings2 size={18} /></button></div>
+          {dailyTarget && <div role="progressbar" aria-label={language === "kn" ? "ಇಂದಿನ ವೈಯಕ್ತಿಕ ಗುರಿ ಪ್ರಗತಿ" : "Today's personal target progress"} aria-valuemin={0} aria-valuemax={dailyTarget} aria-valuenow={Math.min(todayCount, dailyTarget)} className="mb-1 h-1 overflow-hidden rounded-full bg-[var(--library-rule)]"><div className="h-full rounded-full bg-[var(--library-accent)]" style={{ width: `${Math.min(100, todayCount / dailyTarget * 100)}%` }} /></div>}
+          {activeReminders.length > 0 && <p className="flex items-center gap-1.5 pb-1 text-[11px] library-muted"><Bell size={13} />{activeReminders.map((reminder) => reminder.frequency === "once" ? (language === "kn" ? "ಒಮ್ಮೆ" : "Once") : reminder.frequency === "daily" ? (language === "kn" ? "ಪ್ರತಿದಿನ" : "Daily") : (language === "kn" ? "ವಾರಕ್ಕೊಮ್ಮೆ" : "Weekly")).join(" · ")}</p>}
+        </li>;
+      })}</ul> : <p className="rounded-xl border border-[var(--library-rule)] bg-[var(--library-surface)] px-4 py-5 text-center text-sm library-muted">{language === "kn" ? "ಜ್ಞಾಪನೆ ಅಥವಾ ದೈನಂದಿನ ಗುರಿ ಸೇರಿಸಿದ ಬರಹಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ." : "Devotionals with reminders or daily targets appear here."}</p>}
+    </section> : selectedCategory || selectedCategoryId === "saved" ? <section className="px-4 pt-5" aria-labelledby="selected-library-category">
       <div className="mb-3 flex items-center gap-3"><button type="button" onClick={() => { setSelectedCategoryId(null); saveContext({ selectedCategoryId: null, libraryScrollY: window.scrollY }); }} aria-label={language === "kn" ? "ಸಂಗ್ರಹಗಳಿಗೆ ಹಿಂತಿರುಗಿ" : "Back to collections"} className="grid size-10 shrink-0 place-items-center rounded-full border border-[var(--library-rule)] text-[var(--library-primary)]"><ArrowLeft size={18} /></button>{selectedCategory && <span className="grid size-9 shrink-0 place-items-center text-[var(--library-primary)]"><LibraryIcon file={libraryIconById[selectedCategory.id]} label={currentHeading} className="size-8" /></span>}<div className="min-w-0 flex-1"><h2 id="selected-library-category" className="font-serif text-xl font-semibold">{currentHeading}</h2><p className="text-xs library-muted">{categoryEntries.length} {language === "kn" ? "ಬರಹಗಳು" : categoryEntries.length === 1 ? "published entry" : "published entries"}</p></div></div>
       {selectedCategory && <div aria-label={language === "kn" ? "ವಿಷಯಗಳು" : "Topics"} className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1"><TopicChip selected={selectedTopicId === "all" && !savedOnly} onClick={() => selectTopic("all")}>{language === "kn" ? "ಎಲ್ಲ" : "All"}</TopicChip><TopicChip selected={savedOnly} onClick={selectSavedOnly}>{language === "kn" ? "ಉಳಿಸಿದವು" : "Saved"}</TopicChip>{selectedTopics.map((topic) => <TopicChip key={topic.topicId} selected={!savedOnly && selectedTopicId === topic.topicId} onClick={() => selectTopic(topic.topicId)}>{language === "kn" ? topic.labelKn : topic.labelEn}</TopicChip>)}</div>}
       {(selectedCategory || categoryEntries.length > 0) && <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--library-rule)] bg-[var(--library-surface)] px-3"><Search size={16} /><input value={categorySearch} onChange={(event) => changeCategorySearch(event.target.value)} placeholder={t.search} className="min-w-0 flex-1 bg-transparent text-sm outline-none" /></label>}
       {status.loading && !entries.length ? <p role="status" className="py-8 text-sm library-muted">{t.loading}</p> : categoryEntries.length ? <ul className="mt-3 space-y-2.5">{categoryEntries.map((entry) => <EntryCard key={entry.contentId} entry={entry} language={language} saved={savedSet.has(entry.contentId)} onToggleSave={toggleSaved} onOpen={(item) => prepareReader(item, selectedCategoryId === "saved")} />)}</ul> : <div className="mt-4 rounded-2xl border border-[var(--library-rule)] bg-[var(--library-surface)] px-5 py-7 text-center"><p className="font-serif text-lg font-semibold">{selectedCategoryId === "saved" ? (language === "kn" ? "ಇನ್ನೂ ಉಳಿಸಿದ ಬರಹಗಳಿಲ್ಲ" : "No saved devotionals yet") : savedOnly ? (language === "kn" ? "ಈ ಸಂಗ್ರಹದಲ್ಲಿ ಉಳಿಸಿದ ಬರಹಗಳಿಲ್ಲ" : "No saved devotionals in this collection") : (language === "kn" ? "ಹೊಂದಾಣಿಕೆಯ ಪ್ರಕಟಿತ ಬರಹಗಳಿಲ್ಲ" : "No matching published entries")}</p><p className="mt-1 text-sm library-muted">{selectedCategoryId === "saved" ? savedEmpty : (language === "kn" ? "ಬೇರೆ ವಿಷಯ ಅಥವಾ ಹುಡುಕಾಟ ಪದವನ್ನು ಪ್ರಯತ್ನಿಸಿ." : "Try another topic or search term.")}</p></div>}
     </section> : groups.map(({ key, ids }) => <section key={key} className="px-4 pt-5"><div className="mb-2 flex items-center gap-3"><h2 className="shrink-0 font-serif text-lg font-semibold">{t.groups[key]}</h2><span className="h-px flex-1 bg-[var(--library-rule)]" /></div><div className={`grid gap-2.5 ${key === "occasions" ? "grid-cols-2" : "grid-cols-3"}`}>{ids.map((id) => <CategoryTile key={id} category={categoryFor(id)} language={language} onSelect={() => selectCategory(id)} />)}</div></section>)}
     {status.offline && <p className="px-4 pt-5 text-center text-xs library-muted">{t.offline}</p>}
+    <MobileBottomSheet open={Boolean(targetEntry)} title={language === "kn" ? "ದೈನಂದಿನ ಗುರಿ" : "Daily target"} onClose={() => setTargetEntry(null)}>
+      <form onSubmit={saveDailyTarget} className="flex items-end gap-2"><label className="min-w-0 flex-1 text-sm font-semibold">{language === "kn" ? "ವೈಯಕ್ತಿಕ ಎಣಿಕೆ" : "Personal count"}<input type="text" inputMode="numeric" pattern="[0-9]*" value={dailyTargetDraft} onChange={(event) => setDailyTargetDraft(event.target.value)} placeholder={language === "kn" ? "ಗುರಿ ಇಲ್ಲ" : "No target"} className="mt-1 min-h-11 w-full rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-3 text-base" /></label><button type="submit" className="min-h-11 rounded-xl bg-[var(--mobile-brand)] px-4 text-sm font-semibold text-[var(--mobile-on-brand)]">{language === "kn" ? "ಉಳಿಸಿ" : "Save"}</button></form>
+    </MobileBottomSheet>
   </main>;
 }

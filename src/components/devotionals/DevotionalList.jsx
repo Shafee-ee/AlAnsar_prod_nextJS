@@ -10,11 +10,34 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
-export default function DevotionalList({ entries, categoryLabel, user }) {
+function deletionCandidate(entry) {
+  return ["draft", "archived"].includes(entry.status)
+    && !entry.publishedRevision && !entry.publishedAt && !entry.publishedBy
+    && !entry.unpublishedAt && !entry.unpublishedBy;
+}
+
+export default function DevotionalList({ entries, categoryLabel, user, role, onDeleted }) {
   const router = useRouter();
   const [selected, setSelected] = useState([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const isSuperadmin = role === "superadmin";
+
+  async function permanentlyDelete(contentIds) {
+    if (!isSuperadmin || !contentIds.length || busy) return;
+    const targetLabel = contentIds.length === 1 ? "this entry" : `${contentIds.length} selected entries`;
+    if (!window.confirm(`Permanently delete ${targetLabel}? This cannot be undone. Only never-published drafts or archived entries without release references are eligible.`)) return;
+    setBusy(true); setNotice("");
+    try {
+      const response = await authenticatedFetch("/api/admin/devotionals/permanent-delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentIds }) }, user);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok && !body.deleted) throw new Error(body?.error?.message || `${body.deleted || 0} deleted; ${body.failed || contentIds.length} blocked or failed.`);
+      setNotice(`${body.deleted} deleted; ${body.failed} blocked or failed.`);
+      setSelected([]);
+      if (body.deleted) onDeleted?.();
+    } catch (error) { setNotice(error.message || "Permanent deletion failed."); }
+    finally { setBusy(false); }
+  }
 
   async function bulkRemove() {
     const targets = entries.filter((entry) => selected.includes(entry.contentId));
@@ -43,7 +66,7 @@ export default function DevotionalList({ entries, categoryLabel, user }) {
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl bg-white shadow-sm">{selected.length > 0 && <div className="flex flex-wrap items-center gap-3 border-b p-3"><span>{selected.length} selected</span><button type="button" onClick={bulkRemove} disabled={busy} className="min-h-10 rounded-lg bg-red-700 px-4 font-semibold text-white disabled:opacity-50">{busy ? "Removing…" : "Archive selected"}</button><button type="button" onClick={() => setSelected([])} className="min-h-10 rounded-lg border px-3">Clear selection</button>{notice && <span role="status">{notice}</span>}</div>}
+    <div className="overflow-x-auto rounded-xl bg-white shadow-sm">{selected.length > 0 && <div className="flex flex-wrap items-center gap-3 border-b p-3"><span>{selected.length} selected</span><button type="button" onClick={bulkRemove} disabled={busy} className="min-h-10 rounded-lg bg-red-700 px-4 font-semibold text-white disabled:opacity-50">{busy ? "Removing…" : "Archive selected"}</button>{isSuperadmin && <button type="button" onClick={() => permanentlyDelete(selected)} disabled={busy} className="min-h-10 rounded-lg border border-red-300 px-4 font-semibold text-red-800 disabled:opacity-50">{busy ? "Deleting…" : "Permanently delete selected"}</button>}<button type="button" onClick={() => setSelected([])} className="min-h-10 rounded-lg border px-3">Clear selection</button>{notice && <span role="status">{notice}</span>}</div>}
       <table className="min-w-full text-left text-sm">
         <thead className="border-b bg-gray-50 text-xs uppercase tracking-wide text-gray-600">
           <tr>
@@ -53,6 +76,7 @@ export default function DevotionalList({ entries, categoryLabel, user }) {
             <th className="px-4 py-3">Order</th>
             <th className="px-4 py-3">Status</th>
             <th className="px-4 py-3">Last updated</th>
+            {isSuperadmin && <th className="px-4 py-3">Permanent deletion</th>}
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -66,7 +90,7 @@ export default function DevotionalList({ entries, categoryLabel, user }) {
               onClick={(event) => openEntry(event, entry.contentId)}
               onKeyDown={(event) => openEntryWithKeyboard(event, entry.contentId)}
             >
-              <td className="px-4 py-4"><input type="checkbox" aria-label={`Select ${entry.headingEn}`} checked={selected.includes(entry.contentId)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, entry.contentId] : current.filter((id) => id !== entry.contentId))} onClick={(event) => event.stopPropagation()} /></td>
+              <td className="px-4 py-4">{deletionCandidate(entry) && <input type="checkbox" aria-label={`Select ${entry.headingEn}`} checked={selected.includes(entry.contentId)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, entry.contentId] : current.filter((id) => id !== entry.contentId))} onClick={(event) => event.stopPropagation()} />}</td>
               <td className="max-w-md px-4 py-4">
                 <Link className="font-semibold text-gray-900 hover:underline" href={`/admin/devotionals/${entry.contentId}`}>{entry.headingEn || "Untitled English heading"}</Link>
                 <div className="mt-1 text-gray-700" lang="kn">{entry.headingKn || "—"}</div>
@@ -75,6 +99,7 @@ export default function DevotionalList({ entries, categoryLabel, user }) {
               <td className="px-4 py-4">{entry.displayOrder ?? "—"}</td>
               <td className="px-4 py-4"><DevotionalStatusBadge state={entry.publicationState} /></td>
               <td className="whitespace-nowrap px-4 py-4 text-gray-600">{formatDate(entry.updatedAt)}</td>
+              {isSuperadmin && <td className="px-4 py-4">{deletionCandidate(entry) && <button type="button" disabled={busy} onClick={(event) => { event.stopPropagation(); permanentlyDelete([entry.contentId]); }} className="min-h-9 rounded-lg border border-red-300 px-3 text-xs font-semibold text-red-800 disabled:opacity-50">Delete permanently</button>}</td>}
             </tr>
           ))}
         </tbody>

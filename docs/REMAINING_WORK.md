@@ -1,5 +1,11 @@
 # AlAnsarWeekly remaining work
 
+## Structured devotional supplement importer — 25 December 2026
+
+**Implemented locally:** admin-only read-only dry-run and explicit import flow for the 8 eligible structured works in `AlAnsar_Structured_Devotionals_Supplement_v1.json`. Mapping audit covers 417 source rows, 5 bilingual topics and the existing structured prose/baith block schema, preserving chapter/section headings, bilingual titles, Arabic paragraphs/couplets, repetition counts, Quran/source references and complete source/review provenance. Stable namespaced IDs prevent duplicate drafts. The withheld work and all 8 acquisition-queue items are excluded. Existing entries/topics are not updated or deleted; import makes unpublished drafts and missing supplement topics only, with no translation or publication. See `HANDOVER.md` for component and API details.
+
+Focused mapping/schema/import/mobile suites passed 6/6; `npm run build` passed with 152 generated static pages. The actual draft import has not been run. An authorized admin can prepare the read-only report and explicitly start the import; the 8 drafts then require normal editorial review before any publication. No production data change or deployment was made.
+
 ## Notification controls and dark-mode refinement — 24 December 2026
 
 **Implemented locally:** compact single-line sound rows have aligned icons, preview controls and selection ticks. Silent has the muted speaker and no preview action. Five prayer rows now use the compact four-option matrix and shared localized icon/text legend; options retain the existing mode values and change handlers. Touch targets remain usable and columns fit narrow screens. The general account preference list uses theme variables, fixing the white container in dark mode. The bottom navigation background spans the viewport through bottom safe area.

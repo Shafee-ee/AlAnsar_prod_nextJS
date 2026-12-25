@@ -162,7 +162,7 @@ export function validateDevotionalEntry(entry, { requireIdentity = false, requir
   if (!isNonEmptyString(entry.textArabic)) errors.push("textArabic must be a non-empty string");
   if (!isPositiveInteger(entry.displayOrder)) errors.push("displayOrder must be a positive integer");
   if (entry.moulidBlocks !== undefined && entry.moulidBlocks !== null) {
-    if (entry.categoryId !== "moulid") errors.push("moulidBlocks are only supported for Moulid entries");
+    if (!["moulid", "qasida-baith", "aurad", "rathib-mala"].includes(entry.categoryId)) errors.push("moulidBlocks are only supported for structured devotional categories");
     const structured = validateMoulidBlocks(entry.moulidBlocks);
     errors.push(...structured.errors);
   }

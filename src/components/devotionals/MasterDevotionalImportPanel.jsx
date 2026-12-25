@@ -76,6 +76,21 @@ export default function MasterDevotionalImportPanel({ user, role }) {
     finally { setBusy(false); }
   }
 
+  async function importStructuredSupplement() {
+    const supplement = report?.structuredSupplement;
+    if (!supplement?.valid || supplement.topicConflicts?.length || busy || role !== "admin" && role !== "superadmin") return;
+    if (!window.confirm(`Import ${supplement.eligibleWorks} eligible structured works as unpublished drafts? Existing devotional entries and topics will be preserved. Withheld works and the source acquisition queue are excluded.`)) return;
+    setBusy(true); setMessage("Importing the approved structured supplement as drafts…");
+    try {
+      const response = await authenticatedFetch("/api/admin/devotionals/master-import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "import-structured-supplement", approvedDatasetDigest: supplement.sourceDigest }) }, user);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorText(body, "Structured supplement import failed."));
+      setMessage(`Structured supplement: ${body.imported} drafts created, ${body.skipped} stable IDs already present, ${body.topicsCreated} topics created, ${body.failedCount} failures. Nothing was published or translated.`);
+      await prepareReport();
+    } catch (error) { setMessage(`${error.message || "Structured supplement import failed."} Stable source IDs make a retry safe.`); }
+    finally { setBusy(false); }
+  }
+
   return <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="master-devotional-import-panel">
     <h2 className="text-lg font-semibold">Master devotional dataset</h2>
     <p className="mt-1 text-sm text-slate-600">Review the read-only Firebase cleanup and dataset report before explicitly approving any backup, cleanup or draft import.</p>
@@ -99,6 +114,7 @@ export default function MasterDevotionalImportPanel({ user, role }) {
         </>}
       </div>
       <div><h3 className="font-semibold">Master dataset import</h3><p>Stable record IDs make retries repeat-safe. Topics are only created after a related draft is saved, so failed records do not leave empty public topic chips. Clean up eligible Open Azkar records and topics first.</p>{report.masterImportCheckpoint?.state && report.masterImportCheckpoint.state !== "complete" && <p role="status">Saved import checkpoint: {report.masterImportCheckpoint.nextOffset} of {report.masterImportCheckpoint.datasetTotal ?? report.dataset.entryCount} records processed. The next request resumes from this server-side position.</p>}<button type="button" disabled={busy || !report.dataset.valid || report.dataset.topicConflicts.length > 0 || report.dataset.existingContentDuplicateCount > 0 || report.openAzkarCleanup.eligibleUnpublishedUnmodified > 0 || report.openAzkarCleanup.importedTopicsUnusedAndEligible > 0 || Boolean(report.openAzkarCleanup.resumePlanDigest)} onClick={() => void importDrafts()} className="mt-2 min-h-11 rounded-lg bg-blue-700 px-4 font-semibold text-white disabled:opacity-50">{report.masterImportCheckpoint && report.masterImportCheckpoint.state !== "complete" ? "Resume master import" : "Import all 321 as unpublished drafts"}</button></div>
+      <div className="border-t border-slate-200 pt-3"><h3 className="font-semibold">Structured devotional supplement</h3><p>{report.structuredSupplement.eligibleWorks} eligible works · {report.structuredSupplement.structuredRows} source rows · {report.structuredSupplement.topics} bilingual topics. The mapping retains chapter and section structure, Arabic text, couplet halves, repetition counts, source references and review metadata.</p><p>{report.structuredSupplement.withheldExcluded} withheld work and {report.structuredSupplement.acquisitionQueueExcluded} source acquisition queue items excluded. Existing entry/topic counts at dry-run: {report.structuredSupplement.existingDevotionalEntriesPreserved} / {report.structuredSupplement.existingDevotionalTopicsPreserved}. No translations or publications.</p>{report.structuredSupplement.topicConflicts.length > 0 && <p role="alert" className="text-red-800">Topic conflicts block import: {report.structuredSupplement.topicConflicts.join(", ")}</p>}{report.structuredSupplement.errors?.length > 0 && <p role="alert" className="text-red-800">Mapping validation: {report.structuredSupplement.errors.join("; ")}</p>}<ul className="mt-2 list-inside list-disc">{report.structuredSupplement.works.map((work) => <li key={work.recordId}>{work.headingEn} · {work.headingKn} · {work.chapters} chapters · {work.rows} rows · {work.topicId}</li>)}</ul><p className="mt-2 text-xs">Read-only dry-run digest: <code className="break-all">{report.structuredSupplement.sourceDigest}</code></p><button type="button" disabled={busy || !report.structuredSupplement.valid || report.structuredSupplement.topicConflicts.length > 0 || role !== "admin" && role !== "superadmin"} onClick={() => void importStructuredSupplement()} className="mt-2 min-h-11 rounded-lg bg-emerald-700 px-4 font-semibold text-white disabled:opacity-50">Import 8 structured works as unpublished drafts</button></div>
     </div>}
   </section>;
 }

@@ -2,6 +2,12 @@
 
 **As of:** 24 December 2026. This handover reports repository evidence, not a new release certification.
 
+## Structured devotional supplement importer — 25 December 2026
+
+Implemented the admin-only read-only dry-run and explicit draft import for `AlAnsar_Structured_Devotionals_Supplement_v1.json`. The mapper validates all 8 eligible works and 417 source rows, creates namespaced stable source/topic IDs, and maps each chapter section into the existing structured prose/baith blocks. Bilingual work and chapter headings, Arabic rows and couplet halves, explicit repetition counts, Quran/source row references, topic labels, chapter/section headings, source URLs, and the full original source work/review metadata are retained. The shared structured editor now accepts Qasida/Baith, Aurad, and Rathib/Mala entries and displays chapter headings and repetition counts. Withheld works and the source acquisition queue are excluded. Existing devotional entries and topics are only read during dry-run; the import path creates drafts and missing namespaced topics, and makes no translation, publish, update, or delete requests.
+
+Added `tests/structured-devotional-supplement.test.mjs` for eligibility counts, source-to-editor mapping, repetition preservation and stable IDs. Focused verification passed: six devotional suites (including mapping, schema, local store, mobile management and existing import paths) passed 6/6; `npm run build` passed with 152 generated static pages. No import request, Firebase production mutation, deployment, or APK rebuild was performed. Importing the drafts in an authorized admin session and editorial review/publication remain future operator steps.
+
 ## SC-002 Stage 15.1 — Targeted devotional publication — 24 December 2026
 
 Implemented the approved targeted release architecture for website devotional administration. The protected entry publication request uses the active immutable release as its baseline (or an empty baseline), then applies only the target's exact validated revision or removes only that target for unpublish/archive. Activation rechecks the active release pointer, catalog approval epoch and target lifecycle/revision state. Stale concurrent operations return a retryable conflict without moving the pointer; failed generation preserves saved content and the previous active release. Repeated operation IDs are idempotent, and same-content repeat clicks resolve to the already-active release. Existing full-release integrity, history, rollback/recovery and local reader synchronization are retained.

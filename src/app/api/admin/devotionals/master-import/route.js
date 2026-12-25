@@ -8,13 +8,41 @@ import { isUnmodifiedOpenAzkarTopic } from "@/lib/openAzkarTopicCleanup";
 import { cleanupBackupManifest, cleanupProgress, DEVOTIONAL_OPERATION_BATCH_SIZE, MASTER_IMPORT_JOB_COLLECTION, nextCleanupStage } from "@/lib/devotionalImportCheckpoints";
 import { ROLE } from "@/lib/roles";
 import { readJson, withDevotionalAdmin } from "@/lib/devotionalAdmin";
+import { auditStructuredSupplement, readStructuredSupplement, structuredSupplementDigest, structuredSupplementExternalSourceId, structuredSupplementTopicId, STRUCTURED_SUPPLEMENT_SOURCE, mapStructuredWork } from "@/lib/structuredDevotionalSupplement";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const GET = withDevotionalAdmin([ROLE.ADMIN, ROLE.SUPERADMIN], async () => {
   const report = await readMasterDryRun(adminDB);
-  return Response.json({ mode: "read-only-dry-run", firebaseWrites: 0, translationsRequested: 0, ...report }, { headers: { "Cache-Control": "private, no-store" } });
+  const supplement = readStructuredSupplement();
+  const supplementAudit = auditStructuredSupplement(supplement);
+  const [entries, topics, registries] = await Promise.all([
+    adminDB.collection(DEVOTIONAL_COLLECTION).get(),
+    adminDB.collection(DEVOTIONAL_TOPIC_COLLECTION).get(),
+    Promise.all(supplement.structuredWorkCandidates.map((work) => adminDB.collection(DEVOTIONAL_EXTERNAL_SOURCE_COLLECTION).doc(structuredSupplementExternalSourceId(work.recordId)).get())),
+  ]);
+  const topicDocs = new Map(topics.docs.map((doc) => [doc.id, doc.data()]));
+  const topicConflicts = supplement.topics.flatMap((topic) => {
+    const topicId = structuredSupplementTopicId(topic.categoryKey, topic.topicKey);
+    const current = topicDocs.get(topicId);
+    return current && (current.categoryId !== topic.categoryKey || current.labelEn !== topic.labelEn || current.labelKn !== topic.labelKn) ? [topicId] : [];
+  });
+  return Response.json({ mode: "read-only-dry-run", firebaseWrites: 0, translationsRequested: 0, ...report, structuredSupplement: {
+    valid: supplementAudit.valid,
+    errors: supplementAudit.errors,
+    sourceDigest: supplementAudit.digest,
+    eligibleWorks: supplementAudit.workCount,
+    structuredRows: supplementAudit.rowCount,
+    topics: supplementAudit.topicCount,
+    withheldExcluded: supplementAudit.withheldCount,
+    acquisitionQueueExcluded: supplementAudit.acquisitionQueueExcluded,
+    existingDevotionalEntriesPreserved: entries.size,
+    existingDevotionalTopicsPreserved: topics.size,
+    alreadyImported: registries.filter((snapshot) => snapshot.exists).length,
+    topicConflicts,
+    works: supplementAudit.mappedWorks.map(({ mapped, ...summary }) => summary),
+  } }, { headers: { "Cache-Control": "private, no-store" } });
 });
 
 async function ensureMasterTopic(topic, actor) {
@@ -183,6 +211,41 @@ async function runCleanupStep(backupRef, backupId, checkpoint) {
 
 export const POST = withDevotionalAdmin([ROLE.ADMIN, ROLE.SUPERADMIN], async (request, { actor }) => {
   const body = await readJson(request);
+  if (body.action === "import-structured-supplement") {
+    const dataset = readStructuredSupplement();
+    const audit = auditStructuredSupplement(dataset);
+    const digest = structuredSupplementDigest(dataset);
+    if (!audit.valid) return Response.json({ error: { code: "STRUCTURED_SUPPLEMENT_INVALID", message: "The structured supplement does not pass schema validation.", details: { errors: audit.errors } } }, { status: 422 });
+    if (body.approvedDatasetDigest !== digest) return Response.json({ error: { code: "DRY_RUN_APPROVAL_REQUIRED", message: "Prepare and explicitly approve the current read-only structured supplement dry-run first." } }, { status: 409 });
+    const topicConflicts = [];
+    for (const topic of dataset.topics) {
+      const topicId = structuredSupplementTopicId(topic.categoryKey, topic.topicKey);
+      const snapshot = await adminDB.collection(DEVOTIONAL_TOPIC_COLLECTION).doc(topicId).get();
+      if (snapshot.exists && (snapshot.data().categoryId !== topic.categoryKey || snapshot.data().labelEn !== topic.labelEn || snapshot.data().labelKn !== topic.labelKn)) topicConflicts.push(topicId);
+    }
+    if (topicConflicts.length) return Response.json({ error: { code: "STRUCTURED_TOPIC_CONFLICT", message: "A supplement topic changed after the dry-run. No records in this request were written.", details: { topicIds: topicConflicts } } }, { status: 409 });
+    let imported = 0; let skipped = 0; let topicsCreated = 0; const failures = [];
+    for (const record of dataset.structuredWorkCandidates) {
+      const topicId = structuredSupplementTopicId(record.categoryKey, record.topicKey);
+      const topicRef = adminDB.collection(DEVOTIONAL_TOPIC_COLLECTION).doc(topicId);
+      const topic = { topicId, topicKey: record.topicKey, categoryId: record.categoryKey, labelEn: record.topicLabelEn, labelKn: record.topicLabelKn, displayOrder: dataset.topics.filter((item) => item.categoryKey === record.categoryKey).findIndex((item) => item.topicKey === record.topicKey) + 1 };
+      try {
+        const result = await createDevotionalDraft(adminDB, mapStructuredWork(record), actor, {
+          externalSourceId: structuredSupplementExternalSourceId(record.recordId),
+          sourceMetadata: { source: STRUCTURED_SUPPLEMENT_SOURCE, datasetVersion: dataset.schemaVersion, datasetDigest: digest, sourceRecordId: record.recordId, sourceProvider: record.sourceProvider, sourceRecordOriginalId: record.sourceRecordId, sourceUrl: record.sourceUrl, sourceReference: record.sourceReference, reviewStatus: record.reviewStatus, reviewFlags: record.reviewFlags, sourceWork: record },
+        });
+        const topicResult = await adminDB.runTransaction(async (transaction) => {
+          const snapshot = await transaction.get(topicRef);
+          if (snapshot.exists) return false;
+          transaction.create(topicRef, { ...topic, source: STRUCTURED_SUPPLEMENT_SOURCE, active: true, createdBy: actor.uid, updatedBy: actor.uid, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+          return true;
+        });
+        if (result.alreadyImported) skipped += 1; else imported += 1;
+        if (topicResult) topicsCreated += 1;
+      } catch (error) { failures.push({ recordId: record.recordId, message: error?.message || "Draft was not saved." }); }
+    }
+    return Response.json({ source: STRUCTURED_SUPPLEMENT_SOURCE, sourceDigest: digest, total: dataset.structuredWorkCandidates.length, imported, skipped, topicsCreated, failedCount: failures.length, failedRecords: failures, done: failures.length === 0, translationsRequested: 0, published: 0 });
+  }
   if (body.action === "cleanup-open-azkar") {
     if (actor.role !== ROLE.SUPERADMIN) return Response.json({ error: { code: "SUPERADMIN_REQUIRED", message: "A superadmin must approve source cleanup." } }, { status: 403 });
     if (typeof body.planDigest !== "string" || !/^[a-f0-9]{64}$/.test(body.planDigest)) return Response.json({ error: { code: "DRY_RUN_APPROVAL_REQUIRED", message: "Prepare and approve the current cleanup dry-run first." } }, { status: 409 });

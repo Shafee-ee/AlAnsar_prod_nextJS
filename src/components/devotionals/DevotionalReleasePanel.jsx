@@ -28,6 +28,10 @@ export default function DevotionalReleasePanel({ releaseData, releaseLoading, re
   const [message, setMessage] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [rollbackReason, setRollbackReason] = useState("");
+  const [bulkPreview, setBulkPreview] = useState(null);
+  const [bulkProgress, setBulkProgress] = useState(null);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [bulkConfirmation, setBulkConfirmation] = useState(false);
   const operationIdRef = useRef(null);
 
   const activeOperation = releaseData?.operations?.find((item) => ["building", "built"].includes(item.state));
@@ -75,6 +79,81 @@ export default function DevotionalReleasePanel({ releaseData, releaseLoading, re
       confirmLabel: "Publish library update",
       action: "publish",
     });
+  };
+
+  const loadBulkPreview = async () => {
+    setBulkLoading(true);
+    setActionError(null);
+    try {
+      const response = await authenticatedFetch("/api/admin/devotionals/bulk-publication", { method: "GET", cache: "no-store" }, user);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorMessage(result, "The draft preview could not be loaded."));
+      setBulkPreview(result);
+      if (result.resumableJob) setBulkProgress(result.resumableJob);
+      else setBulkConfirmation(true);
+    } catch (error) { setActionError(error); }
+    finally { setBulkLoading(false); }
+  };
+
+  const runBulkPublication = async () => {
+    if (!bulkPreview || bulkLoading) return;
+    setBulkLoading(true);
+    setActionError(null);
+    setBulkProgress({ totalEligible: bulkPreview.totalEligible, published: 0, skipped: 0, failed: 0, cursor: 0 });
+    setBulkConfirmation(false);
+    try {
+      let result = await (async () => {
+        const response = await authenticatedFetch("/api/admin/devotionals/bulk-publication", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ digest: bulkPreview.digest }),
+        }, user);
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(errorMessage(body, "Bulk publication could not be started."));
+        return body;
+      })();
+      setBulkProgress(result);
+      while (!result.done && result.state !== "release_failed") {
+        const response = await authenticatedFetch("/api/admin/devotionals/bulk-publication", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId: result.jobId }),
+        }, user);
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(errorMessage(body, "The resumable publication batch could not continue."));
+        result = body;
+        setBulkProgress(result);
+      }
+      if (result.release?.state === "active" || result.done) {
+        setMessage(`Bulk publication finished: ${result.totalEligible} eligible, ${result.published} published, ${result.skipped} skipped, ${result.failed} failed.`);
+        await onRefresh();
+        await onEntriesRefresh();
+      } else if (result.state === "release_failed") {
+        setActionError(new Error(`Entry approvals finished, but release activation needs recovery (${result.release?.failureCode || result.release?.state}).`));
+      }
+    } catch (error) {
+      setActionError(error);
+    } finally { setBulkLoading(false); }
+  };
+
+  const resumeBulkPublication = async () => {
+    if (!bulkProgress?.jobId || bulkLoading) return;
+    setBulkLoading(true);
+    setActionError(null);
+    try {
+      let result = bulkProgress;
+      while (!result.done && result.state !== "release_failed") {
+        const response = await authenticatedFetch("/api/admin/devotionals/bulk-publication", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId: result.jobId }),
+        }, user);
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(errorMessage(body, "The resumable publication batch could not continue."));
+        result = body;
+        setBulkProgress(result);
+      }
+      if (result.done) {
+        setMessage(`Bulk publication finished: ${result.totalEligible} eligible, ${result.published} published, ${result.skipped} skipped, ${result.failed} failed.`);
+        await onRefresh();
+        await onEntriesRefresh();
+      }
+    } catch (error) { setActionError(error); }
+    finally { setBulkLoading(false); }
   };
 
   const requestRecovery = (operation) => {
@@ -144,8 +223,14 @@ export default function DevotionalReleasePanel({ releaseData, releaseLoading, re
           <h2 id="library-publication-heading" className="text-xl font-semibold text-slate-900">Library publication</h2>
           <p className="mt-1 max-w-3xl text-sm text-slate-600">Publication activates the entire devotional library. Approval, release activation, recovery and rollback are separate operations.</p>
         </div>
-        <button type="button" className={primary} onClick={requestPublish} disabled={releaseLoading || busy || Boolean(activeOperation) || rollbackLocked}>{busy ? "Processing…" : "Publish library update"}</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={secondary} onClick={loadBulkPreview} disabled={bulkLoading || busy}>{bulkLoading ? "Preparing…" : "Preview and publish drafts"}</button>
+          <button type="button" className={primary} onClick={requestPublish} disabled={releaseLoading || busy || Boolean(activeOperation) || rollbackLocked}>{busy ? "Processing…" : "Publish library update"}</button>
+        </div>
       </div>
+      <p className="text-sm text-slate-600">Draft publication first checks each saved revision using the existing validation rules, then activates one whole-library release. A read-only count appears before confirmation; batches contain at most 20 entries and can resume from their saved checkpoint.</p>
+      {bulkProgress && !bulkProgress.done && bulkProgress.state !== "release_failed" && <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900" role="status"><p>Bulk publication {bulkProgress.state}: {bulkProgress.cursor}/{bulkProgress.totalEligible} processed · {bulkProgress.published} published · {bulkProgress.skipped} skipped · {bulkProgress.failed} failed.</p>{!bulkLoading && <button type="button" className={`${secondary} mt-2`} onClick={resumeBulkPublication}>Resume bulk publication</button>}</div>}
+      {bulkProgress?.failures?.length > 0 && <details className="rounded-lg border border-amber-200 p-3 text-sm"><summary className="cursor-pointer font-semibold">Entry failures ({bulkProgress.failures.length})</summary><ul className="mt-2 space-y-1">{bulkProgress.failures.map((failure) => <li key={`${failure.contentId}-${failure.code}`}>{failure.contentId}: {failure.message}</li>)}</ul></details>}
       {releaseLoading && <p className="text-sm text-slate-600" role="status">Loading library release status…</p>}
       {releaseError && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert"><p>{releaseError.message}</p><button type="button" className="mt-2 min-h-10 rounded-lg bg-red-700 px-3 font-semibold text-white" onClick={() => onRefresh().catch(() => {})}>Retry</button></div>}
       {!releaseLoading && !releaseError && releaseData && <>
@@ -165,6 +250,11 @@ export default function DevotionalReleasePanel({ releaseData, releaseLoading, re
         <details className="rounded-lg border border-slate-200 p-4"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Advanced release history and recovery</summary><div className="mt-4"><h3 className="text-sm font-semibold text-slate-800">Release history</h3>{releaseData.releases.length === 0 ? <p className="mt-2 text-sm text-slate-600">No release history yet.</p> : <ul className="mt-2 space-y-2">{releaseData.releases.map((release) => <li key={release.releaseId} className="rounded-lg border border-slate-200 p-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-slate-900">Release {release.releaseNumber} · {release.state}</span><span className="text-slate-500">{timestamp(release.publishedAt || release.createdAt)}</span></div><p className="mt-1 text-slate-600">{release.contentCount ?? 0} entries · {release.contentDigest || "No digest"} · created by {release.createdByRole || "admin"}</p>{release.sourceReleaseId && <p className="mt-1 text-slate-600">Source release: {release.sourceReleaseId}</p>}{release.failureCode && <p className="mt-1 text-red-700">Failure: {release.failureCode}</p>}{isSuperadmin && ["active", "superseded"].includes(release.state) && <button type="button" className="mt-3 min-h-10 rounded-lg border border-red-300 px-3 text-sm font-semibold text-red-800 disabled:opacity-50" onClick={() => requestRollback(release)} disabled={busy}>Roll back this release</button>}</li>)}</ul>}</div><div className="mt-4"><h3 className="text-sm font-semibold text-slate-800">Recent operations</h3>{releaseData.operations.length === 0 ? <p className="mt-2 text-sm text-slate-600">No release operations yet.</p> : <ul className="mt-2 space-y-1 text-sm text-slate-600">{releaseData.operations.slice(0, 10).map((operation) => <li key={operation.operationId} className="flex flex-wrap justify-between gap-2"><span>{operation.operationId} · {operation.state}</span><span>{timestamp(operation.completedAt || operation.createdAt)}</span></li>)}</ul>}</div></details>
       </>}
       {confirmation && <ConfirmationDialog question={confirmation} onCancel={closeConfirmation} onConfirm={confirmAction} confirmDisabled={busy || (confirmation.action === "rollback" && !rollbackReason.trim())} busyLabel="Processing…">{confirmation.action === "rollback" && <label className="mt-4 block text-sm font-semibold text-slate-800">Rollback reason<input className="mt-1 block min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 py-2 font-normal" value={rollbackReason} onChange={(event) => setRollbackReason(event.target.value)} disabled={busy} /></label>}</ConfirmationDialog>}
+      {bulkConfirmation && bulkPreview && <ConfirmationDialog
+        question={{ title: "Publish eligible devotional drafts?", message: `Read-only preview found ${bulkPreview.totalEligible} eligible drafts across all categories. ${bulkPreview.excludedDrafts} flagged draft${bulkPreview.excludedDrafts === 1 ? " is" : "s are"} excluded. Archived, pending-removal and non-draft entries are not selected. This approves saved revisions through the normal validation path, then activates one library release. No content is translated or deleted.`, confirmLabel: `Publish ${bulkPreview.totalEligible} drafts` }}
+        onCancel={() => setBulkConfirmation(false)} onConfirm={runBulkPublication} confirmDisabled={bulkLoading} busyLabel="Processing batches…">
+        <p className="mt-3 text-xs text-slate-600">Preview digest: {bulkPreview.digest}</p>
+      </ConfirmationDialog>}
     </section>
   );
 }

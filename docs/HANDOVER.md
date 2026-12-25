@@ -2,6 +2,14 @@
 
 **As of:** 25 December 2026. This handover reports repository evidence, not a new release certification.
 
+## Devotional bulk publication preparation — 25 December 2026
+
+The desktop admin Library publication panel now offers **Preview and publish drafts**. Preview reads the devotional collection and returns the eligible draft count, excluded flagged draft count and a SHA-256 plan digest without writes. Confirmation starts a durable job in `devotional_bulk_publication_jobs`; one API request processes no more than 20 planned records. It rechecks status, revision and exclusion markers at processing time, then calls the existing `publishDevotionalRevision` lifecycle function, retaining validation, expected-revision checks and audit events. Once all planned batches finish, one stable operation ID is passed to `generateDevotionalPublicationRelease`, retaining the existing immutable snapshot, digest validation and activation safeguards. Job progress reports eligible, published, skipped and failed entries and can resume after an interrupted browser session.
+
+Only drafts are planned. Archived and pending-removal/non-draft records are outside the plan, and source metadata flags for withheld or acquisition-queue records are excluded. Existing categories, topic associations, display ordering and saved Arabic/structured content are preserved because the lifecycle publishes the existing revision and the normal release builder captures it. The importer, datasets and mobile screens are unchanged. Implementation files: `src/lib/devotionalBulkPublication.js`, `src/app/api/admin/devotionals/bulk-publication/route.js`, and `src/components/devotionals/DevotionalReleasePanel.jsx`.
+
+`npm run build` passed with Next.js 15.3.6 and 152 generated pages; `git diff --check` passed. No dashboard preview or confirmation was run, no publication was executed, and no Firebase data was changed. Admins must review the preview and explicitly confirm publication. If the final release builder fails after lifecycle approvals, its existing failed operation is preserved for the current release recovery workflow; the bulk job reports the release failure separately from entry failures.
+
 ## Desktop Devotionals Manager UI refactor — 25 December 2026
 
 Refactored only the desktop manager layout to a compact Q&A Manager-style header/navigation: Drafts, Published, Add entry, Bulk upload, Manage topics, and More. The listing has one category selector, one topic selector and one search field; topic filtering reuses the existing paginated API. External dataset imports, release history/recovery and editorial comment moderation are inside More. Add entry retains the existing editor route and bulk upload reuses the existing importer component. Existing role gates and publication behavior are unchanged. No dataset, schema, mobile screen, or database-record changes were made.

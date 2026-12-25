@@ -1,5 +1,11 @@
 # AlAnsarWeekly remaining work
 
+## Devotional bulk publication — 25 December 2026
+
+**Prepared locally, awaiting explicit dashboard confirmation:** the admin Library publication panel now has a read-only draft preview with a content digest and a separate confirmation dialog. Confirmed jobs approve saved revisions through the existing lifecycle validation/audit path in resumable batches of 20, then invoke the existing immutable whole-library release builder and activation safeguards. Reports include eligible, published, skipped and failed counts; a persisted job can resume after a browser interruption. Withheld/source-queue markers are excluded; only draft records enter a plan, so archived and pending-removal records are untouched. Categories, topics, ordering and entry content remain sourced from existing records/revisions. No dataset reimport, translation or deletion occurs.
+
+The implementation was built locally; no preview, confirmation, publication or production Firebase write was run. Admin acceptance should inspect the read-only count and confirm only when ready. If release activation fails after entry approvals, the existing failed release operation remains recorded and requires its existing recovery path. See the handover for files and verification.
+
 ## Desktop Devotionals Manager UI refactor — 25 December 2026
 
 **Implemented locally:** compact Drafts/Published navigation, Add entry, Bulk upload, Manage topics and More actions modeled on the Q&A Manager layout. The listing exposes one category selector, one topic selector and one heading search. Existing editor/import components, release and publication behavior, access gates, APIs, datasets, schemas and mobile screens remain in use/unchanged. External dataset imports, release history/recovery and comment moderation are under More.

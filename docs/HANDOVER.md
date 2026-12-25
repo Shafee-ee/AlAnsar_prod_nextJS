@@ -2,13 +2,23 @@
 
 **As of:** 25 December 2026. This handover reports repository evidence, not a new release certification.
 
+## Stage 1 compact collection entries and heading audit — 25 December 2026
+
+Entry rows on the public inline collections show only the English/Kannada heading and a one-tap local bookmark icon. A `Saved` chip appears directly after `All` in each category's topic filter; its selected style matches All and topic chips in both themes. Local search, offline snapshot data, bookmarking and the shared reader are unchanged. The old direct category route also uses compact heading/bookmark rows. Back-button consistency is deferred. No admin or backend code changed.
+
+Read-only Firestore audit covered all 366 records (361 published, 2 unpublished, 3 archived). Public API heading fields matched release documents for all published entries; the frontend selects `headingEn` for English and `headingKn` for Kannada. The one reversed Dua record was corrected by `updateDevotionalEntry()` with the expected current revision, producing `rev_6d9f0119-249c-47c0-af26-ad1e27550302`, then published with `publishDevotionalEntryChange()`.
+
+Release 9 `release_8dd15246-423e-4e62-a683-4db675e3b430` is active with 361 entries. The public snapshot API returns `headingEn: "Qathmul Qur'an Dua"` and `headingKn: "ಖತ್'ಮುಲ್ ಖುರ್'ಆನ್ ದುಆ"`. Verification compared the previous and active public snapshots: zero unrelated item differences; target Arabic, structure, category, topic, order and source reference stayed unchanged. `devotional_edited` and `devotional_published` audit events are present. The revision/publication audit actor is the Firebase Admin service account (`admin` role), not an impersonated user.
+
+Focused tests passed (4/4 files: Stage 1 public UI/local storage, public reads and publication); production build passed with 152 pages; `git diff --check` passed. Local preview: `http://localhost:3000/app/library` (network preview `http://192.168.1.4:3000/app/library` on the same LAN). Manual phone testing of both languages, both themes and reader controls remains. No deployment or APK rebuild occurred.
+
 ## Public Devotionals upgrade — Stage 1 — 25 December 2026
 
-Stage 1 is implemented locally in `DevotionalLibrary.jsx`, the shared `ArabicReader.jsx`, the public reader route, `useDevotionalLibrary.js`, `devotionalLocalStore.js` and `devotionalReaderText.js`. The public collection screen uses compact cards with bilingual headings, Arabic previews and local bookmark buttons. Its Saved view spans all 11 categories. Saved IDs use the stable public `contentId` and are stored with reader preferences in the existing IndexedDB state record, so saved content resolves from the locally cached published snapshot offline. The collection/topic/search/search-open/scroll context is persisted before opening an entry and restored on return.
+Stage 1 is implemented locally in `DevotionalLibrary.jsx`, the shared `ArabicReader.jsx`, the public reader route, `useDevotionalLibrary.js`, `devotionalLocalStore.js` and `devotionalReaderText.js`. The public collection screen uses compact rows with bilingual headings and local bookmark buttons; Saved spans all 11 categories. Saved IDs use the stable public `contentId` and are stored with reader preferences in the existing IndexedDB state record, so saved content resolves from the locally cached published snapshot offline. The collection/topic/search/search-open/scroll context is persisted before opening an entry and restored on return.
 
 The reader keeps the Arabic body prominent. Save, Web Share/clipboard fallback, copy, font sizing, light/sepia/dark reader surface, focus mode and speed-controlled auto-scroll are available without tutorial overlays; secondary controls are under More. Structured content renders chapter headings, couplet/verse cells, chorus markers and repetition counts. Previous/next uses the selected topic sequence. Stage 2 counters, personal targets and reminders and Stage 3 My Routine are documented in `SCOPE_CREEP.md` and remain hidden/unimplemented.
 
-Focused local tests passed: `public-devotional-stage-one`, `devotional-local-store` and `devotional-reads` (3/3). `npm run build` passed with 152 generated pages. `git diff --check` passed. Local visual approval preview is at `http://localhost:3000/app/library`; use the app language and Appearance controls to review English/Kannada and light/dark. No production content, admin UI, backend, publication logic, deployment or APK changed.
+Focused local tests passed: `public-devotional-stage-one`, `devotional-local-store`, `devotional-reads` and `devotional-publication` (4/4). `npm run build` passed with 152 generated pages. `git diff --check` passed. Local visual approval preview is at `http://localhost:3000/app/library`; use app language and Appearance controls to review English/Kannada and light/dark. The approved heading correction is the only publication data change. Admin UI, backend code and publication logic remain unchanged; no deployment or APK rebuild occurred.
 
 ## Public devotional collections inline view — 25 December 2026
 

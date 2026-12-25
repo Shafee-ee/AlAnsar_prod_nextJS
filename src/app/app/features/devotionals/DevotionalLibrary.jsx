@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Bookmark, ChevronRight, Search, X } from "lucide-react";
+import { ArrowLeft, Bookmark, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAppLanguage } from "../../AppLanguageContext";
@@ -18,6 +18,9 @@ const groups = [
   { key: "worship", ids: ["aurad", "prayer", "moulid", "qasida-baith", "rathib-mala", "jalsa"] },
   { key: "occasions", ids: ["hajj-umrah", "ramadan"] },
 ];
+function TopicChip({ selected, onClick, children }) {
+  return <button type="button" onClick={onClick} aria-pressed={selected} className={`shrink-0 rounded-full border px-3.5 py-2 text-sm font-semibold transition-colors ${selected ? "border-[var(--library-strong-surface)] bg-[var(--library-strong-surface)] text-[var(--library-on-strong)]" : "border-[var(--library-rule)] bg-[var(--library-surface)] text-[var(--library-primary)]"}`}>{children}</button>;
+}
 
 function AudioIsland({ language }) {
   const router = useRouter();
@@ -36,13 +39,10 @@ function CategoryTile({ category, language, onSelect }) {
 }
 
 function EntryCard({ entry, language, saved, onToggleSave, onOpen }) {
-  return <li className="rounded-2xl border border-[var(--library-rule)] bg-[var(--library-surface)] px-3 py-3 shadow-[var(--mobile-shadow-card)]">
-    <div className="flex items-start gap-2">
-      <Link href={`/app/library/${encodeURIComponent(entry.contentId)}`} onClick={() => onOpen(entry)} className="min-w-0 flex-1 rounded-lg focus-visible:outline-2 focus-visible:outline-[var(--library-accent)]">
-        <span className="block font-serif text-base font-semibold leading-5">{language === "kn" ? entry.headingKn : entry.headingEn}</span>
-        <span dir="rtl" lang="ar" className="quran-arabic mt-2 block max-h-[4.5rem] overflow-hidden text-right text-[21px] leading-[1.8] text-[var(--library-accent)]">{entry.textArabic}</span>
-      </Link>
-      <button type="button" onClick={() => onToggleSave(entry.contentId)} aria-label={saved ? (language === "kn" ? "ಉಳಿಸಿದ ಬರಹದಿಂದ ತೆಗೆದುಹಾಕಿ" : "Remove from saved devotionals") : (language === "kn" ? "ಬರಹವನ್ನು ಉಳಿಸಿ" : "Save devotional")} aria-pressed={saved} className="grid size-10 shrink-0 place-items-center rounded-full border border-[var(--library-rule)] bg-[var(--library-background)] text-[var(--library-primary)] active:scale-95"><Bookmark size={18} fill={saved ? "currentColor" : "none"} /></button>
+  return <li className="rounded-xl border border-[var(--library-rule)] bg-[var(--library-surface)] px-3 py-1 shadow-[var(--mobile-shadow-card)]">
+    <div className="flex min-h-11 items-center gap-2">
+      <Link href={`/app/library/${encodeURIComponent(entry.contentId)}`} onClick={() => onOpen(entry)} className="min-w-0 flex-1 rounded-lg py-1 font-serif text-[15px] font-semibold leading-5 focus-visible:outline-2 focus-visible:outline-[var(--library-accent)]">{language === "kn" ? entry.headingKn : entry.headingEn}</Link>
+      <button type="button" onClick={() => onToggleSave(entry.contentId)} aria-label={saved ? (language === "kn" ? "ಉಳಿಸಿದ ಬರಹದಿಂದ ತೆಗೆದುಹಾಕಿ" : "Remove from saved devotionals") : (language === "kn" ? "ಬರಹವನ್ನು ಉಳಿಸಿ" : "Save devotional")} aria-pressed={saved} className="grid size-10 shrink-0 place-items-center rounded-full text-[var(--library-primary)] active:scale-95"><Bookmark size={18} fill={saved ? "currentColor" : "none"} /></button>
     </div>
   </li>;
 }
@@ -56,6 +56,7 @@ export default function DevotionalLibrary() {
   const [search, setSearch] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
   const [selectedTopicId, setSelectedTopicId] = useState("all");
+  const [savedOnly, setSavedOnly] = useState(false);
   const [categorySearch, setCategorySearch] = useState("");
   const restored = useRef(false);
   const categoryFor = (id) => DEVOTIONAL_CATEGORIES.find((category) => category.id === id);
@@ -68,6 +69,7 @@ export default function DevotionalLibrary() {
     restored.current = true;
     setSelectedCategoryId(state.selectedCategoryId || null);
     setSelectedTopicId(state.selectedTopicId || "all");
+    setSavedOnly(Boolean(state.savedOnly));
     setCategorySearch(state.categorySearch || "");
     setSearch(state.search || "");
     setSearchOpen(Boolean(state.searchOpen));
@@ -78,24 +80,26 @@ export default function DevotionalLibrary() {
   const selectedTopics = useMemo(() => topics.filter((topic) => topic.categoryId === selectedCategoryId && topic.active !== false).sort((a, b) => a.displayOrder - b.displayOrder), [selectedCategoryId, topics]);
   const categoryEntries = useMemo(() => entries
     .filter((entry) => selectedCategoryId === "saved" ? savedSet.has(entry.contentId) : entry.categoryId === selectedCategoryId)
+    .filter((entry) => selectedCategoryId === "saved" || (!savedOnly || savedSet.has(entry.contentId)))
     .filter((entry) => selectedCategoryId === "saved" || selectedTopicId === "all" || entry.topicId === selectedTopicId)
     .filter((entry) => !categorySearch.trim() || `${entry.headingEn} ${entry.headingKn} ${entry.textArabic}`.toLocaleLowerCase().includes(categorySearch.trim().toLocaleLowerCase())),
-  [categorySearch, entries, savedSet, selectedCategoryId, selectedTopicId]);
+  [categorySearch, entries, savedOnly, savedSet, selectedCategoryId, selectedTopicId]);
 
   function saveContext(changes) { void updateState(changes); }
   function selectCategory(id) {
     const next = { selectedCategoryId: id, selectedTopicId: "all", categorySearch: "", libraryScrollY: 0 };
-    setSelectedCategoryId(id); setSelectedTopicId("all"); setCategorySearch(""); saveContext(next);
+    setSelectedCategoryId(id); setSelectedTopicId("all"); setSavedOnly(false); setCategorySearch(""); saveContext({ ...next, savedOnly: false });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  function selectTopic(id) { setSelectedTopicId(id); saveContext({ selectedTopicId: id, libraryScrollY: window.scrollY }); }
+  function selectTopic(id) { setSelectedTopicId(id); setSavedOnly(false); saveContext({ selectedTopicId: id, savedOnly: false, libraryScrollY: window.scrollY }); }
+  function selectSavedOnly() { setSavedOnly(true); saveContext({ savedOnly: true, libraryScrollY: window.scrollY }); }
   function changeCategorySearch(value) { setCategorySearch(value); saveContext({ categorySearch: value, libraryScrollY: window.scrollY }); }
   function changeSearch(value) { setSearch(value); saveContext({ search: value, libraryScrollY: window.scrollY }); }
   function toggleSaved(contentId) { const nextSaved = toggleSavedDevotionalId(savedIds, contentId); saveContext({ savedDevotionalIds: nextSaved }); }
   function prepareReader(entry, fromSaved = false) {
     const targetCategory = fromSaved ? entry.categoryId : (selectedCategoryId === "saved" ? entry.categoryId : selectedCategoryId || entry.categoryId);
     const targetTopic = fromSaved || selectedCategoryId === "saved" ? entry.topicId || "all" : selectedTopicId;
-    saveContext({ entryId: entry.contentId, selectedCategoryId: targetCategory, selectedTopicId: targetTopic, categorySearch: fromSaved ? "" : categorySearch, search, searchOpen, libraryScrollY: window.scrollY });
+    saveContext({ entryId: entry.contentId, selectedCategoryId: targetCategory, selectedTopicId: targetTopic, savedOnly: fromSaved ? false : savedOnly, categorySearch: fromSaved ? "" : categorySearch, search, searchOpen, libraryScrollY: window.scrollY });
   }
   const collectionTitle = selectedCategory ? (language === "kn" ? selectedCategory.labelKn : selectedCategory.labelEn) : null;
   const savedTitle = language === "kn" ? "ಉಳಿಸಿದ ಬರಹಗಳು" : "Saved devotionals";
@@ -110,9 +114,9 @@ export default function DevotionalLibrary() {
     <div className="px-4 pt-3"><button type="button" onClick={() => selectCategory("saved")} aria-pressed={selectedCategoryId === "saved"} className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm font-semibold ${selectedCategoryId === "saved" ? "border-[var(--library-accent)] bg-[var(--library-strong-surface)] text-[var(--library-on-strong)]" : "border-[var(--library-rule)] bg-[var(--library-surface)] text-[var(--library-primary)]"}`}><Bookmark size={16} fill={selectedCategoryId === "saved" ? "currentColor" : "none"} />{savedButtonLabel}</button></div>
     {selectedCategory || selectedCategoryId === "saved" ? <section className="px-4 pt-5" aria-labelledby="selected-library-category">
       <div className="mb-3 flex items-center gap-3"><button type="button" onClick={() => { setSelectedCategoryId(null); saveContext({ selectedCategoryId: null, libraryScrollY: window.scrollY }); }} aria-label={language === "kn" ? "ಸಂಗ್ರಹಗಳಿಗೆ ಹಿಂತಿರುಗಿ" : "Back to collections"} className="grid size-10 shrink-0 place-items-center rounded-full border border-[var(--library-rule)] text-[var(--library-primary)]"><ArrowLeft size={18} /></button>{selectedCategory && <span className="grid size-9 shrink-0 place-items-center text-[var(--library-primary)]"><LibraryIcon file={libraryIconById[selectedCategory.id]} label={currentHeading} className="size-8" /></span>}<div className="min-w-0 flex-1"><h2 id="selected-library-category" className="font-serif text-xl font-semibold">{currentHeading}</h2><p className="text-xs library-muted">{categoryEntries.length} {language === "kn" ? "ಬರಹಗಳು" : categoryEntries.length === 1 ? "published entry" : "published entries"}</p></div></div>
-      {selectedCategory && <div aria-label={language === "kn" ? "ವಿಷಯಗಳು" : "Topics"} className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1"><button type="button" onClick={() => selectTopic("all")} aria-pressed={selectedTopicId === "all"} className={`shrink-0 rounded-full border px-3.5 py-2 text-sm font-semibold ${selectedTopicId === "all" ? "border-[var(--library-accent)] bg-[var(--library-strong-surface)] text-[var(--library-on-strong)]" : "border-[var(--library-rule)] bg-[var(--library-surface)] text-[var(--library-primary)]"}`}>{language === "kn" ? "ಎಲ್ಲ" : "All"}</button>{selectedTopics.map((topic) => <button type="button" key={topic.topicId} onClick={() => selectTopic(topic.topicId)} aria-pressed={selectedTopicId === topic.topicId} className={`shrink-0 rounded-full border px-3.5 py-2 text-sm font-semibold ${selectedTopicId === topic.topicId ? "border-[var(--library-accent)] bg-[var(--library-strong-surface)] text-[var(--library-on-strong)]" : "border-[var(--library-rule)] bg-[var(--library-surface)] text-[var(--library-primary)]"}`}>{language === "kn" ? topic.labelKn : topic.labelEn}</button>)}</div>}
+      {selectedCategory && <div aria-label={language === "kn" ? "ವಿಷಯಗಳು" : "Topics"} className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1"><TopicChip selected={selectedTopicId === "all" && !savedOnly} onClick={() => selectTopic("all")}>{language === "kn" ? "ಎಲ್ಲ" : "All"}</TopicChip><TopicChip selected={savedOnly} onClick={selectSavedOnly}>{language === "kn" ? "ಉಳಿಸಿದವು" : "Saved"}</TopicChip>{selectedTopics.map((topic) => <TopicChip key={topic.topicId} selected={!savedOnly && selectedTopicId === topic.topicId} onClick={() => selectTopic(topic.topicId)}>{language === "kn" ? topic.labelKn : topic.labelEn}</TopicChip>)}</div>}
       {(selectedCategory || categoryEntries.length > 0) && <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--library-rule)] bg-[var(--library-surface)] px-3"><Search size={16} /><input value={categorySearch} onChange={(event) => changeCategorySearch(event.target.value)} placeholder={t.search} className="min-w-0 flex-1 bg-transparent text-sm outline-none" /></label>}
-      {status.loading && !entries.length ? <p role="status" className="py-8 text-sm library-muted">{t.loading}</p> : categoryEntries.length ? <ul className="mt-3 space-y-2.5">{categoryEntries.map((entry) => <EntryCard key={entry.contentId} entry={entry} language={language} saved={savedSet.has(entry.contentId)} onToggleSave={toggleSaved} onOpen={(item) => prepareReader(item, selectedCategoryId === "saved")} />)}</ul> : <div className="mt-4 rounded-2xl border border-[var(--library-rule)] bg-[var(--library-surface)] px-5 py-7 text-center"><p className="font-serif text-lg font-semibold">{selectedCategoryId === "saved" ? (language === "kn" ? "ಇನ್ನೂ ಉಳಿಸಿದ ಬರಹಗಳಿಲ್ಲ" : "No saved devotionals yet") : (language === "kn" ? "ಹೊಂದಾಣಿಕೆಯ ಪ್ರಕಟಿತ ಬರಹಗಳಿಲ್ಲ" : "No matching published entries")}</p><p className="mt-1 text-sm library-muted">{selectedCategoryId === "saved" ? savedEmpty : (language === "kn" ? "ಬೇರೆ ವಿಷಯ ಅಥವಾ ಹುಡುಕಾಟ ಪದವನ್ನು ಪ್ರಯತ್ನಿಸಿ." : "Try another topic or search term.")}</p></div>}
+      {status.loading && !entries.length ? <p role="status" className="py-8 text-sm library-muted">{t.loading}</p> : categoryEntries.length ? <ul className="mt-3 space-y-2.5">{categoryEntries.map((entry) => <EntryCard key={entry.contentId} entry={entry} language={language} saved={savedSet.has(entry.contentId)} onToggleSave={toggleSaved} onOpen={(item) => prepareReader(item, selectedCategoryId === "saved")} />)}</ul> : <div className="mt-4 rounded-2xl border border-[var(--library-rule)] bg-[var(--library-surface)] px-5 py-7 text-center"><p className="font-serif text-lg font-semibold">{selectedCategoryId === "saved" ? (language === "kn" ? "ಇನ್ನೂ ಉಳಿಸಿದ ಬರಹಗಳಿಲ್ಲ" : "No saved devotionals yet") : savedOnly ? (language === "kn" ? "ಈ ಸಂಗ್ರಹದಲ್ಲಿ ಉಳಿಸಿದ ಬರಹಗಳಿಲ್ಲ" : "No saved devotionals in this collection") : (language === "kn" ? "ಹೊಂದಾಣಿಕೆಯ ಪ್ರಕಟಿತ ಬರಹಗಳಿಲ್ಲ" : "No matching published entries")}</p><p className="mt-1 text-sm library-muted">{selectedCategoryId === "saved" ? savedEmpty : (language === "kn" ? "ಬೇರೆ ವಿಷಯ ಅಥವಾ ಹುಡುಕಾಟ ಪದವನ್ನು ಪ್ರಯತ್ನಿಸಿ." : "Try another topic or search term.")}</p></div>}
     </section> : groups.map(({ key, ids }) => <section key={key} className="px-4 pt-5"><div className="mb-2 flex items-center gap-3"><h2 className="shrink-0 font-serif text-lg font-semibold">{t.groups[key]}</h2><span className="h-px flex-1 bg-[var(--library-rule)]" /></div><div className={`grid gap-2.5 ${key === "occasions" ? "grid-cols-2" : "grid-cols-3"}`}>{ids.map((id) => <CategoryTile key={id} category={categoryFor(id)} language={language} onSelect={() => selectCategory(id)} />)}</div></section>)}
     {status.offline && <p className="px-4 pt-5 text-center text-xs library-muted">{t.offline}</p>}
   </main>;

@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { activateLocalDevotionalSnapshot, hasDevotionalIndexedDb, readLocalDevotionalSnapshot, readLocalDevotionalState, validateDevotionalSnapshot, writeLocalDevotionalState } from "../../../../lib/devotionalLocalStore";
 
+const DEFAULT_READER_STATE = { entryId: null, fontSize: 26, background: "white", textColor: "ink", savedDevotionalIds: [], selectedCategoryId: null, selectedTopicId: "all", savedOnly: false, categorySearch: "", search: "", searchOpen: false, libraryScrollY: 0 };
+
 export function useDevotionalLibrary() {
   const [snapshot, setSnapshot] = useState(null);
   const snapshotRef = useRef(null);
-  const initialState = { entryId: null, fontSize: 26, background: "white", textColor: "ink", savedDevotionalIds: [], selectedCategoryId: null, selectedTopicId: "all", categorySearch: "", search: "", searchOpen: false, libraryScrollY: 0 };
-  const [state, setState] = useState(initialState);
-  const stateRef = useRef(initialState);
+  const [state, setState] = useState(DEFAULT_READER_STATE);
+  const stateRef = useRef(DEFAULT_READER_STATE);
   const [status, setStatus] = useState({ loading: true, syncing: false, offline: false, error: null, syncedAt: null });
 
   const loadLocal = useCallback(async () => {
@@ -16,7 +17,7 @@ export function useDevotionalLibrary() {
     const [localSnapshot, localState] = await Promise.all([readLocalDevotionalSnapshot(), readLocalDevotionalState()]);
     if (localSnapshot) { validateDevotionalSnapshot(localSnapshot); snapshotRef.current = localSnapshot; setSnapshot(localSnapshot); setStatus((current) => ({ ...current, loading: false, syncedAt: localSnapshot.syncedAt || null })); }
     if (localState) {
-      const next = { ...initialState, ...localState, savedDevotionalIds: Array.isArray(localState.savedDevotionalIds) ? localState.savedDevotionalIds : [] };
+      const next = { ...DEFAULT_READER_STATE, ...localState, savedDevotionalIds: Array.isArray(localState.savedDevotionalIds) ? localState.savedDevotionalIds : [] };
       stateRef.current = next;
       setState(next);
     }

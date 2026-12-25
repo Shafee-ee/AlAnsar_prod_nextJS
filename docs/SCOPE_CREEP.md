@@ -1,12 +1,18 @@
 # Al Ansar Weekly — Additional Scope Requirements
 
+## Public devotional heading audit and compact rows — 25 December 2026
+
+The client requested investigation of possible English/Kannada heading reversals before data correction. A read-only audit covered all 366 stored devotional records (361 published, 2 unpublished and 3 archived). Stored entry, approved revision and active release fields agreed for the one suspicious row. The public snapshot API returned all 361 active release items with zero heading-field mismatches. The frontend selects `headingEn` in English and `headingKn` in Kannada without transposition. The client approved correcting Dua entry `dv_142df333-4527-4c63-be66-5ba8759f7297` to `headingEn: "Qathmul Qur'an Dua"` and `headingKn: "ಖತ್'ಮುಲ್ ಖುರ್'ಆನ್ ದುಆ"`. This was saved through `updateDevotionalEntry()` as revision `rev_6d9f0119-249c-47c0-af26-ad1e27550302`, validated, audited and published through `publishDevotionalEntryChange()`. Active release 9 `release_8dd15246-423e-4e62-a683-4db675e3b430` includes the corrected pair. Arabic, structured content, category, topic, ordering, reference and all unrelated entries were verified unchanged.
+
+Public collection entry rows now show only the localized heading and local bookmark control. The `Saved` chip follows `All` in each category topic row; `All`, `Saved` and topic chips share selected-state colors with accessible contrast in both themes. Search, local published snapshots/offline behavior and the shared reader are retained. This update does not change back-button consistency.
+
 ## Approved public Devotionals upgrade — Stages 1–3 — 25 December 2026
 
 The client approved a staged upgrade to public devotional browsing and reading. Stage 1 is the only implementation authorized in this step. Do not add onboarding, tutorials or instructional popups. Keep the public published snapshot as the content source, preserve entry IDs/content, do not change publication logic or the devotional admin interface, and do not expose controls for later stages before they are implemented.
 
 ### Stage 1 — Reading foundations (implemented locally)
 
-- Keep all eleven collections browsable inline and show compact entry cards with the selected-language heading and Arabic preview.
+- Keep all eleven collections browsable inline and show compact rows with only the selected-language heading and bookmark control.
 - Provide one-tap local bookmarks and an accessible Saved section spanning all categories. Persist stable devotional content IDs in the existing IndexedDB state store and support offline use.
 - Preserve collection, topic, search and scroll state when returning from the shared reader.
 - Use the shared reader for Arabic-first display, local bookmark, share, copy, adjustable Arabic font size, focus mode and adjustable auto-scroll. Preserve structured chapters, verse/couplet rows, chorus markers and repetition counts. Previous/next follows the active topic.

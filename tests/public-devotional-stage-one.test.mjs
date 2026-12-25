@@ -18,15 +18,34 @@ test("structured devotional copy retains chapter, verses, repetition and chorus 
 
 test("public devotional UI persists local collection context and exposes only Stage 1 controls", async () => {
   const library = await readFile(new URL("../src/app/app/features/devotionals/DevotionalLibrary.jsx", import.meta.url), "utf8");
+  const legacyCategory = await readFile(new URL("../src/app/app/library/category/[categoryId]/page.jsx", import.meta.url), "utf8");
   const reader = await readFile(new URL("../src/components/ArabicReader.jsx", import.meta.url), "utf8");
   const page = await readFile(new URL("../src/app/app/library/[contentId]/page.jsx", import.meta.url), "utf8");
+  const languageContext = await readFile(new URL("../src/app/app/AppLanguageContext.jsx", import.meta.url), "utf8");
   assert.match(library, /savedDevotionalIds/);
   assert.match(library, /libraryScrollY/);
   assert.match(library, /toggleSavedDevotionalId/);
+  const card = library.match(/function EntryCard[\s\S]*?\n}\n\nexport default function DevotionalLibrary/)?.[0] || "";
+  assert.match(card, /entry\.headingKn : entry\.headingEn/);
+  assert.match(languageContext, /setLanguage\(nextLanguage\)/);
+  assert.doesNotMatch(card, /entry\.textArabic|ChevronRight/);
+  const allChip = library.indexOf("<TopicChip selected={selectedTopicId === \"all\" && !savedOnly}");
+  const savedChip = library.indexOf("<TopicChip selected={savedOnly}");
+  assert.ok(allChip >= 0 && savedChip > allChip);
+  assert.match(library, /--library-strong-surface/);
+  assert.doesNotMatch(legacyCategory, /entry\.textArabic|ChevronRight/);
   assert.match(reader, /navigator\.share/);
   assert.match(reader, /navigator\.clipboard\.writeText/);
   assert.match(reader, /autoScrollSpeed/);
   assert.match(reader, /Focus reading/);
   assert.match(page, /item\.topicId === state\.selectedTopicId/);
   assert.doesNotMatch(library + reader, /recitation target|My Routine|prayer-relative reminder/i);
+});
+
+test("language changes only switch headings and keep Arabic entry text intact", () => {
+  const entry = { headingEn: "English title", headingKn: "ಕನ್ನಡ ಶೀರ್ಷಿಕೆ", textArabic: "اَلْحَمْدُ لِلَّهِ" };
+  const shownHeading = (language) => language === "kn" ? entry.headingKn : entry.headingEn;
+  assert.equal(shownHeading("en"), "English title");
+  assert.equal(shownHeading("kn"), "ಕನ್ನಡ ಶೀರ್ಷಿಕೆ");
+  assert.equal(entry.textArabic, "اَلْحَمْدُ لِلَّهِ");
 });

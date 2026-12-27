@@ -9,6 +9,11 @@ import { useAudioPlayer } from "../audio/AudioPlayerContext";
 import LibraryIcon, { libraryIconById } from "../devotionals/LibraryIcons";
 import { MobileSectionHeading } from "../../components/MobilePrimitives";
 import { homeCopy } from "./homeCopy";
+import { useEffect, useMemo, useState } from "react";
+import { QURAN_DEFAULT_SHORTCUTS, readRecentSurahs, selectQuranShortcuts } from "../../../../lib/quranRecent.js";
+import { useQuranReader } from "../quran/useQuranReader";
+
+const shortcutNamesKn = { 36: "ಯಾಸೀನ್", 67: "ಅಲ್ ಮುಲ್ಕ್", 18: "ಅಲ್ ಕಹ್ಫ್" };
 
 export default function HomeLibraryGrid() {
   const { language } = useAppLanguage();
@@ -16,6 +21,16 @@ export default function HomeLibraryGrid() {
   const router = useRouter();
   const player = useAudioPlayer();
   const recitation = player.track?.kind === "recitation";
+  const { surahMetadata } = useQuranReader();
+  const [recent, setRecent] = useState([]);
+  useEffect(() => {
+    const refresh = () => setRecent(readRecentSurahs());
+    refresh();
+    window.addEventListener("alansar:quran-recent", refresh);
+    window.addEventListener("storage", refresh);
+    return () => { window.removeEventListener("alansar:quran-recent", refresh); window.removeEventListener("storage", refresh); };
+  }, []);
+  const shortcuts = useMemo(() => selectQuranShortcuts(recent, QURAN_DEFAULT_SHORTCUTS).map((number) => surahMetadata[number - 1]).filter(Boolean), [recent, surahMetadata]);
 
   return <section aria-labelledby="home-library-heading">
     <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -40,5 +55,9 @@ export default function HomeLibraryGrid() {
         </button>
       </div>
     </div>
+    <section aria-label={language === "kn" ? "ಇತ್ತೀಚಿನ ಕುರ್‌ಆನ್ ಸೂರಾಗಳು" : "Recent Quran Surahs"} className="mt-2 rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] p-2">
+      <div className="mb-1 flex items-center justify-between"><p className="px-1 text-[11px] font-semibold text-[var(--mobile-text-secondary)]">{language === "kn" ? "ಕುರ್‌ಆನ್ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು" : "Quran shortcuts"}</p><Link href="/app/quran/essentials" className="min-h-8 rounded px-1.5 py-1 text-[11px] font-semibold text-[var(--mobile-brand)]">{t.viewAll}</Link></div>
+      <div className="grid grid-cols-3 gap-1.5">{shortcuts.map((metadata) => <Link key={metadata.number} href={`/app/quran?surah=${metadata.number}&ayah=1`} className="flex min-h-12 min-w-0 items-center gap-1.5 rounded-lg bg-[var(--mobile-surface-secondary)] px-1.5 text-left focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]"><span className="grid size-6 shrink-0 place-items-center rounded-md bg-[var(--mobile-selected)] text-[10px] font-semibold text-[var(--mobile-quran-accent)]">{metadata.number}</span><span className="min-w-0 flex-1"><span className="block truncate text-[10px] font-semibold leading-4">{language === "kn" ? shortcutNamesKn[metadata.number] || metadata.canonicalName : metadata.canonicalName}</span><span dir="rtl" lang="ar" className="quran-arabic block truncate text-right text-[11px] leading-4 text-[var(--mobile-text-secondary)]">{metadata.arabicName}</span></span></Link>)}</div>
+    </section>
   </section>;
 }

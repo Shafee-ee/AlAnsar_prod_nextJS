@@ -11,6 +11,7 @@ import SurahListRow from "../features/quran/SurahListRow";
 import QuranSavedSections from "../features/quran/QuranSavedSections";
 import QuranSurahReader from "../features/quran/QuranSurahReader";
 import { useAudioPlayer } from "../features/audio/AudioPlayerContext";
+import { saveRecentSurah } from "../../../lib/quranRecent.js";
 
 export default function QuranPage() {
   const { language } = useAppLanguage();
@@ -37,7 +38,10 @@ export default function QuranPage() {
   }, [player.setSurahMetadata, surahMetadata]);
 
   useEffect(() => {
-    if (requestedIndex >= 0 && selected && state.entryId !== selected.contentId) void updateState({ entryId: selected.contentId });
+    if (requestedIndex >= 0 && selected) {
+      saveRecentSurah(selected.surah);
+      if (state.entryId !== selected.contentId) void updateState({ entryId: selected.contentId });
+    }
     if (requestedIndex >= 0) setReaderOpen(true);
   }, [requestedIndex, selected, state.entryId, updateState]);
 
@@ -45,6 +49,7 @@ export default function QuranPage() {
     const target = entries.find((entry) => entry.surah === surahNumber && entry.number === ayahNumber);
     if (!target) return;
     setReaderOpen(true);
+    saveRecentSurah(surahNumber);
     void updateState({ entryId: target.contentId });
   }
 
@@ -92,7 +97,7 @@ export default function QuranPage() {
       {playbackFor(selected.surah).failed && <p role="alert" className="mb-2 text-xs text-[var(--mobile-error)]">{kn ? "ಪಠಣವನ್ನು ಪ್ಲೇ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ." : "Could not play the recitation. Check your connection and try again."}</p>}
       <QuranSurahReader surah={selected.surah} ayahs={selectedSurahAyahs} currentAyah={selected.number} language={language} state={state} updateState={updateState} onAyahChange={(ayahNumber) => {
         const target = entries.find((entry) => entry.surah === selected.surah && entry.number === ayahNumber);
-        if (target) void updateState({ entryId: target.contentId });
+        if (target) { saveRecentSurah(selected.surah); void updateState({ entryId: target.contentId }); }
       }} />
     </section>
   </main>;

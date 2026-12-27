@@ -1,5 +1,13 @@
 # AlAnsarWeekly remaining work
 
+## Quran Essentials — 27 December 2026
+
+Implemented locally. Islamic Library and home link to `/app/quran/essentials`, which presents the 12 requested Surahs and six Ayah anchors in localized compact rows with Arabic names and the existing Quran reader destinations. Homepage shortcuts show three unique Surahs, prefer locally stored read/play history, and default to Ya-Sin, Al-Mulk and Al-Kahf. Selecting a shortcut opens reading without starting audio. The feature uses the existing bundled Tanzil dataset, IndexedDB/offline Quran reader and shared audio player; no second Quran text package or account requirement was added.
+
+Ayah anchors resolve against the bundled dataset as 59:21 (لو أنزلنا), 3:26 (قل اللهم), 3:18 (شهد الله), 2:255 (آية الكرسي), 2:285 (آمن الرسول) and 9:128 (لقد جاءكم). These are single-verse destinations only. Editorial confirmation is still needed before labeling broader ranges: 59:21–24, 3:26–27, 3:18–19, 2:285–286 and 9:128–129. The Arabic fragments لو أنزلنا, قل اللهم, شهد الله and لقد جاءكم also occur elsewhere in the dataset (6:8/59:21, 3:26/39:46, 2:204/3:18/11:54 and 2:92/9:128/40:34 respectively); the selected anchors follow the well-known passage names, but the client should confirm intended references. Ayat al-Kursi is the named verse 2:255.
+
+`node --test tests/quran-essentials.test.mjs tests/quran-search.test.mjs tests/quran-dataset.test.mjs tests/quran-audio-playback-state.test.mjs` passed (4 files). `npm run build` passed with 154 generated pages, and `git diff --check` passed. Local production previews are prepared at `/app/quran/essentials`, `/app/library` and `/app`; run `npm run start` to serve them on localhost:3000. The workspace stopped the preview process after startup, so it is not currently serving. No deployment or APK rebuild was performed.
+
 ## Devotional permanent deletion — 26 December 2026
 
 Implemented locally in both admin interfaces with a shared superadmin-only deletion endpoint. Draft and Archived listings have explicit confirmation for one or selected entries. The server rechecks status, publication metadata, publication audit events and all release item references transactionally, then removes the entry, its revisions and associated external source registry records while retaining audit history. No production records were deleted.

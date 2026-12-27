@@ -10,6 +10,7 @@ import SurahArtwork from "../quran/SurahArtwork";
 import { canonicalSurahName } from "../../../../lib/quranSurahMetadata.js";
 import { getSurahArtworkFamily } from "../../../../lib/quranArtwork.js";
 import { LISTENING_PROGRESS_KEY, normalizeListeningProgress, QURAN_RECITATION_QUEUE, queueNeighbor } from "../../../../lib/audioPlaybackState.js";
+import { saveRecentSurah } from "../../../../lib/quranRecent.js";
 import { quranSurahBookmarkId } from "../../../../lib/contentIdentifiers.js";
 
 const AudioContext = createContext(null);
@@ -121,6 +122,7 @@ export function AudioProvider({ children }) {
 
   const playRecitation = useCallback(async (surahNumber, options = {}) => {
     if (!Number.isInteger(surahNumber) || surahNumber < 1 || surahNumber > 114) return false;
+    saveRecentSurah(surahNumber);
     const current = trackRef.current;
     const currentSame = current?.kind === "recitation" && current.surahNumber === surahNumber;
     if (options.expand !== false) setExpanded(true);

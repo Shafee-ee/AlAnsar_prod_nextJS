@@ -292,6 +292,25 @@ test("topic-only publication updates bilingual metadata without changing entries
   assert.equal((await topicRef.get()).data().publishedTopicRevision, 2);
 });
 
+test("topic heading and order releases keep stable entry references and can roll back to historical metadata", options, async () => {
+  const activeEntry = await create(content({ categoryId: "adkar", topicId: "morning-adkar", topicLabelEn: "Morning Adkar", topicLabelKn: "ಬೆಳಗಿನ ಅದ್ಕಾರ್", displayOrder: 1 }));
+  await publish(activeEntry.contentId, activeEntry.revisionId);
+  const baseline = await generateDevotionalPublicationRelease(db, { actor: admin, operationId: "topic-edit-rollback-base" });
+  const topicRef = db.collection("devotional_topics").doc("morning-adkar");
+  await topicRef.update({ labelEn: "Morning Remembrance", labelKn: "ಬೆಳಗಿನ ಸ್ಮರಣೆ", displayOrder: 7, topicRevision: 2 });
+  const changed = await publication.publishDevotionalTopicChange(db, "morning-adkar", { actor: admin, topicRevision: 2, operationId: "topic-edit-order-change" });
+
+  const changedRelease = await release(changed.releaseId);
+  assert.equal((await releaseItems(changed.releaseId))[0].contentId, activeEntry.contentId);
+  assert.equal(changedRelease.topicMetadata.find((topic) => topic.topicId === "morning-adkar").displayOrder, 7);
+  assert.equal((await release(baseline.releaseId)).topicMetadata.find((topic) => topic.topicId === "morning-adkar").labelEn, "Morning Adkar");
+
+  await rollbackDevotionalRelease(db, baseline.releaseId, { actor: superadmin, operationId: "topic-edit-order-rollback", reason: "Restore approved topic metadata" });
+  assert.equal((await activePointer()).releaseId, baseline.releaseId);
+  assert.equal((await topicRef.get()).data().labelEn, "Morning Adkar");
+  assert.equal((await topicRef.get()).data().displayOrder, 1);
+});
+
 test("topic-only first publication does not expose a topic chip without a published entry", options, async () => {
   await db.collection("devotional_topics").doc("general-jalsa").update({ labelKn: "ಸಾಮಾನ್ಯ ಜಲ್ಸಾ", topicRevision: 2 });
   const result = await publication.publishDevotionalTopicChange(db, "general-jalsa", { actor: admin, topicRevision: 2, operationId: "topic-first-release" });

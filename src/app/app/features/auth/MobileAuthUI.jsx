@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { mobileAuthCopy } from "./mobileAuthCopy";
 import { mobileReturnTo } from "./mobileAuthNavigation";
 import { hadMobileSession, rememberMobileSession } from "./mobileSessionHint";
+import { MobileBackButton } from "../../components/MobilePrimitives";
 
 export const primaryButton = "min-h-12 w-full rounded-xl bg-[var(--mobile-interactive)] px-4 py-2.5 text-base font-semibold text-[var(--mobile-on-brand)] shadow-sm hover:bg-[var(--mobile-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)] disabled:opacity-50";
 export const secondaryButton = "inline-flex min-h-11 items-center justify-center rounded-xl border border-[#B9CADD] px-4 py-2 text-center text-sm font-semibold text-[var(--mobile-brand)] hover:bg-[#ECF3F8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)] disabled:opacity-50";
@@ -65,9 +65,7 @@ export function MobileAuthCard({ title, intro, back, children }) {
   const destination = back === undefined ? { href: "/app", label: t.home } : back;
   return (
     <div className={`min-h-[calc(100dvh-155px)] bg-[linear-gradient(180deg,#0B477F,#1C649D_50%,#8CB1CA)] px-[14px] pb-[max(1.5rem,var(--mobile-safe-bottom))] text-[#27364A] ${destination ? "" : "pt-3"}`}>
-      {destination && <Link href={destination.href} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-white">
-        <ArrowLeft size={17} aria-hidden="true" />{destination.label}
-      </Link>}
+      {destination && <MobileBackButton href={destination.href} label={destination.label} />}
       <section className="min-w-0 overflow-hidden rounded-[23px] border border-[#DCE4ED] border-t-[#E8C77D] bg-[#FCFCFD] px-5 pb-5 pt-5 shadow-[0_9px_24px_rgba(20,44,84,0.16)]">
         <h1 className="font-serif text-[28px] font-semibold leading-tight text-[var(--mobile-brand)]">{title}</h1>
         {intro && <div className="mt-2 break-words text-sm leading-6 text-[#344B63]">{intro}</div>}

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Bookmark, Check, Pause, Pencil, Play, Plus, RotateCcw, Settings2, Target, Timer, Trash2, Undo2, X } from "lucide-react";
+import { Bookmark, Check, Pause, Pencil, Play, Plus, RotateCcw, Settings2, Target, Timer, Trash2, Undo2, X } from "lucide-react";
 import { useAppLanguage } from "../../AppLanguageContext";
+import { MobileBackButton } from "../../components/MobilePrimitives";
 import {
   TASBIH_TARGET_PRESETS,
   createDefaultTasbihState,
@@ -266,7 +267,7 @@ export default function TasbihScreen() {
 
   return <main className="fixed inset-0 z-[60] flex min-h-[100dvh] flex-col overflow-hidden bg-[var(--mobile-page)] px-5 pt-[calc(8px+var(--mobile-safe-top))] pb-[calc(12px+var(--mobile-safe-bottom))] text-[var(--mobile-text)] sm:px-7">
     <header className="flex min-h-12 items-center justify-between gap-3">
-      <Link href="/app" aria-label={t.back} className="grid size-11 shrink-0 place-items-center rounded-full text-[var(--mobile-brand)] hover:bg-[var(--mobile-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]"><ArrowLeft size={22} aria-hidden="true" /></Link>
+      <MobileBackButton href="/app" label={t.back} />
       <h1 className="min-w-0 flex-1 truncate text-center font-serif text-xl font-semibold tracking-tight">{t.title}</h1>
       <button type="button" onClick={() => setSheet("settings")} aria-label={t.settings} className="grid size-11 shrink-0 place-items-center rounded-full text-[var(--mobile-brand)] hover:bg-[var(--mobile-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]"><Settings2 size={21} aria-hidden="true" /></button>
     </header>

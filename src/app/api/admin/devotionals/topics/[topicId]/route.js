@@ -1,7 +1,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDB } from "@/lib/firebaseAdmin";
 import { DEVOTIONAL_COLLECTION, DevotionalDatabaseError } from "@/lib/devotionalDatabase";
-import { DEVOTIONAL_TOPIC_COLLECTION, validateTopic } from "@/lib/devotionalTopics";
+import { DEVOTIONAL_TOPIC_COLLECTION, hasDuplicateTopicName, validateTopic } from "@/lib/devotionalTopics";
 import { publishDevotionalTopicChange } from "@/lib/devotionalPublication";
 import { ROLE } from "@/lib/roles";
 import { readJson, withDevotionalAdmin } from "@/lib/devotionalAdmin";
@@ -23,6 +23,10 @@ export const PATCH = withDevotionalAdmin([ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADM
     const current = await transaction.get(ref);
     const actualRevision = current.exists ? current.data().topicRevision ?? 1 : null;
     if (actualRevision !== previousRevision) throw new DevotionalDatabaseError("This topic changed in another session. Reload it before saving.", 409, "TOPIC_REVISION_STALE");
+    const categoryTopics = await transaction.get(adminDB.collection(DEVOTIONAL_TOPIC_COLLECTION).where("categoryId", "==", next.categoryId));
+    if (hasDuplicateTopicName(categoryTopics.docs.map((doc) => ({ topicId: doc.id, ...doc.data() })), next, topicId)) {
+      throw new DevotionalDatabaseError("An active topic in this category already uses that English or Kannada name.", 409, "TOPIC_DUPLICATE_NAME");
+    }
     transaction.update(ref, { categoryId: next.categoryId, labelEn: next.labelEn.trim(), labelKn: next.labelKn.trim(), displayOrder: next.displayOrder, topicRevision, updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp() });
   });
   try {

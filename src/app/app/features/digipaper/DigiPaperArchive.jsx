@@ -3,7 +3,8 @@
 import { editionTypes, supportsMonthFilter } from "@/lib/digiPaperEditions";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Newspaper } from "lucide-react";
+import { Newspaper } from "lucide-react";
+import { MobileBackButton } from "../../components/MobilePrimitives";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { DigiPaperCover, IssueDate } from "./DigiPaperCover";
 import { archivePath, archiveQuery, digiPaperCopy } from "./digiPaperCopy";
@@ -12,9 +13,7 @@ import MobileSelect from "../../components/MobileSelect";
 function ArchiveFrame({ children, t }) {
   return (
     <main className="min-h-[calc(100dvh-150px)] bg-[#F3F7FB] px-[14px] pb-10 pt-4 text-[#142C54]">
-      <Link href="/app" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--mobile-brand)]">
-        <ChevronLeft size={18} aria-hidden="true" />{t.home}
-      </Link>
+      <MobileBackButton href="/app" label={t.home} />
       <h1 className="mb-4 flex items-center gap-2 font-serif text-2xl font-bold text-[var(--mobile-brand)]">
         <Newspaper size={25} aria-hidden="true" />{t.heading}
       </h1>

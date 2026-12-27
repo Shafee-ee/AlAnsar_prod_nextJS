@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
 import ArabicReader from "@/components/ArabicReader";
@@ -9,6 +8,7 @@ import { useAppearance } from "../../AppearanceContext";
 import { useDevotionalLibrary } from "../../features/devotionals/useDevotionalLibrary";
 import { toggleSavedDevotionalId } from "../../../../lib/devotionalLocalStore";
 import { devotionalCopy } from "../../features/devotionals/devotionalCopy";
+import { MobileBackButton } from "../../components/MobilePrimitives";
 
 export default function DevotionalReaderPage() {
   const { language } = useAppLanguage();
@@ -42,6 +42,6 @@ export default function DevotionalReaderPage() {
   }
 
   if (status.loading && !entry) return <main data-theme={theme} className="al-library-shell min-h-[100dvh] px-4 pt-[calc(var(--mobile-safe-top)+12px)]">{t.loading}</main>;
-  if (!entry) return <main data-theme={theme} className="al-library-shell min-h-[100dvh] px-4 pt-[calc(var(--mobile-safe-top)+12px)]"><Link href="/app/library" className="font-semibold text-[var(--mobile-brand)]">{t.back}</Link><p className="mt-6 text-sm library-muted">{t.empty}</p></main>;
-  return <main data-theme={theme} className="al-library-shell min-h-[100dvh] px-3 pb-5 pt-[calc(var(--mobile-safe-top)+4px)] sm:px-4"><header className="flex items-center justify-between gap-3 pb-3"><Link href="/app/library" className="grid size-10 place-items-center rounded-full border border-[var(--library-rule)]" aria-label={t.back}>←</Link><span className="min-w-0 flex-1 truncate font-serif text-lg font-semibold">{language === "kn" ? category?.labelKn : category?.labelEn}</span><span className="text-xs library-muted">{index >= 0 ? `${index + 1} / ${topicEntries.length}` : ""}</span></header><ArabicReader entry={entry} categoryLabel={language === "kn" ? category?.labelKn : category?.labelEn} language={language} previous={previous} next={next} onPrevious={() => openEntry(previous)} onNext={() => openEntry(next)} state={state} updateState={updateState} isSaved={isSaved} onToggleSaved={toggleSaved} onBack={() => router.push("/app/library")} /></main>;
+  if (!entry) return <main data-theme={theme} className="al-library-shell min-h-[100dvh] px-4 pt-[calc(var(--mobile-safe-top)+12px)]"><MobileBackButton href="/app/library" label={t.back} /><p className="mt-6 text-sm library-muted">{t.empty}</p></main>;
+  return <main data-theme={theme} className="al-library-shell min-h-[100dvh] px-3 pb-5 pt-[calc(var(--mobile-safe-top)+4px)] sm:px-4"><ArabicReader entry={entry} categoryLabel={language === "kn" ? category?.labelKn : category?.labelEn} position={index >= 0 ? `${index + 1} / ${topicEntries.length}` : ""} language={language} previous={previous} next={next} onPrevious={() => openEntry(previous)} onNext={() => openEntry(next)} state={state} updateState={updateState} isSaved={isSaved} onToggleSaved={toggleSaved} onBack={() => router.push("/app/library")} /></main>;
 }

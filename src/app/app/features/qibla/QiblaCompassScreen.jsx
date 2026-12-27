@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, ChevronRight, ExternalLink, LocateFixed, MapPinned, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, LocateFixed, MapPinned, RefreshCw } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { useAppLanguage } from "../../AppLanguageContext";
@@ -10,6 +10,7 @@ import { useAppLocation } from "../location/LocationContext";
 import { bearingToKaaba, shortestAngle, smoothHeading } from "../prayer/prayerLogic";
 import { magvar } from "magvar";
 import { createAlignmentController, createAlignmentState } from "./qiblaAlignment";
+import { MobileBackButton } from "../../components/MobilePrimitives";
 import { createQiblaHaptics } from "./qiblaHaptics";
 import { bindQiblaLifecycle } from "./qiblaLifecycle";
 import { QIBLA_ORBIT, qiblaOrbitPoint } from "./qiblaVisuals";
@@ -329,7 +330,7 @@ export default function QiblaCompassScreen() {
   const correction = remainingAngle == null ? null : Math.round(Math.abs(remainingAngle));
   return <>
     <main className={`qibla-screen ${aligned ? "qibla-aligned" : "qibla-unaligned"}`}>
-    <header className="qibla-header"><Link href="/app" aria-label={t.back} className="qibla-back"><ArrowLeft size={21}/></Link><h1>{t.title}</h1><span aria-hidden="true" className="qibla-header-spacer"/></header>
+    <header className="qibla-header"><MobileBackButton href="/app" label={t.back} /><h1>{t.title}</h1><span aria-hidden="true" className="qibla-header-spacer"/></header>
     <section className="qibla-content">
       <h2>{aligned ? t.facing : t.find}</h2>
       <p className="qibla-support" aria-hidden={aligned}>{aligned ? "\u00a0" : t.connect}</p>
@@ -372,7 +373,6 @@ export default function QiblaCompassScreen() {
       .qibla-aligned{--qibla-bg:var(--mobile-qibla-aligned);--qibla-text:var(--mobile-on-header);--qibla-text-muted:#E0EAF4;--qibla-dial:var(--mobile-qibla-aligned-surface);--qibla-border:var(--mobile-border);--qibla-markings:var(--mobile-text-muted);--qibla-arrow:var(--mobile-qibla-aligned-accent);--qibla-aim:var(--mobile-qibla-aligned-accent)}
       .qibla-header{height:54px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;flex:none}
       .qibla-header h1{font-size:16px;font-weight:600}
-      .qibla-back{height:40px;width:40px;display:grid;place-items:center;border-radius:50%;color:inherit}
       .qibla-header-spacer{width:44px}
       .qibla-content{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(10px,2vh,20px) 0 8px}
       .qibla-content h2{font-family:var(--mobile-font-sans);font-size:clamp(27px,7vw,38px);font-weight:600;line-height:1.18;margin:0}

@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import { X } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, X } from "lucide-react";
+
+export function MobileBackButton({ href, onClick, label, className = "" }) {
+  const classes = `grid size-11 shrink-0 place-items-center rounded-full border border-[var(--mobile-border)] bg-[var(--mobile-surface)] text-[var(--mobile-brand)] transition-colors hover:bg-[var(--mobile-surface-secondary)] active:bg-[var(--mobile-selected)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)] ${className}`;
+  const icon = <ArrowLeft size={20} strokeWidth={2} aria-hidden="true" />;
+  return href ? <Link href={href} aria-label={label} className={classes}>{icon}</Link>
+    : <button type="button" onClick={onClick} aria-label={label} className={classes}>{icon}</button>;
+}
 
 export function MobileScreenHeader({ title, leading, actions, className = "" }) {
   return <header className={`mobile-screen-header flex min-h-14 items-center gap-3 bg-[var(--mobile-header)] px-4 pb-2 pt-[calc(var(--mobile-safe-top)+8px)] text-[var(--mobile-on-header)] ${className}`}>

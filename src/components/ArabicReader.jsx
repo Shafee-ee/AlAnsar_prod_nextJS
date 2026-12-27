@@ -1,14 +1,15 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Bell, Bookmark, Copy, Minus, MoreHorizontal, Moon, Pencil, Plus, RotateCcw, Settings2, Share2, Sun, Trash2, Vibrate } from "lucide-react";
+import { ArrowRight, Bell, Bookmark, Copy, Minus, MoreHorizontal, Moon, Pencil, Plus, RotateCcw, Settings2, Share2, Sun, Trash2, Vibrate } from "lucide-react";
+import { MobileBackButton } from "../app/app/components/MobilePrimitives";
 import { useEffect, useMemo, useState } from "react";
 import { devotionalReaderText } from "@/lib/devotionalReaderText";
 import { MobileBottomSheet } from "@/app/app/components/MobilePrimitives";
-import { getDevotionalCounterProgress, getVerifiedRepetitionCounts, incrementDevotionalCounter, resetDevotionalCounter, setDevotionalCounterHaptics, setDevotionalCounterTarget, undoDevotionalCounter } from "@/lib/devotionalCounter";
+import { clearDevotionalCounterTarget, getDevotionalCounterProgress, getVerifiedRepetitionCounts, incrementDevotionalCounter, resetDevotionalCounter, setDevotionalCounterHaptics, setDevotionalCounterTarget, undoDevotionalCounter } from "@/lib/devotionalCounter";
 import { deleteDevotionalReminder, localDevotionalDateKey, normalizeDevotionalReminder, readDevotionalReminders, setDevotionalReminderEnabled, upsertDevotionalReminder, writeDevotionalReminders } from "@/app/app/features/devotionals/devotionalReminders";
 import { requestDevotionalReminderPermission } from "@/app/app/features/devotionals/devotionalReminderNative";
 
-export default function ArabicReader({ entry, categoryLabel, language, previous, next, onPrevious, onNext, state, updateState, isSaved, onToggleSaved, onBack }) {
+export default function ArabicReader({ entry, categoryLabel, position, language, previous, next, onPrevious, onNext, state, updateState, isSaved, onToggleSaved, onBack }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [focusMode, setFocusMode] = useState(false);
@@ -82,6 +83,16 @@ export default function ArabicReader({ entry, categoryLabel, language, previous,
     setTargetDraft(target === null ? "" : String(target));
   }
 
+  async function clearPersonalTarget() {
+    setTargetDraft("");
+    await updateState({ devotionalProgressById: clearDevotionalCounterTarget(progressById, entry.contentId) });
+  }
+
+  async function resetCounter() {
+    await updateState({ devotionalProgressById: resetDevotionalCounter(progressById, entry.contentId) });
+    setCounterSettingsOpen(false);
+  }
+
   function openCounterSettings() {
     setTargetDraft(progress.target === null ? "" : String(progress.target));
     setCounterSettingsOpen(true);
@@ -138,13 +149,13 @@ export default function ArabicReader({ entry, categoryLabel, language, previous,
   const counterAction = <button type="button" aria-expanded={counterVisible} aria-controls="devotional-counter" onClick={() => setCounterVisible((visible) => !visible)} className={`${control} border-current/15`}><Plus size={16} />{language === "kn" ? "ಎಣಿಕೆ" : "Counter"}<span className="tabular-nums">{progress.count}{progress.target !== null ? ` / ${progress.target}` : ""}</span></button>;
 
   return <article className={`al-library-reader relative rounded-2xl border border-[var(--mobile-border)] ${background}`}>
-    <header className={`border-b border-current/10 px-4 py-3 ${focusMode ? "flex items-center justify-between" : ""}`}>
-      {focusMode ? <><button type="button" className={`${control} border-current/15`} onClick={() => setFocusMode(false)}>{language === "kn" ? "ಗಮನ ಓದಿನಿಂದ ಹೊರಬನ್ನಿ" : "Exit focus"}</button><div className="flex items-center gap-2"><button type="button" aria-label={language === "kn" ? "ಜ್ಞಾಪನೆಗಳು" : "Remind me"} onClick={() => { setReminderDraft(null); setReminderStatus(""); setRemindersOpen(true); }} className="grid size-10 place-items-center rounded-full border border-current/20"><Bell size={18} /></button>{counterAction}<button type="button" aria-label={savedLabel} aria-pressed={isSaved} onClick={onToggleSaved} className="grid size-10 place-items-center rounded-full border border-current/20"><Bookmark size={19} fill={isSaved ? "currentColor" : "none"} /></button></div></> : <>
+    <header className={`border-b border-current/10 px-4 py-3 ${focusMode ? "space-y-2" : ""}`}>
+      {focusMode ? <><div className="flex items-center gap-2"><MobileBackButton onClick={onBack} label={language === "kn" ? "ಹಿಂದೆ" : "Back"} /><button type="button" className={`${control} border-current/15`} onClick={() => setFocusMode(false)}>{language === "kn" ? "ಗಮನ ಓದಿನಿಂದ ಹೊರಬನ್ನಿ" : "Exit focus"}</button></div><div className="flex items-center justify-end gap-2"><button type="button" aria-label={language === "kn" ? "ಜ್ಞಾಪನೆಗಳು" : "Remind me"} onClick={() => { setReminderDraft(null); setReminderStatus(""); setRemindersOpen(true); }} className="grid size-10 place-items-center rounded-full border border-current/20"><Bell size={18} /></button>{counterAction}<button type="button" aria-label={savedLabel} aria-pressed={isSaved} onClick={onToggleSaved} className="grid size-10 place-items-center rounded-full border border-current/20"><Bookmark size={19} fill={isSaved ? "currentColor" : "none"} /></button></div></> : <>
         <p className="text-xs font-semibold text-[var(--mobile-text-muted)]">{categoryLabel}</p>
         <div className="mt-1 flex items-start gap-2"><h1 className="min-w-0 flex-1 font-serif text-xl font-semibold leading-7">{language === "kn" ? entry.headingKn : entry.headingEn}</h1><button type="button" aria-label={savedLabel} aria-pressed={isSaved} onClick={onToggleSaved} className="grid size-10 shrink-0 place-items-center rounded-full border border-current/20"><Bookmark size={19} fill={isSaved ? "currentColor" : "none"} /></button></div>
       </>}
     </header>
-    {!focusMode && <div className="flex items-center justify-between gap-2 border-b border-current/10 px-3 py-2"><button type="button" className={`${control} border-current/15`} onClick={onBack}><ArrowLeft size={16} />{language === "kn" ? "ಹಿಂದೆ" : "Back"}</button><div className="flex items-center gap-2">{counterAction}<details className="relative" open={moreOpen} onToggle={(event) => setMoreOpen(event.currentTarget.open)}><summary className={`${control} list-none [&::-webkit-details-marker]:hidden`}><MoreHorizontal size={18} />{language === "kn" ? "ಇನ್ನಷ್ಟು" : "More"}</summary><div className="absolute right-0 z-20 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-2xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] p-3 text-[var(--mobile-text)] shadow-[var(--mobile-shadow-overlay)]">
+    {!focusMode && <div className="flex items-center justify-between gap-2 border-b border-current/10 px-3 py-2"><MobileBackButton onClick={onBack} label={language === "kn" ? "ಹಿಂದೆ" : "Back"} /><div className="flex items-center gap-2"><span className="mr-1 text-xs opacity-75">{position}</span>{counterAction}<details className="relative" open={moreOpen} onToggle={(event) => setMoreOpen(event.currentTarget.open)}><summary className={`${control} list-none [&::-webkit-details-marker]:hidden`}><MoreHorizontal size={18} />{language === "kn" ? "ಇನ್ನಷ್ಟು" : "More"}</summary><div className="absolute right-0 z-20 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-2xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] p-3 text-[var(--mobile-text)] shadow-[var(--mobile-shadow-overlay)]">
         <div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => void shareArabic()} className={`${control} border-[var(--mobile-border)]`}><Share2 size={16} />{language === "kn" ? "ಹಂಚಿ" : "Share"}</button><button type="button" onClick={() => void copyArabic()} className={`${control} border-[var(--mobile-border)]`}><Copy size={16} />{language === "kn" ? "ನಕಲಿಸಿ" : "Copy"}</button></div>
         <button type="button" onClick={() => { setMoreOpen(false); setReminderDraft(null); setReminderStatus(""); setRemindersOpen(true); }} className={`${control} mt-2 w-full border-[var(--mobile-border)]`}><Bell size={16} />{language === "kn" ? "ಜ್ಞಾಪಿಸಿ" : "Remind me"}{entryReminders.length > 0 && <span className="text-xs text-[var(--mobile-text-muted)]">{entryReminders.length}</span>}</button>
         <div className="mt-3 flex items-center justify-between gap-2"><span className="text-sm font-semibold">{language === "kn" ? "ಅರಬಿ ಗಾತ್ರ" : "Arabic size"}</span><div className="flex items-center gap-1"><button type="button" aria-label={language === "kn" ? "ಅರಬಿ ಅಕ್ಷರ ಗಾತ್ರ ಕಡಿಮೆ ಮಾಡಿ" : "Decrease Arabic text size"} className="grid size-9 place-items-center rounded-lg border border-[var(--mobile-border)]" onClick={() => void updateState({ fontSize: Math.max(18, fontSize - 2) })}><Minus size={16} /></button><span className="min-w-8 text-center text-sm">{fontSize}</span><button type="button" aria-label={language === "kn" ? "ಅರಬಿ ಅಕ್ಷರ ಗಾತ್ರ ಹೆಚ್ಚಿಸಿ" : "Increase Arabic text size"} className="grid size-9 place-items-center rounded-lg border border-[var(--mobile-border)]" onClick={() => void updateState({ fontSize: Math.min(46, fontSize + 2) })}><Plus size={16} /></button></div></div>
@@ -174,10 +185,11 @@ export default function ArabicReader({ entry, categoryLabel, language, previous,
         <label className="min-w-0 flex-1 text-sm font-semibold">{language === "kn" ? "ವೈಯಕ್ತಿಕ ಗುರಿ" : "Personal target"}<input type="text" inputMode="numeric" pattern="[0-9]*" value={targetDraft} onChange={(event) => setTargetDraft(event.target.value)} placeholder={language === "kn" ? "ಇಲ್ಲ" : "None"} className="mt-1 min-h-11 w-full rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] px-3 text-base" /></label>
         <button type="submit" className="min-h-11 rounded-xl bg-[var(--mobile-brand)] px-4 text-sm font-semibold text-[var(--mobile-on-brand)]">{language === "kn" ? "ಉಳಿಸಿ" : "Save"}</button>
       </form>
+      <button type="button" disabled={!targetDraft && progress.target === null} onClick={() => void clearPersonalTarget()} className="mt-1 min-h-9 px-1 text-sm font-semibold text-[var(--mobile-brand)] underline disabled:cursor-default disabled:opacity-45">{language === "kn" ? "ಗುರಿ ತೆರವುಗೊಳಿಸಿ" : "Clear target"}</button>
       {repetitionCounts.length > 0 && <p className="mt-2 text-xs text-[var(--mobile-text-muted)]">{language === "kn" ? `ಪಠ್ಯದ ಪುನರಾವರ್ತನೆಗಳು ${repetitionCounts.map((count) => `×${count}`).join(" · ")}` : `Text repetitions ${repetitionCounts.map((count) => `×${count}`).join(" · ")}`}</p>}
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button type="button" aria-pressed={progress.hapticsEnabled} onClick={() => void updateState({ devotionalProgressById: setDevotionalCounterHaptics(progressById, entry.contentId, !progress.hapticsEnabled) })} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--mobile-border)] px-3 text-sm font-semibold ${progress.hapticsEnabled ? "bg-[var(--mobile-selected)]" : ""}`}><Vibrate size={17} />{language === "kn" ? "ಸ್ಪರ್ಶ" : "Haptics"}</button>
-        <button type="button" onClick={() => void updateState({ devotionalProgressById: resetDevotionalCounter(progressById, entry.contentId) })} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--mobile-border)] px-3 text-sm font-semibold"><RotateCcw size={17} />{language === "kn" ? "ಮರುಹೊಂದಿಸಿ" : "Reset"}</button>
+        <button type="button" onClick={() => void resetCounter()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--mobile-border)] px-3 text-sm font-semibold"><RotateCcw size={17} />{language === "kn" ? "ಮರುಹೊಂದಿಸಿ" : "Reset"}</button>
       </div>
       <button type="button" onClick={() => { setCounterSettingsOpen(false); setCounterVisible(false); }} className="mt-2 min-h-10 w-full rounded-xl px-3 text-sm font-semibold text-[var(--mobile-text-secondary)]">{language === "kn" ? "ಎಣಿಕೆ ಮರೆಮಾಡಿ" : "Hide counter"}</button>
     </MobileBottomSheet>

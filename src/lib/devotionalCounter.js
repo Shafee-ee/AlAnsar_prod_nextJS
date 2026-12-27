@@ -27,6 +27,10 @@ export function setDevotionalCounterTarget(progressById, contentId, target) {
   return { ...(progressById || {}), [contentId]: { ...current, target } };
 }
 
+export function clearDevotionalCounterTarget(progressById, contentId) {
+  return setDevotionalCounterTarget(progressById, contentId, null);
+}
+
 export function incrementDevotionalCounter(progressById, contentId, dateKey) {
   if (typeof contentId !== "string" || !contentId || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return progressById || {};
   const current = getDevotionalCounterProgress(progressById, contentId);

@@ -1,6 +1,6 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDB } from "@/lib/firebaseAdmin";
-import { DEVOTIONAL_TOPIC_COLLECTION, validateTopic } from "@/lib/devotionalTopics";
+import { DEVOTIONAL_TOPIC_COLLECTION, hasDuplicateTopicName, validateTopic } from "@/lib/devotionalTopics";
 import { DevotionalDatabaseError } from "@/lib/devotionalDatabase";
 import { publishDevotionalTopicChange } from "@/lib/devotionalPublication";
 import { ROLE } from "@/lib/roles";
@@ -25,6 +25,10 @@ export const POST = withDevotionalAdmin([ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADMI
   await adminDB.runTransaction(async (transaction) => {
     const existing = await transaction.get(ref);
     if (existing.exists) throw new DevotionalDatabaseError("That topic ID already exists.", 409, "TOPIC_EXISTS");
+    const categoryTopics = await transaction.get(adminDB.collection(DEVOTIONAL_TOPIC_COLLECTION).where("categoryId", "==", body.categoryId));
+    if (hasDuplicateTopicName(categoryTopics.docs.map((doc) => ({ topicId: doc.id, ...doc.data() })), body)) {
+      throw new DevotionalDatabaseError("An active topic in this category already uses that English or Kannada name.", 409, "TOPIC_DUPLICATE_NAME");
+    }
     transaction.create(ref, { topicId: body.topicId, categoryId: body.categoryId, labelEn: body.labelEn.trim(), labelKn: body.labelKn.trim(), displayOrder: body.displayOrder, topicRevision: 1, active: true, createdBy: actor.uid, updatedBy: actor.uid, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   });
   try {

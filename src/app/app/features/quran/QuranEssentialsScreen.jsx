@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useAppLanguage } from "../../AppLanguageContext";
-import { MobileScreenHeader, MobileSegmentedControl } from "../../components/MobilePrimitives";
+import { MobileBackButton, MobileScreenHeader, MobileSegmentedControl } from "../../components/MobilePrimitives";
 import { useQuranReader } from "./useQuranReader";
 import { saveRecentSurah } from "../../../../lib/quranRecent.js";
 import { QURAN_ESSENTIAL_AYAH_ANCHORS, QURAN_ESSENTIAL_SURAH_NUMBERS } from "../../../../lib/quranEssentials.js";
@@ -35,8 +34,8 @@ export default function QuranEssentialsScreen() {
   const tabs = [{ value: "surahs", label: kn ? "ಸೂರಾಗಳು" : "Surahs" }, { value: "ayahs", label: kn ? "ಆಯತ್‌ಗಳು" : "Ayahs" }];
 
   return <main className="min-h-[calc(100dvh-70px)] bg-[var(--mobile-page)] pb-[calc(1rem+var(--mobile-safe-bottom))] text-[var(--mobile-text)]">
-    <MobileScreenHeader title={kn ? "ಕುರ್‌ಆನ್ ಅಗತ್ಯ ಪಠಣಗಳು" : "Quran Essentials"} leading={<Link href="/app/library" aria-label={kn ? "ಗ್ರಂಥಾಲಯಕ್ಕೆ ಹಿಂತಿರುಗಿ" : "Back to library"} className="grid size-11 place-items-center rounded-lg text-[var(--mobile-on-header)]"><ArrowLeft size={19} /></Link>} />
-    <section className="mx-3 mt-4 sm:mx-4" aria-label={kn ? "ಕುರ್‌ಆನ್ ಅಗತ್ಯ ಪಠಣಗಳು" : "Quran Essentials"}>
+    <MobileScreenHeader title={kn ? "ಪ್ರಮುಖ ಸೂರತ್‌ಗಳು ಮತ್ತು ಆಯತ್‌ಗಳು" : "Selected Surahs & Ayahs"} leading={<MobileBackButton href="/app/library" label={kn ? "ಗ್ರಂಥಾಲಯಕ್ಕೆ ಹಿಂತಿರುಗಿ" : "Back to library"} />} />
+    <section className="mx-3 mt-4 sm:mx-4" aria-label={kn ? "ಪ್ರಮುಖ ಸೂರತ್‌ಗಳು ಮತ್ತು ಆಯತ್‌ಗಳು" : "Selected Surahs & Ayahs"}>
       <MobileSegmentedControl items={tabs} value={tab} onChange={setTab} label={kn ? "ಕುರ್‌ಆನ್ ಅಗತ್ಯ ವಿಭಾಗ" : "Quran Essentials sections"} />
       {status.loading && !dataset ? <p role="status" className="py-8 text-center text-sm text-[var(--mobile-text-secondary)]">{kn ? "ಕುರ್‌ಆನ್ ಲೋಡ್ ಆಗುತ್ತಿದೆ…" : "Loading Quran…"}</p> : !dataset ? <p role="alert" className="py-8 text-center text-sm text-[var(--mobile-error)]">{status.error}</p> : tab === "surahs" ? <ol className="mt-3 overflow-hidden rounded-2xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)]">{rows.map((metadata) => <li key={metadata.number} className="border-b border-[var(--mobile-divider)] last:border-0"><button type="button" onClick={() => open(metadata.number)} className="flex min-h-[58px] w-full items-center gap-3 px-3 text-left focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--mobile-focus)]"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--mobile-selected)] text-xs font-semibold text-[var(--mobile-quran-accent)]">{metadata.number}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{kn ? KANNADA_NAMES[metadata.number] : metadata.canonicalName}</span><span dir="rtl" lang="ar" className="quran-arabic block text-right text-base leading-6 text-[var(--mobile-text-secondary)]">{metadata.arabicName}</span></span><span className="shrink-0 text-xs text-[var(--mobile-text-muted)]">{kn ? `${metadata.ayahCount} ಆಯತ್` : `${metadata.ayahCount} Ayahs`}</span><ChevronRight size={17} className="shrink-0 text-[var(--mobile-text-muted)]" /></button></li>)}</ol> : <ol className="mt-3 overflow-hidden rounded-2xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)]">{QURAN_ESSENTIAL_AYAH_ANCHORS.map((item) => { const [headingEn, headingKn, arabic] = AYAH_LABELS[item.key]; const { surah, ayah } = item; const metadata = surahMetadata[surah - 1]; return <li key={item.key} className="border-b border-[var(--mobile-divider)] last:border-0"><button type="button" onClick={() => open(surah, ayah)} className="flex min-h-[62px] w-full items-center gap-3 px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--mobile-focus)]"><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{kn ? headingKn : headingEn}</span><span dir="rtl" lang="ar" className="quran-arabic block text-right text-lg leading-7">{arabic}</span></span><span className="shrink-0 text-right text-xs leading-5 text-[var(--mobile-text-muted)]"><span className="block">{kn ? KANNADA_NAMES[surah] : metadata?.canonicalName}</span><span>{surah}:{ayah}</span></span><ChevronRight size={17} className="shrink-0 text-[var(--mobile-text-muted)]" /></button></li>; })}</ol>}
       </section>

@@ -27,3 +27,16 @@ test("recent Surahs stay first, are unique and fall back to the three defaults",
   assert.deepEqual(selectQuranShortcuts([55, 55, 0, 114]), [55, 114, 36]);
   assert.deepEqual(normalizeRecentSurahs([1, 1, 115, -1, "2"]), [1, 2]);
 });
+
+test("homepage Quran sections and full selected Surahs screen use the approved bilingual labels", async () => {
+  const homepage = await readFile(new URL("../src/app/app/features/home/HomeLibraryGrid.jsx", import.meta.url), "utf8");
+  const copy = await readFile(new URL("../src/app/app/features/home/homeCopy.js", import.meta.url), "utf8");
+  const screen = await readFile(new URL("../src/app/app/features/quran/QuranEssentialsScreen.jsx", import.meta.url), "utf8");
+
+  assert.ok(homepage.indexOf("t.quranReadListen") < homepage.indexOf("t.selectedSurahs"));
+  assert.ok(homepage.indexOf("t.selectedSurahs") < homepage.indexOf("t.library"));
+  assert.match(copy, /selectedSurahs: "Selected Surahs"/);
+  assert.match(copy, /selectedSurahs: "ಪ್ರಮುಖ ಸೂರತ್‌ಗಳು"/);
+  assert.match(screen, /kn \? "ಪ್ರಮುಖ ಸೂರತ್‌ಗಳು ಮತ್ತು ಆಯತ್‌ಗಳು" : "Selected Surahs & Ayahs"/);
+  assert.match(homepage, /`\/app\/quran\?surah=\$\{metadata\.number\}&ayah=1`/);
+});

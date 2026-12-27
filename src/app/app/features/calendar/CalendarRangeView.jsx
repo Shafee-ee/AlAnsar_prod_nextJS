@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, LoaderCircle, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, LoaderCircle, RefreshCw } from "lucide-react";
 import { hijriDateLabel } from "@/lib/hijriDateLabel";
 import { calendarStatusItems, calendarTitle, formatGregorianDate } from "./calendarPresentation";
 import HijriCalendarGrid from "./HijriCalendarGrid";
 import CalendarReminderManager from "./CalendarReminderManager.jsx";
 import { readCalendarReminders } from "./calendarReminders.js";
+import { MobileBackButton } from "../../components/MobilePrimitives";
 
 const copy = {
   en: { back: "Back", calendar: "Islamic Calendar", currentDate: "Current Hijri date", gregorian: "Gregorian", hijri: "Hijri", previous: "Previous month", next: "Next month", today: "Today", loading: "Loading calendar…", refreshing: "Updating calendar…", error: "The calendar is unavailable.", retry: "Try again", empty: "No calendar dates are available.", gregorianDate: "Gregorian date", estimated: "Estimated dates may vary with local moon sightings." },
@@ -50,7 +51,7 @@ export default function CalendarRangeView({ data, current, cityName, city, resol
   return (
     <main className="min-h-[calc(100dvh-150px)] min-w-0 overflow-hidden bg-gradient-to-b from-[#0B477F] via-[#E8EFF5] via-45 to-[#F6F8FA] px-[14px] pb-10 text-[#27364A]">
       <header className="flex items-center gap-3 pb-3 pt-2 text-white">
-        <button type="button" onClick={onBack} aria-label={t.back} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/35 active:bg-white/20"><ArrowLeft size={19} /></button>
+        <MobileBackButton onClick={onBack} label={t.back} />
         <div className="min-w-0"><h1 className="truncate font-serif text-[25px] font-semibold leading-8">{t.calendar}</h1><p className="truncate text-xs text-white/85">{cityName}</p></div>
       </header>
 

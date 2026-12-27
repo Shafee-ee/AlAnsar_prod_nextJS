@@ -9,6 +9,7 @@ import MobileAccountGate from "./MobileAccountGate";
 import { mobileLibraryCopy } from "./mobileLibraryCopy";
 import PersonalPages from "./PersonalPages";
 import { usePersonalContent } from "./usePersonalContent";
+import { MobileBackButton } from "../../components/MobilePrimitives";
 
 const endpoint = "/api/workflow/submitted";
 const submittedPath = mobileAccountPaths.submitted;
@@ -55,7 +56,7 @@ export default function MobileSubmittedScreen({ id }) {
   return <MobileAccountGate title={title} destination={destination}>{({ user }) => (
     <MobileAuthCard title={title}>
       {id ? <>
-        <Link href={submittedPath} className={secondaryButton + " mt-3"}>{t.back}</Link>
+        <div className="mt-3"><MobileBackButton href={submittedPath} label={t.back} /></div>
         <SubmissionDetail user={user} id={id} language={language} t={t} />
       </> : <>
         <Link href="/app/qna/submit" className={secondaryButton + " mt-4 w-full"}>{t.ask}</Link>

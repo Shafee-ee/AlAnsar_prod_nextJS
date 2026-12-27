@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ExternalLink, MapPinned, LocateFixed, RefreshCw } from "lucide-react";
+import { ExternalLink, MapPinned, LocateFixed, RefreshCw } from "lucide-react";
 import { useAppLanguage } from "../AppLanguageContext";
 import { googleMapsDirectionsUrl, mosqueLocationErrorKind, mosqueRefreshAllowed, rememberRecentMosqueResults, takeRecentMosqueResults } from "../../../lib/mosqueDiscovery.js";
 import { formatMosqueDistance, googleMapsMosqueSearchUrl, searchNearbyMosques } from "../features/mosques/mosqueSearchClient.js";
+import { MobileBackButton } from "../components/MobilePrimitives";
 
 const copy = {
   en: {
@@ -74,7 +75,7 @@ export default function NearbyMosquesPage() {
   return <main className="fixed inset-0 z-[70] overflow-y-auto bg-[var(--mobile-page)] text-[var(--mobile-text)]" data-testid="nearby-mosques-screen">
     <div className="mx-auto min-h-full w-full max-w-2xl px-4 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-[calc(env(safe-area-inset-top)+10px)] sm:px-6">
       <header className="mb-6 flex min-h-12 items-center gap-3">
-        <Link href="/app" aria-label={t.back} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[var(--mobile-text)] hover:bg-[var(--mobile-surface-secondary)]"><ArrowLeft size={21} /></Link>
+        <MobileBackButton href="/app" label={t.back} />
         <h1 className="min-w-0 flex-1 text-center text-lg font-semibold">{t.title}</h1>
         <span className="w-10 shrink-0" aria-hidden="true" />
       </header>

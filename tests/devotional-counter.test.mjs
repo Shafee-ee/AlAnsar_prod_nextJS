@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createDevotionalCounterProgress,
+  clearDevotionalCounterTarget,
   getDevotionalCounterProgress,
   getVerifiedRepetitionCounts,
   incrementDevotionalCounter,
@@ -24,6 +25,7 @@ test("devotional counters are independent, unlimited and retain optional persona
 
 test("undo reverses the latest increment in both total and dated progress; reset keeps target", () => {
   let progress = setDevotionalCounterTarget({}, "entry", 9);
+  progress = setDevotionalCounterHaptics(progress, "entry", false);
   progress = incrementDevotionalCounter(progress, "entry", "2026-12-25");
   progress = incrementDevotionalCounter(progress, "entry", "2026-12-26");
   progress = undoDevotionalCounter(progress, "entry");
@@ -34,6 +36,21 @@ test("undo reverses the latest increment in both total and dated progress; reset
   assert.equal(getDevotionalCounterProgress(progress, "entry").count, 0);
   assert.equal(getDevotionalCounterProgress(progress, "entry").target, 9);
   assert.deepEqual(getDevotionalCounterProgress(progress, "entry").dailyCounts, {});
+  assert.equal(getDevotionalCounterProgress(progress, "entry").undoCount, null);
+  assert.equal(getDevotionalCounterProgress(progress, "entry").hapticsEnabled, false);
+});
+
+test("clearing a target preserves total, daily progress, undo and haptics", () => {
+  let progress = setDevotionalCounterTarget({}, "entry", 9);
+  progress = setDevotionalCounterHaptics(progress, "entry", false);
+  progress = incrementDevotionalCounter(progress, "entry", "2026-12-27");
+  progress = clearDevotionalCounterTarget(progress, "entry");
+  assert.deepEqual(getDevotionalCounterProgress(progress, "entry"), {
+    count: 1, target: null, undoCount: 0, undoDate: "2026-12-27",
+    dailyCounts: { "2026-12-27": 1 }, hapticsEnabled: false,
+  });
+  progress = undoDevotionalCounter(progress, "entry");
+  assert.equal(getDevotionalCounterProgress(progress, "entry").count, 0);
 });
 
 test("targets validate safely and haptic preference is stored per devotional", () => {

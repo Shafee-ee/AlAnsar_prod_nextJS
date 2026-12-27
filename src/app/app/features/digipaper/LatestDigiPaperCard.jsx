@@ -3,16 +3,19 @@
 import Link from "next/link";
 import { ChevronRight, Newspaper } from "lucide-react";
 import { useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { MobileSectionHeading } from "../../components/MobilePrimitives";
 import PublicationCarousel from "../PublicationCarousel";
 import { DigiPaperCover } from "./DigiPaperCover";
-import { archivePath, archiveQuery } from "./digiPaperCopy";
+import { archiveEditionHref, archivePath } from "./digiPaperCopy";
 import { homeCopy } from "../home/homeCopy";
 import { useHomeSnapshot } from "../home/HomeSnapshotProvider";
 
 export default function LatestDigiPaperCard() {
   const { language } = useAppLanguage();
+  const searchParams = useSearchParams();
+  const currentQuery = searchParams.toString();
   const home = homeCopy[language];
   const snapshot = useHomeSnapshot("digipaper:latest:public:v1", async () => {
     const response = await fetch("/api/digipaper/latest", { cache: "no-store" });
@@ -28,16 +31,15 @@ export default function LatestDigiPaperCard() {
     const monthlyIssues = findIssues("monthly");
     const specialIssues = findIssues("special");
     return [
-      { id: "home-weekly", slug: "home-weekly", label: home.weekly, issues: weeklyIssues },
-      { id: "home-monthly", slug: "home-monthly", label: home.moilanjee, issues: monthlyIssues },
-      { id: "home-special", slug: "home-special", label: home.special, issues: specialIssues },
+      { id: "home-weekly", slug: "home-weekly", type: "weekly", label: home.weekly, issues: weeklyIssues },
+      { id: "home-monthly", slug: "home-monthly", type: "monthly", label: home.moilanjee, issues: monthlyIssues },
+      { id: "home-special", slug: "home-special", type: "special", label: home.special, issues: specialIssues },
     ];
   }, [home.moilanjee, home.special, home.weekly, result]);
 
-  function hrefFor(issue) {
-    if (!issue) return archivePath;
-    const year = new Date(issue.publishDate).getUTCFullYear();
-    return `${archivePath}/${encodeURIComponent(issue.slug)}?${archiveQuery({ type: issue.type, year, lang: language })}`;
+  function hrefFor(slide, issue = slide.issues[0]) {
+    const issueYear = issue?.publishDate ? new Date(issue.publishDate).getUTCFullYear() : null;
+    return archiveEditionHref(slide.type, currentQuery, language, issueYear);
   }
 
   const slideLabel = (index, total) => home.publicationSlide(index, total);
@@ -54,7 +56,7 @@ export default function LatestDigiPaperCard() {
         linkClass="flex flex-col gap-2 rounded-[14px] bg-[var(--mobile-surface)]"
         renderSlide={(slide, active, prepared) => slide.issues.length ? <>
           <div className={`grid h-[144px] w-full shrink-0 gap-2 ${slide.issues.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-            {slide.issues.map((issue, index) => <Link key={issue.id} href={hrefFor(issue)} prefetch={false}
+            {slide.issues.map((issue, index) => <Link key={issue.id} href={hrefFor(slide, issue)} prefetch={false}
               aria-label={language === "kn" ? `${slide.label} ${index + 1}` : `${slide.label}, cover ${index + 1}`}
               className="relative block min-w-0 rounded-[14px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mobile-focus)]">
               <DigiPaperCover src={issue.coverImageUrl} className="home-premium-media size-full bg-[var(--mobile-surface-secondary)]" frame={false} eager={active} defer={!prepared} />

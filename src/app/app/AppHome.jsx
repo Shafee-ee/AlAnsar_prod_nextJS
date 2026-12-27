@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
-  ChevronLeft,
   ChevronRight,
   LoaderCircle,
   Search,
@@ -14,6 +13,7 @@ import BookmarkButton from "./features/account/BookmarkButton";
 import QnaShareButton from "@/components/QnaShareButton";
 import EditorialEngagement from "./features/engagement/EditorialEngagement";
 import { useAppLanguage } from "./AppLanguageContext";
+import { MobileBackButton } from "./components/MobilePrimitives";
 
 const EXPLORE_TOPICS = [
   { en: "Namaz", kn: "ನಮಾಝ್" },
@@ -578,13 +578,7 @@ export default function AppHome() {
     <main className="min-h-[calc(100dvh-68px)] w-full min-w-0 bg-[#F8FAFC] px-5 pb-10 pt-5 text-[#334155] sm:px-7">
       {selectedResult ? (
         <section className="pt-8" aria-label={t.answerAria}>
-          <button
-            type="button"
-            onClick={closeAnswer}
-            className="mb-6 inline-flex items-center gap-1 text-sm font-medium text-[#142C54]"
-          >
-            <ChevronLeft size={18} aria-hidden="true" /> {t.back}
-          </button>
+          <div className="mb-6"><MobileBackButton onClick={closeAnswer} label={t.back} /></div>
           <article className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-[#E8EDF5]">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
               {t.question}
@@ -737,13 +731,7 @@ export default function AppHome() {
         </section>
       ) : openingResult ? (
         <section className="pt-8" aria-label={t.answerAria}>
-          <button
-            type="button"
-            onClick={closeAnswer}
-            className="mb-6 inline-flex items-center gap-1 text-sm font-medium text-[#142C54]"
-          >
-            <ChevronLeft size={18} aria-hidden="true" /> {t.back}
-          </button>
+          <div className="mb-6"><MobileBackButton onClick={closeAnswer} label={t.back} /></div>
           <div
             className="rounded-2xl bg-white p-5 ring-1 ring-[#E8EDF5]"
             aria-live="polite"

@@ -1,4 +1,4 @@
-import { editionTypes } from "@/lib/digiPaperEditions";
+import { editionTypes, supportsMonthFilter } from "@/lib/digiPaperEditions";
 
 export const digiPaperCopy = {
   en: {
@@ -34,4 +34,15 @@ export function archiveQuery({ type, year, month, page, lang }) {
   if (page > 1) params.set("page", page);
   if (lang) params.set("lang", lang);
   return params.toString();
+}
+
+export function archiveEditionHref(type, currentQuery, language, defaultYear = null) {
+  const current = new URLSearchParams(currentQuery || "");
+  const query = archiveQuery({
+    type,
+    year: current.get("year") || defaultYear,
+    month: supportsMonthFilter(type) ? current.get("month") : null,
+    lang: current.get("lang") || language,
+  });
+  return query ? `${archivePath}?${query}` : archivePath;
 }

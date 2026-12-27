@@ -49,6 +49,7 @@ export const homeCopy = {
     publicationEmpty: "No published cover is available.",
     library: "Islamic Library",
     quranReadListen: "Quran Read & Listen",
+    selectedSurahs: "Selected Surahs",
   },
   kn: {
     brand: "ಅಲ್ ಅನ್ಸಾರ್ ವಾರಪತ್ರಿಕೆ",
@@ -100,5 +101,6 @@ export const homeCopy = {
     publicationEmpty: "ಪ್ರಕಟಿತ ಮುಖಪುಟ ಲಭ್ಯವಿಲ್ಲ.",
     library: "ಇಸ್ಲಾಮಿಕ್ ಗ್ರಂಥಾಲಯ",
     quranReadListen: "ಕುರ್‌ಆನ್ ಓದಿ ಮತ್ತು ಆಲಿಸಿ",
+    selectedSurahs: "ಪ್ರಮುಖ ಸೂರತ್‌ಗಳು",
   },
 };

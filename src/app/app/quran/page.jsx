@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, BookOpen, ChevronRight, CircleX, Headphones, Radio, Search } from "lucide-react";
+import { BookOpen, ChevronRight, CircleX, Headphones, Radio, Search } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useAppLanguage } from "../AppLanguageContext";
-import { MobileScreenHeader, MobileSegmentedControl, MobileSurface } from "../components/MobilePrimitives";
+import { MobileBackButton, MobileScreenHeader, MobileSegmentedControl, MobileSurface } from "../components/MobilePrimitives";
 import { searchQuran, useQuranReader } from "../features/quran/useQuranReader";
 import SurahListRow from "../features/quran/SurahListRow";
 import QuranSavedSections from "../features/quran/QuranSavedSections";
@@ -69,7 +69,7 @@ export default function QuranPage() {
   }
 
   if (status.loading && !dataset) return <main className="min-h-[calc(100dvh-190px)] bg-[var(--mobile-page)] p-5 text-[var(--mobile-text)]" role="status">{kn ? "ಕುರ್‌ಆನ್ ಲೋಡ್ ಆಗುತ್ತಿದೆ…" : "Loading Quran…"}</main>;
-  if (!dataset) return <main className="min-h-[calc(100dvh-190px)] bg-[var(--mobile-page)] p-5 text-[var(--mobile-text)]"><Link href="/app/library" className="font-semibold text-[var(--mobile-quran-accent)]">{kn ? "ಗ್ರಂಥಾಲಯಕ್ಕೆ ಹಿಂತಿರುಗಿ" : "Back to library"}</Link><p role="alert" className="mt-6 text-sm text-[var(--mobile-error)]">{status.error}</p></main>;
+  if (!dataset) return <main className="min-h-[calc(100dvh-190px)] bg-[var(--mobile-page)] p-5 text-[var(--mobile-text)]"><MobileBackButton href="/app/library" label={kn ? "ಗ್ರಂಥಾಲಯಕ್ಕೆ ಹಿಂತಿರುಗಿ" : "Back to library"} /><p role="alert" className="mt-6 text-sm text-[var(--mobile-error)]">{status.error}</p></main>;
 
   const currentJuz = selected ? (dataset.juz.findLast((item) => {
     const boundary = dataset.surahs.slice(0, item.surah - 1).reduce((total, value) => total + value.ayahs.length, 0) + item.ayah;
@@ -84,7 +84,7 @@ export default function QuranPage() {
 
   const pageBottomSpacing = player.track && !player.expanded ? "pb-[calc(7rem+var(--mobile-safe-bottom))]" : "pb-[calc(1rem+var(--mobile-safe-bottom))]";
   if (readerOpen && selected && selectedSurahMetadata) return <main className={`min-h-[calc(100dvh-190px)] bg-[var(--mobile-page)] ${pageBottomSpacing} text-[var(--mobile-text)]`}>
-    <MobileScreenHeader title={selectedSurahMetadata.canonicalName} leading={<button type="button" onClick={() => setReaderOpen(false)} aria-label={kn ? "ಕುರ್‌ಆನ್ ಪಟ್ಟಿಗೆ ಹಿಂತಿರುಗಿ" : "Back to Quran list"} className="grid size-11 shrink-0 place-items-center rounded-lg text-[var(--mobile-on-header)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]"><ArrowLeft size={19} /></button>} />
+    <MobileScreenHeader title={selectedSurahMetadata.canonicalName} leading={<MobileBackButton onClick={() => setReaderOpen(false)} label={kn ? "ಕುರ್‌ಆನ್ ಪಟ್ಟಿಗೆ ಹಿಂತಿರುಗಿ" : "Back to Quran list"} />} />
     <div className="mx-3 mt-3 flex items-center justify-between gap-2 sm:mx-4">
       <p className="min-w-0 text-sm text-[var(--mobile-text-secondary)]">{kn ? `ಸೂರಾ ${selected.surah} · ಆಯತ್ ${selected.number} · ಜುಝ್ ${currentJuz}` : `Surah ${selected.surah} · Ayah ${selected.number} · Juz ${currentJuz}`}</p>
       <Link href="/app/radio" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[var(--mobile-quran-accent)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]"><Radio size={17} />{kn ? "ರೇಡಿಯೋ" : "Radio"}</Link>
@@ -103,7 +103,7 @@ export default function QuranPage() {
   </main>;
 
   return <main className={`min-h-[calc(100dvh-190px)] bg-[var(--mobile-page)] ${pageBottomSpacing} text-[var(--mobile-text)]`}>
-    <MobileScreenHeader title={kn ? "ಕುರ್‌ಆನ್" : "Quran"} leading={<Link href="/app/library" aria-label={kn ? "ಗ್ರಂಥಾಲಯ" : "Library"} className="grid size-11 shrink-0 place-items-center rounded-lg text-[var(--mobile-on-header)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]"><ArrowLeft size={19} /></Link>} actions={<Link href="/app/radio" aria-label={kn ? "ಕುರ್‌ಆನ್ ರೇಡಿಯೋ" : "Quran Radio"} className="grid size-11 shrink-0 place-items-center rounded-lg text-[var(--mobile-on-header)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]"><Radio size={19} /></Link>} />
+    <MobileScreenHeader title={kn ? "ಕುರ್‌ಆನ್" : "Quran"} leading={<MobileBackButton href="/app/library" label={kn ? "ಗ್ರಂಥಾಲಯಕ್ಕೆ ಹಿಂತಿರುಗಿ" : "Back to library"} />} actions={<Link href="/app/radio" aria-label={kn ? "ಕುರ್‌ಆನ್ ರೇಡಿಯೋ" : "Quran Radio"} className="grid size-11 shrink-0 place-items-center rounded-lg text-[var(--mobile-on-header)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]"><Radio size={19} /></Link>} />
     {selected && selectedSurahMetadata && <MobileSurface className="mx-3 mt-3 p-3 sm:mx-4">
       <p className="text-[11px] font-semibold text-[var(--mobile-text-muted)]">{kn ? "ಓದುವುದನ್ನು ಮುಂದುವರಿಸಿ" : "Continue reading"}</p>
       <button type="button" onClick={() => { setReaderOpen(true); void updateState({ entryId: selected.contentId }); }} className="mt-1 flex min-h-11 w-full items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]"><BookOpen size={18} className="shrink-0 text-[var(--mobile-quran-accent)]" /><span className="min-w-0 flex-1"><span className="block font-semibold">{selectedSurahMetadata.canonicalName}</span><span className="block text-xs leading-5 text-[var(--mobile-text-secondary)]">{kn ? `ಸೂರಾ ${selected.surah} · ಆಯತ್ ${selected.number}` : `Surah ${selected.surah} · Ayah ${selected.number}`}</span></span><ChevronRight size={18} className="shrink-0 text-[var(--mobile-quran-accent)]" /></button>

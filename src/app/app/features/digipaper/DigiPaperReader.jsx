@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { MobileBackButton } from "../../components/MobilePrimitives";
 import { useAppLanguage } from "../../AppLanguageContext";
 import BookmarkButton from "../account/BookmarkButton";
 import { archivePath, archiveQuery, digiPaperCopy } from "./digiPaperCopy";
@@ -20,9 +19,7 @@ export default function DigiPaperReader({ slug, title, filters }) {
     <main className="flex h-dvh w-full flex-col bg-[#F3F7FB] pb-[var(--mobile-safe-bottom)]">
       <header className="shrink-0 bg-[var(--mobile-header)] px-4 pb-2 pt-[var(--mobile-safe-top)] text-white">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link href={`${archivePath}?${query}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold">
-            <ChevronLeft size={18} aria-hidden="true" />{t.back}
-          </Link>
+          <MobileBackButton href={`${archivePath}?${query}`} label={t.back} />
           {slug && <BookmarkButton type="digipaper" id={slug} />}
         </div>
         <h1 className="truncate font-serif text-base font-semibold" title={title ?? undefined}>{title || t.heading}</h1>

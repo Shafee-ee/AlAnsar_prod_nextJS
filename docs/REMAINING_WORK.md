@@ -1,5 +1,43 @@
 # AlAnsarWeekly remaining work
 
+## Mobile homepage Quran sections — 27 December 2026
+
+Reordered the existing homepage content to show Quran Read & Listen first, Selected Surahs second, and Islamic Library third. Renamed the shortcut heading to “Selected Surahs” / “ಪ್ರಮುಖ ಸೂರತ್‌ಗಳು” and the full Quran screen to “Selected Surahs & Ayahs” / “ಪ್ರಮುಖ ಸೂರತ್‌ಗಳು ಮತ್ತು ಆಯತ್‌ಗಳು”. Existing history-based Surah selection, reader destinations, recitation controls, Ayah anchors, and card count are unchanged.
+
+`node --test tests/quran-essentials.test.mjs` passed; `npm run build` passed lint/type checks and generated 154 pages; `git diff --check` passed. No reader/player behavior or unrelated homepage content was changed.
+
+## Devotional topic management — 27 December 2026
+
+Extended the existing desktop and mobile Manage topics flows for bilingual English/Kannada labels and within-category display order. Topic IDs remain fixed while editing; associated entries and Arabic content are untouched. Active topic names are checked per category after trimming, Unicode normalization and case folding, with the check performed transactionally for both create and edit. Mobile duplicate-name feedback is localized and the existing theme-token form supports light and dark modes.
+
+Topic edits use the current revision check and topic publication workflow. Each change creates a public release snapshot from the active entries and latest topic metadata, so topic headings and order update without reimporting or republishing individual entries. Historical snapshots and the existing release rollback path remain available. No production topic records were modified.
+
+`node --test tests/devotional-topic-management.test.mjs tests/devotional-publication.test.mjs` passed (2 files); Firestore-emulator publication cases were skipped because `FIRESTORE_EMULATOR_HOST` was not configured. `npm run build` passed lint/type checks and generated 154 pages; `git diff --check` passed. Manual desktop/mobile review in English/Kannada and light/dark modes remains.
+
+## Homepage DigiPaper edition navigation — 27 December 2026
+
+Weekly, Moilanjee/monthly and Special carousel covers now open `/app/digipaper` with their matching `type` selected. Existing year, supported month and language query filters are retained; when no year filter exists, the clicked cover's publication year is used. Pagination resets on edition changes in line with the archive controls. Home covers no longer open individual PDF readers. Selecting an issue from the filtered archive still opens its reader, with the existing back-filter query intact. Archive layout and PDF rendering are unchanged.
+
+Focused `digipaper-edition-navigation` and `digipaper-widgets` tests passed 2/2; `npm run build` passed lint/type checks and generated 154 pages; `git diff --check` passed. No deployment or production data changes were made.
+
+## Devotional counter reset and target UX — 27 December 2026
+
+Reset applies a zero count immediately through the reader state update, preserves the configured personal target and haptics, and closes counter settings after the update resolves. The new Clear target action removes only the target, retaining the current count, dated progress and undo state. The bar and settings sheet continue to consume the same IndexedDB-backed reader state. English/Kannada labels and theme-token colors are included.
+
+Focused counter, local-store and public-reader regression tests passed 3/3; `npm run build` passed with lint/type checks and 154 generated pages; `git diff --check` passed. Local production preview is available at `http://localhost:3000/app/library`; open an entry and its Counter control to review reset and target actions. Manual English/Kannada and light/dark visual review remains. No other reader features, deployment or APK were changed.
+
+## Mobile back-button consistency — 27 December 2026
+
+Added a shared `MobileBackButton` and migrated mobile app back controls across Articles, devotional library/reader, Quran, calendar, Qibla, Namaz, account/auth, Q&A, DigiPaper, mosques, Tasbih and staff routes. Buttons share a 44px circular touch target, ArrowLeft at 20px with 2px stroke, theme-token surface/border/foreground states and localized accessible labels. Existing Link destinations, callback behavior, router history behavior and preserved query parameters remain in place. The devotional reader now has one back control and one category label; its reader position indicator remains.
+
+Focused tests passed 6/6 (`mobile-auth-navigation`, `mobile-articles`, `article-reading-time`, `hijri-calendar-navigation`, `quran-essentials`, and `public-devotional-stage-one`). `npm run build` passed lint/type checks and generated 154 pages; `git diff --check` passed. Local production preview: `http://localhost:3000/app`, `/app/library`, `/app/library/[contentId]`, `/app/articles`, `/app/quran`, `/app/calendar`, `/app/profile`, and `/app/digipaper`. Manual review remains for light/dark and English/Kannada alignment, especially Qibla, focus reading, and narrow-width reader headers. Loopback HTTP checks are blocked in the command environment. No deployment or APK rebuild was performed.
+
+## Mobile Articles theme consistency — 27 December 2026
+
+The mobile Articles listing and reader now use shared app page, surface, text, border, warning/accent, interaction and shadow tokens. Removed the mobile page gradient and fixed light-only card/list/body colors; the shared ArticleCover keeps its existing appearance for homepage uses while mobile Articles requests a theme-aware missing-image fallback. Search, filters, pagination, article images, reader content, bookmarks and navigation are unchanged. Desktop website files were not changed.
+
+Focused article tests (`tests/mobile-articles.test.mjs`, `tests/article-reading-time.test.mjs`) passed 2/2. `npm run build` passed with lint/type checks and 154 generated pages; `git diff --check` passed. A local production preview is running at `http://localhost:3000/app/articles` and `/app/articles/preview-article`. Manual review remains: inspect the listing and reader at narrow phone widths in light/dark mode and English/Kannada, including image loading/fallback, focus/active states and body content contrast. The command environment blocks loopback fetches, so route HTTP checks could not be run here. No deployment or APK rebuild was performed.
+
 ## Quran Essentials — 27 December 2026
 
 Implemented locally. Islamic Library and home link to `/app/quran/essentials`, which presents the 12 requested Surahs and six Ayah anchors in localized compact rows with Arabic names and the existing Quran reader destinations. Homepage shortcuts show three unique Surahs, prefer locally stored read/play history, and default to Ya-Sin, Al-Mulk and Al-Kahf. Selecting a shortcut opens reading without starting audio. The feature uses the existing bundled Tanzil dataset, IndexedDB/offline Quran reader and shared audio player; no second Quran text package or account requirement was added.

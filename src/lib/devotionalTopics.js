@@ -47,3 +47,17 @@ export function validateTopic(input) {
     || !Number.isInteger(input.displayOrder) || input.displayOrder < 1) return false;
   return true;
 }
+
+function topicNameKey(value) {
+  return typeof value === "string" ? value.trim().normalize("NFKC").toLocaleLowerCase("en-US") : "";
+}
+
+export function hasDuplicateTopicName(topics, candidate, excludedTopicId = null) {
+  const english = topicNameKey(candidate?.labelEn);
+  const kannada = topicNameKey(candidate?.labelKn);
+  return topics.some((topic) => topic.topicId !== excludedTopicId
+    && topic.active !== false
+    && topic.categoryId === candidate?.categoryId
+    && ((english && topicNameKey(topic.labelEn) === english)
+      || (kannada && topicNameKey(topic.labelKn) === kannada)));
+}

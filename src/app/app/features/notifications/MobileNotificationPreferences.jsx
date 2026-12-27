@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import Link from "next/link";
-import { ArrowLeft, Bell, BellOff, CalendarDays, FileText, MessageSquare, Moon, Newspaper, Telescope } from "lucide-react";
+import { Bell, BellOff, CalendarDays, FileText, MessageSquare, Moon, Newspaper, Telescope } from "lucide-react";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { useAppLanguage } from "../../AppLanguageContext";
 import MobileAccountGate from "../account/MobileAccountGate";
+import { MobileBackButton } from "../../components/MobilePrimitives";
 import { mobileAccountCopy } from "../account/mobileAccountCopy";
 import { settingsRow } from "../account/MobileSettingsRows";
 import { usePersonalContent } from "../account/usePersonalContent";
@@ -108,9 +108,7 @@ export default function MobileNotificationPreferences() {
   const push = useNativePush();
   const { user, authReady } = useAuth();
   return <main className="mx-auto min-h-full w-full max-w-[460px] px-3 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-[calc(env(safe-area-inset-top)+8px)] text-[var(--mobile-text)]">
-    <Link href={mobileAccountPaths.profile} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[var(--mobile-brand)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]">
-      <ArrowLeft size={17} aria-hidden="true" />{mobileAccountCopy[language].backToProfile}
-    </Link>
+    <MobileBackButton href={mobileAccountPaths.profile} label={mobileAccountCopy[language].backToProfile} />
     <section className="mt-2 rounded-[24px] border border-[var(--mobile-border)] bg-[var(--mobile-surface)] p-4 shadow-[var(--mobile-shadow-card)]">
       <h1 className="font-serif text-[26px] font-semibold leading-tight text-[var(--mobile-brand)]">{t.heading}</h1>
       <p className="mt-2 text-sm leading-5 text-[var(--mobile-text-secondary)]">{t.description}</p>

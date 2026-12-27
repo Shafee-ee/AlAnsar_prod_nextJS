@@ -25,12 +25,12 @@ export default function MobileArticleReader({ slug }) {
     <ArticleFrame>
       <ArticleHeader href={articleLibraryHref(params)} title={copy.articles} back={copy.back} detail={Boolean(article)} />
       {article ? (
-        <article className="overflow-hidden rounded-[16px] bg-white shadow-sm">
-          <ArticleCover src={article.coverImage} eager className="aspect-[16/10]" />
+        <article className="overflow-hidden rounded-[16px] border border-[var(--mobile-border)] bg-[var(--mobile-surface)] shadow-[var(--mobile-shadow-card)]">
+          <ArticleCover src={article.coverImage} eager themedFallback className="aspect-[16/10]" />
           <div className="px-[18px] pb-8 pt-5">
-            <p className="text-xs font-bold text-[#76551E]">{articleCategoryLabel(article.category, language)}</p>
+            <p className="text-xs font-bold text-[var(--mobile-warning)]">{articleCategoryLabel(article.category, language)}</p>
             <h1 lang={article.language} className="mt-2 break-words font-serif text-[32px] font-bold leading-[1.16] text-[var(--mobile-brand)]">{article.title}</h1>
-            <div className="mb-6 mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#E1E8EF] pb-4 text-xs text-[#496077]">
+            <div className="mb-6 mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--mobile-divider)] pb-4 text-xs text-[var(--mobile-text-secondary)]">
               {article.author && article.author.toLowerCase() !== "unknown" && <span lang={article.language}>{article.author}</span>}
               <ArticleDate article={article} lang={language} />
               {readingMinutes !== null && <span className="inline-flex items-center gap-1"><Clock3 size={13} aria-hidden="true" />{copy.readingTime(readingMinutes)}</span>}

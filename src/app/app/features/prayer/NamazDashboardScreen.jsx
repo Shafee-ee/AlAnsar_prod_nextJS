@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Bell, ChevronDown, CloudSun, Compass, MapPin, Moon, MoonStar, Settings2, SlidersHorizontal, Sun, SunDim, Sunrise, Sunset } from "lucide-react";
+import { Bell, ChevronDown, CloudSun, Compass, MapPin, Moon, MoonStar, Settings2, SlidersHorizontal, Sun, SunDim, Sunrise, Sunset } from "lucide-react";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { useAppLocation } from "../location/LocationContext";
 import LocationPicker, { locationName } from "../location/LocationPicker";
@@ -10,6 +10,7 @@ import { applyPrayerOffsets, dateInTimeZone, formatCountdown, getUpcomingPrayer,
 import { prayerLocationPreferenceKey, defaultPrayerOffsets } from "../../../../lib/prayerAdjustmentPreferences.js";
 import { usePrayerAdjustmentPreferences } from "./usePrayerAdjustmentPreferences.js";
 import PrayerCalculationSettings, { usePrayerCalculationSettings } from "./PrayerCalculationSettings.jsx";
+import { MobileBackButton } from "../../components/MobilePrimitives";
 import { MobileSectionHeading, MobileSurface } from "../../components/MobilePrimitives";
 import { buildNamazTimingRows, prayerProgressBetween } from "./namazDashboard.js";
 import { calculateRecommendedSehriCutoff } from "./sehriCutoff.js";
@@ -183,7 +184,7 @@ export default function NamazDashboardScreen() {
     <main className="min-h-[100dvh] min-w-0 bg-[var(--mobile-page)] pb-8 text-[var(--mobile-text)]">
       <header className="bg-[var(--mobile-header)] px-4 pb-5 pt-[calc(var(--mobile-safe-top)+10px)] text-white">
             <div className="flex min-h-11 items-center gap-3">
-          <Link href="/app" aria-label={t.back} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/35 active:bg-[var(--mobile-surface)]/15"><ArrowLeft size={19} aria-hidden="true"/></Link>
+          <MobileBackButton href="/app" label={t.back} />
           <div className="min-w-0 flex-1"><h1 className="truncate text-[22px] font-semibold leading-7 tracking-[-0.02em]">{t.title}</h1></div>
           <button type="button" onClick={() => setShowCalculationSettings(true)} aria-label={t.settings} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/35 active:bg-[var(--mobile-surface)]/15"><Settings2 size={19} aria-hidden="true"/></button>
           <Link href="/app/qibla" aria-label={t.qibla} className="grid size-10 shrink-0 place-items-center rounded-full border border-white/35 active:bg-[var(--mobile-surface)]/15"><Compass size={19} aria-hidden="true"/></Link>
@@ -285,7 +286,7 @@ function PrayerAdjustmentSurface({ language, t, location, offsets, todayData, to
   }
 
   return <div className="fixed inset-0 z-[120] flex flex-col overflow-hidden bg-[var(--mobile-page)] text-[var(--mobile-text)]" role="dialog" aria-modal="true" aria-labelledby="namaz-adjustments-title">
-      <header className="shrink-0 bg-[var(--mobile-header)] px-4 pb-4 pt-[calc(var(--mobile-safe-top)+10px)] text-white"><div className="mx-auto flex min-h-11 max-w-[430px] items-center gap-3"><button type="button" onClick={requestClose} aria-label={language === "kn" ? "ಹಿಂದೆ" : "Back"} className="grid size-11 shrink-0 place-items-center rounded-full transition-colors active:bg-[var(--mobile-surface)]/15 motion-reduce:transition-none"><ArrowLeft size={20} aria-hidden="true"/></button><h2 id="namaz-adjustments-title" className="min-w-0 flex-1 text-[20px] font-semibold leading-7 tracking-[-0.01em]">{adjustmentCopy.title}</h2></div><p className="mx-auto mt-2 flex max-w-[430px] items-start gap-2 pl-[56px] text-[14px] leading-6 text-white/90"><MapPin size={16} className="mt-1 shrink-0" aria-hidden="true"/><span><span className="block font-medium">{locationName(location, language)}</span><span className="block text-[13px] leading-5 text-white/80">{adjustmentCopy.subtitle}</span></span></p></header>
+      <header className="shrink-0 bg-[var(--mobile-header)] px-4 pb-4 pt-[calc(var(--mobile-safe-top)+10px)] text-white"><div className="mx-auto flex min-h-11 max-w-[430px] items-center gap-3"><MobileBackButton onClick={requestClose} label={language === "kn" ? "ಹಿಂದೆ" : "Back"} /><h2 id="namaz-adjustments-title" className="min-w-0 flex-1 text-[20px] font-semibold leading-7 tracking-[-0.01em]">{adjustmentCopy.title}</h2></div><p className="mx-auto mt-2 flex max-w-[430px] items-start gap-2 pl-[56px] text-[14px] leading-6 text-white/90"><MapPin size={16} className="mt-1 shrink-0" aria-hidden="true"/><span><span className="block font-medium">{locationName(location, language)}</span><span className="block text-[13px] leading-5 text-white/80">{adjustmentCopy.subtitle}</span></span></p></header>
       <main className="mx-auto w-full max-w-[430px] min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-3">
         <div className="overflow-hidden rounded-2xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] divide-y divide-[var(--mobile-divider)]">
           {rows.map((row) => {

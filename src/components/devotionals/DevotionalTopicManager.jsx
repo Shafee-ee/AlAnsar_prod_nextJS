@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { DEVOTIONAL_CATEGORIES } from "@/lib/devotionalCategories";
+import { topicEditTarget } from "@/lib/devotionalTopicEdit";
 
 const blank = (categoryId = DEVOTIONAL_CATEGORIES[0].id) => ({ topicId: "", categoryId, labelEn: "", labelKn: "", displayOrder: 1 });
 const messageOf = (body, fallback) => body?.error?.message || fallback;
@@ -44,15 +45,16 @@ export default function DevotionalTopicManager({ user }) {
     if (!form || busy) return;
     setBusy(true);
     setFeedback(null);
-    const editing = Boolean(form.topicRevision);
-    const topicId = editing ? form.topicId : nextTopicId(form.labelEn, topics);
+    const editTarget = topicEditTarget(form);
+    const editing = Boolean(editTarget);
+    const topicId = editTarget?.topicId || nextTopicId(form.labelEn, topics);
     const displayOrder = editing ? form.displayOrder : nextOrder(form.categoryId, topics);
     const topic = { ...form, topicId, displayOrder, labelEn: form.labelEn.trim(), labelKn: form.labelKn.trim(), active: true };
     try {
       const response = await authenticatedFetch(editing ? `/api/admin/devotionals/topics/${encodeURIComponent(topicId)}` : "/api/admin/devotionals/topics", {
         method: editing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...topic, expectedTopicRevision: editing ? form.topicRevision : undefined, operationId: `topic-${crypto.randomUUID()}` }),
+        body: JSON.stringify({ ...topic, expectedTopicRevision: editTarget?.expectedTopicRevision, operationId: `topic-${crypto.randomUUID()}` }),
       }, user);
       const body = await response.json();
       if (!response.ok) {
@@ -125,7 +127,7 @@ export default function DevotionalTopicManager({ user }) {
     <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Topics</h2><button type="button" onClick={() => setForm(blank())} className="min-h-10 rounded-lg bg-gray-900 px-4 text-sm font-semibold text-white">Add topic</button></div>
     {feedback && <p role={feedback.error ? "alert" : "status"} className={`mt-3 rounded-lg p-3 text-sm ${feedback.error ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-900"}`}>{feedback.message}</p>}
     {form && <form onSubmit={save} className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-2">
-      {!form.topicRevision && <label className="text-sm font-medium">Category<select className="mt-1 min-h-11 w-full rounded-lg border bg-white px-3" value={form.categoryId} onChange={(event) => setForm((current) => ({ ...current, categoryId: event.target.value }))}>{DEVOTIONAL_CATEGORIES.map((item) => <option value={item.id} key={item.id}>{item.labelEn}</option>)}</select></label>}
+      {!form.topicId && <label className="text-sm font-medium">Category<select className="mt-1 min-h-11 w-full rounded-lg border bg-white px-3" value={form.categoryId} onChange={(event) => setForm((current) => ({ ...current, categoryId: event.target.value }))}>{DEVOTIONAL_CATEGORIES.map((item) => <option value={item.id} key={item.id}>{item.labelEn}</option>)}</select></label>}
       <label className="text-sm font-medium">English heading<input autoFocus className="mt-1 min-h-11 w-full rounded-lg border bg-white px-3" value={form.labelEn} onChange={(event) => setForm((current) => ({ ...current, labelEn: event.target.value }))} required /></label>
       <label className="text-sm font-medium">Kannada heading<input lang="kn" className="mt-1 min-h-11 w-full rounded-lg border bg-white px-3" value={form.labelKn} onChange={(event) => setForm((current) => ({ ...current, labelKn: event.target.value }))} required /></label>
       <div className="flex gap-2 md:col-span-2"><button disabled={busy} className="min-h-10 rounded-lg bg-gray-900 px-4 font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : "Save"}</button><button type="button" disabled={busy} className="min-h-10 rounded-lg border px-4" onClick={() => setForm(null)}>Cancel</button></div>

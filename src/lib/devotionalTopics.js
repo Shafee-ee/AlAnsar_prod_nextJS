@@ -53,11 +53,17 @@ function topicNameKey(value) {
 }
 
 export function hasDuplicateTopicName(topics, candidate, excludedTopicId = null) {
+  return duplicateTopicNameHeadings(topics, candidate, excludedTopicId).length > 0;
+}
+
+export function duplicateTopicNameHeadings(topics, candidate, excludedTopicId = null) {
   const english = topicNameKey(candidate?.labelEn);
   const kannada = topicNameKey(candidate?.labelKn);
-  return topics.some((topic) => topic.topicId !== excludedTopicId
+  const matches = topics.filter((topic) => topic.topicId !== excludedTopicId
     && topic.active !== false
-    && topic.categoryId === candidate?.categoryId
-    && ((english && topicNameKey(topic.labelEn) === english)
-      || (kannada && topicNameKey(topic.labelKn) === kannada)));
+    && topic.categoryId === candidate?.categoryId);
+  return [
+    ...(english && matches.some((topic) => topicNameKey(topic.labelEn) === english) ? ["English"] : []),
+    ...(kannada && matches.some((topic) => topicNameKey(topic.labelKn) === kannada) ? ["Kannada"] : []),
+  ];
 }

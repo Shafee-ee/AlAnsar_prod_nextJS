@@ -64,6 +64,7 @@ function safeDetails(error) {
   if (["INVALID_CONTENT"].includes(error.code)) {
     return { errors: error.details.errors, warnings: error.details.warnings };
   }
+  if (error.code === "TOPIC_DUPLICATE_NAME") return { headings: error.details.headings };
   if (["IMPORT_INVALID_ROWS", "IMPORT_EXACT_DUPLICATE", "IMPORT_DUPLICATE_CONFIRMATION_REQUIRED"].includes(error.code)) {
     return { rows: error.details.rows };
   }

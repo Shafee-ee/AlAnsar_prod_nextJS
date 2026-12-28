@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { hasDuplicateTopicName } from "../src/lib/devotionalTopics.js";
+import { duplicateTopicNameHeadings, hasDuplicateTopicName } from "../src/lib/devotionalTopics.js";
 
 test("topic names are unique per category after whitespace and Unicode normalization", () => {
   const topics = [
@@ -13,6 +13,9 @@ test("topic names are unique per category after whitespace and Unicode normaliza
   assert.equal(hasDuplicateTopicName(topics, { categoryId: "dua", labelEn: "Morning Adkar", labelKn: "ಬೆಳಗಿನ ಅದ್ಕಾರ್" }), false);
   assert.equal(hasDuplicateTopicName(topics, { categoryId: "adkar", labelEn: "Hidden name", labelKn: "ಹೊಸ ಹೆಸರು" }), false);
   assert.equal(hasDuplicateTopicName(topics, { categoryId: "adkar", labelEn: "Morning Adkar", labelKn: "ಬೆಳಗಿನ ಅದ್ಕಾರ್" }, "morning"), false);
+  assert.deepEqual(duplicateTopicNameHeadings(topics, { categoryId: "adkar", labelEn: "Morning Adkar", labelKn: "ಬೆಳಗಿನ ಅದ್ಕಾರ್" }), ["English", "Kannada"]);
+  assert.deepEqual(duplicateTopicNameHeadings(topics, { topicId: "morning", categoryId: "adkar", labelEn: "Morning Adkar", labelKn: "ಬೆಳಗಿನ ಅದ್ಕಾರ್" }, "morning"), []);
+  assert.deepEqual(duplicateTopicNameHeadings(topics, { categoryId: "adkar", labelEn: "Morning Adkar", labelKn: "ಹೊಸ ಹೆಸರು" }), ["English"]);
 });
 
 test("desktop and mobile topic managers keep stable IDs and publish edits through the topic workflow", async () => {
@@ -25,16 +28,22 @@ test("desktop and mobile topic managers keep stable IDs and publish edits throug
 
   assert.match(desktop, /setForm\(\{ \.\.\.topic \}\)/);
   assert.match(desktop, /Add topic/);
+  assert.match(desktop, /busy \? "Saving…" : "Save"/);
   assert.match(desktop, /English heading/);
   assert.match(desktop, /Kannada heading/);
   assert.doesNotMatch(desktop, /Topic ID|Topic order/);
   assert.match(mobile, /setTopicForm\(\{ \.\.\.item \}\)/);
   assert.match(mobile, /topicManagerOpen/);
+  assert.match(mobile, /saveTopic: "Save"/);
+  assert.match(mobile, /\{t\.saveTopic\}/);
+  assert.match(mobile, /const topicId = existing\?\.topicId \|\| createTopicId/);
+  assert.match(mobile, /details\?\.headings/);
   assert.doesNotMatch(mobile, /\{t\.topicId\}|\{t\.orderTopic\}/);
   assert.match(mobile, /var\(--mobile-surface\)/);
-  assert.match(mobile, /duplicateTopic:.*ಈ ವರ್ಗ/);
-  assert.match(createRoute, /hasDuplicateTopicName/);
-  assert.match(updateRoute, /hasDuplicateTopicName/);
+  assert.match(mobile, /function duplicateTopicMessage/);
+  assert.match(createRoute, /duplicateTopicNameHeadings/);
+  assert.match(updateRoute, /duplicateTopicNameHeadings/);
+  assert.match(updateRoute, /"TOPIC_DUPLICATE_NAME", \{ headings \}/);
   assert.match(updateRoute, /publishDevotionalTopicChange/);
   assert.match(updateRoute, /topic was saved but its library update did not activate/);
   assert.match(publicationRetryRoute, /publishDevotionalTopicChange/);

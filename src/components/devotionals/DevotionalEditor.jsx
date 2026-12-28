@@ -217,7 +217,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
     if (!form.categoryId) errors.push("Category is required.");
     if (!form.headingEn.trim()) errors.push("English heading is required.");
     if (!form.headingKn.trim()) errors.push("Kannada heading is required.");
-    if (!form.textArabic) errors.push("Arabic content is required.");
+    if (!form.textArabic.trim()) errors.push("Arabic content is required.");
     const displayOrder = Number(form.displayOrder);
     if (!Number.isInteger(displayOrder) || displayOrder < 1) errors.push("Display order must be a positive integer.");
     setFieldErrors(errors);
@@ -240,6 +240,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
   }
 
   async function reloadCurrentEntry() {
+    if (dirty && !window.confirm("Reload the current server version? Unsaved changes in this form will be discarded.")) return;
     setConflict(null);
     setError("");
     try {
@@ -397,7 +398,11 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
           body: JSON.stringify(body),
         }, user);
         const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(responseError(result, "Unable to save the draft before publication."));
+        if (!response.ok) {
+          const failure = new Error(responseError(result, "Unable to save the draft before publication."));
+          failure.status = response.status; failure.code = result?.error?.code; failure.details = result?.error?.details;
+          throw failure;
+        }
         targetContentId = result.contentId;
         targetRevision = result.revisionId;
       } else if (dirty) {
@@ -407,7 +412,11 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
           body: JSON.stringify({ ...body, expectedContentRevision: contentRevision }),
         }, user);
         const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(responseError(result, "Unable to save changes before publication."));
+        if (!response.ok) {
+          const failure = new Error(responseError(result, "Unable to save changes before publication."));
+          failure.status = response.status; failure.code = result?.error?.code; failure.details = result?.error?.details;
+          throw failure;
+        }
         targetRevision = result.revisionId || contentRevision;
         setContentRevision(targetRevision);
         setSavedForm({ ...form, displayOrder: String(Number(form.displayOrder)) });
@@ -416,6 +425,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
       setSaving(false);
       await publishEntry(targetContentId, targetRevision, "publish");
     } catch (saveError) {
+      if (saveError.code === "STALE_REVISION" || saveError.status === 409) setConflict(saveError.details || {});
       setError(saveError.message || "Unable to save content before publication.");
       if (!isEdit && targetContentId) {
         toast.error("Draft saved, but publication did not finish. Open it from the list and retry Publish.");
@@ -530,12 +540,12 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
         <p className="mt-2 text-gray-600">Enter content, review the preview, then save it as a draft or publish this entry.</p>
       </div>
 
-      {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800" role="alert"><p>{error}</p>{conflict && <button type="button" className="mt-3 min-h-11 rounded-lg border border-red-700 px-4 font-semibold" onClick={reloadCurrentEntry}>Reload current entry</button>}</div>}
+      {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800" role="alert"><p>{error}</p>{conflict?.errors?.length > 0 && <ul className="mt-2 list-disc pl-5">{conflict.errors.map((item, index) => <li key={`${item.field || "error"}-${index}`}>{item.message || `${item.field}: invalid value`}</li>)}</ul>}{conflict && <button type="button" className="mt-3 min-h-11 rounded-lg border border-red-700 px-4 font-semibold" onClick={reloadCurrentEntry}>Reload current entry</button>}</div>}
       {!error && fieldErrors.length > 0 && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800" role="alert"><ul className="list-disc pl-5">{fieldErrors.map((message) => <li key={message}>{message}</li>)}</ul></div>}
 
       {initialized === false && <div className="rounded-xl border border-blue-200 bg-blue-50 p-6 text-blue-900"><h2 className="text-lg font-semibold">Categories require initialization</h2><p className="mt-1">Initialize the approved categories before creating or editing devotional content.</p><button type="button" className="mt-4 min-h-11 rounded-lg bg-blue-700 px-4 font-semibold text-white disabled:opacity-60" onClick={initializeCategories} disabled={initializing}>{initializing ? "Initializing…" : "Initialize categories"}</button></div>}
 
-      {initialized === true && <form className="space-y-5 rounded-xl bg-white p-6 shadow-sm" onSubmit={handleSubmit} noValidate>
+      {(initialized === true || isEdit) && <form className="space-y-5 rounded-xl bg-white p-6 shadow-sm" onSubmit={handleSubmit} noValidate>
         {!isEdit && <DevotionalPdfImport onImport={({ file, textArabic }) => { setForm((current) => ({ ...current, textArabic, moulidBlocks: undefined })); setOriginalPdfFile(file); setError(""); setFieldErrors([]); }} />}
         {isEdit && <div className="rounded-xl border border-slate-200 bg-slate-50 p-4" aria-label="Publication approval">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -548,9 +558,8 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
               {publicationState === "current" && <p className="mt-2 text-sm text-green-800">This entry is active in the public library.</p>}
             </div>
             <div className="flex flex-wrap justify-end gap-2">
-              {entryStatus !== "archived" && (entryStatus !== "published" || publicationState !== "current") && <button type="button" className="min-h-11 rounded-lg bg-blue-700 px-4 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={handlePublish} disabled={dirty || publishing || lifecycleAction || saving || !contentRevision} title={dirty ? "Save changes before publishing." : undefined}>{publishing ? "Publishing…" : "Publish"}</button>}
               {publicationState === "removal_pending" && <button type="button" className="min-h-11 rounded-lg border border-orange-300 px-4 font-semibold text-orange-900 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => publishEntry(contentId, contentRevision, entryStatus === "archived" ? "archive" : "unpublish")} disabled={dirty || publishing || lifecycleAction || saving}>{publishing ? "Removing…" : "Retry removal"}</button>}
-              {entryStatus === "published" && <button type="button" className="min-h-11 rounded-lg border border-orange-300 px-4 font-semibold text-orange-900 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => runLifecycleAction("unpublish")} disabled={dirty || publishing || lifecycleAction || saving} title={dirty ? "Save changes before unpublishing." : undefined}>{lifecycleAction === "unpublish" || publishing ? "Unpublishing…" : "Unpublish"}</button>}
+              {entryStatus === "published" && <button type="button" className="min-h-11 rounded-lg border border-orange-300 px-4 font-semibold text-orange-900 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => runLifecycleAction("unpublish")} disabled={dirty || publishing || lifecycleAction || saving} title={dirty ? "Save changes before removing this entry from the library." : undefined}>{lifecycleAction === "unpublish" || publishing ? "Removing…" : "Remove from library"}</button>}
               {["draft", "published", "unpublished"].includes(entryStatus) && <button type="button" className="min-h-11 rounded-lg border border-gray-400 px-4 font-semibold text-gray-800 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => runLifecycleAction("archive")} disabled={dirty || publishing || lifecycleAction || saving} title={dirty ? "Save changes before archiving." : undefined}>{lifecycleAction === "archive" || publishing ? "Archiving…" : "Archive"}</button>}
               {entryStatus === "archived" && <button type="button" className="min-h-11 rounded-lg border border-blue-300 px-4 font-semibold text-blue-900 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => runLifecycleAction("restore")} disabled={dirty || publishing || lifecycleAction || saving || publicationState === "removal_pending"} title={publicationState === "removal_pending" ? "Finish removing this entry from the active library before restoring it." : dirty ? "Save changes before restoring." : undefined}>{lifecycleAction === "restore" ? "Restoring…" : "Restore to draft"}</button>}
             </div>
@@ -564,7 +573,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
         <div className="grid gap-5 md:grid-cols-2"><label className="block text-sm font-medium text-gray-700">Display order<input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" type="number" min="1" step="1" value={form.displayOrder} onChange={(event) => updateField("displayOrder", event.target.value)} required /><span className="mt-1 block text-xs text-gray-500">Suggested next position; you can change it.</span></label><label className="block text-sm font-medium text-gray-700">Source reference <span className="font-normal text-gray-500">(optional)</span><input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" value={form.sourceReference} onChange={(event) => updateField("sourceReference", event.target.value)} /></label></div>
         <div className="flex flex-wrap gap-3 border-t pt-5">
           {(entryStatus !== "published" || isEdit) && <button type="submit" className="min-h-11 rounded-lg bg-gray-900 px-5 font-semibold text-white disabled:opacity-60" disabled={saving || publishing || lifecycleAction}>{saving ? "Saving…" : isEdit ? "Save changes" : "Save draft"}</button>}
-          {!isEdit && <button type="button" className="min-h-11 rounded-lg bg-blue-700 px-5 font-semibold text-white disabled:opacity-60" onClick={handlePublish} disabled={saving || publishing || lifecycleAction || !form.displayOrder}>{publishing || saving ? "Publishing…" : "Publish"}</button>}
+          {entryStatus !== "archived" && <button type="button" className="min-h-11 rounded-lg bg-blue-700 px-5 font-semibold text-white disabled:opacity-60" onClick={handlePublish} disabled={saving || publishing || lifecycleAction || !form.displayOrder}>{publishing ? "Publishing…" : saving ? "Saving…" : "Save & publish"}</button>}
           <button type="button" className="min-h-11 rounded-lg border border-gray-300 px-5 font-semibold text-gray-700" onClick={cancel} disabled={saving || publishing || lifecycleAction}>Cancel</button>
         </div>
       </form>}

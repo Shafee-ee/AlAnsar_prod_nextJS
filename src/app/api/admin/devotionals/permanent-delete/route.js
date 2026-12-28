@@ -2,7 +2,7 @@ import { ROLE } from "@/lib/roles";
 import { readJson, withDevotionalAdmin } from "@/lib/devotionalAdmin";
 import { permanentlyDeleteDevotionalEntry } from "@/lib/devotionalPermanentDeletion";
 
-export const POST = withDevotionalAdmin([ROLE.SUPERADMIN], async (request, { actor }) => {
+export const POST = withDevotionalAdmin([ROLE.ADMIN, ROLE.SUPERADMIN], async (request, { actor }) => {
   const body = await readJson(request);
   if (!Array.isArray(body.contentIds) || body.contentIds.length < 1 || body.contentIds.length > 50
     || body.contentIds.some((id) => typeof id !== "string") || new Set(body.contentIds).size !== body.contentIds.length) {

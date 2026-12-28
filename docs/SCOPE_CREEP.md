@@ -1,3 +1,7 @@
+## Devotional administration permission and editor correction — 28 December 2026
+
+The approved administration work updates desktop and mobile devotional management. Admin and Superadmin can permanently delete eligible never-published drafts and archived entries; Ustaad cannot. Published content can be removed from the active library through existing targeted unpublication/archive flows, preserving release history and recovery. Editor actions now distinguish saving a draft/revision from publishing the selected entry, surface server validation and stale-revision errors, and keep existing entries open if category initialization fails. No content, permissions outside this scope, public reader behavior, or Firebase Storage rules were changed. Focused checks and production build passed before the authorized commit/push; no production devotional records were used for verification.
+
 # Al Ansar Weekly — Additional Scope Requirements
 
 ## Public devotional heading audit and compact rows — 25 December 2026

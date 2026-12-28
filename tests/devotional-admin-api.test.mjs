@@ -26,7 +26,7 @@ before(async () => {
   });
   app = initializeApp({ projectId });
   db = getFirestore(app);
-  tokens = { "stage5b-admin": "admin-token", "stage5b-superadmin": "superadmin-token", "stage5b-user": "user-token" };
+  tokens = { "stage5b-admin": "admin-token", "stage5b-superadmin": "superadmin-token", "stage5b-ustaad": "ustaad-token", "stage5b-user": "user-token" };
   hooks = registerHooks({
     resolve(specifier, context, next) {
       if (specifier === "@/lib/authorization") {
@@ -34,7 +34,7 @@ before(async () => {
           export async function authorizeRequest(request, { requiredRoles } = {}) {
             const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
             if (!token) throw new AuthorizationError("Unauthorized", 401, "UNAUTHORIZED");
-            const identities = { "admin-token": ["stage5b-admin", "admin"], "superadmin-token": ["stage5b-superadmin", "superadmin"], "user-token": ["stage5b-user", "user"] };
+            const identities = { "admin-token": ["stage5b-admin", "admin"], "superadmin-token": ["stage5b-superadmin", "superadmin"], "ustaad-token": ["stage5b-ustaad", "ustaad"], "user-token": ["stage5b-user", "user"] };
             const identity = identities[token];
             if (!identity) throw new AuthorizationError("Unauthorized", 401, "UNAUTHORIZED");
             const roles = Array.isArray(requiredRoles) ? requiredRoles : requiredRoles ? [requiredRoles] : [];
@@ -116,14 +116,17 @@ test("protected routes reject missing, invalid and unauthorized authentication",
   assert.match(response.headers.get("cache-control"), /private, no-store/);
 });
 
-test("permanent deletion API is superadmin-only and removes only an eligible draft", options, async () => {
+test("permanent deletion API allows Admin and Superadmin for eligible drafts, not Ustaad", options, async () => {
   const draft = await create({ headingEn: "Never published draft" });
-  const denied = await request("permanentDelete", "POST", { actor: "stage5b-admin", body: { contentIds: [draft.contentId] } });
-  assert.equal(denied.status, 403);
-  const deleted = await request("permanentDelete", "POST", { actor: "stage5b-superadmin", body: { contentIds: [draft.contentId] } });
+  const ustaadDenied = await request("permanentDelete", "POST", { actor: "stage5b-ustaad", body: { contentIds: [draft.contentId] } });
+  assert.equal(ustaadDenied.status, 403);
+  const deleted = await request("permanentDelete", "POST", { actor: "stage5b-admin", body: { contentIds: [draft.contentId] } });
   assert.equal(deleted.status, 200);
   assert.equal((await deleted.json()).deleted, 1);
   assert.equal((await db.collection("devotionals").doc(draft.contentId).get()).exists, false);
+  const superadminDraft = await create({ headingEn: "Superadmin eligible draft" });
+  const superadminDelete = await request("permanentDelete", "POST", { actor: "stage5b-superadmin", body: { contentIds: [superadminDraft.contentId] } });
+  assert.equal(superadminDelete.status, 200);
   const audit = await db.collection("devotional_audit").where("targetContentId", "==", draft.contentId).get();
   assert.equal(audit.docs.some((item) => item.data().event === "devotional_permanently_deleted"), true);
 });

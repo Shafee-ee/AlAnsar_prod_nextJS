@@ -1,14 +1,14 @@
 # Al Ansar Weekly — Development handover
 
-**As of:** 26 December 2026. This handover reports repository evidence, not a new release certification.
+**As of:** 28 December 2026. This handover reports repository evidence, not a new release certification.
 
-## Devotional permanent deletion — 26 December 2026
+## Devotional administration fixes — 28 December 2026
 
-Permanent deletion is available in the desktop Devotionals Manager and mobile Manage Devotionals screen through the shared `POST /api/admin/devotionals/permanent-delete` endpoint. The UI requires confirmation and presents per-entry and selected-entry actions to superadmins; the endpoint and deletion service both enforce superadmin authorization. The desktop and mobile managers expose Archived status directly.
+Admin and Superadmin can permanently delete never-published drafts and eligible archived entries from desktop and mobile. Ustaad remains excluded. Server authorization and UI visibility agree; deletion still rechecks status, publication metadata, audit history and release references transactionally. Explicit confirmation remains required. Published entries keep their history and recovery paths and expose “Remove from library”, which uses targeted unpublication for published entries and archive for other active entries.
 
-Deletion eligibility is checked again in a Firestore transaction. Only draft or archived records with no published/unpublished metadata, publication audit event or current/historical release item reference qualify. The transaction removes the devotional, its owned `revisions` documents and source registry records matching its content ID. Existing audit documents remain; a `devotional_permanently_deleted` event records the actor and removed child counts. Requests process up to 50 IDs, with each record independently revalidated. No production records were deleted during development.
+Existing devotional entries remain editable when category initialization is unavailable; the editor now uses its bundled category definitions while the entry loads. Both desktop and mobile offer Save draft/Save changes and Save & publish. The latter saves the current revision then invokes targeted publication for that entry only. Saved editorial changes are distinguished from the currently published revision. Server validation details are shown, and stale revision conflicts preserve the form until an admin chooses to reload. English/Kannada controls and mobile theme tokens remain in use.
 
-Pure eligibility regressions cover draft/archived acceptance, invalid states, publication metadata/audit history and release references. Emulator API cases cover superadmin authorization, successful draft deletion and publication/release protection. `node --test tests/devotional-permanent-deletion.test.mjs tests/devotional-publication.test.mjs tests/devotional-admin-api.test.mjs` passed (3 test files); the API emulator cases were skipped because a Firestore emulator was not configured. `npm run build` passed with 153 generated pages and `git diff --check` passed. Remaining operational verification is to run API cases against the local emulator and manually check both admin interfaces as a superadmin.
+Focused checks passed: `node tests/devotional-editor-integration.test.mjs` (4/4), plus `node --test tests/devotional-permanent-deletion.test.mjs tests/devotional-admin-api.test.mjs tests/devotional-publication.test.mjs` (3 files). These tests create only local test fixtures; no production entries were modified or deleted. `npm run build` passed with 154 generated pages; `git diff --check` passed. Firebase Storage rules were not changed or deployed.
 
 ## Public Devotionals upgrade — Stage 2 counter — 26 December 2026
 

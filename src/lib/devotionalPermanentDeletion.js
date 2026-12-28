@@ -11,14 +11,14 @@ import { DEVOTIONAL_RELEASE_COLLECTION } from "./devotionalPublication.js";
 import { permanentDeletionEligibility } from "./devotionalDeletionEligibility.js";
 
 const CONTENT_ID = /^dv_[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-function assertSuperadmin(actor) {
-  if (actor?.role !== ROLE.SUPERADMIN || typeof actor.uid !== "string" || !actor.uid) {
-    throw new DevotionalDatabaseError("Superadmin access is required", 403, "SUPERADMIN_REQUIRED");
+function assertAdmin(actor) {
+  if (![ROLE.ADMIN, ROLE.SUPERADMIN].includes(actor?.role) || typeof actor.uid !== "string" || !actor.uid) {
+    throw new DevotionalDatabaseError("Admin access is required", 403, "ADMIN_REQUIRED");
   }
 }
 
 export async function permanentlyDeleteDevotionalEntry(dbValue, contentId, actor) {
-  assertSuperadmin(actor);
+  assertAdmin(actor);
   if (typeof contentId !== "string" || !CONTENT_ID.test(contentId)) {
     throw new DevotionalDatabaseError("Invalid devotional content ID", 400, "INVALID_CONTENT_ID");
   }

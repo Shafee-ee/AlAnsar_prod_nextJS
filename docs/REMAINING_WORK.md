@@ -1,5 +1,13 @@
 # AlAnsarWeekly remaining work
 
+## Devotional administration fixes — 28 December 2026
+
+Implemented locally across desktop and mobile. Admin and Superadmin may permanently delete only never-published drafts and eligible archived entries; Ustaad remains excluded. Explicit confirmations, server-side transactional eligibility checks, publication-history protections and historical release-reference protections remain. Published entries have a clearly labelled “Remove from library” action backed by targeted unpublication; other active entries are archived and recoverable.
+
+Existing-entry editing no longer depends on category initialization succeeding. Save draft/Save changes and Save & publish are explicit actions. Save & publish saves the current revision and targets publication to the selected entry. The UI distinguishes editorial saves from publication, shows server validation details, and retains edits on stale-revision errors until the user explicitly reloads. English/Kannada and mobile theme support remain.
+
+Focused editor/API/deletion/publication checks passed; `npm run build` passed with 154 generated pages; `git diff --check` passed. No production records were changed and Firebase Storage rules were not deployed. Remaining manual acceptance: exercise Admin and Superadmin accounts in both interfaces against a safe local/staging environment, verify a published edit remains pending until Save & publish, then confirm only the selected item changes in the active release. Run the Firestore emulator API cases if the emulator is available. No automated test touches production data.
+
 ## Devotional PDF/OCR import — 28 December 2026
 
 Implemented locally in the desktop Devotionals Manager Add entry screen. PDF.js extracts embedded page text and renders the source alongside editable per-page text. Scanned pages use Arabic Tesseract.js OCR in the browser; pages process sequentially with status/progress, cancellation, page retries and low-confidence/short-output flags. PDF bytes and rendered page images stay in the browser during extraction. Tesseract.js and Arabic trained data load from public CDNs when OCR is needed; no Gemini or paid OCR service is called. Each page can be manually corrected in RTL before transfer into the existing Arabic editor. Existing structured categories then use the Moulid editor for prose, paired verses, sections and chorus markup. Category/topic and bilingual heading controls are the existing fields; headings are not generated or translated. Saving an import uses the existing draft API and does not publish. The original is stored separately at a private staff-only Storage path and can be viewed from the saved entry; it is excluded from release data. Storage rule changes are local only.

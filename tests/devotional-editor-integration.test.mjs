@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [categories, webEditor, mobileEditor, structured] = await Promise.all([
+const [categories, webEditor, mobileEditor, structured, desktopList] = await Promise.all([
   readFile(new URL("../src/lib/devotionalCategories.js", import.meta.url), "utf8"),
   readFile(new URL("../src/components/devotionals/DevotionalEditor.jsx", import.meta.url), "utf8"),
   readFile(new URL("../src/app/app/features/devotionals/ManageDevotionalsScreen.jsx", import.meta.url), "utf8"),
   readFile(new URL("../src/components/devotionals/MoulidStructuredEditor.jsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/components/devotionals/DevotionalList.jsx", import.meta.url), "utf8"),
 ]);
 
 test("the real website Moulid category selection mounts visible structured editing and preview", () => {
@@ -20,6 +21,19 @@ test("the real website Moulid category selection mounts visible structured editi
 
 test("mobile Moulid form mounts the same structured editor", () => {
   assert.match(mobileEditor, /\["moulid", "qasida-baith", "aurad", "rathib-mala"\]\.includes\(editor\.form\.categoryId\)\s*\?\s*<MoulidStructuredEditor mobile/);
+});
+
+test("desktop and mobile keep existing edits open, support save and targeted publication, and expose removal safely", () => {
+  assert.match(webEditor, /\(initialized === true \|\| isEdit\) && <form/);
+  assert.match(webEditor, /Save & publish/);
+  assert.match(webEditor, /expectedContentRevision: contentRevision/);
+  assert.match(webEditor, /\/\$\{targetContentId\}\/publication/);
+  assert.match(webEditor, /Remove from library/);
+  assert.match(mobileEditor, /publish: "Save & publish"/);
+  assert.match(mobileEditor, /expectedContentRevision: revision/);
+  assert.match(mobileEditor, /Remove from library/);
+  assert.match(mobileEditor, /"admin", "superadmin"/);
+  assert.match(desktopList, /role === "admin" \|\| role === "superadmin"/);
 });
 
 test("website and mobile topic selectors offer bilingual category topics and use the existing topic API", () => {

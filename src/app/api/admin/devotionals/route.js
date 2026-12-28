@@ -30,6 +30,6 @@ export const POST = withDevotionalAdmin([ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADMI
   const input = Object.fromEntries(allowed
     .filter((field) => Object.prototype.hasOwnProperty.call(body, field))
     .map((field) => [field, body[field]]));
-  const result = await createDevotionalDraft(undefined, input, actor);
+  const result = await createDevotionalDraft(undefined, input, actor, { requestedContentId: body.contentId || null });
   return Response.json(result, { status: 201, headers: { "Cache-Control": "private, no-store" } });
 });

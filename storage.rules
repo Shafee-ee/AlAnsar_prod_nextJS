@@ -23,6 +23,16 @@ service firebase.storage {
       return signedIn() && hasAdminSession(firestore.get(userProfilePath(request.auth.uid)).data);
     }
 
+    function isDevotionalEditor() {
+      let profile = firestore.get(userProfilePath(request.auth.uid)).data;
+      return signedIn()
+        && profile.status == 'active'
+        && profile.get('accountDeletionPending', false) == false
+        && profile.role in ['ustaad', 'admin', 'superadmin']
+        && profile.get('pendingSessionRevocation', null) == null
+        && request.auth.token.auth_time >= profile.get('sessionsValidAfter', 0);
+    }
+
     function published(collection, id) {
       return firestore.exists(/databases/(default)/documents/$(collection)/$(id))
         && firestore.get(/databases/(default)/documents/$(collection)/$(id)).data.get('status', '') == 'published';
@@ -54,6 +64,16 @@ service firebase.storage {
     match /qna-images/{qnaId}/{fileName=**} {
       allow read: if isAdminOrSuperadmin() || published('qna_items', qnaId);
       allow write: if isAdminOrSuperadmin();
+    }
+
+    // Source PDFs remain private and are read only by active devotional editors.
+    // Ustaads may create an original; only admins may replace or remove it.
+    match /devotional-originals/{contentId}/original.pdf {
+      allow read: if isDevotionalEditor();
+      allow create: if isDevotionalEditor()
+        && request.resource.size <= 25 * 1024 * 1024
+        && request.resource.contentType == 'application/pdf';
+      allow update, delete: if isAdminOrSuperadmin();
     }
 
     match /{allPaths=**} {

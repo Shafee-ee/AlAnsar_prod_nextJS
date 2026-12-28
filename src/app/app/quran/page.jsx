@@ -95,7 +95,7 @@ export default function QuranPage() {
         <button type="button" onClick={() => void playRecitation(selected.surah)} disabled={playbackFor(selected.surah).loading} aria-busy={playbackFor(selected.surah).loading} className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-[var(--mobile-quran-accent)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)] disabled:opacity-60">{playbackFor(selected.surah).playing ? (kn ? "ವಿರಾಮ" : "Pause") : playbackFor(selected.surah).failed ? (kn ? "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ" : "Retry") : playbackFor(selected.surah).loading ? (kn ? "ಲೋಡ್ ಆಗುತ್ತಿದೆ…" : "Loading…") : (kn ? "ಪ್ಲೇ" : "Play")}</button>
       </div>
       {playbackFor(selected.surah).failed && <p role="alert" className="mb-2 text-xs text-[var(--mobile-error)]">{kn ? "ಪಠಣವನ್ನು ಪ್ಲೇ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ." : "Could not play the recitation. Check your connection and try again."}</p>}
-      <QuranSurahReader surah={selected.surah} ayahs={selectedSurahAyahs} currentAyah={selected.number} language={language} state={state} updateState={updateState} onAyahChange={(ayahNumber) => {
+      <QuranSurahReader surah={selected.surah} surahArabicName={selectedSurahMetadata.arabicName} ayahs={selectedSurahAyahs} currentAyah={selected.number} language={language} state={state} updateState={updateState} onAyahChange={(ayahNumber) => {
         const target = entries.find((entry) => entry.surah === selected.surah && entry.number === ayahNumber);
         if (target) { saveRecentSurah(selected.surah); void updateState({ entryId: target.contentId }); }
       }} />

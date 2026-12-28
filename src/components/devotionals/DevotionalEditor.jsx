@@ -3,6 +3,10 @@
 import { useAuth } from "@/components/AuthProvider";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { DEVOTIONAL_CATEGORIES } from "@/lib/devotionalCategories";
+import { storage } from "@/lib/firebaseClient";
+import { deleteObject, ref, uploadBytes } from "firebase/storage";
+import DevotionalPdfImport from "@/components/devotionals/DevotionalPdfImport";
+import DevotionalOriginalPdf from "@/components/devotionals/DevotionalOriginalPdf";
 import DevotionalArabicPreview from "@/components/devotionals/DevotionalArabicPreview";
 import DevotionalRevisionHistory from "@/components/devotionals/DevotionalRevisionHistory";
 import MoulidStructuredEditor from "@/components/devotionals/MoulidStructuredEditor";
@@ -77,6 +81,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
   const [publicationState, setPublicationState] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
   const [displayOrderTouched, setDisplayOrderTouched] = useState(Boolean(contentId));
+  const [originalPdfFile, setOriginalPdfFile] = useState(null);
 
   const allCategories = useMemo(() => {
     const fromApi = new Map(categories.filter(Boolean).map((category) => [category.categoryId || category.id, category]));
@@ -264,7 +269,13 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
       sourceReference: form.sourceReference,
     };
     if (isEdit) body.expectedContentRevision = contentRevision;
+    let uploadedOriginalRef = null;
     try {
+      if (!isEdit && originalPdfFile) {
+        body.contentId = `dv_${crypto.randomUUID()}`;
+        uploadedOriginalRef = ref(storage, `devotional-originals/${body.contentId}/original.pdf`);
+        await uploadBytes(uploadedOriginalRef, originalPdfFile, { contentType: "application/pdf", customMetadata: { purpose: "devotional-source-pdf" } });
+      }
       const response = await authenticatedFetch(
         isEdit ? `/api/admin/devotionals/${contentId}` : "/api/admin/devotionals",
         { method: isEdit ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
@@ -296,6 +307,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
         router.push("/admin/devotionals");
       }
     } catch (saveError) {
+      if (uploadedOriginalRef) await deleteObject(uploadedOriginalRef).catch(() => {});
       if (saveError.code === "STALE_REVISION" || saveError.status === 409) {
         setConflict(saveError.details || {});
         setError("This entry changed in another session. Your changes were not saved.");
@@ -524,6 +536,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
       {initialized === false && <div className="rounded-xl border border-blue-200 bg-blue-50 p-6 text-blue-900"><h2 className="text-lg font-semibold">Categories require initialization</h2><p className="mt-1">Initialize the approved categories before creating or editing devotional content.</p><button type="button" className="mt-4 min-h-11 rounded-lg bg-blue-700 px-4 font-semibold text-white disabled:opacity-60" onClick={initializeCategories} disabled={initializing}>{initializing ? "Initializing…" : "Initialize categories"}</button></div>}
 
       {initialized === true && <form className="space-y-5 rounded-xl bg-white p-6 shadow-sm" onSubmit={handleSubmit} noValidate>
+        {!isEdit && <DevotionalPdfImport onImport={({ file, textArabic }) => { setForm((current) => ({ ...current, textArabic, moulidBlocks: undefined })); setOriginalPdfFile(file); setError(""); setFieldErrors([]); }} />}
         {isEdit && <div className="rounded-xl border border-slate-200 bg-slate-50 p-4" aria-label="Publication approval">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -555,6 +568,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
           <button type="button" className="min-h-11 rounded-lg border border-gray-300 px-5 font-semibold text-gray-700" onClick={cancel} disabled={saving || publishing || lifecycleAction}>Cancel</button>
         </div>
       </form>}
+      {isEdit && <DevotionalOriginalPdf contentId={contentId} />}
       {isEdit && <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Advanced revision history</summary><div className="mt-4"><DevotionalRevisionHistory contentId={contentId} currentRevision={contentRevision} approvedRevision={approvedRevision} categories={allCategories} user={user} /></div></details>}
     </section>
   );

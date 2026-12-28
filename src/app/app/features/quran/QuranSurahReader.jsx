@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Minus, Moon, Plus, Sun } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import BookmarkButton from "@/app/app/features/account/BookmarkButton";
 import { pageIndexForAyah, paginateAyahRanges, quranAyahMarker } from "../../../../lib/quranPagination.js";
+import { displayedSurahAyahText, hasSurahOpeningBismillah, surahOpeningBismillah } from "../../../../lib/quranSurahOpening.js";
 
 const BACKGROUNDS = {
   white: "bg-[var(--mobile-surface)] text-[var(--mobile-text)]",
@@ -14,12 +15,24 @@ const ARABIC_LINE_HEIGHT = 1.9;
 const MIN_READING_HEIGHT = 190;
 const BOTTOM_RESERVED_HEIGHT = 82;
 
-function appendAyahMarkup(container, ayahs, start, end) {
+function appendAyahMarkup(container, ayahs, start, end, surah, surahArabicName) {
   const fragment = document.createDocumentFragment();
+  if (start === 0) {
+    const heading = document.createElement("div");
+    heading.className = "mb-2 text-center text-[0.72em] font-semibold";
+    heading.textContent = surahArabicName;
+    fragment.append(heading);
+    if (hasSurahOpeningBismillah(surah)) {
+      const bismillah = document.createElement("div");
+      bismillah.className = "mb-3 text-center";
+      bismillah.textContent = surahOpeningBismillah();
+      fragment.append(bismillah);
+    }
+  }
   for (let index = start; index < end; index += 1) {
     const ayah = ayahs[index];
     const verse = document.createElement("span");
-    verse.append(document.createTextNode(ayah.text));
+    verse.append(document.createTextNode(displayedSurahAyahText(surah, ayah)));
     const markerText = quranAyahMarker(ayah.number);
     if (markerText) {
       const marker = document.createElement("span");
@@ -34,7 +47,7 @@ function appendAyahMarkup(container, ayahs, start, end) {
   container.replaceChildren(fragment);
 }
 
-export default function QuranSurahReader({ surah, ayahs, currentAyah, language, state, updateState, onAyahChange }) {
+export default function QuranSurahReader({ surah, surahArabicName, ayahs, currentAyah, language, state, updateState, onAyahChange }) {
   const kn = language === "kn";
   const areaRef = useRef(null);
   const pageTextRef = useRef(null);
@@ -88,14 +101,14 @@ export default function QuranSurahReader({ surah, ayahs, currentAyah, language, 
       measure.style.fontSize = `${fontSize}px`;
       measure.style.lineHeight = String(ARABIC_LINE_HEIGHT);
       const nextPages = paginateAyahRanges(ayahs.length, availableHeight, (start, end) => {
-        appendAyahMarkup(measure, ayahs, start, end);
+        appendAyahMarkup(measure, ayahs, start, end, surah, surahArabicName);
         return measure.getBoundingClientRect().height;
       });
       if (!cancelled) setPages(nextPages.length ? nextPages : [{ start: 0, end: ayahs.length }]);
     }
     void repaginate();
     return () => { cancelled = true; };
-  }, [ayahs, availableHeight, fontSize, layoutRevision]);
+  }, [ayahs, availableHeight, fontSize, layoutRevision, surah, surahArabicName]);
 
   const pageIndex = pageIndexForAyah(pages, selectedIndex);
   const activePage = pages[pageIndex] || { start: 0, end: ayahs.length };
@@ -124,9 +137,13 @@ export default function QuranSurahReader({ surah, ayahs, currentAyah, language, 
 
     <div ref={areaRef} className="relative">
       <div ref={pageTextRef} dir="rtl" lang="ar" className="quran-mushaf-arabic min-h-full overflow-y-auto px-4 py-4 text-right" style={{ height: `${availableHeight}px`, fontSize: `${fontSize}px`, lineHeight: ARABIC_LINE_HEIGHT }}>
+        {activePage.start === 0 && <>
+          <div className="mb-2 text-center text-[0.72em] font-semibold">{surahArabicName}</div>
+          {hasSurahOpeningBismillah(surah) && <div className="mb-3 text-center">{surahOpeningBismillah()}</div>}
+        </>}
         {visibleAyahs.map((ayah) => <span key={`${surah}-${ayah.number}`}>
           <button type="button" onClick={() => onAyahChange(ayah.number)} aria-label={`Ayah ${ayah.number}`} aria-current={currentAyah === ayah.number ? "location" : undefined} className="quran-inline-ayah align-baseline">
-            {ayah.text}<span className="quran-ayah-marker" dir="rtl" lang="ar" aria-hidden="true">{quranAyahMarker(ayah.number)}</span>
+            {displayedSurahAyahText(surah, ayah)}<span className="quran-ayah-marker" dir="rtl" lang="ar" aria-hidden="true">{quranAyahMarker(ayah.number)}</span>
           </button>{" "}
         </span>)}
       </div>

@@ -11,7 +11,7 @@ const [categories, webEditor, mobileEditor, structured] = await Promise.all([
 
 test("the real website Moulid category selection mounts visible structured editing and preview", () => {
   assert.match(categories, /id: "moulid", labelEn: "Moulid"/);
-  assert.match(webEditor, /form\.categoryId === "moulid"\s*\?\s*<MoulidStructuredEditor/);
+  assert.match(webEditor, /\["moulid", "qasida-baith", "aurad", "rathib-mala"\]\.includes\(form\.categoryId\)\s*\?\s*<MoulidStructuredEditor/);
   assert.match(structured, /data-testid="moulid-structured-editor"/);
   assert.match(structured, /parseMoulidText\(textArabic \|\| ""\)/);
   assert.match(structured, /Live reader preview/);
@@ -19,7 +19,7 @@ test("the real website Moulid category selection mounts visible structured editi
 });
 
 test("mobile Moulid form mounts the same structured editor", () => {
-  assert.match(mobileEditor, /editor\.form\.categoryId === "moulid"\s*\?\s*<MoulidStructuredEditor mobile/);
+  assert.match(mobileEditor, /\["moulid", "qasida-baith", "aurad", "rathib-mala"\]\.includes\(editor\.form\.categoryId\)\s*\?\s*<MoulidStructuredEditor mobile/);
 });
 
 test("website and mobile topic selectors offer bilingual category topics and use the existing topic API", () => {

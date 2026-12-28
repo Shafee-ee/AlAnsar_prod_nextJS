@@ -1781,7 +1781,7 @@ Authorized admins and Ustaads receive devotional management capabilities on both
 
 #### SC-002.15.7 — Structured Moulid editor and reader
 
-**Status:** Newly approved 24 December 2026.
+**Status:** Implemented locally 24 December 2026.
 
 - Extend the existing devotional record/revision/release shape with optional ordered Moulid blocks: full-width prose paragraphs, paired Baith verse rows and highlighted chorus rows. A verse row contains both RTL columns and a chorus marker; a Moulid may contain multiple verse sections and choruses.
 - Detect Word/HTML table cells, tabs, paragraph breaks and clearly separated pairs when pasting. Keep the original devotional wording; do not use AI to rewrite or normalize devotional text.
@@ -1791,12 +1791,13 @@ Authorized admins and Ustaads receive devotional management capabilities on both
 
 #### SC-002.15.8 — PDF import into the existing devotional editor
 
-**Status:** Newly approved 24 December 2026.
+**Status:** Implemented locally 28 December 2026. The browser-side extraction direction below supersedes the original Gemini OCR suggestion; no paid OCR provider or server OCR endpoint is used.
 
 - Add **Import PDF** beside manual entry on the existing website upload interface. The editor chooses category/topic and supplies a PDF.
-- Extract embedded text when present; use the existing Gemini API for OCR of scanned pages. Bound processing into retryable chunks and retain progress without creating a separate public PDF reader or devotional-management system.
-- Generate editable English and Kannada headings only. Do not translate, rewrite or invent the devotional body. Preserve Arabic and Arabi-Malayalam characters. For Moulid, open the extracted wording in the SC-002.15.7 structured preview/editor.
-- Keep the original PDF in protected storage for staff comparison and provide authenticated **View original** and explicit review controls. OCR/extracted content remains editable and must be explicitly reviewed before publication; import never auto-publishes.
+- Extract embedded page text with the existing PDF.js infrastructure. Render pages with PDF.js and run Arabic OCR with Tesseract.js in the desktop browser for scanned pages. Mixed PDFs are processed page-by-page. The PDF and page images remain in the browser; Tesseract.js/WASM and Arabic trained data load from their public CDNs when OCR is needed. No paid OCR API, Gemini call or server OCR request is used.
+- Process pages incrementally with progress, cancellation, individual page retry, editable RTL review and uncertainty flags. Preserve extracted page order and Arabic/Arabi-Malayalam characters. The editor supplies English and Kannada headings, category and topic using the existing fields; the importer does not translate, rewrite or invent any devotional text. For structured devotional categories, transfer text into the existing prose/paired-verse/chorus editor for correction.
+- Keep the original PDF at a private Firebase Storage path, readable by active devotional editors and not included in public release data. Provide authenticated **View protected original PDF** on the saved entry. Use the existing draft transaction and require the current manual publication flow; import never auto-publishes.
+- The implementation is desktop-only. Mobile editorial access and the public reader remain unchanged.
 - Once saved, imported entries use existing website/mobile editorial permissions, revisions, publication and offline library behavior.
 
 #### Current implementation boundary and release-architecture blocker

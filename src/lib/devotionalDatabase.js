@@ -5,6 +5,7 @@ import {
   DEVOTIONAL_SCHEMA_VERSION,
   DEVOTIONAL_STATUS,
   DEVOTIONAL_STATUSES,
+  DEVOTIONAL_CONTENT_ID_PATTERN,
   createDevotionalContentId,
   createDevotionalRevisionId,
   devotionalFingerprint,
@@ -269,7 +270,7 @@ export async function initializeDevotionalCategories(dbValue = undefined) {
   return { initialized: DEVOTIONAL_CATEGORY_IDS.length, topicsInitialized: BASE_DEVOTIONAL_TOPICS.length };
 }
 
-export async function createDevotionalDraft(dbValue, input, actorValue, { importId = null, importRow = null, externalSourceId = null, sourceMetadata = null } = {}) {
+export async function createDevotionalDraft(dbValue, input, actorValue, { importId = null, importRow = null, externalSourceId = null, sourceMetadata = null, requestedContentId = null } = {}) {
   const db = database(dbValue);
   const actor = assertActor(actorValue);
   if (importId !== null && (typeof importId !== "string" || !/^imp_[A-Za-z0-9_-]{8,127}$/.test(importId))) {
@@ -278,7 +279,10 @@ export async function createDevotionalDraft(dbValue, input, actorValue, { import
   if (importRow !== null && (!Number.isSafeInteger(importRow) || importRow < 2 || !importId)) {
     throw new DevotionalDatabaseError("Invalid import row", 400, "INVALID_IMPORT_ROW");
   }
-  const contentId = createDevotionalContentId();
+  if (requestedContentId !== null && (typeof requestedContentId !== "string" || !DEVOTIONAL_CONTENT_ID_PATTERN.test(requestedContentId))) {
+    throw new DevotionalDatabaseError("Invalid content ID", 400, "INVALID_CONTENT_ID");
+  }
+  const contentId = requestedContentId || createDevotionalContentId();
   const revisionId = createDevotionalRevisionId();
   const base = entryContent(input);
   const candidate = {

@@ -34,6 +34,7 @@ export default function DevotionalPdfImport({ onImport, onSaveMany, onModeChange
   const requestAbortRef = useRef(null);
   const cancelledRef = useRef(false);
   const fileRef = useRef(file);
+  const singleSourceMetadataRef = useRef(null);
 
   useEffect(() => {
     fileRef.current = file;
@@ -68,6 +69,7 @@ export default function DevotionalPdfImport({ onImport, onSaveMany, onModeChange
     if (!isPdfFile(fileValue)) { setError("Choose a PDF file."); return; }
     if (fileValue.size > DEVOTIONAL_PDF_MAX_BYTES) { setError("Choose a PDF smaller than 25 MB."); return; }
     cancelledRef.current = false;
+    singleSourceMetadataRef.current = null;
     await pdfDocumentRef.current?.destroy?.().catch?.(() => {});
     pdfDocumentRef.current = null;
     setFile(fileValue);
@@ -179,16 +181,29 @@ export default function DevotionalPdfImport({ onImport, onSaveMany, onModeChange
   async function applyReviewedText() {
     const textArabic = extractedText;
     if (!reviewConfirmed || !textArabic.trim()) return;
+    if (!singleSourceMetadataRef.current) {
+      const sourcePages = pages.filter((page) => page.text.trim()).map((page) => page.pageNumber);
+      singleSourceMetadataRef.current = {
+        source: "pdf-import",
+        sourceId: `pdf_${crypto.randomUUID()}`,
+        itemId: `pdf-item-${crypto.randomUUID()}`,
+        contentId: `dv_${crypto.randomUUID()}`,
+        sourcePdfName: file.name,
+        sourcePages,
+        ...(sourcePages.length === 1 ? { sourcePage: sourcePages[0] } : {}),
+      };
+    }
+    const sourceMetadata = singleSourceMetadataRef.current;
     setSuggestingSingle(true);
     setSuggestionError("");
     try {
       const sourceContext = pages.map((page) => page.text).filter(Boolean).join("\n").slice(0, 3000);
       const suggestions = await requestDevotionalPdfHeadings({ textArabic, sourceContext, categories, topics });
       setSingleSuggestions(suggestions);
-      onImport({ file, textArabic, ...suggestions });
+      onImport({ textArabic, sourceMetadata, ...suggestions });
     } catch (caught) {
       setSuggestionError(caught?.message || "Heading suggestions failed. The reviewed text is still ready to use.");
-      onImport({ file, textArabic, ...(singleSuggestions || {}) });
+      onImport({ textArabic, sourceMetadata, ...(singleSuggestions || {}) });
     } finally { setSuggestingSingle(false); }
   }
 

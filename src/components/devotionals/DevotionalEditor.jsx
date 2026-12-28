@@ -3,9 +3,7 @@
 import { useAuth } from "@/components/AuthProvider";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { DEVOTIONAL_CATEGORIES } from "@/lib/devotionalCategories";
-import { storage } from "@/lib/firebaseClient";
-import { describeDevotionalPdfSaveError } from "@/lib/devotionalPdfMultiSave";
-import { deleteObject, getBlob, ref, uploadBytes } from "firebase/storage";
+import { describeDevotionalPdfDraftError } from "@/lib/devotionalPdfMultiSave";
 import DevotionalPdfImport from "@/components/devotionals/DevotionalPdfImport";
 import DevotionalOriginalPdf from "@/components/devotionals/DevotionalOriginalPdf";
 import DevotionalArabicPreview from "@/components/devotionals/DevotionalArabicPreview";
@@ -85,11 +83,9 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
   const [publicationState, setPublicationState] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
   const [displayOrderTouched, setDisplayOrderTouched] = useState(Boolean(contentId));
-  const [originalPdfFile, setOriginalPdfFile] = useState(null);
   const [sourceMetadata, setSourceMetadata] = useState(null);
   const [existingEntries, setExistingEntries] = useState([]);
   const pdfBatchesRef = useRef(new Map());
-  const uploadedPdfSourcesRef = useRef(new Set());
 
   const allCategories = useMemo(() => {
     const fromApi = new Map(categories.filter(Boolean).map((category) => [category.categoryId || category.id, category]));
@@ -150,21 +146,6 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
       batch = { sourceId: `pdf_${crypto.randomUUID()}` };
       pdfBatchesRef.current.set(batchKey, batch);
     }
-    const sourcePdfPath = `devotional-import-sources/${batch.sourceId}/original.pdf`;
-    if (!uploadedPdfSourcesRef.current.has(batch.sourceId)) {
-      const sourceRef = ref(storage, sourcePdfPath);
-      try {
-        await uploadBytes(sourceRef, file, { contentType: "application/pdf", customMetadata: { purpose: "devotional-source-pdf", sourceId: batch.sourceId } });
-      } catch (caught) {
-        try { await getBlob(sourceRef); } catch {
-          const failure = new Error(describeDevotionalPdfSaveError(caught, "upload"));
-          failure.code = caught?.code;
-          failure.stage = "upload";
-          throw failure;
-        }
-      }
-      uploadedPdfSourcesRef.current.add(batch.sourceId);
-    }
     const saved = [];
     const failed = [];
     for (const [itemIndex, item] of entries.entries()) {
@@ -176,7 +157,6 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
       const source = {
         source: "pdf-import",
         sourceId: batch.sourceId,
-        sourcePdfPath,
         sourcePdfName: file.name,
         sourcePage: item.pageNumber,
         itemId: item.itemId,
@@ -207,7 +187,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
         }
         saved.push({ itemId: item.itemId, headingEn: item.headingEn, contentId: body.contentId, alreadyImported: body.alreadyImported === true });
       } catch (caught) {
-        failed.push({ itemId: item.itemId, headingEn: item.headingEn, message: describeDevotionalPdfSaveError(caught, "draft") });
+        failed.push({ itemId: item.itemId, headingEn: item.headingEn, message: describeDevotionalPdfDraftError(caught) });
       }
     }
     return { saved, failed };
@@ -370,13 +350,11 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
       sourceReference: form.sourceReference,
     };
     if (isEdit) body.expectedContentRevision = contentRevision;
-    let uploadedOriginalRef = null;
+    if (!isEdit && sourceMetadata?.source === "pdf-import") {
+      body.contentId = sourceMetadata.contentId;
+      body.sourceMetadata = sourceMetadata;
+    }
     try {
-      if (!isEdit && originalPdfFile) {
-        body.contentId = `dv_${crypto.randomUUID()}`;
-        uploadedOriginalRef = ref(storage, `devotional-originals/${body.contentId}/original.pdf`);
-        await uploadBytes(uploadedOriginalRef, originalPdfFile, { contentType: "application/pdf", customMetadata: { purpose: "devotional-source-pdf" } });
-      }
       const response = await authenticatedFetch(
         isEdit ? `/api/admin/devotionals/${contentId}` : "/api/admin/devotionals",
         { method: isEdit ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
@@ -408,7 +386,6 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
         router.push("/admin/devotionals");
       }
     } catch (saveError) {
-      if (uploadedOriginalRef) await deleteObject(uploadedOriginalRef).catch(() => {});
       if (saveError.code === "STALE_REVISION" || saveError.status === 409) {
         setConflict(saveError.details || {});
         setError("This entry changed in another session. Your changes were not saved.");
@@ -646,7 +623,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
       {initialized === false && <div className="rounded-xl border border-blue-200 bg-blue-50 p-6 text-blue-900"><h2 className="text-lg font-semibold">Categories require initialization</h2><p className="mt-1">Initialize the approved categories before creating or editing devotional content.</p><button type="button" className="mt-4 min-h-11 rounded-lg bg-blue-700 px-4 font-semibold text-white disabled:opacity-60" onClick={initializeCategories} disabled={initializing}>{initializing ? "Initializing…" : "Initialize categories"}</button></div>}
 
       {(initialized === true || isEdit) && <form className="space-y-5 rounded-xl bg-white p-6 shadow-sm" onSubmit={handleSubmit} noValidate>
-        {!isEdit && <DevotionalPdfImport categories={allCategories} topics={topics} existingEntries={existingEntries} onSaveMany={saveManyPdfEntries} onModeChange={(mode) => setPdfMultiMode(mode === "multiple")} onImport={({ file, textArabic, headingEn, headingKn, categoryId, topicId }) => { setForm((current) => ({ ...current, textArabic, headingEn: headingEn || current.headingEn, headingKn: headingKn || current.headingKn, categoryId: categoryId || current.categoryId, topicId: topicId || current.topicId, moulidBlocks: undefined })); setOriginalPdfFile(file); setPdfImportReviewRequired(true); setPdfImportReviewed(false); setError(""); setFieldErrors([]); }} />}
+        {!isEdit && <DevotionalPdfImport categories={allCategories} topics={topics} existingEntries={existingEntries} onSaveMany={saveManyPdfEntries} onModeChange={(mode) => setPdfMultiMode(mode === "multiple")} onImport={({ textArabic, headingEn, headingKn, categoryId, topicId, sourceMetadata }) => { setForm((current) => ({ ...current, textArabic, headingEn: headingEn || current.headingEn, headingKn: headingKn || current.headingKn, categoryId: categoryId || current.categoryId, topicId: topicId || current.topicId, sourceReference: `PDF: ${sourceMetadata.sourcePdfName}`, moulidBlocks: undefined })); setSourceMetadata(sourceMetadata); setPdfImportReviewRequired(true); setPdfImportReviewed(false); setError(""); setFieldErrors([]); }} />}
         {pdfMultiMode && <p className="rounded-lg border border-indigo-200 bg-white p-3 text-sm text-slate-700">Multiple-entry mode is active. Review and save each selected draft in the importer above.</p>}
         {!pdfMultiMode && <>
         {isEdit && <div className="rounded-xl border border-slate-200 bg-slate-50 p-4" aria-label="Publication approval">

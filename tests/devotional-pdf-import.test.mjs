@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { DEVOTIONAL_CATEGORIES } from "../src/lib/devotionalCategories.js";
 import { assessPdfExtraction, extractPdfPage, extractPdfTextItems, isPdfFile, joinExtractedPdfPages, needsArabicOcr } from "../src/lib/devotionalPdfImport.js";
-import { describeDevotionalPdfSaveError, validateDevotionalPdfMultiEntries } from "../src/lib/devotionalPdfMultiSave.js";
+import { describeDevotionalPdfDraftError, validateDevotionalPdfMultiEntries } from "../src/lib/devotionalPdfMultiSave.js";
+import { isValidDevotionalPdfSourceMetadata } from "../src/lib/devotionalPdfSourceMetadata.js";
 
 function embeddedPdfPage(text) {
   return { getTextContent: async () => ({ items: [{ str: text }] }) };
@@ -71,17 +72,27 @@ test("multi-entry save validation names missing fields and ignores already-saved
   assert.equal(validateDevotionalPdfMultiEntries([entries[1]]).valid, true);
 });
 
-test("multi-entry save errors distinguish protected source upload and draft creation failures", () => {
-  assert.match(describeDevotionalPdfSaveError({ code: "storage/unauthorized" }, "upload"), /original PDF upload was denied.*deployed Storage rules/i);
-  assert.match(describeDevotionalPdfSaveError({ code: "CONTENT_ID_CONFLICT", message: "Duplicate ID" }), /Draft creation failed \(CONTENT_ID_CONFLICT\): Duplicate ID/);
+test("pathless PDF source metadata preserves filename, pages, and stable import IDs", () => {
+  const base = { source: "pdf-import", sourceId: "pdf_12345678-1234-4234-9234-123456789abc", itemId: "pdf-item-1234", sourcePdfName: "weekly.pdf" };
+  assert.equal(isValidDevotionalPdfSourceMetadata({ ...base, contentId: "dv_12345678-1234-4234-9234-123456789abc", sourcePages: [1, 2, 5] }), true);
+  assert.equal(isValidDevotionalPdfSourceMetadata({ ...base, sourcePage: 3 }), true);
+  assert.equal(isValidDevotionalPdfSourceMetadata({ ...base, sourcePage: 3, sourcePdfPath: "devotional-import-sources/pdf_12345678-1234-4234-9234-123456789abc/original.pdf" }), true);
+  assert.equal(isValidDevotionalPdfSourceMetadata({ ...base, sourcePage: 3, sourcePdfPath: "somewhere-else/original.pdf" }), false);
+  assert.equal(isValidDevotionalPdfSourceMetadata({ ...base, sourcePages: [] }), false);
+});
+
+test("draft creation errors remain useful without any Storage upload step", () => {
+  assert.match(describeDevotionalPdfDraftError({ code: "UNAUTHORIZED" }), /active Ustaad, Admin, or Superadmin session/);
+  assert.match(describeDevotionalPdfDraftError({ code: "CONTENT_ID_CONFLICT", message: "Duplicate ID" }), /Draft creation failed \(CONTENT_ID_CONFLICT\): Duplicate ID/);
 });
 
 test("desktop editor keeps original PDFs private and uses the existing draft path", async () => {
-  const [editor, component, multiComponent, multiSave, browserPdfjs, pdfViewer, api, database, storageRules, originalPdf, transcribeRoute, suggestionRoute, geminiClient, selector] = await Promise.all([
+  const [editor, component, multiComponent, multiSave, sourceMetadata, browserPdfjs, pdfViewer, api, database, storageRules, originalPdf, transcribeRoute, suggestionRoute, geminiClient, selector] = await Promise.all([
     readFile(new URL("../src/components/devotionals/DevotionalEditor.jsx", import.meta.url), "utf8"),
     readFile(new URL("../src/components/devotionals/DevotionalPdfImport.jsx", import.meta.url), "utf8"),
     readFile(new URL("../src/components/devotionals/DevotionalPdfMultiImport.jsx", import.meta.url), "utf8"),
     readFile(new URL("../src/lib/devotionalPdfMultiSave.js", import.meta.url), "utf8"),
+    readFile(new URL("../src/lib/devotionalPdfSourceMetadata.js", import.meta.url), "utf8"),
     readFile(new URL("../src/lib/browserPdfjs.js", import.meta.url), "utf8"),
     readFile(new URL("../src/components/PDFViewer.jsx", import.meta.url), "utf8"),
     readFile(new URL("../src/app/api/admin/devotionals/route.js", import.meta.url), "utf8"),
@@ -94,12 +105,14 @@ test("desktop editor keeps original PDFs private and uses the existing draft pat
     readFile(new URL("../src/components/devotionals/DevotionalPdfRegionSelector.jsx", import.meta.url), "utf8"),
   ]);
   assert.match(editor, /<DevotionalPdfImport categories=/);
-  assert.match(editor, /onImport=\{\(\{ file, textArabic, headingEn, headingKn, categoryId, topicId \}\)/);
-  assert.match(editor, /devotional-originals\/\$\{body\.contentId\}\/original\.pdf/);
-  assert.match(editor, /uploadBytes\(uploadedOriginalRef, originalPdfFile/);
-  assert.match(editor, /deleteObject\(uploadedOriginalRef\)/);
+  assert.match(editor, /onImport=\{\(\{ textArabic, headingEn, headingKn, categoryId, topicId, sourceMetadata \}\)/);
+  assert.match(editor, /body\.contentId = sourceMetadata\.contentId/);
+  assert.match(editor, /body\.sourceMetadata = sourceMetadata/);
+  assert.doesNotMatch(editor, /uploadBytes|getBlob|deleteObject|firebase\/storage/);
   assert.match(editor, /moulidBlocks: undefined/);
-  assert.match(component, /onImport\(\{ file, textArabic, \.\.\.suggestions \}\)/);
+  assert.match(component, /onImport\(\{ textArabic, sourceMetadata, \.\.\.suggestions \}\)/);
+  assert.match(component, /sourcePages,/);
+  assert.match(component, /sourcePdfName: file\.name/);
   assert.match(component, /Single entry/);
   assert.match(component, /Multiple entries/);
   assert.match(component, /mode === "multiple" && pdfDocument/);
@@ -113,9 +126,10 @@ test("desktop editor keeps original PDFs private and uses the existing draft pat
   assert.match(component, /page\.status === "needs-region"/);
   assert.doesNotMatch(component, /Tesseract|tesseract/);
   assert.match(api, /requestedContentId: body\.contentId \|\| null/);
-  assert.match(editor, /devotional-import-sources\/\$\{batch\.sourceId\}\/original\.pdf/);
-  assert.match(editor, /describeDevotionalPdfSaveError\(caught, "upload"\)/);
-  assert.match(editor, /describeDevotionalPdfSaveError\(caught, "draft"\)/);
+  assert.match(editor, /sourcePdfName: file\.name/);
+  assert.doesNotMatch(editor, /uploadBytes|getBlob/);
+  assert.match(editor, /sourcePdfPath=\{sourceMetadata\?\.sourcePdfPath\}/);
+  assert.match(editor, /describeDevotionalPdfDraftError\(caught\)/);
   assert.match(editor, /sourcePage: item\.pageNumber/);
   assert.match(editor, /for \(const \[itemIndex, item\] of entries\.entries\(\)\)/);
   assert.match(multiComponent, /onPointerDown/);
@@ -132,7 +146,7 @@ test("desktop editor keeps original PDFs private and uses the existing draft pat
   assert.match(multiComponent, /focusEntry\(issue\.itemId\)/);
   assert.match(multiComponent, /aria-invalid=\{Boolean\(categoryIssue\)\}/);
   assert.match(multiComponent, /Entry \{entries\.findIndex/);
-  assert.match(multiSave, /original PDF upload was denied/);
+  assert.match(multiSave, /Draft creation requires an active Ustaad/);
   assert.match(multiComponent, /Suggest headings again/);
   assert.match(multiComponent, /Apply to all/);
   assert.match(multiComponent, /I reviewed every selection and heading against the original PDF/);
@@ -150,7 +164,10 @@ test("desktop editor keeps original PDFs private and uses the existing draft pat
   assert.match(storageRules, /match \/devotional-import-sources\/\{sourceId\}\/original\.pdf/);
   assert.match(storageRules, /match \/devotional-originals\/\{contentId\}\/original\.pdf/);
   assert.match(storageRules, /allow read: if isDevotionalEditor\(\)/);
+  assert.doesNotMatch(storageRules, /allow create: if isDevotionalEditor\(\)/);
   assert.doesNotMatch(storageRules, /published\('devotionals'/);
+  assert.match(api, /isValidDevotionalPdfSourceMetadata\(sourceMetadata\)/);
+  assert.match(sourceMetadata, /metadata\.sourcePdfPath !== undefined/);
   assert.match(transcribeRoute, /withDevotionalAdmin\(\[ROLE\.USTAAD, ROLE\.ADMIN, ROLE\.SUPERADMIN\]/);
   assert.match(transcribeRoute, /process\.env\.GOOGLE_API_KEY/);
   assert.match(transcribeRoute, /consumeDevotionalPdfGeminiLimit/);

@@ -66,24 +66,14 @@ service firebase.storage {
       allow write: if isAdminOrSuperadmin();
     }
 
-    // Source PDFs remain private and are read only by active devotional editors.
-    // Ustaads may create an original; only admins may replace or remove it.
+    // Keep authorized reads for source PDFs saved before imports became browser-only.
     match /devotional-originals/{contentId}/original.pdf {
       allow read: if isDevotionalEditor();
-      allow create: if isDevotionalEditor()
-        && request.resource.size <= 25 * 1024 * 1024
-        && request.resource.contentType == 'application/pdf';
-      allow update, delete: if isAdminOrSuperadmin();
     }
 
-    // A multi-entry PDF import has one protected source object shared by drafts.
-    // Deleting an individual devotional never deletes this shared object.
+    // Preserve reads for any shared source PDFs referenced by older metadata.
     match /devotional-import-sources/{sourceId}/original.pdf {
       allow read: if isDevotionalEditor();
-      allow create: if isDevotionalEditor()
-        && request.resource.size <= 25 * 1024 * 1024
-        && request.resource.contentType == 'application/pdf';
-      allow update, delete: if isAdminOrSuperadmin();
     }
 
     match /{allPaths=**} {

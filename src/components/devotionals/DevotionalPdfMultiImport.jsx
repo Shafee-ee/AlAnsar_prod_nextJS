@@ -220,8 +220,7 @@ export default function DevotionalPdfMultiImport({ pdfDocument, categories, topi
       setEntries((current) => current.map((entry) => savedIds.has(entry.itemId) ? { ...entry, saved: true } : entry));
       setResults(response);
     } catch (error) {
-      const stage = error?.stage || "draft";
-      setResults({ stage, failed: entries.filter((entry) => !entry.saved).map((entry) => ({ itemId: entry.itemId, headingEn: entry.headingEn, message: error?.message || "Could not save this entry." })) });
+      setResults({ failed: entries.filter((entry) => !entry.saved).map((entry) => ({ itemId: entry.itemId, headingEn: entry.headingEn, message: error?.message || "Draft creation failed. Your selections and edits are still here; retry the unsaved entries." })) });
     } finally { setBusy(false); }
   }
 
@@ -274,7 +273,7 @@ export default function DevotionalPdfMultiImport({ pdfDocument, categories, topi
       <label className="flex items-start gap-2 text-sm font-semibold"><input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} />I reviewed every selection and heading against the original PDF.</label>
       <button type="button" disabled={!validation.valid || !reviewed || busy} onClick={() => void saveAll()} className="min-h-11 rounded-lg bg-indigo-700 px-4 font-semibold text-white disabled:opacity-50">{busy ? "Saving drafts…" : "Save entries as drafts"}</button>
       {!reviewed && entries.length > 0 && <p className="text-sm text-slate-700">Review every selection and heading, then check the box to enable saving.</p>}
-      {results && <div className="space-y-1 rounded-lg border bg-slate-50 p-3 text-sm" role="status">{results.stage === "upload" && <p className="font-semibold text-red-800">The original PDF could not be uploaded, so no draft requests were sent. Your selections and edits are preserved.</p>}<p>Saved: {results.saved?.length || 0} · Failed: {results.failed?.length || 0}</p>{results.saved?.map((item) => <p key={item.itemId} className="text-emerald-800">Saved: {item.headingEn || "Untitled entry"}</p>)}{results.failed?.map((item) => <p key={item.itemId} className="text-red-800">Failed: {item.headingEn || "Untitled entry"} — {item.message}</p>)}</div>}
+      {results && <div className="space-y-1 rounded-lg border bg-slate-50 p-3 text-sm" role="status"><p>Saved: {results.saved?.length || 0} · Failed: {results.failed?.length || 0}</p>{results.saved?.map((item) => <p key={item.itemId} className="text-emerald-800">Saved: {item.headingEn || "Untitled entry"}</p>)}{results.failed?.map((item) => <p key={item.itemId} className="text-red-800">Failed: {item.headingEn || "Untitled entry"} — {item.message}</p>)}</div>}
     </div>}
   </div>;
 }

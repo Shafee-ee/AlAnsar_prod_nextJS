@@ -308,6 +308,21 @@ export async function createDevotionalDraft(dbValue, input, actorValue, { import
 
   let result = null;
   await db.runTransaction(async (transaction) => {
+    const previousEntry = await transaction.get(entryRef);
+    if (previousEntry.exists) {
+      const previousMetadata = previousEntry.data().sourceMetadata;
+      if (sourceMetadata?.source === "pdf-import"
+        && previousMetadata?.source === "pdf-import"
+        && previousMetadata.sourceId === sourceMetadata.sourceId
+        && previousMetadata.itemId === sourceMetadata.itemId) {
+        if (previousEntry.data().sourceFingerprint === candidate.sourceFingerprint) {
+          result = { alreadyImported: true, contentId, revisionId: previousEntry.data().contentRevision };
+          return;
+        }
+        throw new DevotionalDatabaseError("A draft for this PDF selection already exists with different edits. Open that draft from the library to continue editing.", 409, "PDF_IMPORT_ITEM_ALREADY_SAVED");
+      }
+      throw new DevotionalDatabaseError("This devotional content ID is already in use", 409, "CONTENT_ID_CONFLICT");
+    }
     if (importRowRef) {
       const previous = await transaction.get(importRowRef);
       if (previous.exists) {

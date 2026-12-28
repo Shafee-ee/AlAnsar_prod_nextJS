@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { DEVOTIONAL_CATEGORIES } from "../src/lib/devotionalCategories.js";
 import { assessPdfExtraction, extractPdfPage, extractPdfTextItems, isPdfFile, joinExtractedPdfPages, needsArabicOcr } from "../src/lib/devotionalPdfImport.js";
+import { describeDevotionalPdfSaveError, validateDevotionalPdfMultiEntries } from "../src/lib/devotionalPdfMultiSave.js";
 
 function embeddedPdfPage(text) {
   return { getTextContent: async () => ({ items: [{ str: text }] }) };
@@ -29,39 +30,20 @@ test("PDF validation and extraction preserve embedded Arabic marks and item orde
   });
 });
 
-test("scanned pages use the injected browser OCR and flag low-confidence results", async () => {
-  const priorDocument = globalThis.document;
-  globalThis.document = { createElement: () => ({ getContext: () => ({}) }) };
-  try {
-    let calls = 0;
-    const result = await extractPdfPage({ getPage: async () => scannedPdfPage() }, 2, {
-      recognizePage: async () => { calls += 1; return { text: "بِسْمِ ٱللَّهِ", confidence: 42 }; },
-    });
-    assert.equal(calls, 1);
-    assert.equal(result.method, "ocr");
-    assert.equal(result.pageNumber, 2);
-    assert.equal(result.uncertain, true);
-  } finally {
-    if (priorDocument === undefined) delete globalThis.document;
-    else globalThis.document = priorDocument;
-  }
+test("scanned pages require a user-selected region instead of sending the whole page to OCR", async () => {
+  const result = await extractPdfPage({ getPage: async () => scannedPdfPage() }, 2);
+  assert.equal(result.status, "needs-region");
+  assert.equal(result.method, "region-required");
+  assert.equal(result.pageNumber, 2);
+  assert.equal(result.text, "");
+  assert.equal(result.uncertain, true);
 });
 
-test("mixed text and scanned pages can be retried and assembled in page order", async () => {
-  const priorDocument = globalThis.document;
-  globalThis.document = { createElement: () => ({ getContext: () => ({}) }) };
-  try {
-    const embedded = await extractPdfPage({ getPage: async () => embeddedPdfPage("الحمد لله رب العالمين") }, 1, {});
-    const scannedDoc = { getPage: async () => scannedPdfPage() };
-    let attempt = 0;
-    await assert.rejects(() => extractPdfPage(scannedDoc, 2, { recognizePage: async () => { throw new Error("temporary OCR error"); } }), /temporary OCR error/);
-    const retried = await extractPdfPage(scannedDoc, 2, { recognizePage: async () => { attempt += 1; return { text: "رَبِّ اغْفِرْ لِي", confidence: 91 }; } });
-    assert.equal(attempt, 1);
-    assert.equal(joinExtractedPdfPages([retried, embedded]), "الحمد لله رب العالمين\n\nرَبِّ اغْفِرْ لِي");
-  } finally {
-    if (priorDocument === undefined) delete globalThis.document;
-    else globalThis.document = priorDocument;
-  }
+test("mixed embedded and scanned pages keep their order after selected-region transcription", async () => {
+  const embedded = await extractPdfPage({ getPage: async () => embeddedPdfPage("الحمد لله رب العالمين") }, 1);
+  const scanned = await extractPdfPage({ getPage: async () => scannedPdfPage() }, 2);
+  const selectedRegion = { ...scanned, status: "done", method: "gemini-region", text: "رَبِّ اغْفِرْ لِي" };
+  assert.equal(joinExtractedPdfPages([selectedRegion, embedded]), "الحمد لله رب العالمين\n\nرَبِّ اغْفِرْ لِي");
 });
 
 test("cancelled pages do not start OCR, and all devotional categories stay supported", async () => {
@@ -72,25 +54,114 @@ test("cancelled pages do not start OCR, and all devotional categories stay suppo
   assert.equal(assessPdfExtraction({ text: "abc", method: "manual" }).uncertain, true);
 });
 
+test("multi-entry save validation names missing fields and ignores already-saved entries", () => {
+  const entries = [
+    { itemId: "saved", saved: true, pageNumber: 1 },
+    { itemId: "ready", saved: false, status: "done", pageNumber: 2, textArabic: "دعاء", headingEn: "Prayer", headingKn: "ಪ್ರಾರ್ಥನೆ", categoryId: "dua" },
+    { itemId: "missing", saved: false, status: "done", pageNumber: 3, textArabic: "دعاء", headingEn: "Prayer", headingKn: "", categoryId: "" },
+  ];
+  const result = validateDevotionalPdfMultiEntries(entries);
+  assert.equal(result.valid, false);
+  assert.equal(result.pendingCount, 2);
+  assert.deepEqual(result.issues, [{
+    itemId: "missing",
+    pageNumber: 3,
+    missingFields: [{ field: "headingKn", label: "Kannada heading" }, { field: "categoryId", label: "Category" }],
+  }]);
+  assert.equal(validateDevotionalPdfMultiEntries([entries[1]]).valid, true);
+});
+
+test("multi-entry save errors distinguish protected source upload and draft creation failures", () => {
+  assert.match(describeDevotionalPdfSaveError({ code: "storage/unauthorized" }, "upload"), /original PDF upload was denied.*deployed Storage rules/i);
+  assert.match(describeDevotionalPdfSaveError({ code: "CONTENT_ID_CONFLICT", message: "Duplicate ID" }), /Draft creation failed \(CONTENT_ID_CONFLICT\): Duplicate ID/);
+});
+
 test("desktop editor keeps original PDFs private and uses the existing draft path", async () => {
-  const [editor, component, api, storageRules] = await Promise.all([
+  const [editor, component, multiComponent, multiSave, browserPdfjs, pdfViewer, api, database, storageRules, originalPdf, transcribeRoute, suggestionRoute, geminiClient, selector] = await Promise.all([
     readFile(new URL("../src/components/devotionals/DevotionalEditor.jsx", import.meta.url), "utf8"),
     readFile(new URL("../src/components/devotionals/DevotionalPdfImport.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/components/devotionals/DevotionalPdfMultiImport.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/lib/devotionalPdfMultiSave.js", import.meta.url), "utf8"),
+    readFile(new URL("../src/lib/browserPdfjs.js", import.meta.url), "utf8"),
+    readFile(new URL("../src/components/PDFViewer.jsx", import.meta.url), "utf8"),
     readFile(new URL("../src/app/api/admin/devotionals/route.js", import.meta.url), "utf8"),
+    readFile(new URL("../src/lib/devotionalDatabase.js", import.meta.url), "utf8"),
     readFile(new URL("../storage.rules", import.meta.url), "utf8"),
+    readFile(new URL("../src/components/devotionals/DevotionalOriginalPdf.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/api/admin/devotionals/pdf-transcribe/route.js", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/api/admin/devotionals/pdf-suggestions/route.js", import.meta.url), "utf8"),
+    readFile(new URL("../src/lib/devotionalPdfGeminiClient.js", import.meta.url), "utf8"),
+    readFile(new URL("../src/components/devotionals/DevotionalPdfRegionSelector.jsx", import.meta.url), "utf8"),
   ]);
-  assert.match(editor, /<DevotionalPdfImport onImport=/);
+  assert.match(editor, /<DevotionalPdfImport categories=/);
+  assert.match(editor, /onImport=\{\(\{ file, textArabic, headingEn, headingKn, categoryId, topicId \}\)/);
   assert.match(editor, /devotional-originals\/\$\{body\.contentId\}\/original\.pdf/);
   assert.match(editor, /uploadBytes\(uploadedOriginalRef, originalPdfFile/);
   assert.match(editor, /deleteObject\(uploadedOriginalRef\)/);
   assert.match(editor, /moulidBlocks: undefined/);
-  assert.match(component, /onImport\(\{ file, textArabic: extractedText \}\)/);
+  assert.match(component, /onImport\(\{ file, textArabic, \.\.\.suggestions \}\)/);
+  assert.match(component, /Single entry/);
+  assert.match(component, /Multiple entries/);
+  assert.match(component, /mode === "multiple" && pdfDocument/);
+  assert.match(component, /logPdfImportError\(stage, caught\)/);
+  assert.match(component, /caught\?\.stack/);
+  assert.doesNotMatch(component, /import\("react-pdf"\)/);
   assert.match(component, /manuallyEdited: true/);
   assert.match(component, /I reviewed every page against the PDF/);
-  assert.match(component, /disabled=\{!reviewConfirmed \|\| !extractedText\.trim\(\)\}/);
+  assert.match(component, /that crop is sent to Gemini/);
+  assert.match(component, /transcribeDevotionalPdfRegion\(canvas/);
+  assert.match(component, /page\.status === "needs-region"/);
+  assert.doesNotMatch(component, /Tesseract|tesseract/);
   assert.match(api, /requestedContentId: body\.contentId \|\| null/);
+  assert.match(editor, /devotional-import-sources\/\$\{batch\.sourceId\}\/original\.pdf/);
+  assert.match(editor, /describeDevotionalPdfSaveError\(caught, "upload"\)/);
+  assert.match(editor, /describeDevotionalPdfSaveError\(caught, "draft"\)/);
+  assert.match(editor, /sourcePage: item\.pageNumber/);
+  assert.match(editor, /for \(const \[itemIndex, item\] of entries\.entries\(\)\)/);
+  assert.match(multiComponent, /onPointerDown/);
+  assert.match(multiComponent, /drawImage\(pageCanvas, x, y, width, height/);
+  assert.match(multiComponent, /recognizeRegion\(crop\)/);
+  assert.match(multiComponent, /Selected original image/);
+  assert.match(multiComponent, /Your manual Arabic corrections will be kept/);
+  assert.match(multiComponent, /manualArabicEditsRef\.current\.has\(entry\.itemId\)/);
+  assert.match(multiComponent, /disabled=\{entry\.saved \|\| busy\}/);
+  assert.match(multiComponent, /validateDevotionalPdfMultiEntries\(entries\)/);
+  assert.match(multiComponent, /Retry transcription/);
+  assert.match(multiComponent, /validateDevotionalPdfMultiEntries\(entries\)/);
+  assert.match(multiComponent, /disabled=\{!validation\.valid \|\| !reviewed \|\| busy\}/);
+  assert.match(multiComponent, /focusEntry\(issue\.itemId\)/);
+  assert.match(multiComponent, /aria-invalid=\{Boolean\(categoryIssue\)\}/);
+  assert.match(multiComponent, /Entry \{entries\.findIndex/);
+  assert.match(multiSave, /original PDF upload was denied/);
+  assert.match(multiComponent, /Suggest headings again/);
+  assert.match(multiComponent, /Apply to all/);
+  assert.match(multiComponent, /I reviewed every selection and heading against the original PDF/);
+  assert.match(multiComponent, /Possible duplicate in the existing library/);
+  assert.match(multiComponent, /renderTasks\.forEach\(\(task\) => task\.cancel\(\)\)/);
+  assert.match(browserPdfjs, /webpackIgnore: true/);
+  assert.match(browserPdfjs, /"\/pdfjs\/build\/pdf\.mjs"/);
+  assert.match(browserPdfjs, /"\/pdfjs\/build\/pdf\.worker\.mjs"/);
+  assert.doesNotMatch(pdfViewer, /import\("react-pdf"\)/);
+  assert.match(database, /previousMetadata\.sourceId === sourceMetadata\.sourceId/);
+  assert.match(database, /previousMetadata\.itemId === sourceMetadata\.itemId/);
+  assert.match(database, /previousEntry\.data\(\)\.sourceFingerprint === candidate\.sourceFingerprint/);
+  assert.match(database, /PDF_IMPORT_ITEM_ALREADY_SAVED/);
+  assert.match(originalPdf, /sourcePdfPath \|\| `devotional-originals/);
+  assert.match(storageRules, /match \/devotional-import-sources\/\{sourceId\}\/original\.pdf/);
   assert.match(storageRules, /match \/devotional-originals\/\{contentId\}\/original\.pdf/);
   assert.match(storageRules, /allow read: if isDevotionalEditor\(\)/);
   assert.doesNotMatch(storageRules, /published\('devotionals'/);
+  assert.match(transcribeRoute, /withDevotionalAdmin\(\[ROLE\.USTAAD, ROLE\.ADMIN, ROLE\.SUPERADMIN\]/);
+  assert.match(transcribeRoute, /process\.env\.GOOGLE_API_KEY/);
+  assert.match(transcribeRoute, /consumeDevotionalPdfGeminiLimit/);
+  assert.match(transcribeRoute, /Only the selected PNG image may be sent/);
+  assert.match(suggestionRoute, /withDevotionalAdmin\(\[ROLE\.USTAAD, ROLE\.ADMIN, ROLE\.SUPERADMIN\]/);
+  assert.match(suggestionRoute, /process\.env\.GOOGLE_API_KEY/);
+  assert.match(geminiClient, /body: JSON\.stringify\(\{ imageBase64 \}\)/);
+  assert.match(geminiClient, /pdf-transcribe/);
+  assert.match(geminiClient, /pdf-suggestions/);
+  assert.match(selector, /Select only the Arabic passage/);
+  assert.match(component, /onModeChange\("multiple"\)/);
+  assert.match(editor, /\{!pdfMultiMode && <>/);
 });
 

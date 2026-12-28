@@ -4,14 +4,15 @@ import { useAuth } from "@/components/AuthProvider";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { DEVOTIONAL_CATEGORIES } from "@/lib/devotionalCategories";
 import { storage } from "@/lib/firebaseClient";
-import { deleteObject, ref, uploadBytes } from "firebase/storage";
+import { describeDevotionalPdfSaveError } from "@/lib/devotionalPdfMultiSave";
+import { deleteObject, getBlob, ref, uploadBytes } from "firebase/storage";
 import DevotionalPdfImport from "@/components/devotionals/DevotionalPdfImport";
 import DevotionalOriginalPdf from "@/components/devotionals/DevotionalOriginalPdf";
 import DevotionalArabicPreview from "@/components/devotionals/DevotionalArabicPreview";
 import DevotionalRevisionHistory from "@/components/devotionals/DevotionalRevisionHistory";
 import MoulidStructuredEditor from "@/components/devotionals/MoulidStructuredEditor";
 import { ConfirmationDialog } from "@/components/hijri-admin/controls";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 
@@ -73,6 +74,9 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
   const [initializing, setInitializing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [pdfImportReviewRequired, setPdfImportReviewRequired] = useState(false);
+  const [pdfImportReviewed, setPdfImportReviewed] = useState(false);
+  const [pdfMultiMode, setPdfMultiMode] = useState(false);
   const [lifecycleAction, setLifecycleAction] = useState(null);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState([]);
@@ -82,6 +86,10 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
   const [confirmation, setConfirmation] = useState(null);
   const [displayOrderTouched, setDisplayOrderTouched] = useState(Boolean(contentId));
   const [originalPdfFile, setOriginalPdfFile] = useState(null);
+  const [sourceMetadata, setSourceMetadata] = useState(null);
+  const [existingEntries, setExistingEntries] = useState([]);
+  const pdfBatchesRef = useRef(new Map());
+  const uploadedPdfSourcesRef = useRef(new Set());
 
   const allCategories = useMemo(() => {
     const fromApi = new Map(categories.filter(Boolean).map((category) => [category.categoryId || category.id, category]));
@@ -99,6 +107,27 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
     if (topicResponse.ok) setTopics(topicBody.topics || []);
   }, [user]);
 
+  useEffect(() => {
+    if (!isDevotionalEditor || isEdit) return;
+    let active = true;
+    async function loadExistingEntries() {
+      const all = [];
+      let cursor = "";
+      do {
+        const query = new URLSearchParams({ pageSize: "100" });
+        if (cursor) query.set("cursor", cursor);
+        const response = await authenticatedFetch(`/api/admin/devotionals?${query}`, {}, user);
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(responseError(body, "Unable to check the existing library for duplicates."));
+        all.push(...(body.entries || []));
+        cursor = body.nextCursor || "";
+      } while (cursor && active);
+      if (active) setExistingEntries(all);
+    }
+    void loadExistingEntries().catch((caught) => { if (active) setError(caught.message); });
+    return () => { active = false; };
+  }, [isDevotionalEditor, isEdit, user]);
+
   const loadEntry = useCallback(async () => {
     if (!contentId) return;
     const response = await authenticatedFetch(`/api/admin/devotionals/${contentId}`, {}, user);
@@ -106,12 +135,83 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
     if (!response.ok) throw new Error(responseError(body, "Unable to load devotional entry."));
     const nextForm = formFromEntry(body);
     setForm(nextForm);
+    setSourceMetadata(body.sourceMetadata || null);
     setSavedForm(nextForm);
     setContentRevision(body.contentRevision);
     setApprovedRevision(body.publishedRevision || null);
     setEntryStatus(body.status || null);
     setPublicationState(body.publicationState || null);
   }, [contentId, user]);
+
+  async function saveManyPdfEntries({ file, entries }) {
+    const batchKey = `${file.name}:${file.size}:${file.lastModified}`;
+    let batch = pdfBatchesRef.current.get(batchKey);
+    if (!batch) {
+      batch = { sourceId: `pdf_${crypto.randomUUID()}` };
+      pdfBatchesRef.current.set(batchKey, batch);
+    }
+    const sourcePdfPath = `devotional-import-sources/${batch.sourceId}/original.pdf`;
+    if (!uploadedPdfSourcesRef.current.has(batch.sourceId)) {
+      const sourceRef = ref(storage, sourcePdfPath);
+      try {
+        await uploadBytes(sourceRef, file, { contentType: "application/pdf", customMetadata: { purpose: "devotional-source-pdf", sourceId: batch.sourceId } });
+      } catch (caught) {
+        try { await getBlob(sourceRef); } catch {
+          const failure = new Error(describeDevotionalPdfSaveError(caught, "upload"));
+          failure.code = caught?.code;
+          failure.stage = "upload";
+          throw failure;
+        }
+      }
+      uploadedPdfSourcesRef.current.add(batch.sourceId);
+    }
+    const saved = [];
+    const failed = [];
+    for (const [itemIndex, item] of entries.entries()) {
+      if (item.saved) continue;
+      const topic = topics.find((candidate) => candidate.topicId === item.topicId);
+      const existingMax = Math.max(0, ...existingEntries.filter((entry) => entry.categoryId === item.categoryId).map((entry) => Number(entry.displayOrder) || 0));
+      const priorBatchCount = entries.slice(0, itemIndex).filter((entry) => entry.categoryId === item.categoryId).length;
+      const nextOrder = existingMax + priorBatchCount + 1;
+      const source = {
+        source: "pdf-import",
+        sourceId: batch.sourceId,
+        sourcePdfPath,
+        sourcePdfName: file.name,
+        sourcePage: item.pageNumber,
+        itemId: item.itemId,
+      };
+      try {
+        const response = await authenticatedFetch("/api/admin/devotionals", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contentId: item.contentId,
+            categoryId: item.categoryId,
+            topicId: item.topicId || null,
+            topicLabelEn: topic?.labelEn || null,
+            topicLabelKn: topic?.labelKn || null,
+            headingEn: item.headingEn.trim(),
+            headingKn: item.headingKn.trim(),
+            textArabic: item.textArabic,
+            displayOrder: nextOrder,
+            sourceReference: `PDF: ${file.name} · page ${item.pageNumber}`,
+            sourceMetadata: source,
+          }),
+        }, user);
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const failure = new Error(responseError(body, "Draft save failed."));
+          failure.code = body?.error?.code;
+          throw failure;
+        }
+        saved.push({ itemId: item.itemId, headingEn: item.headingEn, contentId: body.contentId, alreadyImported: body.alreadyImported === true });
+      } catch (caught) {
+        failed.push({ itemId: item.itemId, headingEn: item.headingEn, message: describeDevotionalPdfSaveError(caught, "draft") });
+      }
+    }
+    return { saved, failed };
+  }
 
   useEffect(() => {
     if (!authReady || !isDevotionalEditor || !user) return undefined;
@@ -546,7 +646,9 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
       {initialized === false && <div className="rounded-xl border border-blue-200 bg-blue-50 p-6 text-blue-900"><h2 className="text-lg font-semibold">Categories require initialization</h2><p className="mt-1">Initialize the approved categories before creating or editing devotional content.</p><button type="button" className="mt-4 min-h-11 rounded-lg bg-blue-700 px-4 font-semibold text-white disabled:opacity-60" onClick={initializeCategories} disabled={initializing}>{initializing ? "Initializing…" : "Initialize categories"}</button></div>}
 
       {(initialized === true || isEdit) && <form className="space-y-5 rounded-xl bg-white p-6 shadow-sm" onSubmit={handleSubmit} noValidate>
-        {!isEdit && <DevotionalPdfImport onImport={({ file, textArabic }) => { setForm((current) => ({ ...current, textArabic, moulidBlocks: undefined })); setOriginalPdfFile(file); setError(""); setFieldErrors([]); }} />}
+        {!isEdit && <DevotionalPdfImport categories={allCategories} topics={topics} existingEntries={existingEntries} onSaveMany={saveManyPdfEntries} onModeChange={(mode) => setPdfMultiMode(mode === "multiple")} onImport={({ file, textArabic, headingEn, headingKn, categoryId, topicId }) => { setForm((current) => ({ ...current, textArabic, headingEn: headingEn || current.headingEn, headingKn: headingKn || current.headingKn, categoryId: categoryId || current.categoryId, topicId: topicId || current.topicId, moulidBlocks: undefined })); setOriginalPdfFile(file); setPdfImportReviewRequired(true); setPdfImportReviewed(false); setError(""); setFieldErrors([]); }} />}
+        {pdfMultiMode && <p className="rounded-lg border border-indigo-200 bg-white p-3 text-sm text-slate-700">Multiple-entry mode is active. Review and save each selected draft in the importer above.</p>}
+        {!pdfMultiMode && <>
         {isEdit && <div className="rounded-xl border border-slate-200 bg-slate-50 p-4" aria-label="Publication approval">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -572,12 +674,14 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
         {!(["moulid", "qasida-baith", "aurad", "rathib-mala"].includes(form.categoryId)) && <DevotionalArabicPreview headingEn={form.headingEn} headingKn={form.headingKn} textArabic={form.textArabic} />}
         <div className="grid gap-5 md:grid-cols-2"><label className="block text-sm font-medium text-gray-700">Display order<input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" type="number" min="1" step="1" value={form.displayOrder} onChange={(event) => updateField("displayOrder", event.target.value)} required /><span className="mt-1 block text-xs text-gray-500">Suggested next position; you can change it.</span></label><label className="block text-sm font-medium text-gray-700">Source reference <span className="font-normal text-gray-500">(optional)</span><input className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3" value={form.sourceReference} onChange={(event) => updateField("sourceReference", event.target.value)} /></label></div>
         <div className="flex flex-wrap gap-3 border-t pt-5">
-          {(entryStatus !== "published" || isEdit) && <button type="submit" className="min-h-11 rounded-lg bg-gray-900 px-5 font-semibold text-white disabled:opacity-60" disabled={saving || publishing || lifecycleAction}>{saving ? "Saving…" : isEdit ? "Save changes" : "Save draft"}</button>}
-          {entryStatus !== "archived" && <button type="button" className="min-h-11 rounded-lg bg-blue-700 px-5 font-semibold text-white disabled:opacity-60" onClick={handlePublish} disabled={saving || publishing || lifecycleAction || !form.displayOrder}>{publishing ? "Publishing…" : saving ? "Saving…" : "Save & publish"}</button>}
+          {pdfImportReviewRequired && <label className="flex basis-full items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-950"><input type="checkbox" checked={pdfImportReviewed} onChange={(event) => setPdfImportReviewed(event.target.checked)} /><span>I reviewed the imported Arabic and both headings against the PDF before saving or publishing.</span></label>}
+          {(entryStatus !== "published" || isEdit) && <button type="submit" className="min-h-11 rounded-lg bg-gray-900 px-5 font-semibold text-white disabled:opacity-60" disabled={saving || publishing || lifecycleAction || pdfImportReviewRequired && !pdfImportReviewed}>{saving ? "Saving…" : isEdit ? "Save changes" : "Save draft"}</button>}
+          {entryStatus !== "archived" && <button type="button" className="min-h-11 rounded-lg bg-blue-700 px-5 font-semibold text-white disabled:opacity-60" onClick={handlePublish} disabled={saving || publishing || lifecycleAction || !form.displayOrder || pdfImportReviewRequired && !pdfImportReviewed}>{publishing ? "Publishing…" : saving ? "Saving…" : "Save & publish"}</button>}
           <button type="button" className="min-h-11 rounded-lg border border-gray-300 px-5 font-semibold text-gray-700" onClick={cancel} disabled={saving || publishing || lifecycleAction}>Cancel</button>
         </div>
+        </>}
       </form>}
-      {isEdit && <DevotionalOriginalPdf contentId={contentId} />}
+      {isEdit && <DevotionalOriginalPdf contentId={contentId} sourcePdfPath={sourceMetadata?.sourcePdfPath} sourcePage={sourceMetadata?.sourcePage} />}
       {isEdit && <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Advanced revision history</summary><div className="mt-4"><DevotionalRevisionHistory contentId={contentId} currentRevision={contentRevision} approvedRevision={approvedRevision} categories={allCategories} user={user} /></div></details>}
     </section>
   );

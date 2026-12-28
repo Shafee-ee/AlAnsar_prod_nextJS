@@ -27,7 +27,7 @@ export async function openDevotionalPdf(file, pdfjs) {
   return pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
 }
 
-export async function extractPdfPage(pdfDocument, pageNumber, { recognizePage, shouldCancel = () => false }) {
+export async function extractPdfPage(pdfDocument, pageNumber, { shouldCancel = () => false } = {}) {
   if (!pdfDocument?.getPage) throw new TypeError("An open PDF.js document is required");
   if (shouldCancel()) return { pageNumber, status: "cancelled", text: "", method: "" };
   const page = await pdfDocument.getPage(pageNumber);
@@ -36,19 +36,7 @@ export async function extractPdfPage(pdfDocument, pageNumber, { recognizePage, s
   if (!needsArabicOcr(embeddedText)) {
     return { pageNumber, status: "done", text: embeddedText, method: "embedded", confidence: null, ...assessPdfExtraction({ text: embeddedText, method: "embedded" }) };
   }
-  if (!recognizePage) throw new Error("Arabic OCR is unavailable");
-  const viewport = page.getViewport({ scale: 2.25 });
-  const canvas = globalThis.document.createElement("canvas");
-  canvas.width = Math.ceil(viewport.width);
-  canvas.height = Math.ceil(viewport.height);
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) throw new Error("Could not prepare this PDF page for Arabic OCR");
-  await page.render({ canvasContext: context, viewport }).promise;
-  if (shouldCancel()) return { pageNumber, status: "cancelled", text: "", method: "" };
-  const result = await recognizePage(canvas);
-  const text = String(result?.text || "").trim();
-  const confidence = Number.isFinite(result?.confidence) ? result.confidence : null;
-  return { pageNumber, status: "done", text, method: "ocr", confidence, ...assessPdfExtraction({ text, method: "ocr", confidence }) };
+  return { pageNumber, status: "needs-region", text: "", method: "region-required", confidence: null, uncertain: true, arabicCharacters: 0 };
 }
 
 export function joinExtractedPdfPages(pages) {

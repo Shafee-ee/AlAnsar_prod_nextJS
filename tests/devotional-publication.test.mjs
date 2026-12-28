@@ -20,6 +20,7 @@ const emulator = Boolean(firestoreHost && process.env.GCLOUD_PROJECT === project
 const options = { skip: !emulator };
 const database = await import("../src/lib/devotionalDatabase.js");
 const publication = await import("../src/lib/devotionalPublication.js");
+const { readPublishedDevotionalSnapshot } = await import("../src/lib/devotionalReads.js");
 const {
   DEVOTIONAL_AUDIT_COLLECTION,
   DEVOTIONAL_COLLECTION,
@@ -290,6 +291,34 @@ test("topic-only publication updates bilingual metadata without changing entries
   assert.equal(items.some((item) => item.contentId === unrelatedDraft.contentId), false);
   assert.equal(saved.topicMetadata.find((topic) => topic.topicId === "morning-adkar").labelEn, "Morning Remembrance");
   assert.equal((await topicRef.get()).data().publishedTopicRevision, 2);
+  const publicSnapshot = await readPublishedDevotionalSnapshot(db);
+  assert.equal(publicSnapshot.topics.find((topic) => topic.topicId === "morning-adkar").labelEn, "Morning Remembrance");
+  assert.equal(publicSnapshot.topics.find((topic) => topic.topicId === "morning-adkar").labelKn, "ಬೆಳಗಿನ ಸ್ಮರಣೆ");
+  assert.equal(publicSnapshot.entries.some((item) => item.contentId === unrelatedDraft.contentId), false);
+});
+
+test("failed topic metadata publication can retry and refresh the public snapshot without republishing entries", options, async () => {
+  const activeEntry = await create(content({ categoryId: "adkar", topicId: "morning-adkar", topicLabelEn: "Morning Adkar", topicLabelKn: "ಬೆಳಗಿನ ಅದ್ಕಾರ್", displayOrder: 1 }));
+  await publish(activeEntry.contentId, activeEntry.revisionId);
+  await generateDevotionalPublicationRelease(db, { actor: admin, operationId: "topic-retry-baseline" });
+  const topicRef = db.collection("devotional_topics").doc("morning-adkar");
+  await topicRef.update({ labelEn: "Morning Remembrance", labelKn: "ಬೆಳಗಿನ ಸ್ಮರಣೆ", topicRevision: 2 });
+  await assert.rejects(() => publication.publishDevotionalTopicChange(db, "morning-adkar", {
+    actor: admin, topicRevision: 2, operationId: "topic-metadata-first-attempt", failAfterItems: 1,
+  }), (error) => error.code === "FORCED_RELEASE_FAILURE");
+  assert.equal((await topicRef.get()).data().topicRevision, 2);
+  assert.notEqual((await topicRef.get()).data().publishedTopicRevision, 2);
+
+  const retried = await publication.publishDevotionalTopicChange(db, "morning-adkar", {
+    actor: admin, topicRevision: 2, operationId: "topic-metadata-retry",
+  });
+  assert.equal(retried.state, "active");
+  assert.equal((await topicRef.get()).data().publishedTopicRevision, 2);
+  const snapshot = await readPublishedDevotionalSnapshot(db);
+  assert.equal(snapshot.topics.find((topic) => topic.topicId === "morning-adkar").labelEn, "Morning Remembrance");
+  assert.equal(snapshot.entries.length, 1);
+  assert.equal(snapshot.entries[0].contentId, activeEntry.contentId);
+  assert.equal(snapshot.entries[0].approvedRevision, activeEntry.revisionId);
 });
 
 test("topic heading and order releases keep stable entry references and can roll back to historical metadata", options, async () => {

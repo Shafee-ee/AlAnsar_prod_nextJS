@@ -2,15 +2,40 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminDB } from "@/lib/firebaseAdmin";
 import { DEVOTIONAL_TOPIC_COLLECTION, hasDuplicateTopicName, validateTopic } from "@/lib/devotionalTopics";
 import { DevotionalDatabaseError } from "@/lib/devotionalDatabase";
-import { publishDevotionalTopicChange } from "@/lib/devotionalPublication";
+import {
+  DEVOTIONAL_CATALOG_COLLECTION,
+  DEVOTIONAL_CATALOG_CURRENT_ID,
+  DEVOTIONAL_RELEASE_COLLECTION,
+  publishDevotionalTopicChange,
+} from "@/lib/devotionalPublication";
 import { ROLE } from "@/lib/roles";
 import { readJson, withDevotionalAdmin } from "@/lib/devotionalAdmin";
 
 export const GET = withDevotionalAdmin([ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADMIN], async (request) => {
   const categoryId = new URL(request.url).searchParams.get("categoryId");
-  const snapshot = await adminDB.collection(DEVOTIONAL_TOPIC_COLLECTION).get();
+  const [snapshot, currentSnapshot] = await Promise.all([
+    adminDB.collection(DEVOTIONAL_TOPIC_COLLECTION).get(),
+    adminDB.collection(DEVOTIONAL_CATALOG_COLLECTION).doc(DEVOTIONAL_CATALOG_CURRENT_ID).get(),
+  ]);
+  let releaseTopics = null;
+  if (currentSnapshot.exists && currentSnapshot.data()?.releaseId) {
+    const releaseSnapshot = await adminDB.collection(DEVOTIONAL_RELEASE_COLLECTION).doc(currentSnapshot.data().releaseId).get();
+    if (releaseSnapshot.exists && Array.isArray(releaseSnapshot.data()?.topicMetadata)) {
+      releaseTopics = new Map(releaseSnapshot.data().topicMetadata.map((topic) => [topic.topicId, topic]));
+    }
+  }
   const topics = snapshot.docs.map((doc) => ({ topicId: doc.id, ...doc.data() }))
-    .map((topic) => ({ ...topic, pendingPublication: (topic.topicRevision ?? 1) !== (topic.publishedTopicRevision ?? 0) }))
+    .map((topic) => {
+      const released = releaseTopics?.get(topic.topicId);
+      const revisionPending = releaseTopics === null
+        && (topic.topicRevision ?? 1) !== (topic.publishedTopicRevision ?? 0);
+      const releasePending = released && (topic.active === false
+        || released.categoryId !== topic.categoryId
+        || released.labelEn !== topic.labelEn
+        || released.labelKn !== topic.labelKn
+        || released.displayOrder !== topic.displayOrder);
+      return { ...topic, pendingPublication: Boolean(revisionPending || releasePending) };
+    })
     .filter((topic) => !categoryId || topic.categoryId === categoryId)
     .filter((topic) => topic.active !== false || topic.pendingPublication)
     .sort((a, b) => a.categoryId.localeCompare(b.categoryId) || a.displayOrder - b.displayOrder || a.topicId.localeCompare(b.topicId));

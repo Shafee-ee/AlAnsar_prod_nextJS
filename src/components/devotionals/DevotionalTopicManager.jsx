@@ -4,14 +4,132 @@ import { useCallback, useEffect, useState } from "react";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
 import { DEVOTIONAL_CATEGORIES } from "@/lib/devotionalCategories";
 
-const blank = { topicId: "", categoryId: "adkar", labelEn: "", labelKn: "", displayOrder: "1" };
+const blank = (categoryId = DEVOTIONAL_CATEGORIES[0].id) => ({ topicId: "", categoryId, labelEn: "", labelKn: "", displayOrder: 1 });
+const messageOf = (body, fallback) => body?.error?.message || fallback;
+
+function nextTopicId(label, topics) {
+  const base = label.trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "topic";
+  let candidate = base;
+  let suffix = 2;
+  while (topics.some((topic) => topic.topicId === candidate)) candidate = `${base}-${suffix++}`;
+  return candidate;
+}
+
+function nextOrder(categoryId, topics) {
+  return Math.max(0, ...topics.filter((topic) => topic.categoryId === categoryId).map((topic) => Number(topic.displayOrder) || 0)) + 1;
+}
 
 export default function DevotionalTopicManager({ user }) {
-  const [topics, setTopics] = useState([]); const [form, setForm] = useState(blank); const [busy, setBusy] = useState(false); const [notice, setNotice] = useState(""); const [pending, setPending] = useState(null);
-  const load = useCallback(async () => { const response = await authenticatedFetch("/api/admin/devotionals/topics", {}, user); const body = await response.json(); if (!response.ok) throw new Error(body?.error?.message || "Topics could not be loaded."); setTopics(body.topics || []); }, [user]);
-  useEffect(() => { void load().catch((error) => setNotice(error.message)); }, [load]);
-  async function save(event) { event.preventDefault(); setBusy(true); setNotice(""); setPending(null); try { const editing = topics.some((topic) => topic.topicId === form.topicId); const response = await authenticatedFetch(editing ? `/api/admin/devotionals/topics/${encodeURIComponent(form.topicId)}` : "/api/admin/devotionals/topics", { method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, displayOrder: Number(form.displayOrder), expectedTopicRevision: form.topicRevision, operationId: `topic-${crypto.randomUUID()}` }) }, user); const body = await response.json(); if (!response.ok) { if (body?.error?.details?.topicRevision) setPending({ topicId: form.topicId, topicRevision: body.error.details.topicRevision }); throw new Error(body?.error?.message || body?.error?.code || "Topic could not be saved."); } setForm(blank); await load(); setNotice("Topic saved and published to the library."); } catch (error) { setNotice(error.message); } finally { setBusy(false); } }
-  async function retryTopicPublication(target = pending) { if (!target) return; setBusy(true); setNotice(""); try { const response = await authenticatedFetch(`/api/admin/devotionals/topics/${encodeURIComponent(target.topicId)}/publication`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topicRevision: target.topicRevision, operationId: `topic-retry-${crypto.randomUUID()}` }) }, user); const body = await response.json(); if (!response.ok) throw new Error(body?.error?.message || "Topic publication retry failed."); setPending(null); await load(); setNotice("Topic update is active in the published and offline library."); } catch (error) { setNotice(`${error.message} The saved topic remains available for another retry.`); } finally { setBusy(false); } }
-  async function remove(topic) { if (!window.confirm(`Delete “${topic.labelEn}”?`)) return; setBusy(true); setNotice(""); setPending(null); try { let response = await authenticatedFetch(`/api/admin/devotionals/topics/${encodeURIComponent(topic.topicId)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operationId: `topic-delete-${crypto.randomUUID()}` }) }, user); let body = await response.json(); if (response.status === 409 && body?.error?.code === "TOPIC_HAS_ENTRIES" && window.confirm(body.error.message)) { response = await authenticatedFetch(`/api/admin/devotionals/topics/${encodeURIComponent(topic.topicId)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmEntries: true, operationId: `topic-delete-${crypto.randomUUID()}` }) }, user); body = await response.json(); } if (!response.ok) { if (body?.error?.details?.topicRevision) setPending({ topicId: topic.topicId, topicRevision: body.error.details.topicRevision }); throw new Error(body?.error?.message || "Topic could not be deleted."); } await load(); setNotice("Topic removed from the published library. Entry history was retained."); } catch (error) { setNotice(error.message); } finally { setBusy(false); } }
-  return <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><h2 className="text-lg font-semibold">Topic management</h2><form onSubmit={save} className="mt-3 grid gap-3 md:grid-cols-5"><label className="text-sm">Category<select disabled={topics.some((topic) => topic.topicId === form.topicId)} className="mt-1 min-h-11 w-full rounded-lg border px-2" value={form.categoryId} onChange={(event) => setForm({ ...form, categoryId: event.target.value })}>{DEVOTIONAL_CATEGORIES.map((item) => <option value={item.id} key={item.id}>{item.labelEn}</option>)}</select></label><label className="text-sm">Topic ID<input className="mt-1 min-h-11 w-full rounded-lg border px-2" value={form.topicId} disabled={topics.some((topic) => topic.topicId === form.topicId)} onChange={(event) => setForm({ ...form, topicId: event.target.value })} required /></label><label className="text-sm">English<input className="mt-1 min-h-11 w-full rounded-lg border px-2" value={form.labelEn} onChange={(event) => setForm({ ...form, labelEn: event.target.value })} required /></label><label className="text-sm">Kannada<input className="mt-1 min-h-11 w-full rounded-lg border px-2" lang="kn" value={form.labelKn} onChange={(event) => setForm({ ...form, labelKn: event.target.value })} required /></label><label className="text-sm">Order<input className="mt-1 min-h-11 w-full rounded-lg border px-2" type="number" min="1" value={form.displayOrder} onChange={(event) => setForm({ ...form, displayOrder: event.target.value })} required /></label><div className="flex gap-2 md:col-span-5"><button disabled={busy} className="min-h-11 rounded-lg bg-gray-900 px-4 font-semibold text-white disabled:opacity-50">{topics.some((topic) => topic.topicId === form.topicId) ? "Save topic" : "Create topic"}</button>{form.labelEn && <button type="button" className="min-h-11 rounded-lg border px-4" onClick={() => setForm(blank)}>Clear</button>}</div></form>{pending && <button type="button" disabled={busy} onClick={() => void retryTopicPublication()} className="mt-3 min-h-11 rounded-lg border border-amber-500 px-4 font-semibold">Retry saved topic publication</button>}{notice && <p role="status" className="mt-3 rounded bg-blue-50 p-3 text-sm">{notice}</p>}<ul className="mt-4 divide-y border-y">{topics.map((topic) => <li key={topic.topicId} className="flex items-center gap-3 py-3"><span className="min-w-0 flex-1"><strong>{topic.labelEn}</strong> · <span lang="kn">{topic.labelKn}</span><small className="block text-gray-500">{topic.categoryId} · {topic.topicId} · order {topic.displayOrder}{topic.pendingPublication ? " · publication pending" : ""}</small></span>{topic.pendingPublication && <button type="button" disabled={busy} className="min-h-10 rounded border border-amber-500 px-3" onClick={() => void retryTopicPublication({ topicId: topic.topicId, topicRevision: topic.topicRevision })}>Retry publish</button>}{topic.active !== false && <><button type="button" className="min-h-10 rounded border px-3" onClick={() => setForm({ ...topic, displayOrder: String(topic.displayOrder) })}>Edit</button><button type="button" className="min-h-10 rounded border border-red-300 px-3 text-red-800" disabled={busy} onClick={() => void remove(topic)}>Delete</button></>}</li>)}</ul></section>;
+  const [topics, setTopics] = useState([]);
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+
+  const load = useCallback(async () => {
+    const response = await authenticatedFetch("/api/admin/devotionals/topics", {}, user);
+    const body = await response.json();
+    if (!response.ok) throw new Error(messageOf(body, "Topics could not be loaded."));
+    setTopics(body.topics || []);
+  }, [user]);
+
+  useEffect(() => { void load().catch((error) => setFeedback({ error: true, message: error.message })); }, [load]);
+
+  function reflectTopic(topic) {
+    setTopics((current) => [...current.filter((item) => item.topicId !== topic.topicId), topic]
+      .sort((left, right) => left.categoryId.localeCompare(right.categoryId) || left.displayOrder - right.displayOrder));
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    if (!form || busy) return;
+    setBusy(true);
+    setFeedback(null);
+    const editing = Boolean(form.topicRevision);
+    const topicId = editing ? form.topicId : nextTopicId(form.labelEn, topics);
+    const displayOrder = editing ? form.displayOrder : nextOrder(form.categoryId, topics);
+    const topic = { ...form, topicId, displayOrder, labelEn: form.labelEn.trim(), labelKn: form.labelKn.trim(), active: true };
+    try {
+      const response = await authenticatedFetch(editing ? `/api/admin/devotionals/topics/${encodeURIComponent(topicId)}` : "/api/admin/devotionals/topics", {
+        method: editing ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...topic, expectedTopicRevision: editing ? form.topicRevision : undefined, operationId: `topic-${crypto.randomUUID()}` }),
+      }, user);
+      const body = await response.json();
+      if (!response.ok) {
+        const savedRevision = body?.error?.details?.topicRevision;
+        if (Number.isSafeInteger(savedRevision)) {
+          reflectTopic({ ...topic, topicRevision: savedRevision, pendingPublication: true });
+          setForm(null);
+        }
+        throw new Error(messageOf(body, "Topic could not be saved."));
+      }
+      const revision = body.topicRevision || body.topic?.topicRevision || (form.topicRevision || 1);
+      reflectTopic({ ...topic, topicRevision: revision, publishedTopicRevision: revision, pendingPublication: false });
+      setForm(null);
+      setFeedback({ message: "Topic saved." });
+    } catch (error) {
+      setFeedback({ error: true, message: error.message || "Topic could not be saved." });
+    } finally { setBusy(false); }
+  }
+
+  async function retryTopicPublication(topic) {
+    if (busy) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const response = await authenticatedFetch(`/api/admin/devotionals/topics/${encodeURIComponent(topic.topicId)}/publication`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topicRevision: topic.topicRevision, operationId: `topic-retry-${crypto.randomUUID()}` }),
+      }, user);
+      const body = await response.json();
+      if (!response.ok) throw new Error(messageOf(body, "Topic publication failed."));
+      reflectTopic({ ...topic, publishedTopicRevision: body.topicRevision || topic.topicRevision, pendingPublication: false });
+      setFeedback({ message: "Topic saved." });
+    } catch (error) {
+      setFeedback({ error: true, message: error.message || "Topic publication failed. Retry when ready." });
+    } finally { setBusy(false); }
+  }
+
+  async function remove(topic) {
+    if (!window.confirm(`Delete “${topic.labelEn}”?`) || busy) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      let response = await authenticatedFetch(`/api/admin/devotionals/topics/${encodeURIComponent(topic.topicId)}`, {
+        method: "DELETE", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ operationId: `topic-delete-${crypto.randomUUID()}` }),
+      }, user);
+      let body = await response.json();
+      if (response.status === 409 && body?.error?.code === "TOPIC_HAS_ENTRIES" && window.confirm(body.error.message)) {
+        response = await authenticatedFetch(`/api/admin/devotionals/topics/${encodeURIComponent(topic.topicId)}`, {
+          method: "DELETE", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ confirmEntries: true, operationId: `topic-delete-${crypto.randomUUID()}` }),
+        }, user);
+        body = await response.json();
+      }
+      if (!response.ok) {
+        const savedRevision = body?.error?.details?.topicRevision;
+        if (Number.isSafeInteger(savedRevision)) reflectTopic({ ...topic, topicRevision: savedRevision, active: false, pendingPublication: true });
+        throw new Error(messageOf(body, "Topic could not be deleted."));
+      }
+      setTopics((current) => current.filter((item) => item.topicId !== topic.topicId));
+      setFeedback({ message: "Topic removed." });
+    } catch (error) {
+      setFeedback({ error: true, message: error.message || "Topic could not be deleted." });
+    } finally { setBusy(false); }
+  }
+
+  const activeTopics = topics.filter((topic) => topic.active !== false || topic.pendingPublication);
+  return <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Topics</h2><button type="button" onClick={() => setForm(blank())} className="min-h-10 rounded-lg bg-gray-900 px-4 text-sm font-semibold text-white">Add topic</button></div>
+    {feedback && <p role={feedback.error ? "alert" : "status"} className={`mt-3 rounded-lg p-3 text-sm ${feedback.error ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-900"}`}>{feedback.message}</p>}
+    {form && <form onSubmit={save} className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-2">
+      {!form.topicRevision && <label className="text-sm font-medium">Category<select className="mt-1 min-h-11 w-full rounded-lg border bg-white px-3" value={form.categoryId} onChange={(event) => setForm((current) => ({ ...current, categoryId: event.target.value }))}>{DEVOTIONAL_CATEGORIES.map((item) => <option value={item.id} key={item.id}>{item.labelEn}</option>)}</select></label>}
+      <label className="text-sm font-medium">English heading<input autoFocus className="mt-1 min-h-11 w-full rounded-lg border bg-white px-3" value={form.labelEn} onChange={(event) => setForm((current) => ({ ...current, labelEn: event.target.value }))} required /></label>
+      <label className="text-sm font-medium">Kannada heading<input lang="kn" className="mt-1 min-h-11 w-full rounded-lg border bg-white px-3" value={form.labelKn} onChange={(event) => setForm((current) => ({ ...current, labelKn: event.target.value }))} required /></label>
+      <div className="flex gap-2 md:col-span-2"><button disabled={busy} className="min-h-10 rounded-lg bg-gray-900 px-4 font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : form.topicRevision ? "Save" : "Add"}</button><button type="button" disabled={busy} className="min-h-10 rounded-lg border px-4" onClick={() => setForm(null)}>Cancel</button></div>
+    </form>}
+    <ul className="mt-4 divide-y border-y">{activeTopics.map((topic) => <li key={topic.topicId} className="flex items-center gap-3 py-3"><span className="min-w-0 flex-1"><strong>{topic.labelEn}</strong> · <span lang="kn">{topic.labelKn}</span><small className="block text-gray-500">{DEVOTIONAL_CATEGORIES.find((item) => item.id === topic.categoryId)?.labelEn}</small></span>{topic.pendingPublication && <button type="button" disabled={busy} className="min-h-10 rounded-lg border border-amber-500 px-3 text-sm font-semibold" onClick={() => void retryTopicPublication(topic)}>Retry</button>}{topic.active !== false && <><button type="button" className="min-h-10 rounded-lg border px-3" onClick={() => setForm({ ...topic })}>Edit</button><button type="button" className="min-h-10 rounded-lg border border-red-300 px-3 text-red-800" disabled={busy} onClick={() => void remove(topic)}>Delete</button></>}</li>)}</ul>
+  </section>;
 }

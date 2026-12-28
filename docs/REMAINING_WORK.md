@@ -1,5 +1,13 @@
 # AlAnsarWeekly remaining work
 
+## Topic edit, publication and public snapshot refresh — 28 December 2026
+
+Verified the existing end-to-end topic-only lifecycle: topic edits save a new topic revision, the topic API publishes a targeted metadata release, and the public app reads the current manifest then downloads and activates the new immutable snapshot on opening/synchronizing. The release updates the topic heading in the snapshot without changing the approved revisions of its devotional entries; admins do not need to publish individual duas or operate release snapshots.
+
+Mobile topic management now restores pending publications from the server topic list after reopening and offers a per-topic retry action. The retry targets that topic’s saved revision, so saved bilingual labels remain intact. Focused topic manager tests pass; publication tests now assert the refreshed public snapshot labels and a failed-publication retry that leaves the devotional entry revision unchanged. Firestore emulator-backed runtime cases are skipped in this environment because no local emulator or Firebase CLI is configured. `npm run build` passed with 154 generated pages; `git diff --check` passed. No production data was changed.
+
+Topic management on desktop and mobile is now list-first: admins see bilingual headings, then open a compact add/edit form; category is selected only when adding, while IDs and sort order stay internal. Successful saves update the visible list immediately. Publication retry appears on a topic only when the saved topic differs from the active release. The desktop API now compares visible topic metadata with the active release, so rollback or stale release metadata is flagged even when revision counters match; unused topics do not show a false pending state.
+
 ## Devotional administration fixes — 28 December 2026
 
 Implemented locally across desktop and mobile. Admin and Superadmin may permanently delete only never-published drafts and eligible archived entries; Ustaad remains excluded. Explicit confirmations, server-side transactional eligibility checks, publication-history protections and historical release-reference protections remain. Published entries have a clearly labelled “Remove from library” action backed by targeted unpublication; other active entries are archived and recoverable.

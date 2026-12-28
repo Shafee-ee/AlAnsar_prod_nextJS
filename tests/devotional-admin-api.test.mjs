@@ -62,6 +62,8 @@ before(async () => {
     rollback: await import("../src/app/api/admin/devotionals/releases/[releaseId]/rollback/route.js"),
     rebase: await import("../src/app/api/admin/devotionals/releases/rebase/route.js"),
     permanentDelete: await import("../src/app/api/admin/devotionals/permanent-delete/route.js"),
+    topics: await import("../src/app/api/admin/devotionals/topics/route.js"),
+    topic: await import("../src/app/api/admin/devotionals/topics/[topicId]/route.js"),
   };
 });
 
@@ -129,6 +131,36 @@ test("permanent deletion API allows Admin and Superadmin for eligible drafts, no
   assert.equal(superadminDelete.status, 200);
   const audit = await db.collection("devotional_audit").where("targetContentId", "==", draft.contentId).get();
   assert.equal(audit.docs.some((item) => item.data().event === "devotional_permanently_deleted"), true);
+});
+
+test("topic edit saves and publishes metadata, public snapshot refreshes, and manager detects active-release mismatch", options, async () => {
+  await request("initialize", "POST", { actor: "stage5b-admin" });
+  const topicId = "topic-lifecycle";
+  const createdTopic = await request("topics", "POST", { actor: "stage5b-admin", body: {
+    topicId, categoryId: "jalsa", labelEn: "Opening Topic", labelKn: "ಆರಂಭಿಕ ವಿಷಯ", displayOrder: 1, operationId: "topic-lifecycle-create",
+  } });
+  assert.equal(createdTopic.status, 201);
+  const entry = await create({ categoryId: "jalsa", topicId, topicLabelEn: "Opening Topic", topicLabelKn: "ಆರಂಭಿಕ ವಿಷಯ" });
+  const publishedEntry = await request("publication", "POST", { actor: "stage5b-admin", params: { contentId: entry.contentId }, body: {
+    action: "publish", expectedContentRevision: entry.revisionId, operationId: "topic-lifecycle-entry-publish",
+  } });
+  assert.equal(publishedEntry.status, 200);
+
+  const editedTopic = await request("topic", "PATCH", { actor: "stage5b-admin", params: { topicId }, body: {
+    expectedTopicRevision: 1, categoryId: "jalsa", labelEn: "Updated Topic", labelKn: "ನವೀಕರಿಸಿದ ವಿಷಯ", displayOrder: 1, operationId: "topic-lifecycle-edit",
+  } });
+  assert.equal(editedTopic.status, 200);
+  const publicReads = await import("../src/lib/devotionalReads.js");
+  const publicSnapshot = await publicReads.readPublishedDevotionalSnapshot(db);
+  assert.equal(publicSnapshot.topics.find((item) => item.topicId === topicId).labelEn, "Updated Topic");
+  assert.equal(publicSnapshot.topics.find((item) => item.topicId === topicId).labelKn, "ನವೀಕರಿಸಿದ ವಿಷಯ");
+  assert.equal(publicSnapshot.entries.find((item) => item.contentId === entry.contentId).approvedRevision, entry.revisionId);
+  const topicList = await request("topics", "GET", { actor: "stage5b-admin" });
+  assert.equal((await topicList.json()).topics.find((item) => item.topicId === topicId).pendingPublication, false);
+
+  await db.collection("devotional_topics").doc(topicId).update({ labelEn: "Older Topic" });
+  const mismatch = await request("topics", "GET", { actor: "stage5b-admin" });
+  assert.equal((await mismatch.json()).topics.find((item) => item.topicId === topicId).pendingPublication, true);
 });
 
 test("permanent deletion API preserves entries with published history or release references", options, async () => {

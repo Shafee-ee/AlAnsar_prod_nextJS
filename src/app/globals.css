@@ -769,3 +769,19 @@ html[lang="kn"] .app-container {
     animation: none;
   }
 }
+
+.al-rich-text-content > * + * {
+  margin-top: 0.75rem;
+}
+
+.al-rich-text-content h2,
+.al-rich-text-content h3 {
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.al-rich-text-content h2 { font-size: 1.2em; }
+.al-rich-text-content h3 { font-size: 1.08em; }
+.al-rich-text-content ul { list-style: disc; padding-inline-start: 1.5rem; }
+.al-rich-text-content ol { list-style: decimal; padding-inline-start: 1.5rem; }
+.al-rich-text-content li + li { margin-top: 0.3rem; }

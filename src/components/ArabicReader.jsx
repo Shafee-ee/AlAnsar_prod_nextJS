@@ -8,6 +8,7 @@ import { MobileBottomSheet } from "@/app/app/components/MobilePrimitives";
 import { clearDevotionalCounterTarget, getDevotionalCounterProgress, getVerifiedRepetitionCounts, incrementDevotionalCounter, resetDevotionalCounter, setDevotionalCounterHaptics, setDevotionalCounterTarget, undoDevotionalCounter } from "@/lib/devotionalCounter";
 import { deleteDevotionalReminder, localDevotionalDateKey, normalizeDevotionalReminder, readDevotionalReminders, setDevotionalReminderEnabled, upsertDevotionalReminder, writeDevotionalReminders } from "@/app/app/features/devotionals/devotionalReminders";
 import { requestDevotionalReminderPermission } from "@/app/app/features/devotionals/devotionalReminderNative";
+import RichTextContent from "@/components/rich-text/RichTextContent";
 
 export default function ArabicReader({ entry, categoryLabel, position, language, previous, next, onPrevious, onNext, state, updateState, isSaved, onToggleSaved, onBack }) {
   const [moreOpen, setMoreOpen] = useState(false);
@@ -164,7 +165,11 @@ export default function ArabicReader({ entry, categoryLabel, position, language,
         <div className="mt-3"><div className="flex items-center justify-between text-sm font-semibold"><label htmlFor="devotional-auto-scroll">{language === "kn" ? "ಸ್ವಯಂ ಸ್ಕ್ರೋಲ್" : "Auto-scroll"}</label><span>{Number(state.autoScrollSpeed) ? `${state.autoScrollSpeed}/5` : (language === "kn" ? "ಆಫ್" : "Off")}</span></div><input id="devotional-auto-scroll" type="range" min="0" max="5" step="1" value={Number(state.autoScrollSpeed) || 0} onChange={(event) => void updateState({ autoScrollSpeed: Number(event.target.value) })} className="mt-2 w-full accent-[var(--mobile-brand)]" /><p className="text-xs text-[var(--mobile-text-muted)]">{language === "kn" ? "ವೇಗ ಆಯ್ಕೆಮಾಡಿ; 0 ನಿಲ್ಲಿಸುತ್ತದೆ." : "Choose a speed; 0 stops scrolling."}</p></div>
       </div></details></div></div>}
     <div className={`px-4 py-8 sm:px-7 ${focusMode ? "min-h-[65dvh] py-12" : ""} ${counterVisible ? "pb-[calc(6rem+var(--app-nav-clearance))]" : ""}`}>
-      {Array.isArray(entry.moulidBlocks) && entry.moulidBlocks.length ? <StructuredContent blocks={entry.moulidBlocks} language={language} fontSize={fontSize} /> : <p dir="rtl" lang="ar" style={{ fontSize: `${fontSize}px` }} className="quran-arabic mx-auto max-w-3xl whitespace-pre-wrap text-right leading-[2.45]">{entry.textArabic}</p>}
+      {Array.isArray(entry.moulidBlocks) && entry.moulidBlocks.length ? <StructuredContent blocks={entry.moulidBlocks} language={language} fontSize={fontSize} /> : <div className="mx-auto max-w-3xl">
+        <RichTextContent document={entry.richTextArabic} text={entry.textArabic} direction="rtl" language="ar" fontSize={`${fontSize}px`} className="quran-arabic text-right leading-[2.45]" />
+        {language === "en" && entry.textEnglish && <section aria-label="English translation" className="mt-8 border-t border-current/15 pt-5 text-left leading-relaxed opacity-90"><h2 className="mb-2 text-sm font-semibold opacity-75">English translation</h2><RichTextContent document={entry.richTextEnglish} text={entry.textEnglish} direction="ltr" language="en" fontSize={`${Math.max(16, fontSize - 8)}px`} /></section>}
+        {language === "kn" && entry.textKannada && <section aria-label="Kannada translation" className="mt-8 border-t border-current/15 pt-5 text-left leading-relaxed opacity-90"><h2 className="mb-2 text-sm font-semibold opacity-75">ಕನ್ನಡ ಅನುವಾದ</h2><RichTextContent document={entry.richTextKannada} text={entry.textKannada} direction="ltr" language="kn" fontSize={`${Math.max(16, fontSize - 8)}px`} /></section>}
+      </div>}
       {entry.sourceReference && <p className="mx-auto mt-8 max-w-3xl border-t border-current/10 pt-4 text-xs opacity-75">{entry.sourceReference}</p>}
     </div>
     {message && <p aria-live="polite" className="border-t border-current/10 px-4 py-2 text-center text-xs">{message}</p>}

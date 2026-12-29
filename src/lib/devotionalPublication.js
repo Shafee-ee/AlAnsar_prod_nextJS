@@ -311,6 +311,9 @@ function canonicalDigestInput(items, categories, topics) {
         displayOrder: item.displayOrder,
         category: item.category,
       };
+      for (const field of ["textEnglish", "textKannada", "richTextArabic", "richTextEnglish", "richTextKannada"]) {
+        if (item[field] !== undefined && item[field] !== null) projected[field] = item[field];
+      }
       if (item.moulidBlocks != null) projected.moulidBlocks = item.moulidBlocks;
       // Preserve digests created before topic fields existed. New releases
       // include the bilingual topic labels only when the entry has a topic.
@@ -482,6 +485,11 @@ async function captureReleaseSource(db) {
       headingEn: revision.headingEn,
       headingKn: revision.headingKn,
       textArabic: revision.textArabic,
+      ...(revision.textEnglish === undefined ? {} : { textEnglish: revision.textEnglish }),
+      ...(revision.textKannada === undefined ? {} : { textKannada: revision.textKannada }),
+      ...(revision.richTextArabic === undefined ? {} : { richTextArabic: revision.richTextArabic }),
+      ...(revision.richTextEnglish === undefined ? {} : { richTextEnglish: revision.richTextEnglish }),
+      ...(revision.richTextKannada === undefined ? {} : { richTextKannada: revision.richTextKannada }),
       ...(revision.moulidBlocks == null ? {} : { moulidBlocks: revision.moulidBlocks }),
       sourceReference: revision.sourceReference ?? null,
       displayOrder: revision.displayOrder,
@@ -729,6 +737,11 @@ async function captureTargetedReleaseSource(db, targetedChange) {
       headingEn: revision.headingEn,
       headingKn: revision.headingKn,
       textArabic: revision.textArabic,
+      ...(revision.textEnglish === undefined ? {} : { textEnglish: revision.textEnglish }),
+      ...(revision.textKannada === undefined ? {} : { textKannada: revision.textKannada }),
+      ...(revision.richTextArabic === undefined ? {} : { richTextArabic: revision.richTextArabic }),
+      ...(revision.richTextEnglish === undefined ? {} : { richTextEnglish: revision.richTextEnglish }),
+      ...(revision.richTextKannada === undefined ? {} : { richTextKannada: revision.richTextKannada }),
       ...(revision.moulidBlocks == null ? {} : { moulidBlocks: revision.moulidBlocks }),
       sourceReference: revision.sourceReference ?? null,
       displayOrder: revision.displayOrder,

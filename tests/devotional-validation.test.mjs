@@ -18,6 +18,7 @@ import {
   validateLifecycleTransition,
   validateRevisionReferences,
 } from "../src/lib/devotionalValidation.js";
+import { normalizeDevotionalRichContent } from "../src/lib/richText.js";
 
 const revisionA = "rev_018f1a2b-3c4d-5e6f-8a9b-0c1d2e3f4a5b";
 const revisionB = "rev_118f1a2b-3c4d-5e6f-8a9b-0c1d2e3f4a5b";
@@ -60,6 +61,17 @@ test("preserves exact Arabic Unicode, whitespace and multiline content", () => {
   const candidate = entry({ textArabic });
   assert.equal(validateDevotionalEntry(candidate).valid, true);
   assert.equal(candidate.textArabic, textArabic);
+});
+
+test("validates Dua rich companions against synchronized plain Arabic and translated text", () => {
+  const richTextArabic = { type: "doc", content: [{ type: "paragraph", attrs: { direction: "rtl" }, content: [{ type: "text", text: "اللَّهُمَّ", marks: [{ type: "bold" }] }] }] };
+  const richTextEnglish = { type: "doc", content: [{ type: "paragraph", attrs: { direction: "ltr" }, content: [{ type: "text", text: "O Allah", marks: [{ type: "italic" }] }] }] };
+  const normalized = normalizeDevotionalRichContent({ textArabic: "out of date", textEnglish: "", textKannada: "", richTextArabic, richTextEnglish });
+  assert.equal(normalized.textArabic, "اللَّهُمَّ");
+  assert.equal(normalized.textEnglish, "O Allah");
+  assert.deepEqual(normalized.richTextArabic, richTextArabic);
+  assert.equal(validateDevotionalEntry(entry({ categoryId: "dua", ...normalized })).valid, true);
+  assert.equal(validateDevotionalEntry(entry({ categoryId: "dua", ...normalized, textArabic: "different" })).valid, false);
 });
 
 test("rejects empty Arabic content and invalid display orders", () => {

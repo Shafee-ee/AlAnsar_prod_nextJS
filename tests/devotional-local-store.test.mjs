@@ -14,6 +14,14 @@ test("published devotional snapshots validate their categories, IDs, ordering an
   assert.equal(DEVOTIONAL_LOCAL_DB, "alansar-devotional-library");
 });
 
+test("rich Dua snapshots retain synchronized companions while legacy plain entries remain valid", () => {
+  const richTextArabic = { type: "doc", content: [{ type: "paragraph", attrs: { direction: "rtl" }, content: [{ type: "text", text: "اللَّهُمَّ" }] }] };
+  const rich = snapshot({ entries: [{ ...snapshot().entries[0], textArabic: "اللَّهُمَّ", richTextArabic, textEnglish: "O Allah", richTextEnglish: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "O Allah" }] }] } }] });
+  assert.equal(validateDevotionalSnapshot(rich).entries[0].textEnglish, "O Allah");
+  assert.equal(validateDevotionalSnapshot(snapshot()).entries[0].textArabic, "اَلْحَمْدُ لِلَّهِ");
+  assert.throws(() => validateDevotionalSnapshot({ ...rich, entries: [{ ...rich.entries[0], textArabic: "altered" }] }), /rich devotional entry/);
+});
+
 test("invalid snapshots are rejected before local activation", () => {
   assert.throws(() => validateDevotionalSnapshot(snapshot({ contentCount: 2 })), /metadata/);
   assert.throws(() => validateDevotionalSnapshot(snapshot({ entries: [{ ...snapshot().entries[0], categoryId: "unknown" }] })), /entries/);

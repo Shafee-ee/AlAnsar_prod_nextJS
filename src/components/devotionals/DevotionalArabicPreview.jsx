@@ -1,4 +1,6 @@
-export default function DevotionalArabicPreview({ headingEn = "", headingKn = "", textArabic = "", headingId = "devotional-preview-heading", label = "Live preview", title = "Reader-facing content preview", statusLabel = "Not published" }) {
+import RichTextContent from "@/components/rich-text/RichTextContent";
+
+export default function DevotionalArabicPreview({ headingEn = "", headingKn = "", textArabic = "", richTextArabic, textEnglish = "", textKannada = "", richTextEnglish, richTextKannada, headingId = "devotional-preview-heading", label = "Live preview", title = "Reader-facing content preview", statusLabel = "Not published" }) {
   const hasArabic = textArabic.length > 0;
 
   return (
@@ -23,19 +25,14 @@ export default function DevotionalArabicPreview({ headingEn = "", headingKn = ""
         <div className="min-w-0 rounded-lg border border-white/80 bg-white px-4 py-5 sm:px-6 sm:py-7">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Arabic content</p>
           {hasArabic ? (
-            <p
-              className="mt-4 max-w-full whitespace-pre-wrap break-words text-2xl leading-[2.15] text-slate-950 [overflow-wrap:anywhere] sm:text-3xl"
-              dir="rtl"
-              lang="ar"
-              style={{ fontFamily: '"Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif' }}
-            >
-              {textArabic}
-            </p>
+            <RichTextContent document={richTextArabic} text={textArabic} direction="rtl" className="mt-4 max-w-full break-words text-2xl text-slate-950 [overflow-wrap:anywhere] sm:text-3xl" style={{ fontFamily: '"Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif' }} />
           ) : (
             <p className="mt-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600" role="status">
               Arabic content will appear here as you type.
             </p>
           )}
+          {textEnglish && <><p className="mt-5 text-xs font-semibold uppercase tracking-wide text-slate-500">English translation</p><RichTextContent document={richTextEnglish} text={textEnglish} direction="ltr" className="mt-2 max-w-full break-words text-base text-slate-900 [overflow-wrap:anywhere]" /></>}
+          {textKannada && <><p className="mt-5 text-xs font-semibold uppercase tracking-wide text-slate-500">Kannada translation</p><RichTextContent document={richTextKannada} text={textKannada} direction="ltr" className="mt-2 max-w-full break-words text-base text-slate-900 [overflow-wrap:anywhere]" /></>}
         </div>
       </div>
     </section>

@@ -88,6 +88,33 @@ test("creates a valid draft with immutable revision and audit records", options,
   assert.equal(audit.docs[0].data().actorUid, admin.uid);
 });
 
+test("persists rich Dua companions and synchronized plain fields in entries and revisions", options, async () => {
+  const richTextArabic = { type: "doc", content: [{ type: "paragraph", attrs: { direction: "rtl" }, content: [{ type: "text", text: "دُعَاء", marks: [{ type: "bold" }] }] }] };
+  const richTextEnglish = { type: "doc", content: [{ type: "paragraph", attrs: { direction: "ltr" }, content: [{ type: "text", text: "First translation" }] }] };
+  const created = await create(content({ categoryId: "dua", textArabic: "old", textEnglish: "old English", richTextArabic, richTextEnglish }));
+  let saved = await getDevotionalEntry(db, created.contentId);
+  assert.equal(saved.textArabic, "دُعَاء");
+  assert.equal(saved.textEnglish, "First translation");
+  assert.deepEqual(saved.richTextArabic, richTextArabic);
+  const firstRevision = await db.collection(DEVOTIONAL_COLLECTION).doc(created.contentId).collection("revisions").doc(created.revisionId).get();
+  assert.equal(firstRevision.data().textEnglish, "First translation");
+  assert.deepEqual(firstRevision.data().richTextEnglish, richTextEnglish);
+
+  const richTextKannada = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "ಕನ್ನಡ ಅರ್ಥ" }] }] };
+  const updated = await updateDevotionalEntry(db, created.contentId, {
+    textEnglish: "stale plain value",
+    textKannada: "stale Kannada",
+    richTextEnglish: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Updated translation" }] }] },
+    richTextKannada,
+  }, { actor: admin, expectedContentRevision: created.revisionId });
+  saved = await getDevotionalEntry(db, created.contentId);
+  assert.equal(saved.textEnglish, "Updated translation");
+  assert.equal(saved.textKannada, "ಕನ್ನಡ ಅರ್ಥ");
+  assert.deepEqual(saved.richTextKannada, richTextKannada);
+  const nextRevision = await db.collection(DEVOTIONAL_COLLECTION).doc(created.contentId).collection("revisions").doc(updated.revisionId).get();
+  assert.equal(nextRevision.data().textKannada, "ಕನ್ನಡ ಅರ್ಥ");
+});
+
 test("rejects invalid content before any database write", options, async () => {
   await assert.rejects(() => create(content({ categoryId: "quran" })), (error) => error.code === "INVALID_CONTENT");
   assert.equal((await db.collection(DEVOTIONAL_COLLECTION).get()).empty, true);

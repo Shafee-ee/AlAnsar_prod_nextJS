@@ -1,4 +1,5 @@
 import { validateMoulidBlocks } from "./devotionalStructure.js";
+import { richTextDocumentToPlainText, validateRichTextDocument } from "./richText.js";
 
 export const DEVOTIONAL_LOCAL_DB = "alansar-devotional-library";
 export const DEVOTIONAL_LOCAL_VERSION = 1;
@@ -39,6 +40,11 @@ export function validateDevotionalSnapshot(snapshot) {
       || typeof entry.headingEn !== "string" || typeof entry.headingKn !== "string" || typeof entry.textArabic !== "string"
       || !Number.isInteger(entry.displayOrder) || entry.displayOrder < 1) throw new Error("The devotional entries are invalid");
     if (entry.moulidBlocks !== undefined && (!['moulid', 'qasida-baith', 'aurad', 'rathib-mala'].includes(entry.categoryId) || !validateMoulidBlocks(entry.moulidBlocks).valid)) throw new Error("The structured devotional entry is invalid");
+    for (const [plainField, richField] of [["textArabic", "richTextArabic"], ["textEnglish", "richTextEnglish"], ["textKannada", "richTextKannada"]]) {
+      if (entry[plainField] !== undefined && typeof entry[plainField] !== "string") throw new Error("The rich devotional entry is invalid");
+      if (entry[richField] === undefined) continue;
+      if (!validateRichTextDocument(entry[richField]).valid || richTextDocumentToPlainText(entry[richField]) !== (entry[plainField] || "")) throw new Error("The rich devotional entry is invalid");
+    }
     if (previousOrder && (previousOrder.categoryId === entry.categoryId && previousOrder.order > entry.displayOrder)) throw new Error("The devotional ordering is invalid");
     ids.add(entry.contentId);
     previousOrder = { categoryId: entry.categoryId, order: entry.displayOrder };

@@ -59,7 +59,7 @@ function publicCategories(categories) {
 }
 
 function publicItems(items) {
-  return items.map(({ contentId, approvedRevision, categoryId, topicId, topicLabelEn, topicLabelKn, headingEn, headingKn, textArabic, moulidBlocks, displayOrder, sourceReference }) => ({
+  return items.map(({ contentId, approvedRevision, categoryId, topicId, topicLabelEn, topicLabelKn, headingEn, headingKn, textArabic, textEnglish, textKannada, richTextArabic, richTextEnglish, richTextKannada, moulidBlocks, displayOrder, sourceReference }) => ({
     contentId,
     approvedRevision,
     categoryId,
@@ -67,6 +67,11 @@ function publicItems(items) {
     headingEn,
     headingKn,
     textArabic,
+    ...(textEnglish === undefined ? {} : { textEnglish }),
+    ...(textKannada === undefined ? {} : { textKannada }),
+    ...(richTextArabic === undefined ? {} : { richTextArabic }),
+    ...(richTextEnglish === undefined ? {} : { richTextEnglish }),
+    ...(richTextKannada === undefined ? {} : { richTextKannada }),
     ...(moulidBlocks === undefined ? {} : { moulidBlocks }),
     displayOrder,
     ...(sourceReference == null ? {} : { sourceReference }),

@@ -15,6 +15,7 @@ import {
 import { DEVOTIONAL_CATEGORY_IDS, devotionalCategoryById } from "./devotionalCategories.js";
 import { BASE_DEVOTIONAL_TOPICS, DEVOTIONAL_TOPIC_COLLECTION } from "./devotionalTopics.js";
 import { validateMoulidBlocks } from "./devotionalStructure.js";
+import { normalizeDevotionalRichContent } from "./richText.js";
 
 export const DEVOTIONAL_COLLECTION = "devotionals";
 export const DEVOTIONAL_CATEGORY_COLLECTION = "devotional_categories";
@@ -30,6 +31,11 @@ const EDITABLE_FIELDS = Object.freeze([
   "headingEn",
   "headingKn",
   "textArabic",
+  "textEnglish",
+  "textKannada",
+  "richTextArabic",
+  "richTextEnglish",
+  "richTextKannada",
   "moulidBlocks",
   "sourceReference",
   "displayOrder",
@@ -94,6 +100,11 @@ function validationError(result) {
   );
 }
 
+function normalizedRichContent(input) {
+  try { return normalizeDevotionalRichContent(input); }
+  catch (error) { throw new DevotionalDatabaseError(error.message || "Rich devotional content is invalid", 400, "INVALID_RICH_TEXT"); }
+}
+
 function entryContent(input) {
   const content = {
     categoryId: input?.categoryId,
@@ -103,6 +114,11 @@ function entryContent(input) {
     headingEn: input?.headingEn,
     headingKn: input?.headingKn,
     textArabic: input?.textArabic,
+    ...(Object.hasOwn(input || {}, "textEnglish") ? { textEnglish: input.textEnglish } : {}),
+    ...(Object.hasOwn(input || {}, "textKannada") ? { textKannada: input.textKannada } : {}),
+    ...(Object.hasOwn(input || {}, "richTextArabic") ? { richTextArabic: input.richTextArabic } : {}),
+    ...(Object.hasOwn(input || {}, "richTextEnglish") ? { richTextEnglish: input.richTextEnglish } : {}),
+    ...(Object.hasOwn(input || {}, "richTextKannada") ? { richTextKannada: input.richTextKannada } : {}),
     sourceReference: input?.sourceReference ?? null,
     displayOrder: input?.displayOrder,
   };
@@ -123,6 +139,11 @@ function revisionData({ revisionId, contentId, entry, actor, action, importId = 
     headingEn: entry.headingEn,
     headingKn: entry.headingKn,
     textArabic: entry.textArabic,
+    ...(entry.textEnglish === undefined ? {} : { textEnglish: entry.textEnglish }),
+    ...(entry.textKannada === undefined ? {} : { textKannada: entry.textKannada }),
+    ...(entry.richTextArabic === undefined ? {} : { richTextArabic: entry.richTextArabic }),
+    ...(entry.richTextEnglish === undefined ? {} : { richTextEnglish: entry.richTextEnglish }),
+    ...(entry.richTextKannada === undefined ? {} : { richTextKannada: entry.richTextKannada }),
     ...(entry.moulidBlocks == null ? {} : { moulidBlocks: entry.moulidBlocks }),
     sourceReference: entry.sourceReference ?? null,
     displayOrder: entry.displayOrder,
@@ -162,6 +183,11 @@ function publicEntryData(entry) {
     headingEn: entry.headingEn,
     headingKn: entry.headingKn,
     textArabic: entry.textArabic,
+    ...(entry.textEnglish === undefined ? {} : { textEnglish: entry.textEnglish }),
+    ...(entry.textKannada === undefined ? {} : { textKannada: entry.textKannada }),
+    ...(entry.richTextArabic === undefined ? {} : { richTextArabic: entry.richTextArabic }),
+    ...(entry.richTextEnglish === undefined ? {} : { richTextEnglish: entry.richTextEnglish }),
+    ...(entry.richTextKannada === undefined ? {} : { richTextKannada: entry.richTextKannada }),
     ...(entry.moulidBlocks == null ? {} : { moulidBlocks: entry.moulidBlocks }),
     sourceReference: entry.sourceReference ?? null,
     displayOrder: entry.displayOrder,
@@ -284,7 +310,7 @@ export async function createDevotionalDraft(dbValue, input, actorValue, { import
   }
   const contentId = requestedContentId || createDevotionalContentId();
   const revisionId = createDevotionalRevisionId();
-  const base = entryContent(input);
+  const base = normalizedRichContent(entryContent(input));
   const candidate = {
     ...base,
     contentId,
@@ -530,7 +556,8 @@ export async function updateDevotionalEntry(dbValue, contentId, changes, {
   const actor = assertActor(actorValue);
   assertContentId(contentId);
   assertRevisionId(expectedContentRevision);
-  assertEditableChanges(changes);
+  const normalizedChanges = normalizedRichContent(changes);
+  assertEditableChanges(normalizedChanges);
   const newRevisionId = createDevotionalRevisionId();
   const entryRef = db.collection(DEVOTIONAL_COLLECTION).doc(contentId);
   const auditRef = db.collection(DEVOTIONAL_AUDIT_COLLECTION).doc();
@@ -548,7 +575,7 @@ export async function updateDevotionalEntry(dbValue, contentId, changes, {
         actualContentRevision: current.contentRevision,
       });
     }
-    if (noChanges(current, changes)) {
+    if (noChanges(current, normalizedChanges)) {
       result = { unchanged: true, entry: readEntry(snapshot) };
       return;
     }
@@ -556,20 +583,20 @@ export async function updateDevotionalEntry(dbValue, contentId, changes, {
     const next = {
       ...current,
       ...Object.fromEntries(EDITABLE_FIELDS
-        .filter((field) => Object.prototype.hasOwnProperty.call(changes, field))
-        .map((field) => [field, changes[field] === undefined && field === "sourceReference" ? null : changes[field]])),
+        .filter((field) => Object.prototype.hasOwnProperty.call(normalizedChanges, field))
+        .map((field) => [field, normalizedChanges[field] === undefined && field === "sourceReference" ? null : normalizedChanges[field]])),
       contentId,
       contentRevision: newRevisionId,
       publishedRevision: current.publishedRevision ?? null,
-      sourceFingerprint: devotionalFingerprint({ ...current, ...changes }),
+      sourceFingerprint: devotionalFingerprint({ ...current, ...normalizedChanges }),
     };
     const validation = validateDevotionalEntry(next, { requireIdentity: true, requireRevisions: true });
     if (!validation.valid) throw validationError(validation);
 
     transaction.update(entryRef, {
       ...Object.fromEntries(EDITABLE_FIELDS
-        .filter((field) => Object.prototype.hasOwnProperty.call(changes, field))
-        .map((field) => [field, changes[field] === undefined && field === "sourceReference" ? null : changes[field]])),
+        .filter((field) => Object.prototype.hasOwnProperty.call(normalizedChanges, field))
+        .map((field) => [field, normalizedChanges[field] === undefined && field === "sourceReference" ? null : normalizedChanges[field]])),
       contentRevision: newRevisionId,
       sourceFingerprint: next.sourceFingerprint,
       updatedAt: FieldValue.serverTimestamp(),
@@ -590,7 +617,7 @@ export async function updateDevotionalEntry(dbValue, contentId, changes, {
       details: {
         previousRevision: current.contentRevision,
         publishedRevision: current.publishedRevision ?? null,
-        changedFields: EDITABLE_FIELDS.filter((field) => Object.prototype.hasOwnProperty.call(changes, field)),
+        changedFields: EDITABLE_FIELDS.filter((field) => Object.prototype.hasOwnProperty.call(normalizedChanges, field)),
       },
     }));
     result = { unchanged: false, contentId, revisionId: newRevisionId };

@@ -10,6 +10,7 @@ import { useAppLanguage } from "../../AppLanguageContext";
 import MobileAccountGate from "../account/MobileAccountGate";
 import { MobileBackButton } from "../../components/MobilePrimitives";
 import MoulidStructuredEditor from "@/components/devotionals/MoulidStructuredEditor";
+import RichTextEditor from "@/components/rich-text/RichTextEditor";
 
 const copy = {
   en: {
@@ -20,7 +21,7 @@ const copy = {
   },
 };
 
-const blankEntry = (categoryId) => ({ categoryId, topicId: "", topicLabelEn: "", topicLabelKn: "", headingEn: "", headingKn: "", textArabic: "", moulidBlocks: undefined, sourceReference: "", displayOrder: "1" });
+const blankEntry = (categoryId) => ({ categoryId, topicId: "", topicLabelEn: "", topicLabelKn: "", headingEn: "", headingKn: "", textArabic: "", textEnglish: "", textKannada: "", richTextArabic: null, richTextEnglish: null, richTextKannada: null, moulidBlocks: undefined, sourceReference: "", displayOrder: "1" });
 const blankTopic = (categoryId) => ({ topicId: "", categoryId, labelEn: "", labelKn: "", displayOrder: "1" });
 const messageOf = (body, fallback) => body?.error?.message || body?.message || fallback;
 const operationId = (prefix) => `${prefix}-${crypto.randomUUID()}`;
@@ -149,7 +150,7 @@ function ManageDevotionalsContent({ session }) {
         if (Number.isSafeInteger(body?.error?.details?.topicRevision)) setPendingTopic({ topicId: item.topicId, topicRevision: body.error.details.topicRevision });
         throw new Error(messageOf(body, t.error));
       }
-      setEditor({ contentId: item.contentId, revision: body.contentRevision, status: body.status, original: body, form: { categoryId: body.categoryId || categoryId, topicId: body.topicId || "", topicLabelEn: body.topicLabelEn || "", topicLabelKn: body.topicLabelKn || "", headingEn: body.headingEn || "", headingKn: body.headingKn || "", textArabic: body.textArabic || "", moulidBlocks: body.moulidBlocks, sourceReference: body.sourceReference || "", displayOrder: String(body.displayOrder || 1) } });
+      setEditor({ contentId: item.contentId, revision: body.contentRevision, status: body.status, original: body, form: { categoryId: body.categoryId || categoryId, topicId: body.topicId || "", topicLabelEn: body.topicLabelEn || "", topicLabelKn: body.topicLabelKn || "", headingEn: body.headingEn || "", headingKn: body.headingKn || "", textArabic: body.textArabic || "", textEnglish: body.textEnglish || "", textKannada: body.textKannada || "", richTextArabic: body.richTextArabic || null, richTextEnglish: body.richTextEnglish || null, richTextKannada: body.richTextKannada || null, moulidBlocks: body.moulidBlocks, sourceReference: body.sourceReference || "", displayOrder: String(body.displayOrder || 1) } });
       setNotice("");
     } catch (caught) { setError(caught.message || t.error); }
     finally { setBusy(false); }
@@ -329,7 +330,11 @@ function ManageDevotionalsContent({ session }) {
         <div className="flex items-end gap-2"><label className="block min-w-0 flex-1 text-sm font-semibold">{t.topic}<select className={fieldClass} value={editor.form.topicId} onChange={(event) => { const found = topics.find((item) => item.topicId === event.target.value); setEditor((current) => ({ ...current, form: { ...current.form, topicId: event.target.value, topicLabelEn: found?.labelEn || "", topicLabelKn: found?.labelKn || "" } })); }}><option value="">{t.none}</option>{topics.filter((item) => item.categoryId === editor.form.categoryId && item.active !== false).map((item) => <option key={item.topicId} value={item.topicId}>{item.labelEn} · {item.labelKn}</option>)}</select></label><button type="button" className={`${secondaryClass} shrink-0 px-3`} onClick={() => { setTopicManagerOpen(true); setTopicForm({ ...blankTopic(editor.form.categoryId), forEntry: true }); }}>+ {t.createTopic}</button></div>
         <label className="block text-sm font-semibold">{t.headingEn}<input className={fieldClass} value={editor.form.headingEn} onChange={(event) => updateEntry("headingEn", event.target.value)} /></label>
         <label className="block text-sm font-semibold">{t.headingKn}<input lang="kn" className={fieldClass} value={editor.form.headingKn} onChange={(event) => updateEntry("headingKn", event.target.value)} /></label>
-        {["moulid", "qasida-baith", "aurad", "rathib-mala"].includes(editor.form.categoryId) ? <MoulidStructuredEditor mobile textArabic={editor.form.textArabic} moulidBlocks={editor.form.moulidBlocks} language={language} onTextArabicChange={(value) => updateEntry("textArabic", value)} onMoulidBlocksChange={(value) => updateEntry("moulidBlocks", value)} /> : <label className="block text-sm font-semibold">{t.arabic}<textarea dir="rtl" lang="ar" rows={5} className={`${fieldClass} resize-y py-3 text-right font-serif text-lg leading-9`} value={editor.form.textArabic} onChange={(event) => updateEntry("textArabic", event.target.value)} /></label>}
+        {["moulid", "qasida-baith", "aurad", "rathib-mala"].includes(editor.form.categoryId) ? <MoulidStructuredEditor mobile textArabic={editor.form.textArabic} moulidBlocks={editor.form.moulidBlocks} language={language} onTextArabicChange={(value) => updateEntry("textArabic", value)} onMoulidBlocksChange={(value) => updateEntry("moulidBlocks", value)} /> : editor.form.categoryId === "dua" ? <>
+          <RichTextEditor label={t.arabic} required defaultDirection="rtl" value={editor.form.textArabic} document={editor.form.richTextArabic} onChange={({ document, text }) => setEditor((current) => ({ ...current, form: { ...current.form, textArabic: text, richTextArabic: document } }))} />
+          <RichTextEditor label={language === "kn" ? "ಇಂಗ್ಲಿಷ್ ಅನುವಾದ" : "English translation"} defaultDirection="ltr" value={editor.form.textEnglish} document={editor.form.richTextEnglish} onChange={({ document, text }) => setEditor((current) => ({ ...current, form: { ...current.form, textEnglish: text, richTextEnglish: document } }))} />
+          <RichTextEditor label={language === "kn" ? "ಕನ್ನಡ ಅನುವಾದ" : "Kannada translation"} defaultDirection="ltr" value={editor.form.textKannada} document={editor.form.richTextKannada} onChange={({ document, text }) => setEditor((current) => ({ ...current, form: { ...current.form, textKannada: text, richTextKannada: document } }))} />
+        </> : <label className="block text-sm font-semibold">{t.arabic}<textarea dir="rtl" lang="ar" rows={5} className={`${fieldClass} resize-y py-3 text-right font-serif text-lg leading-9`} value={editor.form.textArabic} onChange={(event) => updateEntry("textArabic", event.target.value)} /></label>}
         <label className="block text-sm font-semibold">{t.reference}<input className={fieldClass} value={editor.form.sourceReference} onChange={(event) => updateEntry("sourceReference", event.target.value)} /></label>
         <label className="block text-sm font-semibold">{t.order}<input type="number" min="1" className={fieldClass} value={editor.form.displayOrder} onChange={(event) => updateEntry("displayOrder", event.target.value)} /><span className="mt-1 block text-xs font-normal text-[var(--mobile-text-muted)]">{t.displayOrderHint} {suggestion}</span></label>
       </div>

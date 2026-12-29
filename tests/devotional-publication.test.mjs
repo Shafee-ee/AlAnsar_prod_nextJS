@@ -154,6 +154,23 @@ test("generates a complete immutable release with category metadata, counts, ord
   assert.deepEqual((await activePointer()).releaseId, result.releaseId);
 });
 
+test("rich Dua documents and translations survive release and public snapshot projection", options, async () => {
+  const richTextArabic = { type: "doc", content: [{ type: "paragraph", attrs: { direction: "rtl" }, content: [{ type: "text", text: "دُعَاء", marks: [{ type: "bold" }] }] }] };
+  const richTextEnglish = { type: "doc", content: [{ type: "paragraph", attrs: { direction: "ltr", textAlign: "center" }, content: [{ type: "text", text: "Meaning" }] }] };
+  const created = await create(content({ categoryId: "dua", textArabic: "دُعَاء", textEnglish: "Meaning", richTextArabic, richTextEnglish, displayOrder: 1 }));
+  await publish(created.contentId, created.revisionId);
+  const generated = await generateDevotionalPublicationRelease(db, { actor: admin, operationId: "release-rich-dua-1" });
+  const released = (await releaseItems(generated.releaseId)).find((item) => item.contentId === created.contentId);
+  assert.deepEqual(released.richTextArabic, richTextArabic);
+  assert.equal(released.textEnglish, "Meaning");
+  assert.deepEqual(released.richTextEnglish, richTextEnglish);
+  const snapshot = await readPublishedDevotionalSnapshot(db);
+  const entry = snapshot.entries.find((item) => item.contentId === created.contentId);
+  assert.deepEqual(entry.richTextArabic, richTextArabic);
+  assert.equal(entry.textEnglish, "Meaning");
+  assert.deepEqual(entry.richTextEnglish, richTextEnglish);
+});
+
 test("release uses approved revisions and does not expose unapproved edits from another entry", options, async () => {
   const first = await create(content({ displayOrder: 1 }));
   const second = await create(content({ categoryId: "dua", displayOrder: 1 }));

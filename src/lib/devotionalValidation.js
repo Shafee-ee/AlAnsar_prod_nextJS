@@ -5,6 +5,7 @@ import {
   devotionalCategoryById,
 } from "./devotionalCategories.js";
 import { validateMoulidBlocks } from "./devotionalStructure.js";
+import { richTextDocumentToPlainText, validateRichTextDocument } from "./richText.js";
 
 export const DEVOTIONAL_SCHEMA_VERSION = 1;
 export const DEVOTIONAL_CONTENT_ID_PREFIX = "dv_";
@@ -160,6 +161,15 @@ export function validateDevotionalEntry(entry, { requireIdentity = false, requir
   if (!isNonEmptyString(entry.headingEn)) errors.push("headingEn must be a non-empty string");
   if (!isNonEmptyString(entry.headingKn)) errors.push("headingKn must be a non-empty string");
   if (!isNonEmptyString(entry.textArabic)) errors.push("textArabic must be a non-empty string");
+  for (const field of ["textEnglish", "textKannada"]) {
+    if (entry[field] !== undefined && typeof entry[field] !== "string") errors.push(`${field} must be a string`);
+  }
+  for (const [plainField, richField] of [["textArabic", "richTextArabic"], ["textEnglish", "richTextEnglish"], ["textKannada", "richTextKannada"]]) {
+    if (entry[richField] === undefined || entry[richField] === null) continue;
+    const richValidation = validateRichTextDocument(entry[richField]);
+    if (!richValidation.valid) errors.push(...richValidation.errors.map((message) => `${richField}: ${message}`));
+    else if (richTextDocumentToPlainText(entry[richField]) !== entry[plainField]) errors.push(`${richField} must match ${plainField}`);
+  }
   if (!isPositiveInteger(entry.displayOrder)) errors.push("displayOrder must be a positive integer");
   if (entry.moulidBlocks !== undefined && entry.moulidBlocks !== null) {
     if (!["moulid", "qasida-baith", "aurad", "rathib-mala"].includes(entry.categoryId)) errors.push("moulidBlocks are only supported for structured devotional categories");
@@ -225,7 +235,7 @@ function duplicateDetectionValue(value) {
 }
 
 export function devotionalFingerprintInput(entry) {
-  return JSON.stringify({
+  const input = {
     categoryId: entry?.categoryId ?? "",
     headingEn: duplicateDetectionValue(entry?.headingEn).toLocaleLowerCase("en-US"),
     headingKn: duplicateDetectionValue(entry?.headingKn),
@@ -233,7 +243,11 @@ export function devotionalFingerprintInput(entry) {
     // never changed or replaced with this normalized representation.
     textArabic: duplicateDetectionValue(entry?.textArabic),
     sourceReference: duplicateDetectionValue(entry?.sourceReference),
-  });
+  };
+  for (const field of ["textEnglish", "textKannada", "richTextArabic", "richTextEnglish", "richTextKannada"]) {
+    if (entry?.[field] !== undefined && entry?.[field] !== null) input[field] = entry[field];
+  }
+  return JSON.stringify(input);
 }
 
 export function devotionalFingerprint(entry) {

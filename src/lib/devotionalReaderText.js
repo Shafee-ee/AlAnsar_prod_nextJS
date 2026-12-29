@@ -1,4 +1,8 @@
 export function devotionalReaderText(entry, language = "en") {
+  if (entry?.categoryId === "dua") {
+    const translation = language === "kn" ? entry.textKannada : entry.textEnglish;
+    return [entry.textArabic || "", translation || ""].filter(Boolean).join("\n\n");
+  }
   if (!Array.isArray(entry?.moulidBlocks) || !entry.moulidBlocks.length) return entry?.textArabic || "";
   const lines = [];
   let previousChapter = null;

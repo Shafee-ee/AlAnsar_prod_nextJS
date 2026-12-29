@@ -31,7 +31,7 @@ export const POST = withDevotionalAdmin([ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADMI
   if (sourceMetadata && !isValidDevotionalPdfSourceMetadata(sourceMetadata)) {
     return Response.json({ error: { code: "INVALID_SOURCE_METADATA", message: "The PDF source information is invalid." } }, { status: 400 });
   }
-  const allowed = ["categoryId", "topicId", "topicLabelEn", "topicLabelKn", "headingEn", "headingKn", "textArabic", "moulidBlocks", "sourceReference", "displayOrder"];
+  const allowed = ["categoryId", "topicId", "topicLabelEn", "topicLabelKn", "headingEn", "headingKn", "textArabic", "textEnglish", "textKannada", "richTextArabic", "richTextEnglish", "richTextKannada", "moulidBlocks", "sourceReference", "displayOrder"];
   const input = Object.fromEntries(allowed
     .filter((field) => Object.prototype.hasOwnProperty.call(body, field))
     .map((field) => [field, body[field]]));

@@ -93,13 +93,13 @@ export default function DevotionalLibrary() {
     if (state.libraryScrollY > 0) requestAnimationFrame(() => window.scrollTo({ top: state.libraryScrollY, behavior: "auto" }));
   }, [state, status.loading]);
 
-  const results = useMemo(() => search.trim() ? entries.filter((entry) => `${entry.headingEn} ${entry.headingKn} ${entry.textArabic}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).slice(0, 8) : [], [entries, search]);
+  const results = useMemo(() => search.trim() ? entries.filter((entry) => `${entry.headingEn} ${entry.headingKn} ${entry.textArabic} ${entry.textEnglish || ""} ${entry.textKannada || ""}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).slice(0, 8) : [], [entries, search]);
   const selectedTopics = useMemo(() => topics.filter((topic) => topic.categoryId === selectedCategoryId && topic.active !== false).sort((a, b) => a.displayOrder - b.displayOrder), [selectedCategoryId, topics]);
   const categoryEntries = useMemo(() => entries
     .filter((entry) => selectedCategoryId === "saved" ? savedSet.has(entry.contentId) : entry.categoryId === selectedCategoryId)
     .filter((entry) => selectedCategoryId === "saved" || (!savedOnly || savedSet.has(entry.contentId)))
     .filter((entry) => selectedCategoryId === "saved" || selectedTopicId === "all" || entry.topicId === selectedTopicId)
-    .filter((entry) => !categorySearch.trim() || `${entry.headingEn} ${entry.headingKn} ${entry.textArabic}`.toLocaleLowerCase().includes(categorySearch.trim().toLocaleLowerCase())),
+    .filter((entry) => !categorySearch.trim() || `${entry.headingEn} ${entry.headingKn} ${entry.textArabic} ${entry.textEnglish || ""} ${entry.textKannada || ""}`.toLocaleLowerCase().includes(categorySearch.trim().toLocaleLowerCase())),
   [categorySearch, entries, savedOnly, savedSet, selectedCategoryId, selectedTopicId]);
   const routineEntries = useMemo(() => buildDevotionalRoutineEntries({ entries, reminders: reminderState.reminders, progressById: state.devotionalProgressById, dailyTargetsById: routinePreferences.dailyTargetsById, todayKey }), [entries, reminderState.reminders, routinePreferences.dailyTargetsById, state.devotionalProgressById, todayKey]);
 

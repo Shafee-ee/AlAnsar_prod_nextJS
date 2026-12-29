@@ -1,5 +1,6 @@
 import { validateMoulidBlocks } from "./devotionalStructure.js";
 import { richTextDocumentToPlainText, validateRichTextDocument } from "./richText.js";
+import { DEVOTIONAL_CATEGORIES, canonicalDevotionalCategoryId } from "./devotionalCategories.js";
 
 export const DEVOTIONAL_LOCAL_DB = "alansar-devotional-library";
 export const DEVOTIONAL_LOCAL_VERSION = 1;
@@ -39,7 +40,7 @@ export function validateDevotionalSnapshot(snapshot) {
     if (!entry || typeof entry.contentId !== "string" || ids.has(entry.contentId) || !categories.has(entry.categoryId)
       || typeof entry.headingEn !== "string" || typeof entry.headingKn !== "string" || typeof entry.textArabic !== "string"
       || !Number.isInteger(entry.displayOrder) || entry.displayOrder < 1) throw new Error("The devotional entries are invalid");
-    if (entry.moulidBlocks !== undefined && (!['moulid', 'qasida-baith', 'aurad', 'rathib-mala'].includes(entry.categoryId) || !validateMoulidBlocks(entry.moulidBlocks).valid)) throw new Error("The structured devotional entry is invalid");
+    if (entry.moulidBlocks !== undefined && (!['adkar', 'moulid', 'qasida-baith', 'aurad', 'rathib-mala'].includes(entry.categoryId) || !validateMoulidBlocks(entry.moulidBlocks).valid)) throw new Error("The structured devotional entry is invalid");
     for (const [plainField, richField] of [["textArabic", "richTextArabic"], ["textEnglish", "richTextEnglish"], ["textKannada", "richTextKannada"]]) {
       if (entry[plainField] !== undefined && typeof entry[plainField] !== "string") throw new Error("The rich devotional entry is invalid");
       if (entry[richField] === undefined) continue;
@@ -52,6 +53,24 @@ export function validateDevotionalSnapshot(snapshot) {
   if (snapshot.entries.length !== snapshot.contentCount || typeof snapshot.contentDigest !== "string") throw new Error("The devotional release metadata is invalid");
   if (snapshot.topics !== undefined && (!Array.isArray(snapshot.topics) || snapshot.topics.some((topic) => !topic || typeof topic.topicId !== "string" || !categories.has(topic.categoryId) || typeof topic.labelEn !== "string" || typeof topic.labelKn !== "string" || !Number.isInteger(topic.displayOrder) || topic.displayOrder < 1))) throw new Error("The devotional topics are invalid");
   return snapshot;
+}
+
+export function normalizeLegacyDevotionalSnapshot(snapshot) {
+  if (!snapshot) return snapshot;
+  const entries = snapshot.entries.map((entry) => ({ ...entry, categoryId: canonicalDevotionalCategoryId(entry.categoryId) }));
+  const topics = snapshot.topics?.map((topic) => ({
+    ...topic,
+    categoryId: canonicalDevotionalCategoryId(topic.categoryId),
+    ...(topic.topicId === "quranic" && topic.categoryId === "dua" ? { labelKn: "ಕುರ್‌ಆನಿನ ದುಆಗಳು" } : {}),
+  }));
+  const categoryCounts = Object.fromEntries(DEVOTIONAL_CATEGORIES.map((category) => [category.id, entries.filter((entry) => entry.categoryId === category.id).length]));
+  return {
+    ...snapshot,
+    categories: DEVOTIONAL_CATEGORIES.map((category) => ({ categoryId: category.id, labelEn: category.labelEn, labelKn: category.labelKn, displayOrder: category.order, active: true })),
+    entries,
+    ...(topics === undefined ? {} : { topics }),
+    categoryCounts,
+  };
 }
 
 export async function readLocalDevotionalSnapshot() {

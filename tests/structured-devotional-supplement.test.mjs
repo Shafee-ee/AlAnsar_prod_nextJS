@@ -16,6 +16,7 @@ test("mapping keeps bilingual headings, source reference, chapters, Arabic rows 
   const dataset = readStructuredSupplement();
   for (const work of dataset.structuredWorkCandidates) {
     const mapped = mapStructuredWork(work);
+    assert.equal(mapped.categoryId, work.categoryKey === "aurad" ? "adkar" : work.categoryKey);
     assert.equal(mapped.headingEn, work.headingEn);
     assert.equal(mapped.headingKn, work.headingKn);
     assert.equal(mapped.sourceReference, work.sourceReference);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validateDevotionalSnapshot, DEVOTIONAL_LOCAL_DB, toggleSavedDevotionalId } from "../src/lib/devotionalLocalStore.js";
+import { validateDevotionalSnapshot, normalizeLegacyDevotionalSnapshot, DEVOTIONAL_LOCAL_DB, toggleSavedDevotionalId } from "../src/lib/devotionalLocalStore.js";
 
 function snapshot(overrides = {}) {
   const categories = Array.from({ length: 11 }, (_, index) => ({ categoryId: `category-${index}`, labelEn: `Category ${index}`, labelKn: `ವರ್ಗ ${index}`, displayOrder: index + 1, active: true }));
@@ -35,4 +35,24 @@ test("local devotional bookmarks toggle by stable content ID without disturbing 
   assert.deepEqual(toggleSavedDevotionalId(saved, "dv_three"), ["dv_one", "dv_two", "dv_three"]);
   assert.deepEqual(toggleSavedDevotionalId(null, "dv_one"), ["dv_one"]);
   assert.deepEqual(toggleSavedDevotionalId(saved, ""), saved);
+});
+
+test("legacy Aurad snapshots normalize to Adkar while preserving content and bookmark IDs", () => {
+  const legacy = {
+    schemaVersion: 1,
+    releaseId: "release_legacy",
+    releaseNumber: 1,
+    contentCount: 1,
+    contentDigest: "legacy-digest",
+    categories: [{ categoryId: "aurad", labelEn: "Aurad", labelKn: "ಔರಾದ್", displayOrder: 4, active: true }, ...Array.from({ length: 10 }, (_, index) => ({ categoryId: `other-${index}`, labelEn: `Other ${index}`, labelKn: `ಇತರೆ ${index}`, displayOrder: index + 5, active: true }))],
+    entries: [{ contentId: "dv_aurad", approvedRevision: "rev_aurad", categoryId: "aurad", headingEn: "Entry", headingKn: "ಬರಹ", textArabic: "اللَّهُمَّ", displayOrder: 1, moulidBlocks: [{ type: "prose", text: "اللَّهُمَّ" }] }],
+    topics: [{ topicId: "quranic", categoryId: "dua", labelEn: "Quranic duas", labelKn: "ಕುರ್‌ಆನಿನ ದುವಾಗಳು", displayOrder: 1, active: true }],
+  };
+  const normalized = normalizeLegacyDevotionalSnapshot(legacy);
+  assert.equal(normalized.entries[0].contentId, "dv_aurad");
+  assert.equal(normalized.entries[0].categoryId, "adkar");
+  assert.deepEqual(normalized.entries[0].moulidBlocks, legacy.entries[0].moulidBlocks);
+  assert.equal(normalized.topics[0].labelKn, "ಕುರ್‌ಆನಿನ ದುಆಗಳು");
+  assert.equal(normalized.categories.length, 11);
+  assert.equal(normalized.categoryCounts.adkar, 1);
 });

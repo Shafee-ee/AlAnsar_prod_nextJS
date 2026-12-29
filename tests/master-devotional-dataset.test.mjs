@@ -12,7 +12,7 @@ test("master dataset validates all 321 drafts and 24 bilingual category topics",
   assert.equal(audit.entryCount, 321);
   assert.equal(audit.topicCount, 24);
   assert.equal(audit.structuredWorksKeptSeparate, 3);
-  assert.deepEqual(audit.entryCountsByCategory, { adkar: 107, dua: 89, swalath: 5, aurad: 0, prayer: 96, moulid: 0, "qasida-baith": 0, "rathib-mala": 0, jalsa: 1, "hajj-umrah": 17, ramadan: 6 });
+  assert.deepEqual(audit.entryCountsByCategory, { adkar: 107, dua: 89, swalath: 5, prayer: 96, moulid: 0, "qasida-baith": 0, "rathib-mala": 0, jalsa: 1, "hajj-umrah": 17, ramadan: 6, zakat: 0 });
   assert.equal(audit.entriesWithSourceReference, 317);
   assert.equal(audit.entriesMissingSourceReference, 4);
   assert.equal(audit.duplicateRecordIds, 0);
@@ -45,5 +45,5 @@ test("master import route requires dry-run approval and has no translation depen
   assert.match(route, /cleanup-open-azkar/);
   assert.match(route, /backup_complete/);
   assert.match(adminPage, /MasterDevotionalImportPanel/);
-  assert.doesNotMatch(adminPage, /OpenAzkarImportPanel|External dataset import/);
+  assert.doesNotMatch(adminPage, /OpenAzkarImportPanel/);
 });

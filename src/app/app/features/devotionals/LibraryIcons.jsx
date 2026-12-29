@@ -19,7 +19,7 @@ export const libraryIconById = Object.freeze({
   adkar: "adkar.svg",
   dua: "dua.svg",
   swalath: "swalath.svg",
-  aurad: "aurad.svg",
+  zakat: "zakat.svg",
   prayer: "prayer.svg",
   moulid: "moulid.svg",
   "qasida-baith": "qasida-baith.svg",

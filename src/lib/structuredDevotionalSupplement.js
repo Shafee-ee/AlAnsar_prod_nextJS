@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import supplement from "../../AlAnsar_Structured_Devotionals_Supplement_v1.json" with { type: "json" };
 import { validateDevotionalEntry } from "./devotionalValidation.js";
+import { canonicalDevotionalCategoryId } from "./devotionalCategories.js";
 
 export const STRUCTURED_SUPPLEMENT_SOURCE = "structured-devotionals-supplement-v1";
 export const STRUCTURED_SUPPLEMENT_VERSION = "structured-supplement-v1";
@@ -76,7 +77,9 @@ export function mapStructuredWork(record) {
     }
   }
   return {
-    categoryId: record.categoryKey,
+    // Keep the source category in the stable topic namespace while assigning
+    // new entries to the canonical category. Source IDs and block content stay intact.
+    categoryId: canonicalDevotionalCategoryId(record.categoryKey),
     topicId: structuredSupplementTopicId(record.categoryKey, record.topicKey),
     topicLabelEn: record.topicLabelEn,
     topicLabelKn: record.topicLabelKn,
@@ -103,7 +106,7 @@ export function auditStructuredSupplement(value = supplement) {
     const validation = validateDevotionalEntry(mapping);
     errors.push(...validation.errors.map((error) => `${work.recordId}: ${error}`));
     rowCount += (work.chapters || []).reduce((chapterTotal, chapter) => chapterTotal + (chapter.sections || []).reduce((sectionTotal, section) => sectionTotal + (section.rows || []).length, 0), 0);
-    return { recordId: work.recordId, headingEn: work.headingEn, headingKn: work.headingKn, categoryId: work.categoryKey, topicId: mapping.topicId, chapters: work.chapters?.length || 0, blocks: mapping.moulidBlocks.length, rows: (work.chapters || []).reduce((n, c) => n + (c.sections || []).reduce((m, s) => m + (s.rows || []).length, 0), 0), mapped: mapping };
+    return { recordId: work.recordId, headingEn: work.headingEn, headingKn: work.headingKn, categoryId: mapping.categoryId, sourceCategoryId: work.categoryKey, topicId: mapping.topicId, chapters: work.chapters?.length || 0, blocks: mapping.moulidBlocks.length, rows: (work.chapters || []).reduce((n, c) => n + (c.sections || []).reduce((m, s) => m + (s.rows || []).length, 0), 0), mapped: mapping };
   });
   return { valid: errors.length === 0 && works.length === 8, errors: works.length === 8 ? errors : [...errors, `Expected 8 eligible structured works; found ${works.length}`], workCount: works.length, rowCount, withheldCount: value?.withheldStructuredWorkCandidates?.length || 0, acquisitionQueueExcluded: value?.sourceAcquisitionQueue?.length || 0, topicCount: value?.topics?.length || 0, mappedWorks, digest: structuredSupplementDigest(value) };
 }

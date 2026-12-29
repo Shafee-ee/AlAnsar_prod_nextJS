@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { DEVOTIONAL_CATEGORIES } from "./devotionalCategories.js";
+import { isKnownDevotionalCategoryId, canonicalDevotionalCategoryId } from "./devotionalCategories.js";
 
 export const DEVOTIONAL_TOPIC_COLLECTION = "devotional_topics";
 
@@ -11,8 +11,8 @@ export const BASE_DEVOTIONAL_TOPICS = Object.freeze([
   ["dua", "eating", "Eating", "ಊಟ"],
   ["dua", "toilet", "Toilet", "ಶೌಚಾಲಯ"],
   ["dua", "sleeping", "Sleeping", "ನಿದ್ರೆ"],
+  ["dua", "quranic", "Quranic duas", "ಕುರ್‌ಆನಿನ ದುಆಗಳು"],
   ["swalath", "general-swalath", "General Swalath", "ಸಾಮಾನ್ಯ ಸ್ವಲಾತ್"],
-  ["aurad", "general-aurad", "General Aurad", "ಸಾಮಾನ್ಯ ಔರಾದ್"],
   ["prayer", "general-prayer", "General Prayer", "ಸಾಮಾನ್ಯ ಪ್ರಾರ್ಥನೆ"],
   ["moulid", "general-moulid", "General Moulid", "ಸಾಮಾನ್ಯ ಮೌಲಿದ್"],
   ["qasida-baith", "general-qasida-baith", "General Qasida / Baith", "ಸಾಮಾನ್ಯ ಖಸೀದ / ಬೈತ್"],
@@ -35,12 +35,19 @@ export async function readActiveDevotionalTopicMetadata(db) {
   const snapshot = await db.collection(DEVOTIONAL_TOPIC_COLLECTION).get();
   return snapshot.docs.map((doc) => ({ topicId: doc.id, ...doc.data() }))
     .filter((topic) => topic.active !== false)
-    .map(({ topicId, categoryId, labelEn, labelKn, displayOrder }) => ({ topicId, categoryId, labelEn, labelKn, displayOrder, active: true }))
+    .map(({ topicId, categoryId, labelEn, labelKn, displayOrder }) => ({
+      topicId,
+      categoryId: canonicalDevotionalCategoryId(categoryId),
+      labelEn,
+      labelKn: categoryId === "dua" && topicId === "quranic" ? "ಕುರ್‌ಆನಿನ ದುಆಗಳು" : labelKn,
+      displayOrder,
+      active: true,
+    }))
     .sort((left, right) => left.categoryId.localeCompare(right.categoryId) || left.displayOrder - right.displayOrder || left.topicId.localeCompare(right.topicId));
 }
 
 export function validateTopic(input) {
-  if (!input || !DEVOTIONAL_CATEGORIES.some((category) => category.id === input.categoryId)
+  if (!input || !isKnownDevotionalCategoryId(input.categoryId)
     || typeof input.topicId !== "string" || !/^[a-z0-9][a-z0-9_-]{0,80}$/.test(input.topicId)
     || typeof input.labelEn !== "string" || !input.labelEn.trim()
     || typeof input.labelKn !== "string" || !input.labelKn.trim()
@@ -61,7 +68,7 @@ export function duplicateTopicNameHeadings(topics, candidate, excludedTopicId = 
   const kannada = topicNameKey(candidate?.labelKn);
   const matches = topics.filter((topic) => topic.topicId !== excludedTopicId
     && topic.active !== false
-    && topic.categoryId === candidate?.categoryId);
+    && canonicalDevotionalCategoryId(topic.categoryId) === canonicalDevotionalCategoryId(candidate?.categoryId));
   return [
     ...(english && matches.some((topic) => topicNameKey(topic.labelEn) === english) ? ["English"] : []),
     ...(kannada && matches.some((topic) => topicNameKey(topic.labelKn) === kannada) ? ["Kannada"] : []),

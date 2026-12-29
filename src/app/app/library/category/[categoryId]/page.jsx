@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useAppLanguage } from "../../../AppLanguageContext";
 import { useAppearance } from "../../../AppearanceContext";
-import { DEVOTIONAL_CATEGORIES } from "../../../../../lib/devotionalCategories";
+import { DEVOTIONAL_CATEGORIES, canonicalDevotionalCategoryId } from "../../../../../lib/devotionalCategories";
 import { toggleSavedDevotionalId } from "../../../../../lib/devotionalLocalStore";
 import { useDevotionalLibrary } from "../../../features/devotionals/useDevotionalLibrary";
 import { devotionalCopy } from "../../../features/devotionals/devotionalCopy";
@@ -17,7 +17,8 @@ export default function DevotionalCategoryPage() {
   const { language } = useAppLanguage();
   const { theme } = useAppearance();
   const t = devotionalCopy[language];
-  const { categoryId } = useParams();
+  const params = useParams();
+  const categoryId = canonicalDevotionalCategoryId(params.categoryId);
   const category = DEVOTIONAL_CATEGORIES.find((item) => item.id === categoryId);
   const { entries, topics: allTopics, state, updateState, status } = useDevotionalLibrary();
   const [search, setSearch] = useState("");
@@ -26,9 +27,9 @@ export default function DevotionalCategoryPage() {
   const iconFile = category ? libraryIconById[category.id] : null;
   const savedIds = Array.isArray(state.savedDevotionalIds) ? state.savedDevotionalIds : [];
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
-  const topics = useMemo(() => allTopics.filter((topic) => topic.categoryId === categoryId && topic.active !== false), [allTopics, categoryId]);
+  const topics = useMemo(() => allTopics.filter((topic) => canonicalDevotionalCategoryId(topic.categoryId) === categoryId && topic.active !== false), [allTopics, categoryId]);
   const visible = useMemo(() => entries.filter((entry) => (
-    entry.categoryId === categoryId
+    canonicalDevotionalCategoryId(entry.categoryId) === categoryId
     && (!savedOnly || savedSet.has(entry.contentId))
     && (selectedTopic === "all" || entry.topicId === selectedTopic)
     && (!search.trim() || `${entry.headingEn} ${entry.headingKn}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))

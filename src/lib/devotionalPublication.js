@@ -10,7 +10,7 @@ import {
   validateDevotionalEntry,
   validateLifecycleTransition,
 } from "./devotionalValidation.js";
-import { DEVOTIONAL_CATEGORY_IDS } from "./devotionalCategories.js";
+import { DEVOTIONAL_CATEGORIES, DEVOTIONAL_CATEGORY_IDS, canonicalDevotionalCategoryId, devotionalCategoryById } from "./devotionalCategories.js";
 import { topicsUsedByPublishedItems } from "./devotionalReleaseTopicFilter.js";
 import { readActiveDevotionalTopicMetadata, DEVOTIONAL_TOPIC_COLLECTION } from "./devotionalTopics.js";
 import {
@@ -23,6 +23,22 @@ export const DEVOTIONAL_RELEASE_COLLECTION = "devotional_publication_releases";
 export const DEVOTIONAL_CATALOG_COLLECTION = "devotional_catalog";
 export const DEVOTIONAL_OPERATION_COLLECTION = "devotional_publication_operations";
 export const DEVOTIONAL_CATALOG_STATE_ID = "state";
+
+function canonicalCategoryMetadata(categorySnapshots) {
+  const docs = new Map(categorySnapshots.filter((snapshot) => snapshot.exists).map((snapshot) => [snapshot.id, snapshot.data()]));
+  return DEVOTIONAL_CATEGORIES.map((category) => ({
+    categoryId: category.id,
+    labelEn: category.labelEn,
+    labelKn: category.labelKn,
+    displayOrder: category.order,
+    active: docs.get(category.id)?.active === true,
+  }));
+}
+
+function canonicalReleaseItem(item) {
+  const categoryId = canonicalDevotionalCategoryId(item.categoryId);
+  return { ...item, categoryId, category: devotionalCategoryById(categoryId) };
+}
 export const DEVOTIONAL_CATALOG_CURRENT_ID = "current";
 export const DEVOTIONAL_RELEASE_BATCH_LIMIT = 400;
 
@@ -454,13 +470,7 @@ async function captureReleaseSource(db) {
   if (categorySnapshots.some((snapshot) => !snapshot.exists)) {
     throw new DevotionalDatabaseError("All devotional categories must be initialized before release generation", 409, "CATEGORIES_NOT_INITIALIZED");
   }
-  const categories = categorySnapshots.map((snapshot) => ({
-    categoryId: snapshot.id,
-    labelEn: snapshot.data().labelEn,
-    labelKn: snapshot.data().labelKn,
-    displayOrder: snapshot.data().displayOrder,
-    active: snapshot.data().active === true,
-  }));
+  const categories = canonicalCategoryMetadata(categorySnapshots);
   const entriesSnapshot = await db.collection(DEVOTIONAL_COLLECTION).where("status", "==", DEVOTIONAL_STATUS.PUBLISHED).get();
   const entries = entriesSnapshot.docs.map((snapshot) => ({ id: snapshot.id, ...snapshot.data() }));
   const categoryMap = new Map(categories.map((category) => [category.categoryId, category]));
@@ -473,12 +483,13 @@ async function captureReleaseSource(db) {
     if (revision.contentId !== entry.contentId || revision.revisionId !== entry.publishedRevision) {
       throw new DevotionalDatabaseError("Approved revision reference is inconsistent", 409, "REVISION_MISMATCH", { contentId: entry.contentId });
     }
-    const category = categoryMap.get(revision.categoryId);
+    const categoryId = canonicalDevotionalCategoryId(revision.categoryId);
+    const category = categoryMap.get(categoryId);
     if (!category) throw new DevotionalDatabaseError("Approved revision references an unknown category", 409, "CATEGORY_NOT_FOUND", { contentId: entry.contentId });
     const item = {
       contentId: entry.contentId,
       approvedRevision: entry.publishedRevision,
-      categoryId: revision.categoryId,
+      categoryId,
       topicId: revision.topicId ?? null,
       topicLabelEn: revision.topicLabelEn ?? null,
       topicLabelKn: revision.topicLabelKn ?? null,
@@ -678,30 +689,27 @@ async function captureTargetedReleaseSource(db, targetedChange) {
     if (!activeReleaseSnapshot.exists || activeReleaseSnapshot.data().state !== "active") {
       throw new DevotionalDatabaseError("The active devotional release is unavailable", 409, "ACTIVE_RELEASE_UNAVAILABLE", { retryable: true });
     }
-    categories = activeReleaseSnapshot.data().categoryMetadata;
-    if (!Array.isArray(categories) || categories.length !== DEVOTIONAL_CATEGORY_IDS.length) {
+    const legacyCategories = activeReleaseSnapshot.data().categoryMetadata;
+    if (!Array.isArray(legacyCategories) || legacyCategories.length !== DEVOTIONAL_CATEGORY_IDS.length) {
       throw new DevotionalDatabaseError("The active devotional release has incomplete category metadata", 409, "ACTIVE_RELEASE_INVALID");
     }
     const itemSnapshot = await activeReleaseRef.collection("items").get();
     items = itemSnapshot.docs.map((doc) => ({ contentId: doc.id, ...doc.data() }));
     const orderedBaseline = sortDevotionalEntries(items);
     if (orderedBaseline.length !== current.contentCount
-      || devotionalReleaseDigest(orderedBaseline, categories, activeReleaseSnapshot.data().topicMetadata) !== current.contentDigest) {
+      || devotionalReleaseDigest(orderedBaseline, legacyCategories, activeReleaseSnapshot.data().topicMetadata) !== current.contentDigest) {
       throw new DevotionalDatabaseError("The active devotional release failed integrity validation", 409, "ACTIVE_RELEASE_INVALID");
     }
-    items = orderedBaseline;
+    const categorySnapshots = await Promise.all(DEVOTIONAL_CATEGORY_IDS.map((id) => db.collection("devotional_categories").doc(id).get()));
+    if (categorySnapshots.some((snapshot) => !snapshot.exists)) throw new DevotionalDatabaseError("All devotional categories must be initialized before publication", 409, "CATEGORIES_NOT_INITIALIZED");
+    categories = canonicalCategoryMetadata(categorySnapshots);
+    items = orderedBaseline.map(canonicalReleaseItem);
   } else {
     const categorySnapshots = await Promise.all(DEVOTIONAL_CATEGORY_IDS.map((id) => db.collection("devotional_categories").doc(id).get()));
     if (categorySnapshots.some((snapshot) => !snapshot.exists)) {
       throw new DevotionalDatabaseError("All devotional categories must be initialized before publication", 409, "CATEGORIES_NOT_INITIALIZED");
     }
-    categories = categorySnapshots.map((snapshot) => ({
-      categoryId: snapshot.id,
-      labelEn: snapshot.data().labelEn,
-      labelKn: snapshot.data().labelKn,
-      displayOrder: snapshot.data().displayOrder,
-      active: snapshot.data().active === true,
-    }));
+    categories = canonicalCategoryMetadata(categorySnapshots);
   }
 
   const byContentId = new Map(items.map((item) => [item.contentId, item]));
@@ -725,12 +733,13 @@ async function captureTargetedReleaseSource(db, targetedChange) {
     if (revision.contentId !== targetedChange.contentId || revision.revisionId !== targetedChange.targetRevision) {
       throw new DevotionalDatabaseError("The approved devotional revision reference is inconsistent", 409, "REVISION_MISMATCH");
     }
-    const category = categories.find((item) => item.categoryId === revision.categoryId);
+    const categoryId = canonicalDevotionalCategoryId(revision.categoryId);
+    const category = categories.find((item) => item.categoryId === categoryId);
     if (!category) throw new DevotionalDatabaseError("Approved revision references an unknown category", 409, "CATEGORY_NOT_FOUND");
     const item = {
       contentId: target.contentId,
       approvedRevision: targetedChange.targetRevision,
-      categoryId: revision.categoryId,
+      categoryId,
       topicId: revision.topicId ?? null,
       topicLabelEn: revision.topicLabelEn ?? null,
       topicLabelKn: revision.topicLabelKn ?? null,

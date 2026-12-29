@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { activateLocalDevotionalSnapshot, hasDevotionalIndexedDb, readLocalDevotionalSnapshot, readLocalDevotionalState, validateDevotionalSnapshot, writeLocalDevotionalState } from "../../../../lib/devotionalLocalStore";
+import { activateLocalDevotionalSnapshot, hasDevotionalIndexedDb, normalizeLegacyDevotionalSnapshot, readLocalDevotionalSnapshot, readLocalDevotionalState, validateDevotionalSnapshot, writeLocalDevotionalState } from "../../../../lib/devotionalLocalStore";
 
 const DEFAULT_READER_STATE = { entryId: null, fontSize: 26, background: "white", textColor: "ink", savedDevotionalIds: [], selectedCategoryId: null, selectedTopicId: "all", savedOnly: false, categorySearch: "", search: "", searchOpen: false, libraryScrollY: 0 };
 
@@ -15,7 +15,7 @@ export function useDevotionalLibrary() {
   const loadLocal = useCallback(async () => {
     if (!hasDevotionalIndexedDb()) return;
     const [localSnapshot, localState] = await Promise.all([readLocalDevotionalSnapshot(), readLocalDevotionalState()]);
-    if (localSnapshot) { validateDevotionalSnapshot(localSnapshot); snapshotRef.current = localSnapshot; setSnapshot(localSnapshot); setStatus((current) => ({ ...current, loading: false, syncedAt: localSnapshot.syncedAt || null })); }
+    if (localSnapshot) { const compatibleSnapshot = normalizeLegacyDevotionalSnapshot(localSnapshot); validateDevotionalSnapshot(compatibleSnapshot); snapshotRef.current = compatibleSnapshot; setSnapshot(compatibleSnapshot); setStatus((current) => ({ ...current, loading: false, syncedAt: compatibleSnapshot.syncedAt || null })); }
     if (localState) {
       const next = { ...DEFAULT_READER_STATE, ...localState, savedDevotionalIds: Array.isArray(localState.savedDevotionalIds) ? localState.savedDevotionalIds : [] };
       stateRef.current = next;

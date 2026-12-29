@@ -12,7 +12,7 @@ const [categories, webEditor, mobileEditor, structured, desktopList] = await Pro
 
 test("the real website Moulid category selection mounts visible structured editing and preview", () => {
   assert.match(categories, /id: "moulid", labelEn: "Moulid"/);
-  assert.match(webEditor, /\["moulid", "qasida-baith", "aurad", "rathib-mala"\]\.includes\(form\.categoryId\)\s*\?\s*<MoulidStructuredEditor/);
+  assert.match(webEditor, /isStructuredMoulidCategory\(form\.categoryId, form\.moulidBlocks\)\s*\?\s*<MoulidStructuredEditor/);
   assert.match(structured, /data-testid="moulid-structured-editor"/);
   assert.match(structured, /parseMoulidText\(textArabic \|\| ""\)/);
   assert.match(structured, /Live reader preview/);
@@ -20,7 +20,7 @@ test("the real website Moulid category selection mounts visible structured editi
 });
 
 test("mobile Moulid form mounts the same structured editor", () => {
-  assert.match(mobileEditor, /\["moulid", "qasida-baith", "aurad", "rathib-mala"\]\.includes\(editor\.form\.categoryId\)\s*\?\s*<MoulidStructuredEditor mobile/);
+  assert.match(mobileEditor, /isStructuredMoulidCategory\(editor\.form\.categoryId, editor\.form\.moulidBlocks\)\s*\?\s*<MoulidStructuredEditor mobile/);
 });
 
 test("desktop and mobile keep existing edits open, support save and targeted publication, and expose removal safely", () => {
@@ -38,14 +38,14 @@ test("desktop and mobile keep existing edits open, support save and targeted pub
 
 test("website and mobile topic selectors offer bilingual category topics and use the existing topic API", () => {
   assert.match(webEditor, /devotionals\/topics", \{ method: "POST"/);
-  assert.match(webEditor, /topic\.categoryId === form\.categoryId/);
+  assert.match(webEditor, /canonicalDevotionalCategoryId\(topic\.categoryId\) === canonicalDevotionalCategoryId\(form\.categoryId\)/);
   assert.match(webEditor, /topic\.labelEn\} · \{topic\.labelKn/);
   assert.match(webEditor, /\+ Add topic/);
   assert.doesNotMatch(webEditor, /topicDraft && <form/);
   assert.match(webEditor, /disabled=\{!form\.categoryId\}/);
   assert.match(webEditor, /setForm\(\(current\) => \(\{ \.\.\.current, topicId, topicLabelEn: topic\.labelEn/);
   assert.match(mobileEditor, /method: editTarget \? "PATCH" : "POST"/);
-  assert.match(mobileEditor, /item\.categoryId === editor\.form\.categoryId/);
+  assert.match(mobileEditor, /canonicalDevotionalCategoryId\(item\.categoryId\) === canonicalDevotionalCategoryId\(editor\.form\.categoryId\)/);
   assert.match(mobileEditor, /item\.labelEn\} · \{item\.labelKn/);
   assert.match(mobileEditor, /topicForm\.forEntry/);
   assert.match(mobileEditor, /if \(!topicForm\.categoryId\)/);

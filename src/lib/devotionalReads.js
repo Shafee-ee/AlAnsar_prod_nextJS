@@ -11,7 +11,7 @@ import {
   sortDevotionalEntries,
   validateDevotionalEntry,
 } from "./devotionalValidation.js";
-import { DEVOTIONAL_CATEGORY_IDS } from "./devotionalCategories.js";
+import { DEVOTIONAL_CATEGORIES, DEVOTIONAL_CATEGORY_IDS, canonicalDevotionalCategoryId, isKnownDevotionalCategoryId } from "./devotionalCategories.js";
 
 export class DevotionalPublicReadError extends Error {
   constructor(message, status, code, details = undefined) {
@@ -41,20 +41,29 @@ function assertReleaseId(value) {
 }
 
 function publicMetadata(release) {
+  const categoryCounts = Object.fromEntries(DEVOTIONAL_CATEGORY_IDS.map((id) => [id, 0]));
+  for (const [categoryId, count] of Object.entries(release.categoryCounts || {})) {
+    const canonicalId = canonicalDevotionalCategoryId(categoryId);
+    if (Object.hasOwn(categoryCounts, canonicalId)) categoryCounts[canonicalId] += count;
+  }
   return {
     releaseId: release.releaseId,
     releaseNumber: release.releaseNumber,
     schemaVersion: release.schemaVersion,
     publishedAt: timestamp(release.publishedAt),
     contentCount: release.contentCount,
-    categoryCounts: release.categoryCounts,
+    categoryCounts,
     contentDigest: release.contentDigest,
   };
 }
 
 function publicCategories(categories) {
-  return categories.map(({ categoryId, labelEn, labelKn, displayOrder, active }) => ({
-    categoryId, labelEn, labelKn, displayOrder, active,
+  return DEVOTIONAL_CATEGORIES.map((category) => ({
+    categoryId: category.id,
+    labelEn: category.labelEn,
+    labelKn: category.labelKn,
+    displayOrder: category.order,
+    active: true,
   }));
 }
 
@@ -62,7 +71,7 @@ function publicItems(items) {
   return items.map(({ contentId, approvedRevision, categoryId, topicId, topicLabelEn, topicLabelKn, headingEn, headingKn, textArabic, textEnglish, textKannada, richTextArabic, richTextEnglish, richTextKannada, moulidBlocks, displayOrder, sourceReference }) => ({
     contentId,
     approvedRevision,
-    categoryId,
+    categoryId: canonicalDevotionalCategoryId(categoryId),
     ...(topicId ? { topicId, topicLabelEn: topicLabelEn ?? null, topicLabelKn: topicLabelKn ?? null } : {}),
     headingEn,
     headingKn,
@@ -80,7 +89,12 @@ function publicItems(items) {
 
 function publicTopics(topics = []) {
   return topics.map(({ topicId, categoryId, labelEn, labelKn, displayOrder, active }) => ({
-    topicId, categoryId, labelEn, labelKn, displayOrder, active,
+    topicId,
+    categoryId: canonicalDevotionalCategoryId(categoryId),
+    labelEn,
+    labelKn: categoryId === "dua" && topicId === "quranic" ? "ಕುರ್‌ಆನಿನ ದುಆಗಳು" : labelKn,
+    displayOrder,
+    active,
   }));
 }
 
@@ -177,7 +191,11 @@ export async function readPublishedDevotionalSnapshot(dbValue, options = {}) {
   if (items.length !== release.contentCount) {
     throw new DevotionalPublicReadError("The requested release is inconsistent.", 409, "RELEASE_COUNT_MISMATCH");
   }
-  const categoryCounts = Object.fromEntries(DEVOTIONAL_CATEGORY_IDS.map((id) => [id, 0]));
+  const categoryIds = categoryMetadata.map((category) => category.categoryId);
+  if (categoryIds.some((id) => !isKnownDevotionalCategoryId(id))) {
+    throw new DevotionalPublicReadError("The requested release is inconsistent.", 409, "RELEASE_CATEGORY_MISMATCH");
+  }
+  const categoryCounts = Object.fromEntries(categoryIds.map((id) => [id, 0]));
   for (const item of items) {
     if (!Object.hasOwn(categoryCounts, item.categoryId)) {
       throw new DevotionalPublicReadError("The requested release is inconsistent.", 409, "RELEASE_CATEGORY_MISMATCH");
@@ -193,7 +211,9 @@ export async function readPublishedDevotionalSnapshot(dbValue, options = {}) {
     }
     categoryCounts[item.categoryId] += 1;
   }
-  if (JSON.stringify(categoryCounts) !== JSON.stringify(release.categoryCounts)
+  const storedCategoryCounts = Object.fromEntries(Object.keys(categoryCounts).sort().map((id) => [id, release.categoryCounts?.[id] ?? 0]));
+  const actualCategoryCounts = Object.fromEntries(Object.keys(categoryCounts).sort().map((id) => [id, categoryCounts[id]]));
+  if (JSON.stringify(actualCategoryCounts) !== JSON.stringify(storedCategoryCounts)
     || devotionalReleaseDigest(items, categoryMetadata, release.topicMetadata) !== release.contentDigest) {
     throw new DevotionalPublicReadError("The requested release is inconsistent.", 409, "RELEASE_DIGEST_MISMATCH");
   }

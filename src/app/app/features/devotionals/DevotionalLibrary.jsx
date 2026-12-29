@@ -18,7 +18,7 @@ import { MobileBackButton, MobileBottomSheet } from "../../components/MobilePrim
 
 const groups = [
   { key: "daily", ids: ["adkar", "dua", "swalath"] },
-  { key: "worship", ids: ["aurad", "prayer", "moulid", "qasida-baith", "rathib-mala", "jalsa"] },
+  { key: "worship", ids: ["prayer", "moulid", "qasida-baith", "rathib-mala", "jalsa", "zakat"] },
   { key: "occasions", ids: ["hajj-umrah", "ramadan"] },
 ];
 function TopicChip({ selected, onClick, children }) {

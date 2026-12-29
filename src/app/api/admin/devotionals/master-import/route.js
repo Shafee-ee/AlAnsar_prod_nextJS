@@ -7,6 +7,7 @@ import { MASTER_CLEANUP_BACKUP_COLLECTION, MASTER_IMPORT_BATCH_LIMIT, readMaster
 import { isUnmodifiedOpenAzkarTopic } from "@/lib/openAzkarTopicCleanup";
 import { cleanupBackupManifest, cleanupProgress, DEVOTIONAL_OPERATION_BATCH_SIZE, MASTER_IMPORT_JOB_COLLECTION, nextCleanupStage } from "@/lib/devotionalImportCheckpoints";
 import { ROLE } from "@/lib/roles";
+import { canonicalDevotionalCategoryId } from "@/lib/devotionalCategories";
 import { readJson, withDevotionalAdmin } from "@/lib/devotionalAdmin";
 import { auditStructuredSupplement, readStructuredSupplement, structuredSupplementDigest, structuredSupplementExternalSourceId, structuredSupplementTopicId, STRUCTURED_SUPPLEMENT_SOURCE, mapStructuredWork } from "@/lib/structuredDevotionalSupplement";
 
@@ -26,7 +27,7 @@ export const GET = withDevotionalAdmin([ROLE.ADMIN, ROLE.SUPERADMIN], async () =
   const topicConflicts = supplement.topics.flatMap((topic) => {
     const topicId = structuredSupplementTopicId(topic.categoryKey, topic.topicKey);
     const current = topicDocs.get(topicId);
-    return current && (current.categoryId !== topic.categoryKey || current.labelEn !== topic.labelEn || current.labelKn !== topic.labelKn) ? [topicId] : [];
+    return current && (canonicalDevotionalCategoryId(current.categoryId) !== canonicalDevotionalCategoryId(topic.categoryKey) || current.labelEn !== topic.labelEn || current.labelKn !== topic.labelKn) ? [topicId] : [];
   });
   return Response.json({ mode: "read-only-dry-run", firebaseWrites: 0, translationsRequested: 0, ...report, structuredSupplement: {
     valid: supplementAudit.valid,
@@ -221,14 +222,14 @@ export const POST = withDevotionalAdmin([ROLE.ADMIN, ROLE.SUPERADMIN], async (re
     for (const topic of dataset.topics) {
       const topicId = structuredSupplementTopicId(topic.categoryKey, topic.topicKey);
       const snapshot = await adminDB.collection(DEVOTIONAL_TOPIC_COLLECTION).doc(topicId).get();
-      if (snapshot.exists && (snapshot.data().categoryId !== topic.categoryKey || snapshot.data().labelEn !== topic.labelEn || snapshot.data().labelKn !== topic.labelKn)) topicConflicts.push(topicId);
+      if (snapshot.exists && (canonicalDevotionalCategoryId(snapshot.data().categoryId) !== canonicalDevotionalCategoryId(topic.categoryKey) || snapshot.data().labelEn !== topic.labelEn || snapshot.data().labelKn !== topic.labelKn)) topicConflicts.push(topicId);
     }
     if (topicConflicts.length) return Response.json({ error: { code: "STRUCTURED_TOPIC_CONFLICT", message: "A supplement topic changed after the dry-run. No records in this request were written.", details: { topicIds: topicConflicts } } }, { status: 409 });
     let imported = 0; let skipped = 0; let topicsCreated = 0; const failures = [];
     for (const record of dataset.structuredWorkCandidates) {
       const topicId = structuredSupplementTopicId(record.categoryKey, record.topicKey);
       const topicRef = adminDB.collection(DEVOTIONAL_TOPIC_COLLECTION).doc(topicId);
-      const topic = { topicId, topicKey: record.topicKey, categoryId: record.categoryKey, labelEn: record.topicLabelEn, labelKn: record.topicLabelKn, displayOrder: dataset.topics.filter((item) => item.categoryKey === record.categoryKey).findIndex((item) => item.topicKey === record.topicKey) + 1 };
+      const topic = { topicId, topicKey: record.topicKey, categoryId: canonicalDevotionalCategoryId(record.categoryKey), labelEn: record.topicLabelEn, labelKn: record.topicLabelKn, displayOrder: dataset.topics.filter((item) => item.categoryKey === record.categoryKey).findIndex((item) => item.topicKey === record.topicKey) + 1 };
       try {
         const result = await createDevotionalDraft(adminDB, mapStructuredWork(record), actor, {
           externalSourceId: structuredSupplementExternalSourceId(record.recordId),

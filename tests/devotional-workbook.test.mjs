@@ -11,6 +11,7 @@ import {
   DEVOTIONAL_EXCEL_CELL_LIMIT,
   DEVOTIONAL_HEADERS,
   makeDevotionalTemplate,
+  readDevotionalWorkbook,
 } from "../src/lib/devotionalWorkbook.js";
 
 const templatePath = new URL("../docs/templates/SC-002-devotional-content-template.xlsx", import.meta.url);
@@ -26,11 +27,13 @@ function categoryListValues(workbook) {
 test("devotional category definitions contain exactly eleven stable categories", () => {
   assert.equal(DEVOTIONAL_CATEGORIES.length, 11);
   assert.equal(new Set(DEVOTIONAL_CATEGORY_IDS).size, 11);
-  assert.deepEqual(DEVOTIONAL_CATEGORIES.map(({ order }) => order), Array.from({ length: 11 }, (_, index) => index + 1));
+  assert.deepEqual(DEVOTIONAL_CATEGORIES.map(({ order }) => order), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12]);
   assert.deepEqual(DEVOTIONAL_CATEGORIES.map(({ labelEn }) => labelEn), [
-    "Adkar", "Dua", "Swalath", "Aurad", "Prayer", "Moulid",
-    "Qasida / Baith", "Rathib / Mala", "Jalsa", "Hajj / Umrah", "Ramadan",
+    "Adkar", "Dua", "Swalath", "Prayer", "Moulid", "Qasida / Baith",
+    "Rathib / Mala", "Jalsa", "Hajj / Umrah", "Ramadan", "Zakat",
   ]);
+  assert.deepEqual(DEVOTIONAL_CATEGORIES.slice(0, 3).map(({ labelKn }) => labelKn), ["ಅದ್‌ಕಾರ್", "ದುಆಗಳು", "ಸ್ವಲಾತ್"]);
+  assert.equal(DEVOTIONAL_CATEGORIES.find(({ id }) => id === "ramadan").labelKn, "ರಮಳಾನ್");
   assert.ok(DEVOTIONAL_CATEGORIES.every(({ id, labelKn }) => id && labelKn));
 });
 
@@ -77,4 +80,14 @@ test("Arabic and Kannada Unicode survive an ExcelJS round trip without template 
   assert.equal(values[4], "اللَّهُمَّ\nرَبِّ اغْفِرْ لِي");
   assert.equal(DEVOTIONAL_EXCEL_CELL_LIMIT, 32_767);
   assert.equal(readBack.getWorksheet("Devotional Entries").getRow(2).values.slice(1).every((value) => value == null), true);
+});
+
+test("legacy Aurad workbook rows import under Adkar without changing their content", async () => {
+  const workbook = makeDevotionalTemplate({ maxRows: 1 });
+  workbook.getWorksheet("Devotional Entries").addRow(["Aurad", "Heading", "ಶೀರ್ಷಿಕೆ", "اللَّهُمَّ", 1, "Source"]);
+  const result = await readDevotionalWorkbook(await workbook.xlsx.writeBuffer());
+  assert.equal(result.valid, true, result.errors.map(({ message }) => message).join("; "));
+  assert.equal(result.rows[0].values.categoryId, "adkar");
+  assert.equal(result.rows[0].values.textArabic, "اللَّهُمَّ");
+  assert.equal(result.rows[0].values.sourceReference, "Source");
 });

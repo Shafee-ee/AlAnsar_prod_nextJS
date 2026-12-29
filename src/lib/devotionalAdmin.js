@@ -15,7 +15,7 @@ import {
   DEVOTIONAL_RELEASE_COLLECTION,
 } from "./devotionalPublication.js";
 import { getDevotionalEntry } from "./devotionalDatabase.js";
-import { DEVOTIONAL_CATEGORY_IDS } from "./devotionalCategories.js";
+import { DEVOTIONAL_CATEGORY_IDS, canonicalDevotionalCategoryId, devotionalCategoryById } from "./devotionalCategories.js";
 import { DEVOTIONAL_STATUS, DEVOTIONAL_STATUSES, hasUnpublishedChanges } from "./devotionalValidation.js";
 
 const RELEASE_ID = /^release_[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -132,7 +132,7 @@ function categoryCounts(entries) {
     archived: 0,
   }]));
   entries.forEach((entry) => {
-    const count = counts[entry.categoryId];
+    const count = counts[canonicalDevotionalCategoryId(entry.categoryId)];
     if (!count) return;
     count.total += 1;
     if (DEVOTIONAL_STATUSES.includes(entry.status)) count[entry.status] += 1;
@@ -148,7 +148,8 @@ export async function readAdminCategories(dbValue = undefined) {
   ]);
   const categories = DEVOTIONAL_CATEGORY_IDS.map((id) => {
     const snapshot = categoriesSnapshot.docs.find((doc) => doc.id === id);
-    return snapshot ? { categoryId: snapshot.id, ...snapshot.data() } : null;
+    const category = devotionalCategoryById(id);
+    return snapshot ? { ...snapshot.data(), categoryId: id, labelEn: category.labelEn, labelKn: category.labelKn, displayOrder: category.order } : null;
   });
   return {
     initialized: categories.every(Boolean),

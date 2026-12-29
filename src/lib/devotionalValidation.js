@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import {
-  DEVOTIONAL_CATEGORY_IDS,
+  isKnownDevotionalCategoryId,
   devotionalCategoryById,
 } from "./devotionalCategories.js";
 import { validateMoulidBlocks } from "./devotionalStructure.js";
@@ -80,7 +80,7 @@ function isValidRevisionId(value) {
 }
 
 export function isDevotionalCategoryId(value) {
-  return typeof value === "string" && DEVOTIONAL_CATEGORY_IDS.includes(value);
+  return typeof value === "string" && isKnownDevotionalCategoryId(value);
 }
 
 export function createDevotionalContentId(uuidFactory = randomUUID) {
@@ -172,7 +172,7 @@ export function validateDevotionalEntry(entry, { requireIdentity = false, requir
   }
   if (!isPositiveInteger(entry.displayOrder)) errors.push("displayOrder must be a positive integer");
   if (entry.moulidBlocks !== undefined && entry.moulidBlocks !== null) {
-    if (!["moulid", "qasida-baith", "aurad", "rathib-mala"].includes(entry.categoryId)) errors.push("moulidBlocks are only supported for structured devotional categories");
+    if (!["adkar", "moulid", "qasida-baith", "aurad", "rathib-mala"].includes(entry.categoryId)) errors.push("moulidBlocks are only supported for structured devotional categories");
     const structured = validateMoulidBlocks(entry.moulidBlocks);
     errors.push(...structured.errors);
   }

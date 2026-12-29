@@ -215,7 +215,9 @@ export async function readDevotionalWorkbook(buffer, { maxBytes = DEVOTIONAL_IMP
     addRequired("displayOrder", displayOrder, "Display Order");
 
     const categoryLabel = textValue(category);
-    const categoryDefinition = DEVOTIONAL_CATEGORIES.find((item) => item.labelEn === categoryLabel);
+    const categoryDefinition = categoryLabel === "Aurad"
+      ? DEVOTIONAL_CATEGORIES.find((item) => item.id === "adkar")
+      : DEVOTIONAL_CATEGORIES.find((item) => item.labelEn === categoryLabel);
     if (categoryLabel && !categoryDefinition) rowErrors.push(rowError(rowNumber, "category", `Unsupported category “${categoryLabel}”.`));
     const order = typeof displayOrder === "number" ? displayOrder : Number(textValue(displayOrder));
     if (!Number.isInteger(order) || order <= 0) rowErrors.push(rowError(rowNumber, "displayOrder", "Display Order must be a positive whole number."));

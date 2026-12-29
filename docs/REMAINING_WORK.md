@@ -52,6 +52,12 @@ Focused editor, devotional structure, validation, local snapshot, database, publ
 
 Remaining work is manual review of the compact toolbar and colour pickers in light/dark themes, plus Moulid block formatting/preview. No database migration is required; old records remain readable and unformatted until edited.
 
+### Rich editor interaction follow-up — 29 December 2026
+
+Investigated reported toolbar/selection faults. The hue range applied every change through `editor.chain().focus()`, which moved focus away from the active range input while it was being dragged. Colour commands now apply against the ProseMirror selection without focusing the editor. The controlled sync effect now distinguishes local editor emissions from external document changes and skips content replacement for local echoes, avoiding `setContent` during local transactions and selection-only updates. Text and highlight popovers now close on outside pointer down and Escape; Escape returns focus to the trigger.
+
+Five focused rich text, Moulid structure, validation, database and publication suites passed; `npm run build` passed with 156 generated pages. Actual browser interactions could not be run: this environment has Firefox but no geckodriver or installed Playwright module, and installing test infrastructure was explicitly disallowed. Manual acceptance remains required for cursor placement, double-click/drag selection, Ctrl+A, all formatting controls, slider drag, picker dismissal, undo/redo, preview synchronization and saved/reopened formatting. No deployment or production data writes occurred.
+
 ## Public Dua detail-page client exception — 29 December 2026
 
 The shared devotional reader footer referenced `ArrowLeft` without importing it from `lucide-react`. Opening any resolved devotional detail entry therefore failed during client rendering with `ReferenceError: ArrowLeft is not defined`; Dua entries use the same route and reader. Added the missing icon import and a regression assertion that the footer icon is imported and used. `node --test tests/public-devotional-stage-one.test.mjs` passed; `npm run build` passed with 156 generated pages; `git diff --check` passed. The workspace had no active local preview server or browser automation, so browser interaction with multiple live Dua records was not available during this verification. No Quran pagination changes, deployment, push, or production data changes were made.

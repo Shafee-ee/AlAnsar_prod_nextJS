@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { Extension } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -70,7 +70,30 @@ function ToolbarButton({ label, active = false, disabled = false, onClick, child
   return <button type="button" title={label} aria-label={label} aria-pressed={active} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={onClick} className={`grid size-9 shrink-0 place-items-center rounded-lg text-[var(--rich-editor-text)] transition-colors hover:bg-[var(--rich-editor-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rich-editor-brand)] disabled:opacity-40 ${active ? "bg-[var(--rich-editor-selected)] text-[var(--rich-editor-brand)]" : ""} ${className}`}>{children}</button>;
 }
 
+function useDismissibleDetails(ref) {
+  useEffect(() => {
+    function dismiss(event) {
+      const details = ref.current;
+      if (!details?.open) return;
+      if (event.type === "keydown" && event.key === "Escape") {
+        details.open = false;
+        details.querySelector("summary")?.focus();
+      } else if (event.type === "pointerdown" && !details.contains(event.target)) {
+        details.open = false;
+      }
+    }
+    window.document.addEventListener("pointerdown", dismiss, true);
+    window.document.addEventListener("keydown", dismiss, true);
+    return () => {
+      window.document.removeEventListener("pointerdown", dismiss, true);
+      window.document.removeEventListener("keydown", dismiss, true);
+    };
+  }, [ref]);
+}
+
 function ColorPickerPopover({ label, icon, initialColor, defaultColor, onPick, onReset }) {
+  const detailsRef = useRef(null);
+  useDismissibleDetails(detailsRef);
   const [hue, setHue] = useState(() => hexToHue(initialColor));
   const [hex, setHex] = useState(initialColor);
   useEffect(() => { setHex(initialColor); setHue((current) => hexToHue(initialColor, current)); }, [initialColor]);
@@ -89,7 +112,7 @@ function ColorPickerPopover({ label, icon, initialColor, defaultColor, onPick, o
     pick(hsvToHex(hue, saturation, value));
   }
 
-  return <details className="relative">
+  return <details ref={detailsRef} className="relative">
     <summary title={label} aria-label={label} onMouseDown={(event) => event.preventDefault()} className="grid size-9 cursor-pointer list-none place-items-center rounded-lg text-[var(--rich-editor-text)] hover:bg-[var(--rich-editor-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rich-editor-brand)] [&::-webkit-details-marker]:hidden">{icon}</summary>
     <div className="absolute left-0 top-11 z-30 w-64 rounded-xl border border-[var(--rich-editor-border)] bg-[var(--rich-editor-surface)] p-3 text-[var(--rich-editor-text)] shadow-xl" role="group" aria-label={`${label} picker`}>
       <div className="relative h-36 touch-none cursor-crosshair overflow-hidden rounded-lg border border-black/10" style={{ backgroundColor: `hsl(${hue} 100% 50%)` }} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); pickAt(event); }} onPointerMove={(event) => { if (event.buttons) pickAt(event); }} aria-label="Colour spectrum">
@@ -113,6 +136,9 @@ export default function RichTextEditor({ label, value = "", document = null, onC
   const incomingDocument = useMemo(() => validateRichTextDocument(document).valid
     ? document : plainTextToRichTextDocument(value), [document, value]);
   const [themeColor, setThemeColor] = useState("#013783");
+  const lastEmittedDocument = useRef(null);
+  const blockStyleRef = useRef(null);
+  useDismissibleDetails(blockStyleRef);
   const editor = useEditor({
     extensions: EXTENSIONS,
     content: incomingDocument,
@@ -125,6 +151,7 @@ export default function RichTextEditor({ label, value = "", document = null, onC
     } },
     onUpdate: ({ editor: current }) => {
       const nextDocument = current.getJSON();
+      lastEmittedDocument.current = JSON.stringify(nextDocument);
       onChange?.({ document: nextDocument, text: richTextDocumentToPlainText(nextDocument) });
     },
   });
@@ -144,7 +171,17 @@ export default function RichTextEditor({ label, value = "", document = null, onC
 
   useEffect(() => {
     if (!editor) return;
-    if (JSON.stringify(editor.getJSON()) !== JSON.stringify(incomingDocument)) editor.commands.setContent(incomingDocument, { emitUpdate: false });
+    const incomingKey = JSON.stringify(incomingDocument);
+    const currentKey = JSON.stringify(editor.getJSON());
+    if (currentKey === incomingKey) {
+      if (lastEmittedDocument.current === incomingKey) lastEmittedDocument.current = null;
+      return;
+    }
+    if (incomingKey === lastEmittedDocument.current) return;
+    // Only external changes should replace the document. A local transaction
+    // must never be replayed as setContent, since that resets selection/history.
+    lastEmittedDocument.current = null;
+    editor.commands.setContent(incomingDocument, { emitUpdate: false });
   }, [editor, incomingDocument]);
 
   if (!editor) return <label className="block text-sm font-medium text-gray-700">{label}<div aria-busy="true" className={`mt-1 ${minHeight} animate-pulse rounded-lg border border-gray-300 bg-slate-50`} /></label>;
@@ -167,7 +204,7 @@ export default function RichTextEditor({ label, value = "", document = null, onC
     <legend className="mb-1 text-sm font-medium text-[var(--rich-editor-text)]">{label}{required ? " *" : ""}</legend>
     <div className="overflow-visible rounded-xl border border-[var(--rich-editor-border)] bg-[var(--rich-editor-surface)] text-[var(--rich-editor-text)] shadow-sm">
       <div className={`flex flex-wrap items-center gap-0.5 rounded-t-xl border-b border-[var(--rich-editor-border)] bg-[var(--rich-editor-toolbar)] p-1.5 ${compact ? "gap-0" : ""}`} role="toolbar" aria-label={`${label} formatting`}>
-        <details className="relative">
+        <details ref={blockStyleRef} className="relative">
           <summary title="Paragraph style" aria-label="Paragraph style" onMouseDown={(event) => event.preventDefault()} className="flex h-9 min-w-24 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2 text-xs font-semibold hover:bg-[var(--rich-editor-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rich-editor-brand)] [&::-webkit-details-marker]:hidden"><span className="flex items-center gap-1.5">{paragraphStyle === "heading2" ? <Heading2 size={16} /> : paragraphStyle === "heading3" ? <Heading3 size={16} /> : <Pilcrow size={16} />}{paragraphStyle === "heading2" ? "Heading 2" : paragraphStyle === "heading3" ? "Heading 3" : "Paragraph"}</span><ChevronDown size={14} /></summary>
           <div className="absolute left-0 top-10 z-30 min-w-40 rounded-lg border border-[var(--rich-editor-border)] bg-[var(--rich-editor-surface)] p-1 shadow-lg">
             {[{ id: "paragraph", label: "Paragraph", Icon: Pilcrow }, { id: "heading2", label: "Heading 2", Icon: Heading2 }, { id: "heading3", label: "Heading 3", Icon: Heading3 }].map(({ id, label: itemLabel, Icon }) => <button key={id} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => setBlockStyle(id)} className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-xs hover:bg-[var(--rich-editor-hover)]"><Icon size={16} />{itemLabel}{paragraphStyle === id && <Check size={14} className="ml-auto" />}</button>)}
@@ -179,8 +216,8 @@ export default function RichTextEditor({ label, value = "", document = null, onC
         <ToolbarButton label="Underline" active={editor.isActive("underline")} onClick={() => editor.chain().focus().toggleUnderline().run()}><Underline size={17} /></ToolbarButton>
         <label title="Font size" className="flex h-9 items-center rounded-lg px-1.5 text-[11px] text-[var(--rich-editor-text)]"><select aria-label="Font size" value={SIZE_OPTIONS.includes(size) ? size : "20px"} onMouseDown={(event) => event.stopPropagation()} onChange={(event) => editor.chain().focus().setFontSize(event.target.value).run()} className="h-8 max-w-16 rounded-md border border-[var(--rich-editor-border)] bg-[var(--rich-editor-input)] px-1 text-xs outline-none focus:ring-2 focus:ring-[var(--rich-editor-brand)]">{SIZE_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
         <span className="mx-1 h-6 w-px bg-[var(--rich-editor-border)]" />
-        <ColorPickerPopover label="Text colour" icon={<span className="relative grid size-5 place-items-center"><span className="text-sm font-bold">A</span><span className="absolute bottom-0 h-1 w-4 rounded-full" style={{ backgroundColor: currentColor }} /></span>} initialColor={currentColor} defaultColor={themeColor} onPick={(color) => editor.chain().focus().setColor(color).run()} onReset={() => editor.chain().focus().unsetColor().run()} />
-        <ColorPickerPopover label="Highlight colour" icon={<Highlighter size={17} />} initialColor={currentHighlight} defaultColor={HIGHLIGHT_DEFAULT} onPick={(color) => editor.chain().focus().setHighlight({ color }).run()} onReset={() => editor.chain().focus().unsetHighlight().run()} />
+        <ColorPickerPopover label="Text colour" icon={<span className="relative grid size-5 place-items-center"><span className="text-sm font-bold">A</span><span className="absolute bottom-0 h-1 w-4 rounded-full" style={{ backgroundColor: currentColor }} /></span>} initialColor={currentColor} defaultColor={themeColor} onPick={(color) => editor.chain().setColor(color).run()} onReset={() => editor.chain().unsetColor().run()} />
+        <ColorPickerPopover label="Highlight colour" icon={<Highlighter size={17} />} initialColor={currentHighlight} defaultColor={HIGHLIGHT_DEFAULT} onPick={(color) => editor.chain().setHighlight({ color }).run()} onReset={() => editor.chain().unsetHighlight().run()} />
         <span className="mx-1 h-6 w-px bg-[var(--rich-editor-border)]" />
         <div className="flex items-center rounded-lg border border-[var(--rich-editor-border)] bg-[var(--rich-editor-surface)] p-0.5" role="group" aria-label="Text alignment">
           {[{ label: "Align left", value: "left", Icon: AlignLeft }, { label: "Align center", value: "center", Icon: AlignCenter }, { label: "Align right", value: "right", Icon: AlignRight }, { label: "Justify", value: "justify", Icon: AlignJustify }].map(({ label: itemLabel, value, Icon }) => <ToolbarButton key={value} label={itemLabel} className="size-8 rounded-md" active={editor.isActive({ textAlign: value })} onClick={() => editor.chain().focus().setTextAlign(value).run()}><Icon size={15} /></ToolbarButton>)}

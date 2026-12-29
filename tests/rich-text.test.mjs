@@ -54,6 +54,11 @@ test("shared editor exposes required controls and the renderer never inserts sto
   assert.match(editor, /Colour spectrum/);
   assert.match(editor, /HEX/);
   assert.match(editor, /reset to default/);
+  assert.match(editor, /event\.key === "Escape"/);
+  assert.match(editor, /event\.type === "pointerdown"/);
+  assert.match(editor, /lastEmittedDocument/);
+  assert.match(editor, /onPick=\{\(color\) => editor\.chain\(\)\.setColor/);
+  assert.doesNotMatch(editor, /onPick=\{\(color\) => editor\.chain\(\)\.focus\(\)\.setColor/);
   assert.match(editor, /#013783/);
   assert.match(devotionalEditor, /RichTextEditor label="Arabic content"/);
   assert.match(moulidEditor, /richTextRight/);

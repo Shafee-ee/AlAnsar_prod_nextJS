@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight, Minus, Moon, Plus, Sun } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import BookmarkButton from "@/app/app/features/account/BookmarkButton";
-import { pageIndexForAyah, paginateAyahRanges, quranAyahMarker } from "../../../../lib/quranPagination.js";
+import { ayahNumberForPage, pageIndexForAyah, paginateAyahRanges, quranAyahMarker } from "../../../../lib/quranPagination.js";
 import { displayedSurahAyahText, hasSurahOpeningBismillah, surahOpeningBismillah } from "../../../../lib/quranSurahOpening.js";
 
 const BACKGROUNDS = {
@@ -153,13 +153,13 @@ export default function QuranSurahReader({ surah, surahArabicName, ayahs, curren
     </div>
 
     <div ref={navigationRef} className="flex flex-wrap items-center justify-between gap-2 border-t border-current/10 p-2.5">
-      <button type="button" disabled={pageIndex <= 0} onClick={() => onAyahChange(ayahs[pages[pageIndex - 1]?.start]?.number || 1)} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-[var(--mobile-border)] px-3 text-sm font-semibold text-[var(--mobile-brand)] disabled:opacity-40"><ArrowLeft size={16} />{kn ? "ಹಿಂದಿನ ಪುಟ" : "Previous page"}</button>
+      <button type="button" disabled={pageIndex <= 0} onClick={() => onAyahChange(ayahNumberForPage(ayahs, pages, pageIndex - 1) || 1)} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-[var(--mobile-border)] px-3 text-sm font-semibold text-[var(--mobile-brand)] disabled:opacity-40"><ArrowLeft size={16} />{kn ? "ಹಿಂದಿನ ಪುಟ" : "Previous page"}</button>
       <div className="flex min-w-0 flex-1 flex-col items-center text-center">
         <span aria-live="polite" className="text-xs font-semibold tabular-nums">{kn ? `ಪುಟ ${pageIndex + 1} / ${Math.max(1, pages.length)}` : `Page ${pageIndex + 1} of ${Math.max(1, pages.length)}`}</span>
         <span className="text-[10px] text-[var(--mobile-text-secondary)]">{kn ? `ಆಯತ್ ${pageStartAyah}–${pageEndAyah}` : `Ayahs ${pageStartAyah}–${pageEndAyah}`}</span>
       </div>
       {currentEntry && <BookmarkButton type="quran" id={`quran:${String(surah).padStart(3, "0")}:${String(currentEntry.number).padStart(3, "0")}`} mobileAppearance />}
-      <button type="button" disabled={pageIndex >= pages.length - 1} onClick={() => onAyahChange(ayahs[pages[pageIndex + 1]?.start]?.number || pageEndAyah)} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-[var(--mobile-border)] px-3 text-sm font-semibold text-[var(--mobile-brand)] disabled:opacity-40">{kn ? "ಮುಂದಿನ ಪುಟ" : "Next page"}<ArrowRight size={16} /></button>
+      <button type="button" disabled={pageIndex >= pages.length - 1} onClick={() => onAyahChange(ayahNumberForPage(ayahs, pages, pageIndex + 1) || pageEndAyah)} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-[var(--mobile-border)] px-3 text-sm font-semibold text-[var(--mobile-brand)] disabled:opacity-40">{kn ? "ಮುಂದಿನ ಪುಟ" : "Next page"}<ArrowRight size={16} /></button>
     </div>
   </article>;
 }

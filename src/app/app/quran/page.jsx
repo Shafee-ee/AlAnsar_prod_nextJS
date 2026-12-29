@@ -11,6 +11,7 @@ import SurahListRow from "../features/quran/SurahListRow";
 import QuranSavedSections from "../features/quran/QuranSavedSections";
 import QuranSurahReader from "../features/quran/QuranSurahReader";
 import { useAudioPlayer } from "../features/audio/AudioPlayerContext";
+import { resolveQuranSelectedIndex } from "../../../lib/quranPagination.js";
 import { saveRecentSurah } from "../../../lib/quranRecent.js";
 
 export default function QuranPage() {
@@ -22,13 +23,14 @@ export default function QuranPage() {
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState(() => params.get("section") === "saved" ? "saved" : "surah");
   const [readerOpen, setReaderOpen] = useState(() => Boolean(params.get("surah") && params.get("ayah")));
+  const [appliedRequestedIndex, setAppliedRequestedIndex] = useState(-1);
   const requestedSurah = Number(params.get("surah"));
   const requestedAyah = Number(params.get("ayah"));
   const requestedIndex = Number.isInteger(requestedSurah) && Number.isInteger(requestedAyah)
     ? entries.findIndex((entry) => entry.surah === requestedSurah && entry.number === requestedAyah)
     : -1;
   const persistedIndex = entries.findIndex((entry) => entry.contentId === state.entryId);
-  const selectedIndex = requestedIndex >= 0 ? requestedIndex : persistedIndex;
+  const selectedIndex = resolveQuranSelectedIndex(requestedIndex, appliedRequestedIndex, persistedIndex);
   const selected = selectedIndex >= 0 ? entries[selectedIndex] : null;
   const selectedSurahMetadata = selected ? surahMetadata[selected.surah - 1] : null;
   const results = useMemo(() => searchQuran(dataset, search).slice(0, 30), [dataset, search]);
@@ -41,6 +43,7 @@ export default function QuranPage() {
     if (requestedIndex >= 0 && selected) {
       saveRecentSurah(selected.surah);
       if (state.entryId !== selected.contentId) void updateState({ entryId: selected.contentId });
+      else setAppliedRequestedIndex(requestedIndex);
     }
     if (requestedIndex >= 0) setReaderOpen(true);
   }, [requestedIndex, selected, state.entryId, updateState]);

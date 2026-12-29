@@ -1,5 +1,15 @@
 # AlAnsarWeekly remaining work
 
+## Public Dua detail-page client exception — 29 December 2026
+
+The shared devotional reader footer referenced `ArrowLeft` without importing it from `lucide-react`. Opening any resolved devotional detail entry therefore failed during client rendering with `ReferenceError: ArrowLeft is not defined`; Dua entries use the same route and reader. Added the missing icon import and a regression assertion that the footer icon is imported and used. `node --test tests/public-devotional-stage-one.test.mjs` passed; `npm run build` passed with 156 generated pages; `git diff --check` passed. The workspace had no active local preview server or browser automation, so browser interaction with multiple live Dua records was not available during this verification. No Quran pagination changes, deployment, push, or production data changes were made.
+
+## Quran Next page deep-link state fix — 29 December 2026
+
+Reproduced the reported Al-Mulk 67:1, page-1-of-4 state through the reader's deep-link state flow. `/app/quran?surah=67&ayah=1` kept `requestedIndex` as the selected Ayah on every render, even after Next page saved the next page's starting Ayah. That fixed query selection masked the updated IndexedDB-backed reader position, leaving the reader on page 1. The route now honors the query once to initialize the requested Ayah, then follows the persisted selected Ayah for subsequent page navigation. Page controls share a tested helper to select the starting Ayah for an adjacent page.
+
+`tests/quran-dataset.test.mjs` now covers the Al-Mulk dataset with the reported four-page setup: initial page and Ayah range, forward traversal through pages 2–4, backward traversal through pages 3–1, and unavailable adjacent pages at both boundaries. The Quran dataset, essentials, search, bookmark and audio-state suites passed (5 files); `npm run build` passed with 156 generated pages; `git diff --check` passed. No browser automation or emulator was started, and no deployment or push occurred.
+
 ## Topic edit, publication and public snapshot refresh — 28 December 2026
 
 Verified the existing end-to-end topic-only lifecycle: topic edits save a new topic revision, the topic API publishes a targeted metadata release, and the public app reads the current manifest then downloads and activates the new immutable snapshot on opening/synchronizing. The release updates the topic heading in the snapshot without changing the approved revisions of its devotional entries; admins do not need to publish individual duas or operate release snapshots.

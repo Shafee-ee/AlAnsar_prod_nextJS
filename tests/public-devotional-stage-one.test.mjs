@@ -43,6 +43,8 @@ test("public devotional UI preserves Stage 1 controls and integrates later stage
   assert.match(library, /dailyTargetsById/);
   assert.match(reader, /Remind me/);
   assert.match(reader, /Counter settings/);
+  assert.match(reader, /import \{[^}]*\bArrowLeft\b[^}]*\} from "lucide-react"/);
+  assert.match(reader, /<ArrowLeft size=\{16\}/);
 });
 
 test("language changes only switch headings and keep Arabic entry text intact", () => {

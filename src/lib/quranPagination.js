@@ -50,3 +50,15 @@ export function pageIndexForAyah(pages, ayahIndex) {
   const pageIndex = pages.findIndex((page) => index >= page.start && index < page.end);
   return pageIndex < 0 ? pages.length - 1 : pageIndex;
 }
+
+export function ayahNumberForPage(ayahs, pages, pageIndex) {
+  if (!Array.isArray(ayahs) || !Array.isArray(pages) || !Number.isInteger(pageIndex)) return null;
+  const page = pages[pageIndex];
+  return page ? ayahs[page.start]?.number ?? null : null;
+}
+
+export function resolveQuranSelectedIndex(requestedIndex, appliedRequestedIndex, persistedIndex) {
+  if (Number.isInteger(requestedIndex) && requestedIndex >= 0 && requestedIndex !== appliedRequestedIndex) return requestedIndex;
+  if (Number.isInteger(persistedIndex) && persistedIndex >= 0) return persistedIndex;
+  return Number.isInteger(requestedIndex) && requestedIndex >= 0 ? requestedIndex : -1;
+}

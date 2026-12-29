@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Bell, Bookmark, Copy, Minus, MoreHorizontal, Moon, Pencil, Plus, RotateCcw, Settings2, Share2, Sun, Trash2, Vibrate } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bell, Bookmark, Copy, Minus, MoreHorizontal, Moon, Pencil, Plus, RotateCcw, Settings2, Share2, Sun, Trash2, Vibrate } from "lucide-react";
 import { MobileBackButton } from "../app/app/components/MobilePrimitives";
 import { useEffect, useMemo, useState } from "react";
 import { devotionalReaderText } from "@/lib/devotionalReaderText";

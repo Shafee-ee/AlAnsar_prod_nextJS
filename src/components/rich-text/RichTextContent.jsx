@@ -1,5 +1,5 @@
 import { createElement as h } from "react";
-import { validateRichTextDocument } from "@/lib/richText";
+import { richTextFontSizeToEm, validateRichTextDocument } from "@/lib/richText";
 
 function renderMark(content, mark, key) {
   const attrs = mark.attrs || {};
@@ -10,7 +10,7 @@ function renderMark(content, mark, key) {
   if (mark.type === "textStyle") {
     const style = {};
     if (attrs.color) style.color = attrs.color;
-    if (attrs.fontSize) style.fontSize = `${Number.parseInt(attrs.fontSize, 10) / 20}em`;
+    if (attrs.fontSize) style.fontSize = richTextFontSizeToEm(attrs.fontSize);
     return h("span", { key, style }, content);
   }
   return content;

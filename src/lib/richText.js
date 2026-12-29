@@ -31,8 +31,8 @@ function validMark(mark) {
   if (!attrs || typeof attrs !== "object" || Array.isArray(attrs)) return false;
   if (mark.type === "textStyle") {
     return Object.keys(attrs).every((key) => key === "color" || key === "fontSize")
-      && (attrs.color === undefined || validHexColor(attrs.color))
-      && (attrs.fontSize === undefined || typeof attrs.fontSize === "string" && /^(?:1[2-9]|[2-5][0-9]|6[0-4])px$/.test(attrs.fontSize));
+      && (attrs.color === undefined || attrs.color === null || validHexColor(attrs.color))
+      && (attrs.fontSize === undefined || attrs.fontSize === null || typeof attrs.fontSize === "string" && /^(?:1[2-9]|[2-5][0-9]|6[0-4])px$/.test(attrs.fontSize));
   }
   if (mark.type === "highlight") return Object.keys(attrs).every((key) => key === "color") && (attrs.color === undefined || validHexColor(attrs.color));
   return false;
@@ -96,6 +96,12 @@ function blockPlainText(node) {
 export function richTextDocumentToPlainText(document) {
   if (!validateRichTextDocument(document).valid) return "";
   return document.content.map(blockPlainText).join("\n");
+}
+
+export function richTextFontSizeToEm(fontSize) {
+  const pixels = Number.parseInt(fontSize, 10);
+  if (!Number.isFinite(pixels) || !/^\d+px$/.test(fontSize || "")) return null;
+  return `${pixels / 20}em`;
 }
 
 export function normalizeDevotionalRichContent(input) {

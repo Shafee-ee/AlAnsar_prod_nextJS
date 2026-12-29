@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { Editor } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
+import { Color, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import {
   normalizeDevotionalRichContent,
   plainTextToRichTextDocument,
+  richTextFontSizeToEm,
   richTextDocumentToPlainText,
   validateRichTextDocument,
 } from "../src/lib/richText.js";
@@ -30,6 +34,15 @@ test("legacy plain strings convert to editable paragraphs without changing their
   assert.equal(richTextDocumentToPlainText(document), legacy);
 });
 
+test("admin font sizes remain proportional to the public reader size control", () => {
+  assert.equal(richTextFontSizeToEm("28px"), "1.4em");
+  assert.equal(richTextFontSizeToEm("20px"), "1em");
+  assert.equal(richTextFontSizeToEm("auto"), null);
+  const scale = Number.parseFloat(richTextFontSizeToEm("28px"));
+  assert.equal(26 * scale, 36.4);
+  assert.equal(40 * scale, 56);
+});
+
 test("Dua copy and share text include the selected translation while preserving Arabic", () => {
   const entry = { categoryId: "dua", textArabic: "دعاء", textEnglish: "English meaning", textKannada: "ಕನ್ನಡ ಅರ್ಥ" };
   assert.equal(devotionalReaderText(entry, "en"), "دعاء\n\nEnglish meaning");
@@ -45,11 +58,68 @@ test("rich content rejects unsupported nodes, directions, style values and overs
   assert.throws(() => normalizeDevotionalRichContent({ textArabic: "safe", richTextArabic: { type: "doc", content: [{ type: "image" }] } }), /invalid/);
 });
 
+test("Tiptap colour and size transactions keep Arabic, English and Kannada JSON and plain text", () => {
+  const samples = ["اللَّهُمَّ اغْفِرْ لِي", "Allah forgive me", "ಅಲ್ಲಾಹ್ ಕ್ಷಮಿಸು"];
+  for (const text of samples) {
+    const createEditor = () => new Editor({
+      element: null,
+      extensions: [StarterKit.configure({ heading: { levels: [2, 3] } }), TextStyle, Color, FontSize],
+      content: plainTextToRichTextDocument(text),
+    });
+    const editor = createEditor();
+    const before = editor.getJSON();
+    const plainBefore = editor.state.doc.textContent;
+    editor.commands.setTextSelection({ from: 1, to: Math.min(6, editor.state.doc.content.size - 1) });
+    editor.commands.setColor("#7F20C0");
+    const colourDocument = editor.getJSON();
+    const plainAfterColour = richTextDocumentToPlainText(colourDocument);
+    assert.equal(validateRichTextDocument(colourDocument).valid, true);
+    assert.equal(plainAfterColour, plainBefore);
+    const colourMark = colourDocument.content[0].content.find((node) => node.marks?.some((mark) => mark.type === "textStyle"));
+    assert.equal(colourMark.marks.find((mark) => mark.type === "textStyle").attrs.color, "#7F20C0");
+    assert.equal(colourMark.marks.find((mark) => mark.type === "textStyle").attrs.fontSize, null);
+    editor.commands.setFontSize("28px");
+    const sizedDocument = editor.getJSON();
+    const plainAfterSize = richTextDocumentToPlainText(sizedDocument);
+    assert.equal(validateRichTextDocument(sizedDocument).valid, true);
+    assert.equal(plainAfterSize, plainBefore);
+    const styleMark = sizedDocument.content[0].content.find((node) => node.marks?.some((mark) => mark.type === "textStyle"));
+    assert.equal(styleMark.marks.find((mark) => mark.type === "textStyle").attrs.fontSize, "28px");
+    assert.equal(richTextDocumentToPlainText(before), plainBefore);
+    editor.destroy();
+
+    const sizeOnlyEditor = createEditor();
+    sizeOnlyEditor.commands.setTextSelection({ from: 1, to: Math.min(6, sizeOnlyEditor.state.doc.content.size - 1) });
+    sizeOnlyEditor.commands.setFontSize("28px");
+    const sizeOnlyDocument = sizeOnlyEditor.getJSON();
+    assert.equal(validateRichTextDocument(sizeOnlyDocument).valid, true);
+    assert.equal(richTextDocumentToPlainText(sizeOnlyDocument), text);
+    assert.equal(sizeOnlyDocument.content[0].content[0].marks[0].attrs.color, null);
+    sizeOnlyEditor.destroy();
+  }
+});
+
+test("Arabic, English and Kannada emphasis commands serialize equivalent formatting marks", () => {
+  for (const text of ["دعاء", "Prayer", "ಪ್ರಾರ್ಥನೆ"]) {
+    const editor = new Editor({ element: null, extensions: [StarterKit.configure({ heading: { levels: [2, 3] } })], content: plainTextToRichTextDocument(text) });
+    editor.commands.setTextSelection({ from: 1, to: editor.state.doc.content.size - 1 });
+    editor.commands.toggleBold();
+    editor.commands.toggleItalic();
+    editor.commands.toggleUnderline();
+    const document = editor.getJSON();
+    const marks = document.content[0].content[0].marks.map((mark) => mark.type).sort();
+    assert.deepEqual(marks, ["bold", "italic", "underline"]);
+    assert.equal(richTextDocumentToPlainText(document), text);
+    editor.destroy();
+  }
+});
+
 test("shared editor exposes required controls and the renderer never inserts stored HTML", async () => {
   const editor = await readFile(new URL("../src/components/rich-text/RichTextEditor.jsx", import.meta.url), "utf8");
   const renderer = await readFile(new URL("../src/components/rich-text/RichTextContent.jsx", import.meta.url), "utf8");
   const devotionalEditor = await readFile(new URL("../src/components/devotionals/DevotionalEditor.jsx", import.meta.url), "utf8");
   const moulidEditor = await readFile(new URL("../src/components/devotionals/MoulidStructuredEditor.jsx", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../src/app/globals.css", import.meta.url), "utf8");
   for (const token of ["<Bold", "<Italic", "<Underline", "<Heading2", "<Heading3", "<List", "<ListOrdered", "Font size", "Text colour", "Highlight colour", "Align left", "Align center", "Align right", "Justify", "Set ${currentDirection", "Undo", "Redo", "Clear formatting"]) assert.ok(editor.includes(token), token);
   assert.match(editor, /Colour spectrum/);
   assert.match(editor, /HEX/);
@@ -66,4 +136,7 @@ test("shared editor exposes required controls and the renderer never inserts sto
   assert.match(editor, /immediatelyRender:\s*false/);
   assert.doesNotMatch(renderer, /dangerouslySetInnerHTML|innerHTML/);
   assert.match(renderer, /validateRichTextDocument\(document\)/);
+  assert.match(styles, /font-weight: 400 700/);
+  assert.match(styles, /font-synthesis: weight style/);
+  assert.match(styles, /text-underline-offset: 0\.16em/);
 });

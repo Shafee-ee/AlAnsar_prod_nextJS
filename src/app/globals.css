@@ -26,6 +26,18 @@
 
 .quran-arabic {
   font-family: "Noto Naskh Arabic", serif;
+  font-synthesis: weight style;
+}
+
+.quran-arabic strong,
+.al-rich-text-content strong { font-weight: 700; }
+.quran-arabic em,
+.al-rich-text-content em { font-style: oblique 10deg; }
+.quran-arabic u,
+.al-rich-text-content u {
+  text-decoration-line: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.16em;
 }
 
 .quran-mushaf-arabic {
@@ -768,6 +780,10 @@ html[lang="kn"] .app-container {
     display: none;
     animation: none;
   }
+}
+
+.al-rich-text-content {
+  font-synthesis: weight style;
 }
 
 .al-rich-text-content > * + * {

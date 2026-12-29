@@ -5,6 +5,8 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { toast } from "react-hot-toast";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
+import RichTextEditor from "@/components/rich-text/RichTextEditor";
+import { plainTextToRichTextDocument } from "@/lib/richText";
 
 const QNA_KEYWORDS = [
   "Namaz",
@@ -49,6 +51,17 @@ export default function SingleUpload() {
   const [translating, setTranslating] = useState(null);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [richDocuments, setRichDocuments] = useState({});
+
+  function setRichValue(field, setPlain, change) {
+    setPlain(change.text);
+    setRichDocuments((current) => ({ ...current, [field]: change.document }));
+  }
+
+  function setTranslatedValue(field, setPlain, text) {
+    setPlain(text);
+    setRichDocuments((current) => ({ ...current, [field]: plainTextToRichTextDocument(text) }));
+  }
 
   //check duplicate
   const [checkingDuplicate, setCheckingDuplicate] = useState(false);
@@ -149,7 +162,7 @@ export default function SingleUpload() {
     if (!questionEn.trim() && questionKn.trim()) {
       jobs.push(
         translateText(questionKn, "en").then((translation) => {
-          setQuestionEn(translation);
+          setTranslatedValue("rich_question_en", setQuestionEn, translation);
         }),
       );
     }
@@ -157,7 +170,7 @@ export default function SingleUpload() {
     if (!questionKn.trim() && questionEn.trim()) {
       jobs.push(
         translateText(questionEn, "kn").then((translation) => {
-          setQuestionKn(translation);
+          setTranslatedValue("rich_question_kn", setQuestionKn, translation);
         }),
       );
     }
@@ -166,7 +179,7 @@ export default function SingleUpload() {
     if (!answerEn.trim() && answerKn.trim()) {
       jobs.push(
         translateText(answerKn, "en").then((translation) => {
-          setAnswerEn(translation);
+          setTranslatedValue("rich_answer_en", setAnswerEn, translation);
         }),
       );
     }
@@ -174,7 +187,7 @@ export default function SingleUpload() {
     if (!answerKn.trim() && answerEn.trim()) {
       jobs.push(
         translateText(answerEn, "kn").then((translation) => {
-          setAnswerKn(translation);
+          setTranslatedValue("rich_answer_kn", setAnswerKn, translation);
         }),
       );
     }
@@ -388,6 +401,7 @@ export default function SingleUpload() {
         samputa,
         sanchike,
         image_urls: imageUrl ? [imageUrl] : [],
+        ...richDocuments,
         submissionId: submissionId || null,
         responseId: responseId || null,
       }),
@@ -424,6 +438,7 @@ export default function SingleUpload() {
       setKeywords([]);
       setEditorNoteEn("");
       setEditorNoteKn("");
+      setRichDocuments({});
       setImamName("");
       setSourceTitle("");
       setSamputa("");
@@ -458,25 +473,13 @@ export default function SingleUpload() {
           <div>
             <div className="text-sm text-gray-500 mb-1">English</div>
 
-            <textarea
-              value={questionEn}
-              onChange={(e) => setQuestionEn(e.target.value)}
-              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1D3F9A]"
-              rows={4}
-              placeholder="English question..."
-            />
+            <RichTextEditor label="Question (English)" value={questionEn} document={richDocuments.rich_question_en} onChange={(change) => setRichValue("rich_question_en", setQuestionEn, change)} minHeight="min-h-24" />
           </div>
 
           <div>
             <div className="text-sm text-gray-500 mb-1">Kannada</div>
 
-            <textarea
-              value={questionKn}
-              onChange={(e) => setQuestionKn(e.target.value)}
-              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1D3F9A]"
-              rows={4}
-              placeholder="Kannada question..."
-            />
+            <RichTextEditor label="Question (Kannada)" value={questionKn} document={richDocuments.rich_question_kn} onChange={(change) => setRichValue("rich_question_kn", setQuestionKn, change)} minHeight="min-h-24" />
           </div>
         </div>
       </div>
@@ -490,25 +493,13 @@ export default function SingleUpload() {
           <div>
             <div className="text-sm text-gray-500 mb-1">English</div>
 
-            <textarea
-              value={answerEn}
-              onChange={(e) => setAnswerEn(e.target.value)}
-              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1D3F9A]"
-              rows={6}
-              placeholder="English answer..."
-            />
+            <RichTextEditor label="Answer (English)" value={answerEn} document={richDocuments.rich_answer_en} onChange={(change) => setRichValue("rich_answer_en", setAnswerEn, change)} minHeight="min-h-36" />
           </div>
 
           <div>
             <div className="text-sm text-gray-500 mb-1">Kannada</div>
 
-            <textarea
-              value={answerKn}
-              onChange={(e) => setAnswerKn(e.target.value)}
-              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1D3F9A]"
-              rows={6}
-              placeholder="Kannada answer..."
-            />
+            <RichTextEditor label="Answer (Kannada)" value={answerKn} document={richDocuments.rich_answer_kn} onChange={(change) => setRichValue("rich_answer_kn", setAnswerKn, change)} minHeight="min-h-36" />
           </div>
         </div>
       </div>
@@ -594,23 +585,13 @@ export default function SingleUpload() {
       {/* Editor Note (English) */}
       <div className="space-y-2">
         <label className="font-medium">Editor Note (English)</label>
-        <textarea
-          value={editorNoteEn}
-          onChange={(e) => setEditorNoteEn(e.target.value)}
-          className="w-full p-3 border border-gray-300 rounded-lg h-24 focus:ring-2 focus:ring-[#1D3F9A]"
-          placeholder="Optional internal note (English)..."
-        />
+        <RichTextEditor label="Editor Note (English)" value={editorNoteEn} document={richDocuments.rich_editor_note_en} onChange={(change) => setRichValue("rich_editor_note_en", setEditorNoteEn, change)} minHeight="min-h-24" />
       </div>
 
       {/* Editor Note (Kannada) */}
       <div className="space-y-2">
         <label className="font-medium">Editor Note (Kannada)</label>
-        <textarea
-          value={editorNoteKn}
-          onChange={(e) => setEditorNoteKn(e.target.value)}
-          className="w-full p-3 border border-gray-300 rounded-lg h-24 focus:ring-2 focus:ring-[#1D3F9A]"
-          placeholder="Optional internal note (Kannada)..."
-        />
+        <RichTextEditor label="Editor Note (Kannada)" value={editorNoteKn} document={richDocuments.rich_editor_note_kn} onChange={(change) => setRichValue("rich_editor_note_kn", setEditorNoteKn, change)} minHeight="min-h-24" />
       </div>
 
       {loading && (

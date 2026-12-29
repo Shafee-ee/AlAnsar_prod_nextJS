@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { FiTrash2 } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { useAuth } from "@/components/AuthProvider";
+import RichTextEditor from "@/components/rich-text/RichTextEditor";
+import { plainTextToRichTextDocument } from "@/lib/richText";
 
 const QNA_KEYWORDS = [
   "Namaz",
@@ -272,6 +274,12 @@ export default function ManageQnA() {
           answer_kn: selectedItem.answer_kn || "",
           editor_note_en: selectedItem.editor_note_en || "",
           editor_note_kn: selectedItem.editor_note_kn || "",
+          rich_question_en: selectedItem.rich_question_en || null,
+          rich_question_kn: selectedItem.rich_question_kn || null,
+          rich_answer_en: selectedItem.rich_answer_en || null,
+          rich_answer_kn: selectedItem.rich_answer_kn || null,
+          rich_editor_note_en: selectedItem.rich_editor_note_en || null,
+          rich_editor_note_kn: selectedItem.rich_editor_note_kn || null,
           imam_name: selectedItem.imam_name || "",
           source_title: selectedItem.source_title || "",
           samputa: selectedItem.samputa ?? null,
@@ -298,6 +306,12 @@ export default function ManageQnA() {
               answer_kn: selectedItem.answer_kn,
               editor_note_en: selectedItem.editor_note_en,
               editor_note_kn: selectedItem.editor_note_kn,
+              rich_question_en: selectedItem.rich_question_en || null,
+              rich_question_kn: selectedItem.rich_question_kn || null,
+              rich_answer_en: selectedItem.rich_answer_en || null,
+              rich_answer_kn: selectedItem.rich_answer_kn || null,
+              rich_editor_note_en: selectedItem.rich_editor_note_en || null,
+              rich_editor_note_kn: selectedItem.rich_editor_note_kn || null,
               imam_name: selectedItem.imam_name,
               source_title: selectedItem.source_title,
               samputa: selectedItem.samputa,
@@ -311,6 +325,14 @@ export default function ManageQnA() {
     setIsModalOpen(false);
 
     toast.success("Changes saved");
+  }
+
+  function updateRichField(plainField, richField, change) {
+    setSelectedItem((current) => ({ ...current, [plainField]: change.text, [richField]: change.document }));
+  }
+
+  function updateTranslatedField(plainField, richField, text) {
+    setSelectedItem((current) => ({ ...current, [plainField]: text, [richField]: plainTextToRichTextDocument(text) }));
   }
 
   /* -----------------------------
@@ -531,30 +553,12 @@ export default function ManageQnA() {
             {/* English */}
             <div>
               <h3 className="text-xs font-semibold mb-1">Question (English)</h3>
-              <textarea
-                className="w-full p-2 border rounded"
-                value={selectedItem.question_en || ""}
-                onChange={(e) =>
-                  setSelectedItem({
-                    ...selectedItem,
-                    question_en: e.target.value,
-                  })
-                }
-              />
+              <RichTextEditor label="Question (English)" value={selectedItem.question_en || ""} document={selectedItem.rich_question_en} onChange={(change) => updateRichField("question_en", "rich_question_en", change)} minHeight="min-h-24" />
             </div>
 
             <div>
               <h3 className="text-xs font-semibold mb-1">Answer (English)</h3>
-              <textarea
-                className="w-full p-2 border rounded h-24"
-                value={selectedItem.answer_en || ""}
-                onChange={(e) =>
-                  setSelectedItem({
-                    ...selectedItem,
-                    answer_en: e.target.value,
-                  })
-                }
-              />
+              <RichTextEditor label="Answer (English)" value={selectedItem.answer_en || ""} document={selectedItem.rich_answer_en} onChange={(change) => updateRichField("answer_en", "rich_answer_en", change)} minHeight="min-h-36" />
             </div>
 
             <hr />
@@ -562,30 +566,12 @@ export default function ManageQnA() {
             {/* Kannada */}
             <div>
               <h3 className="text-xs font-semibold mb-1">Question (Kannada)</h3>
-              <textarea
-                className="w-full p-2 border rounded"
-                value={selectedItem.question_kn || ""}
-                onChange={(e) =>
-                  setSelectedItem({
-                    ...selectedItem,
-                    question_kn: e.target.value,
-                  })
-                }
-              />
+              <RichTextEditor label="Question (Kannada)" value={selectedItem.question_kn || ""} document={selectedItem.rich_question_kn} onChange={(change) => updateRichField("question_kn", "rich_question_kn", change)} minHeight="min-h-24" />
             </div>
 
             <div>
               <h3 className="text-xs font-semibold mb-1">Answer (Kannada)</h3>
-              <textarea
-                className="w-full p-2 border rounded h-24"
-                value={selectedItem.answer_kn || ""}
-                onChange={(e) =>
-                  setSelectedItem({
-                    ...selectedItem,
-                    answer_kn: e.target.value,
-                  })
-                }
-              />
+              <RichTextEditor label="Answer (Kannada)" value={selectedItem.answer_kn || ""} document={selectedItem.rich_answer_kn} onChange={(change) => updateRichField("answer_kn", "rich_answer_kn", change)} minHeight="min-h-36" />
             </div>
 
             <hr />
@@ -627,17 +613,7 @@ export default function ManageQnA() {
             {/* Editor's Notes */}
             <div>
               <h3 className="text-xs font-semibold mb-1">Editor’s Notes</h3>
-              <textarea
-                className="w-full p-2 border rounded h-20 text-xs"
-                placeholder="Optional. Clarifications, usage notes, sources, etc."
-                value={selectedItem.editor_note_en || ""}
-                onChange={(e) =>
-                  setSelectedItem({
-                    ...selectedItem,
-                    editor_note_en: e.target.value,
-                  })
-                }
-              />
+              <RichTextEditor label="Editor Note (English)" value={selectedItem.editor_note_en || ""} document={selectedItem.rich_editor_note_en} onChange={(change) => updateRichField("editor_note_en", "rich_editor_note_en", change)} minHeight="min-h-24" compact />
             </div>
 
             {/*New fields added here  */}
@@ -700,17 +676,7 @@ export default function ManageQnA() {
               <h3 className="text-xs font-semibold mb-1">
                 Editor’s Note (Kannada)
               </h3>
-              <textarea
-                className="w-full p-2 border rounded h-20 text-xs"
-                placeholder="ಐಚ್ಛಿಕ. ವಿವರಣೆ, ಬಳಕೆಯ ಮಾಹಿತಿ, ಮೂಲಗಳು ಇತ್ಯಾದಿ."
-                value={selectedItem.editor_note_kn || ""}
-                onChange={(e) =>
-                  setSelectedItem({
-                    ...selectedItem,
-                    editor_note_kn: e.target.value,
-                  })
-                }
-              />
+              <RichTextEditor label="Editor Note (Kannada)" value={selectedItem.editor_note_kn || ""} document={selectedItem.rich_editor_note_kn} onChange={(change) => updateRichField("editor_note_kn", "rich_editor_note_kn", change)} minHeight="min-h-24" compact />
             </div>
 
             {/* Translation buttons (UI only) */}
@@ -727,11 +693,8 @@ export default function ManageQnA() {
                     "en",
                   );
 
-                  setSelectedItem((prev) => ({
-                    ...prev,
-                    question_en: question,
-                    answer_en: answer,
-                  }));
+                  updateTranslatedField("question_en", "rich_question_en", question);
+                  updateTranslatedField("answer_en", "rich_answer_en", answer);
                 }}
                 className="bg-indigo-600 text-white px-4 py-2 rounded text-xs disabled:opacity-40"
               >
@@ -747,11 +710,8 @@ export default function ManageQnA() {
                     "kn",
                   );
 
-                  setSelectedItem((prev) => ({
-                    ...prev,
-                    question_kn: q,
-                    answer_kn: a,
-                  }));
+                  updateTranslatedField("question_kn", "rich_question_kn", q);
+                  updateTranslatedField("answer_kn", "rich_answer_kn", a);
                 }}
                 className="bg-indigo-600 text-white px-4 py-2 rounded text-xs disabled:opacity-40"
               >

@@ -4,6 +4,7 @@ import { adminDB } from "@/lib/firebaseAdmin";
 import { assertActiveSession, authorizeRequest, authorizationErrorResponse, AuthorizationError } from "@/lib/authorization";
 import { ROLE } from "@/lib/roles";
 import { generateEmbedding } from "@/lib/vertexEmbedding";
+import { normalizeQnaRichUpdates } from "@/lib/qnaRichText";
 import { sendEmailToUser, sendQuestionStatusEmail, sendUstaadInviteEmail } from "@/lib/email";
 import { deliverQnaEmail } from "@/lib/qnaEmailDelivery";
 import { getAuth } from "firebase-admin/auth";
@@ -557,7 +558,6 @@ ${answerKn}`);
   if (q.status !== "published" && (!Array.isArray(embedding) || embedding.length !== 768)) {
     throw new Error("Embedding generation failed");
   }
-
   const committed = await adminDB.runTransaction(async (transaction) => {
     const [submission, existingQna, recorded, existingApproval] = await Promise.all([
       transaction.get(ref), transaction.get(qnaRef), transaction.get(operation), transaction.get(approval),
@@ -574,9 +574,13 @@ ${answerKn}`);
       && current.status === "assigned" && current.answer_status === "submitted";
     if (direct ? !ownDirectSubmission : current.status !== "answer_submitted") throw conflict();
 
-    transaction.set(qnaRef, {
+    const richAwareContent = normalizeQnaRichUpdates({
       question_en: questionEn, question_kn: questionKn, answer_en: answerEn, answer_kn: answerKn,
-      editor_note_en: "", editor_note_kn: "", imam_name: null, source_title: null, samputa: null, sanchike: null,
+      editor_note_en: "", editor_note_kn: "",
+    }, existingQna.data() || {}, () => FieldValue.delete());
+    transaction.set(qnaRef, {
+      ...richAwareContent,
+      imam_name: null, source_title: null, samputa: null, sanchike: null,
       original_question: q.question_original_exact || q.question_original, submissionId: ref.id,
       lang_original: answer.answer_language || "en", embedding, image_urls: [], keywords: [],
       user_notification_sent: false, user_notification_sent_at: null, user_notification_error: null,

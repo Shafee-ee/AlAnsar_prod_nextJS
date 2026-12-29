@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import QnaShareButton from "@/components/QnaShareButton";
 import EditorialEngagement from "@/app/app/features/engagement/EditorialEngagement";
+import RichTextContent from "@/components/rich-text/RichTextContent";
 
 export default function QnaContent({ id, data, lang }) {
   const [relatedQuestions, setRelatedQuestions] = useState([]);
@@ -74,17 +75,18 @@ export default function QnaContent({ id, data, lang }) {
                 <h2 className="text-sm md:text-3xl font-medium max-w-3xl leading-snug">
                   {lang === "en" ? "Question:" : "ಪ್ರಶ್ನೆ:"}
                 </h2>
-                <p
-                  className={`font-semibold max-w-3xl leading-snug select-none ${
+                <RichTextContent
+                  document={data[`rich_question_${lang}`]}
+                  text={question}
+                  language={lang}
+                  className={`qna-rich-text font-semibold max-w-3xl leading-snug select-none ${
                     question.length > 250
                       ? "text-sm md:text-lg"
                       : question.length > 150
                         ? "text-base md:text-xl"
                         : "text-lg md:text-2xl"
                   }`}
-                >
-                  {question}
-                </p>
+                />
               </div>
             </div>
           </div>
@@ -180,10 +182,12 @@ export default function QnaContent({ id, data, lang }) {
             {lang === "en" ? "Answer" : "ಉತ್ತರ"}
           </div>
 
-          <div className="mt-2 text-lg md:text-xl font-medium text-blue-700 leading-relaxed whitespace-pre-line select-none">
-            {" "}
-            {answer}
-          </div>
+          <RichTextContent
+            document={data[`rich_answer_${lang}`]}
+            text={answer}
+            language={lang}
+            className="qna-rich-text mt-2 text-lg md:text-xl font-medium text-blue-700 leading-relaxed whitespace-pre-line select-none"
+          />
 
           {/* EDITOR NOTE */}
           {editorNote && (
@@ -191,7 +195,12 @@ export default function QnaContent({ id, data, lang }) {
               <div className="font-semibold text-yellow-800 mb-1">
                 Editor’s Note
               </div>
-              {editorNote}
+              <RichTextContent
+                document={data[`rich_editor_note_${lang}`]}
+                text={editorNote}
+                language={lang}
+                className="qna-rich-text"
+              />
             </div>
           )}
 

@@ -6,6 +6,7 @@ import { QNA_SUBMISSION_STATUS } from "@/lib/qna";
 import { authorizeRequest, authorizationErrorResponse } from "@/lib/authorization";
 import { ROLE } from "@/lib/roles";
 import { isAccountWorkflowSubmission } from "@/lib/qnaWorkflow";
+import { normalizeQnaRichUpdates, QNA_RICH_TEXT_FIELDS } from "@/lib/qnaRichText";
 
 /* -------------------------------------------------------
    Detect Kannada
@@ -200,6 +201,15 @@ export async function POST(req) {
         translation,
       });
     }
+    let normalizedBody;
+    try {
+      normalizedBody = normalizeQnaRichUpdates(body);
+    } catch (error) {
+      return NextResponse.json({ success: false, reason: error.message }, { status: 400 });
+    }
+    const richFields = Object.fromEntries(QNA_RICH_TEXT_FIELDS
+      .map(([, richField]) => [richField, normalizedBody[richField]])
+      .filter(([, value]) => value !== undefined && value !== null));
     let {
       question_en = "",
       question_kn = "",
@@ -218,7 +228,7 @@ export async function POST(req) {
       phone = "",
       submissionId = null,
       responseId = null,
-    } = body;
+    } = normalizedBody;
     /* -------------------------------------------------------
        SUBMISSION-BASED PROMOTION
        
@@ -446,6 +456,7 @@ export async function POST(req) {
 
       editor_note_en,
       editor_note_kn,
+      ...richFields,
 
       lang_original: finalLang,
 

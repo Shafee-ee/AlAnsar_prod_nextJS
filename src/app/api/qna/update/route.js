@@ -3,6 +3,8 @@ import { adminDB } from "@/lib/firebaseAdmin";
 import { generateEmbedding } from "@/lib/vertexEmbedding";
 import { authorizeRequest, authorizationErrorResponse } from "@/lib/authorization";
 import { ROLE } from "@/lib/roles";
+import { FieldValue } from "firebase-admin/firestore";
+import { normalizeQnaRichUpdates } from "@/lib/qnaRichText";
 /* -----------------------------
    EMBEDDING
 ----------------------------- */
@@ -13,9 +15,9 @@ import { ROLE } from "@/lib/roles";
 export async function POST(req) {
   try {
     await authorizeRequest(req, { requiredRoles: [ROLE.ADMIN, ROLE.SUPERADMIN] });
-    const { id, updates } = await req.json();
+    const { id, updates: requestedUpdates } = await req.json();
 
-    if (!id || !updates) {
+    if (!id || !requestedUpdates) {
       return NextResponse.json(
         { success: false, error: "Missing id or updates" },
         { status: 400 },
@@ -33,6 +35,12 @@ export async function POST(req) {
     }
 
     const oldData = snap.data();
+    let updates;
+    try {
+      updates = normalizeQnaRichUpdates(requestedUpdates, oldData, () => FieldValue.delete());
+    } catch (error) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+    }
     let embedding = oldData.embedding || [];
 
     let shouldRegenerate =

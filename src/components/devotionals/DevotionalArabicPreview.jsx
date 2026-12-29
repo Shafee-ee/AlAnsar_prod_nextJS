@@ -25,7 +25,7 @@ export default function DevotionalArabicPreview({ headingEn = "", headingKn = ""
         <div className="min-w-0 rounded-lg border border-white/80 bg-white px-4 py-5 sm:px-6 sm:py-7">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Arabic content</p>
           {hasArabic ? (
-            <RichTextContent document={richTextArabic} text={textArabic} direction="rtl" className="mt-4 max-w-full break-words text-2xl text-slate-950 [overflow-wrap:anywhere] sm:text-3xl" style={{ fontFamily: '"Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif' }} />
+            <RichTextContent document={richTextArabic} text={textArabic} direction="rtl" language="ar" className="mt-4 max-w-full break-words text-2xl text-slate-950 [overflow-wrap:anywhere] sm:text-3xl" />
           ) : (
             <p className="mt-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600" role="status">
               Arabic content will appear here as you type.

@@ -11,7 +11,7 @@ test("structured devotional copy retains chapter, verses, repetition and chorus 
   ] }, "en");
   assert.match(text, /Opening/);
   assert.match(text, /× 3/);
-  assert.match(text, /يس ۞ طه × 2 · Chorus/);
+  assert.match(text, /طه ۞ يس × 2 · Chorus/);
   assert.match(text, /Closing/);
   assert.equal((text.match(/Opening/g) || []).length, 1);
 });

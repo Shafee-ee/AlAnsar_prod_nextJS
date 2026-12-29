@@ -9,6 +9,7 @@ import { clearDevotionalCounterTarget, getDevotionalCounterProgress, getVerified
 import { deleteDevotionalReminder, localDevotionalDateKey, normalizeDevotionalReminder, readDevotionalReminders, setDevotionalReminderEnabled, upsertDevotionalReminder, writeDevotionalReminders } from "@/app/app/features/devotionals/devotionalReminders";
 import { requestDevotionalReminderPermission } from "@/app/app/features/devotionals/devotionalReminderNative";
 import RichTextContent from "@/components/rich-text/RichTextContent";
+import MoulidBlocksContent from "@/components/devotionals/MoulidBlocksContent";
 
 export default function ArabicReader({ entry, categoryLabel, position, language, previous, next, onPrevious, onNext, state, updateState, isSaved, onToggleSaved, onBack }) {
   const [moreOpen, setMoreOpen] = useState(false);
@@ -165,7 +166,7 @@ export default function ArabicReader({ entry, categoryLabel, position, language,
         <div className="mt-3"><div className="flex items-center justify-between text-sm font-semibold"><label htmlFor="devotional-auto-scroll">{language === "kn" ? "ಸ್ವಯಂ ಸ್ಕ್ರೋಲ್" : "Auto-scroll"}</label><span>{Number(state.autoScrollSpeed) ? `${state.autoScrollSpeed}/5` : (language === "kn" ? "ಆಫ್" : "Off")}</span></div><input id="devotional-auto-scroll" type="range" min="0" max="5" step="1" value={Number(state.autoScrollSpeed) || 0} onChange={(event) => void updateState({ autoScrollSpeed: Number(event.target.value) })} className="mt-2 w-full accent-[var(--mobile-brand)]" /><p className="text-xs text-[var(--mobile-text-muted)]">{language === "kn" ? "ವೇಗ ಆಯ್ಕೆಮಾಡಿ; 0 ನಿಲ್ಲಿಸುತ್ತದೆ." : "Choose a speed; 0 stops scrolling."}</p></div>
       </div></details></div></div>}
     <div className={`px-4 py-8 sm:px-7 ${focusMode ? "min-h-[65dvh] py-12" : ""} ${counterVisible ? "pb-[calc(6rem+var(--app-nav-clearance))]" : ""}`}>
-      {Array.isArray(entry.moulidBlocks) && entry.moulidBlocks.length ? <StructuredContent blocks={entry.moulidBlocks} language={language} fontSize={fontSize} /> : <div className="mx-auto max-w-3xl">
+      {Array.isArray(entry.moulidBlocks) && entry.moulidBlocks.length ? <MoulidBlocksContent blocks={entry.moulidBlocks} language={language} fontSize={fontSize} /> : <div className="mx-auto max-w-3xl">
         <RichTextContent document={entry.richTextArabic} text={entry.textArabic} direction="rtl" language="ar" fontSize={`${fontSize}px`} className="quran-arabic text-right leading-[2.45]" />
         {language === "en" && entry.textEnglish && <section aria-label="English translation" className="mt-8 border-t border-current/15 pt-5 text-left leading-relaxed opacity-90"><h2 className="mb-2 text-sm font-semibold opacity-75">English translation</h2><RichTextContent document={entry.richTextEnglish} text={entry.textEnglish} direction="ltr" language="en" fontSize={`${Math.max(16, fontSize - 8)}px`} /></section>}
         {language === "kn" && entry.textKannada && <section aria-label="Kannada translation" className="mt-8 border-t border-current/15 pt-5 text-left leading-relaxed opacity-90"><h2 className="mb-2 text-sm font-semibold opacity-75">ಕನ್ನಡ ಅನುವಾದ</h2><RichTextContent document={entry.richTextKannada} text={entry.textKannada} direction="ltr" language="kn" fontSize={`${Math.max(16, fontSize - 8)}px`} /></section>}
@@ -219,18 +220,3 @@ export default function ArabicReader({ entry, categoryLabel, position, language,
     </MobileBottomSheet>
   </article>;
 }
-
-function StructuredContent({ blocks, language, fontSize }) {
-  let previousChapter = null;
-  return <div className="mx-auto max-w-3xl space-y-7" style={{ fontSize: `${fontSize}px` }}>{blocks.map((block, index) => {
-    const showChapter = block.chapterNumber !== undefined && block.chapterNumber !== previousChapter;
-    if (block.chapterNumber !== undefined) previousChapter = block.chapterNumber;
-    const chapterHeading = language === "kn" ? block.chapterHeadingKn : block.chapterHeadingEn;
-    return <section key={`${block.chapterNumber ?? "block"}-${block.sectionId ?? index}-${index}`} className="space-y-4">
-      {showChapter && <h2 className="border-b border-current/15 pb-2 text-center font-serif text-[0.72em] font-semibold">{chapterHeading || (language === "kn" ? `ಅಧ್ಯಾಯ ${block.chapterNumber}` : `Chapter ${block.chapterNumber}`)}</h2>}
-      {block.type === "prose" ? <div className="space-y-4">{(block.rows || []).some((row) => row.arabic) ? block.rows.filter((row) => row.arabic).map((row, rowIndex) => <p key={row.sourceRowId || rowIndex} dir="rtl" lang="ar" className="quran-arabic whitespace-pre-wrap text-right leading-[2.35]">{row.arabic}{row.repeatCount > 1 && <RepeatMark count={row.repeatCount} language={language} />}</p>) : block.richText ? <RichTextContent document={block.richText} text={block.text} direction="rtl" language="ar" className="quran-arabic text-right leading-[2.35]" /> : <p dir="rtl" lang="ar" className="quran-arabic whitespace-pre-wrap text-right leading-[2.35]">{block.text}</p>}</div> : <div className="space-y-2">{block.rows.map((row, rowIndex) => <div key={row.sourceRowId || rowIndex} dir="rtl" className={`grid grid-cols-2 gap-3 rounded-xl px-3 py-3 text-right leading-[2.3] ${row.chorus ? "bg-[#8B1E24] text-white" : "bg-current/[.035]"}`}><div className="quran-arabic whitespace-pre-wrap">{row.richTextRight ? <RichTextContent document={row.richTextRight} text={row.right} direction="rtl" language="ar" /> : row.right}</div><div className="quran-arabic whitespace-pre-wrap">{row.richTextLeft ? <RichTextContent document={row.richTextLeft} text={row.left} direction="rtl" language="ar" /> : row.left}</div>{(row.repeatCount > 1 || row.chorus) && <span className="col-span-2 flex justify-start gap-2 text-xs font-sans">{row.repeatCount > 1 && <RepeatMark count={row.repeatCount} language={language} />}{row.chorus && <span className="rounded-full bg-black/10 px-2 py-0.5">{language === "kn" ? "ಪಲ್ಲವಿ" : "Chorus"}</span>}</span>}</div>)}</div>}
-    </section>;
-  })}</div>;
-}
-
-function RepeatMark({ count, language }) { return <span className="ml-2 inline-flex align-middle rounded-full bg-current/10 px-2 py-0.5 font-sans text-[0.55em] font-semibold leading-5">× {count}{language === "kn" ? " ಬಾರಿ" : ""}</span>; }

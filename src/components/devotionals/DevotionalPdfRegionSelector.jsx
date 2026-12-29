@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 export default function DevotionalPdfRegionSelector({ pdfDocument, pageNumber, disabled = false, onSelect }) {
   const canvasRef = useRef(null);
+  const renderTaskRef = useRef(null);
   const dragRef = useRef(null);
   const [selection, setSelection] = useState(null);
   const [error, setError] = useState("");
@@ -13,7 +14,14 @@ export default function DevotionalPdfRegionSelector({ pdfDocument, pageNumber, d
     let renderTask = null;
     async function render() {
       try {
+        const previousTask = renderTaskRef.current;
+        if (previousTask) {
+          previousTask.cancel();
+          await previousTask.promise.catch(() => {});
+        }
+        if (!active) return;
         const page = await pdfDocument.getPage(pageNumber);
+        if (!active) return;
         const viewport = page.getViewport({ scale: 1.6 });
         const canvas = canvasRef.current;
         const context = canvas?.getContext("2d", { alpha: false });
@@ -21,16 +29,19 @@ export default function DevotionalPdfRegionSelector({ pdfDocument, pageNumber, d
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
         renderTask = page.render({ canvasContext: context, viewport });
+        renderTaskRef.current = renderTask;
         await renderTask.promise;
       } catch (caught) {
         if (active) {
           console.error(`[Devotional PDF region selection] page ${pageNumber} render failed`, caught, { name: caught?.name, message: caught?.message, stack: caught?.stack });
           setError(caught?.message || String(caught));
         }
+      } finally {
+        if (renderTask && renderTaskRef.current === renderTask) renderTaskRef.current = null;
       }
     }
     void render();
-    return () => { active = false; renderTask?.cancel?.(); };
+    return () => { active = false; renderTaskRef.current?.cancel?.(); };
   }, [pageNumber, pdfDocument]);
 
   function position(event) {

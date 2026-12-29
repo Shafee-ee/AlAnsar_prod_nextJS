@@ -95,6 +95,7 @@ test("desktop and mobile managers send topic filters to the paginated admin quer
 
 test("public category screen filters its complete published snapshot without separate pagination", () => {
   const publicCategory = readFileSync(new URL("../src/app/app/library/category/[categoryId]/page.jsx", import.meta.url), "utf8");
-  assert.match(publicCategory, /entries\.filter\(\(entry\) => entry\.categoryId === categoryId && \(selectedTopic === "all" \|\| entry\.topicId === selectedTopic\)/);
+  assert.match(publicCategory, /canonicalDevotionalCategoryId\(entry\.categoryId\) === categoryId/);
+  assert.match(publicCategory, /selectedTopic === "all" \|\| entry\.topicId === selectedTopic/);
   assert.doesNotMatch(publicCategory, /nextCursor|Load more/);
 });

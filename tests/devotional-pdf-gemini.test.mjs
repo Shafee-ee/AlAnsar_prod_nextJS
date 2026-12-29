@@ -43,7 +43,26 @@ test("transcription sends only the selected PNG and uses Gemini 3.8 Flash low th
   assert.equal(requestBody.contents[0].parts.length, 2);
   assert.equal(requestBody.contents[0].parts[1].inline_data.data, imageBase64);
   assert.match(requestBody.contents[0].parts[0].text, /Do not translate, correct, normalize, complete, infer, or reconstruct/);
+  assert.doesNotMatch(requestBody.contents[0].parts[0].text, /literal tab character/);
   assert.doesNotMatch(requestBody.contents[0].parts[0].text, /Kannada|heading|context/i);
+});
+
+test("Moulid transcription preserves aligned and staggered Baith pairs and flags ambiguous boundaries", async () => {
+  let prompt;
+  const text = await transcribeSelectedArabicPng({
+    imageBase64: pngBase64(),
+    preserveBaithPairs: true,
+    apiKey: "fixture-secret",
+    fetchImpl: async (_url, options) => {
+      prompt = JSON.parse(options.body).contents[0].parts[0].text;
+      return providerResponse("يمين البيت\tيسار البيت");
+    },
+  });
+  assert.equal(text, "يمين البيت\tيسار البيت");
+  assert.match(prompt, /horizontally aligned halves, return the right half first and the left half second/);
+  assert.match(prompt, /vertically staggered halves in the same verse block, return the upper-right half first and the lower-left half second/);
+  assert.match(prompt, /Separate each confirmed pair with one literal tab character/);
+  assert.match(prompt, /especially across a page boundary, leave the lines separate for manual review and do not guess/);
 });
 
 test("invalid, oversized, or dimension-bomb PNGs are rejected before Gemini is called", () => {
@@ -56,6 +75,20 @@ test("invalid, oversized, or dimension-bomb PNGs are rejected before Gemini is c
 test("truncated and non-Arabic Gemini responses fail instead of being treated as transcriptions", async () => {
   await assert.rejects(() => transcribeSelectedArabicPng({ imageBase64: pngBase64(), apiKey: "fixture-secret", fetchImpl: async () => providerResponse("بِسْمِ اللَّهِ", "MAX_TOKENS") }), (error) => error.code === "PDF_GEMINI_TRUNCATED");
   await assert.rejects(() => transcribeSelectedArabicPng({ imageBase64: pngBase64(), apiKey: "fixture-secret", fetchImpl: async () => providerResponse("I cannot read this") }), (error) => error.code === "PDF_GEMINI_INVALID_TRANSCRIPTION");
+});
+
+test("empty Gemini candidates report finish and block reasons without exposing response text", async () => {
+  const blockedResponse = new Response(JSON.stringify({
+    promptFeedback: { blockReason: "SAFETY" },
+    candidates: [{ finishReason: "SAFETY", content: { parts: [{ inline_data: { mime_type: "image/png" } }] } }],
+  }), { status: 200 });
+  await assert.rejects(
+    () => transcribeSelectedArabicPng({ imageBase64: pngBase64(), apiKey: "fixture-secret", fetchImpl: async () => blockedResponse }),
+    (error) => error.code === "PDF_GEMINI_EMPTY_RESPONSE"
+      && /finish reason: SAFETY/.test(error.message)
+      && /prompt block reason: SAFETY/.test(error.message)
+      && /response parts: inline_data/.test(error.message),
+  );
 });
 
 test("heading suggestions use a separate bounded JSON result and reject unknown categories/topics", async () => {
@@ -88,4 +121,7 @@ test("bounded JSON reading and per-user rate limits reject excess requests", asy
   assert.equal(limited.allowed, false);
   assert.equal(limited.retryAfterSeconds, 60);
   assert.equal(consumeDevotionalPdfGeminiLimit(uid, "transcription", 61_000).allowed, true);
+  const moulidUid = `pdf-gemini-moulid-test-${Date.now()}-${Math.random()}`;
+  for (let index = 0; index < 25; index += 1) assert.equal(consumeDevotionalPdfGeminiLimit(moulidUid, "moulidTranscription", 2000).allowed, true);
+  assert.equal(consumeDevotionalPdfGeminiLimit(moulidUid, "moulidTranscription", 2000).allowed, false);
 });

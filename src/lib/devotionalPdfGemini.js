@@ -3,7 +3,7 @@ const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 8_000_000;
 const MAX_REQUEST_BYTES = 5_600_000;
 const LIMIT_WINDOW_MS = 60_000;
-const LIMITS = { transcription: 10, suggestion: 20 };
+const LIMITS = { transcription: 10, moulidTranscription: 25, suggestion: 20 };
 const limits = new Map();
 
 export class DevotionalPdfGeminiError extends Error {
@@ -116,22 +116,31 @@ async function callGemini({ apiKey, prompt, parts, maxOutputTokens, fetchImpl = 
   }
   const data = await response.json().catch(() => null);
   const candidate = data?.candidates?.[0];
-  if (!candidate || candidate.finishReason === "MAX_TOKENS") {
-    throw new DevotionalPdfGeminiError("Gemini returned an incomplete transcription or suggestion. Retry this selection.", 502, "PDF_GEMINI_TRUNCATED");
+  if (!candidate) {
+    const blockReason = data?.promptFeedback?.blockReason || "none";
+    throw new DevotionalPdfGeminiError(`Gemini returned no candidate (prompt block reason: ${blockReason}). Retry this selection.`, 502, "PDF_GEMINI_NO_CANDIDATE");
+  }
+  if (candidate.finishReason === "MAX_TOKENS") {
+    throw new DevotionalPdfGeminiError("Gemini returned an incomplete transcription or suggestion (finish reason: MAX_TOKENS). Retry this selection.", 502, "PDF_GEMINI_TRUNCATED");
   }
   const output = candidate.content?.parts?.map((part) => typeof part?.text === "string" ? part.text : "").join("").trim() || "";
-  if (!output) throw new DevotionalPdfGeminiError("Gemini returned no usable result. Retry this selection.", 502, "PDF_GEMINI_EMPTY_RESPONSE");
+  if (!output) {
+    const blockReason = data?.promptFeedback?.blockReason || "none";
+    const partTypes = candidate.content?.parts?.map((part) => Object.keys(part || {}).filter((key) => key !== "text").join("+") || "text").join(",") || "none";
+    throw new DevotionalPdfGeminiError(`Gemini returned no usable text (finish reason: ${candidate.finishReason || "not supplied"}; prompt block reason: ${blockReason}; response parts: ${partTypes}). Retry this selection.`, 502, "PDF_GEMINI_EMPTY_RESPONSE");
+  }
   return output;
 }
 
 const TRANSCRIPTION_PROMPT = "Transcribe only the Arabic writing visible in this image. Return the transcription and nothing else. Preserve visible Arabic letters, diacritics, and punctuation exactly. Do not translate, correct, normalize, complete, infer, or reconstruct any text. If any glyph is unreadable, write [unreadable] at that exact location; do not guess.";
+const MOULID_TRANSCRIPTION_PROMPT = `${TRANSCRIPTION_PROMPT} Preserve visible line breaks and page reading order. Recognize confirmed Baith pairs in either layout: for horizontally aligned halves, return the right half first and the left half second; for vertically staggered halves in the same verse block, return the upper-right half first and the lower-left half second. Separate each confirmed pair with one literal tab character (U+0009), with line breaks between verse rows. Keep prose as prose with normal line breaks and do not insert tabs into it. If a pairing is ambiguous, especially across a page boundary, leave the lines separate for manual review and do not guess.`;
 
-export async function transcribeSelectedArabicPng({ imageBase64, apiKey, fetchImpl }) {
+export async function transcribeSelectedArabicPng({ imageBase64, preserveBaithPairs = false, apiKey, fetchImpl }) {
   const image = decodeSelectedPng(imageBase64);
   const text = await callGemini({
     apiKey,
     fetchImpl,
-    prompt: TRANSCRIPTION_PROMPT,
+    prompt: preserveBaithPairs ? MOULID_TRANSCRIPTION_PROMPT : TRANSCRIPTION_PROMPT,
     maxOutputTokens: 2048,
     parts: [{ inline_data: { mime_type: "image/png", data: image.toString("base64") } }],
   });

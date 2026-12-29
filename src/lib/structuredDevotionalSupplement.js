@@ -43,7 +43,7 @@ export function mapStructuredWork(record) {
           ...common,
           type: "baith",
           rows: (section.rows || []).map((row) => {
-            const [left, right] = rowText(row);
+            const [right, left] = rowText(row);
             return {
               left,
               right: right || "—",
@@ -85,7 +85,7 @@ export function mapStructuredWork(record) {
     topicLabelKn: record.topicLabelKn,
     headingEn: record.headingEn,
     headingKn: record.headingKn,
-    textArabic: moulidBlocks.flatMap((block) => block.type === "prose" ? [block.text] : block.rows.map((row) => `${row.left}${row.right && row.right !== "—" ? ` ۞ ${row.right}` : ""}`)).join("\n\n"),
+    textArabic: moulidBlocks.flatMap((block) => block.type === "prose" ? [block.text] : block.rows.map((row) => `${row.right}${row.left && row.left !== "—" ? ` ۞ ${row.left}` : ""}`)).join("\n\n"),
     moulidBlocks,
     sourceReference: record.sourceReference,
     displayOrder: record.displayOrder,

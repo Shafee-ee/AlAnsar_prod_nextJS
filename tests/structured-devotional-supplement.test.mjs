@@ -34,6 +34,10 @@ test("mapping keeps bilingual headings, source reference, chapters, Arabic rows 
       assert.ok(target, `${work.recordId}:${sourceRow.rowId}`);
       if (sourceRow.arabic && target.sourceArabic) assert.equal(target.sourceArabic, sourceRow.arabic);
       if (sourceRow.hemistichs) assert.deepEqual(target.sourceHemistichs, sourceRow.hemistichs);
+      if (sourceRow.hemistichs) {
+        assert.equal(target.right, sourceRow.hemistichs[0]);
+        assert.equal(target.left, sourceRow.hemistichs[1]);
+      }
       if (sourceRow.repeatCount != null) assert.equal(target.repeatCount, sourceRow.repeatCount);
     }
   }

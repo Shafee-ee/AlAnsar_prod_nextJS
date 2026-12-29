@@ -3,14 +3,14 @@ import test from "node:test";
 import { validateDevotionalSnapshot, normalizeLegacyDevotionalSnapshot, DEVOTIONAL_LOCAL_DB, toggleSavedDevotionalId } from "../src/lib/devotionalLocalStore.js";
 
 function snapshot(overrides = {}) {
-  const categories = Array.from({ length: 11 }, (_, index) => ({ categoryId: `category-${index}`, labelEn: `Category ${index}`, labelKn: `ವರ್ಗ ${index}`, displayOrder: index + 1, active: true }));
-  const entries = [{ contentId: "dv_one", approvedRevision: "rev_one", categoryId: "category-0", headingEn: "Heading", headingKn: "ಶೀರ್ಷಿಕೆ", textArabic: "اَلْحَمْدُ لِلَّهِ", displayOrder: 1 }];
+  const categories = Array.from({ length: 11 }, (_, index) => ({ categoryId: index === 0 ? "moulid" : `category-${index}`, labelEn: `Category ${index}`, labelKn: `ವರ್ಗ ${index}`, displayOrder: index + 1, active: true }));
+  const entries = [{ contentId: "dv_one", approvedRevision: "rev_one", categoryId: "moulid", headingEn: "Heading", headingKn: "ಶೀರ್ಷಿಕೆ", textArabic: "اَلْحَمْدُ لِلَّهِ", displayOrder: 1 }];
   return { schemaVersion: 1, releaseId: "release_one", releaseNumber: 1, contentCount: 1, contentDigest: "sha256:fixture", categories, entries, ...overrides };
 }
 
 test("published devotional snapshots validate their categories, IDs, ordering and counts", () => {
   assert.equal(validateDevotionalSnapshot(snapshot()).releaseId, "release_one");
-  assert.equal(validateDevotionalSnapshot(snapshot({ topics: [{ topicId: "morning", categoryId: "category-0", labelEn: "Morning", labelKn: "ಬೆಳಗ್ಗೆ", displayOrder: 1, active: true }] })).topics[0].labelKn, "ಬೆಳಗ್ಗೆ");
+  assert.equal(validateDevotionalSnapshot(snapshot({ topics: [{ topicId: "morning", categoryId: "moulid", labelEn: "Morning", labelKn: "ಬೆಳಗ್ಗೆ", displayOrder: 1, active: true }] })).topics[0].labelKn, "ಬೆಳಗ್ಗೆ");
   assert.equal(DEVOTIONAL_LOCAL_DB, "alansar-devotional-library");
 });
 
@@ -20,6 +20,13 @@ test("rich Dua snapshots retain synchronized companions while legacy plain entri
   assert.equal(validateDevotionalSnapshot(rich).entries[0].textEnglish, "O Allah");
   assert.equal(validateDevotionalSnapshot(snapshot()).entries[0].textArabic, "اَلْحَمْدُ لِلَّهِ");
   assert.throws(() => validateDevotionalSnapshot({ ...rich, entries: [{ ...rich.entries[0], textArabic: "altered" }] }), /rich devotional entry/);
+});
+
+test("offline snapshots preserve Baith colors and accept old colorless records", () => {
+  const moulidBlocks = [{ type: "baith", rows: [{ right: "يمين", left: "يسار", chorus: true, backgroundColorRight: "#E0F2FE", backgroundColorLeft: "#DCFCE7" }] }];
+  const colored = snapshot({ entries: [{ ...snapshot().entries[0], moulidBlocks }] });
+  assert.deepEqual(validateDevotionalSnapshot(colored).entries[0].moulidBlocks, moulidBlocks);
+  assert.equal(validateDevotionalSnapshot(snapshot({ entries: [{ ...snapshot().entries[0], moulidBlocks: [{ type: "baith", rows: [{ right: "يمين", left: "يسار" }] }] }] })).entries[0].moulidBlocks[0].rows[0].backgroundColorRight, undefined);
 });
 
 test("invalid snapshots are rejected before local activation", () => {

@@ -1,6 +1,42 @@
 @import "tailwindcss";
 
 @font-face {
+  font-family: "Amiri";
+  src: url("/fonts/Amiri-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Amiri";
+  src: url("/fonts/Amiri-Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Amiri";
+  src: url("/fonts/Amiri-Italic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Amiri";
+  src: url("/fonts/Amiri-BoldItalic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --font-arabic: "Amiri", "Amiri Quran", "Noto Naskh Arabic", serif;
+}
+
+@font-face {
   font-family: "Amiri Quran";
   src: url("/fonts/AmiriQuran-Regular.ttf") format("truetype");
   font-style: normal;
@@ -25,8 +61,13 @@
 }
 
 .quran-arabic {
-  font-family: "Noto Naskh Arabic", serif;
+  font-family: var(--font-arabic);
   font-synthesis: weight style;
+}
+
+:lang(ar) {
+  font-family: var(--font-arabic);
+  font-feature-settings: "ss05" 0;
 }
 
 .quran-arabic strong,
@@ -41,9 +82,10 @@
 }
 
 .quran-mushaf-arabic {
-  font-family: "Amiri Quran", "Noto Naskh Arabic", serif;
+  font-family: var(--font-arabic);
   font-kerning: normal;
   font-synthesis: none;
+  font-feature-settings: "ss05" 0;
 }
 
 .quran-inline-ayah {
@@ -331,7 +373,7 @@ input[type="submit"] {
   --mobile-nav-surface: #FFFFFF;
   --mobile-nav-text: #42566E;
   --mobile-font-sans: Arial, "Noto Sans Kannada", Helvetica, sans-serif;
-  --mobile-font-arabic: "Noto Naskh Arabic", serif;
+  --mobile-font-arabic: var(--font-arabic);
   --mobile-space-1: 4px;
   --mobile-space-2: 8px;
   --mobile-space-3: 12px;

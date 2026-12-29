@@ -91,7 +91,7 @@ export default function QuranSurahReader({ surah, surahArabicName, ayahs, curren
         return;
       }
       try {
-        await document.fonts?.load?.(`${fontSize}px "Amiri Quran"`);
+        await document.fonts?.load?.(`${fontSize}px "Amiri"`);
         await document.fonts?.ready;
       } catch {
         // The local fallback keeps the complete Ayahs visible if FontFaceSet is unavailable.

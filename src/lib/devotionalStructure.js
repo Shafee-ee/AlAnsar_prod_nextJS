@@ -1,8 +1,13 @@
 const MAX_BLOCKS = 500;
 const MAX_ROWS_PER_BLOCK = 1000;
 const MAX_BLOCK_TEXT = 100_000;
+function validBackgroundColor(value) {
+  return value === undefined || value === null || typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+}
 
 function verseCells(line) {
+  const marker = line.match(/^(.+?)\s*[۞۩]\s*(.+)$/u);
+  if (marker) return [marker[1].trim(), marker[2].trim()];
   const tab = line.match(/^(.+?)\t+(.+)$/u);
   if (tab) return [tab[1].trim(), tab[2].trim()];
   const pipe = line.match(/^(.+?)\s+\|\s+(.+)$/u);
@@ -18,7 +23,9 @@ function appendProse(blocks, lines) {
 }
 
 function appendVerseRows(blocks, rows) {
-  if (rows.length) blocks.push({ type: "baith", rows: rows.map(([left, right]) => ({ left, right, chorus: false })) });
+  // Text/table source order is reading order: first hemistich on the right,
+  // second on the left. Keep stored field names spatially meaningful.
+  if (rows.length) blocks.push({ type: "baith", rows: rows.map(([right, left]) => ({ left, right, chorus: false })) });
 }
 
 export function parseMoulidText(text) {
@@ -69,7 +76,7 @@ export function serializeMoulidBlocks(blocks) {
   if (!Array.isArray(blocks)) return "";
   return blocks.map((block) => block.type === "prose"
     ? block.text
-    : block.rows.map((row) => `${row.left}\t${row.right}`).join("\n"))
+    : block.rows.map((row) => `${row.right}\t${row.left}`).join("\n"))
     .filter(Boolean).join("\n\n");
 }
 
@@ -102,6 +109,8 @@ export function validateMoulidBlocks(value) {
         errors.push(`moulidBlocks[${index}].rows[${rowIndex}] needs left/right text and an optional chorus boolean`);
         return;
       }
+      if (!validBackgroundColor(row.backgroundColorLeft)) errors.push(`moulidBlocks[${index}].rows[${rowIndex}].backgroundColorLeft must be a six-digit hex color`);
+      if (!validBackgroundColor(row.backgroundColorRight)) errors.push(`moulidBlocks[${index}].rows[${rowIndex}].backgroundColorRight must be a six-digit hex color`);
       if (row.richTextLeft !== undefined && (!validateRichTextDocument(row.richTextLeft).valid || richTextDocumentToPlainText(row.richTextLeft) !== row.left)) errors.push(`moulidBlocks[${index}].rows[${rowIndex}].richTextLeft must match its plain text`);
       if (row.richTextRight !== undefined && (!validateRichTextDocument(row.richTextRight).valid || richTextDocumentToPlainText(row.richTextRight) !== row.right)) errors.push(`moulidBlocks[${index}].rows[${rowIndex}].richTextRight must match its plain text`);
     });

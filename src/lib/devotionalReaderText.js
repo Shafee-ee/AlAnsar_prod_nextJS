@@ -17,7 +17,7 @@ export function devotionalReaderText(entry, language = "en") {
       if (rows.length) rows.forEach((row) => lines.push(`${row.arabic}${row.repeatCount > 1 ? ` × ${row.repeatCount}` : ""}`));
       else if (block.text) lines.push(block.text);
     } else {
-      (block.rows || []).forEach((row) => lines.push(`${row.left}${row.right && row.right !== "—" ? ` ۞ ${row.right}` : ""}${row.repeatCount > 1 ? ` × ${row.repeatCount}` : ""}${row.chorus ? (language === "kn" ? " · ಪಲ್ಲವಿ" : " · Chorus") : ""}`));
+      (block.rows || []).forEach((row) => lines.push(`${row.right}${row.left && row.left !== "—" ? ` ۞ ${row.left}` : ""}${row.repeatCount > 1 ? ` × ${row.repeatCount}` : ""}${row.chorus ? (language === "kn" ? " · ಪಲ್ಲವಿ" : " · Chorus") : ""}`));
     }
     lines.push("");
   });

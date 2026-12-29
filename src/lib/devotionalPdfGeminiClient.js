@@ -21,7 +21,7 @@ function bytesToBase64(bytes) {
   return btoa(binary);
 }
 
-export async function transcribeDevotionalPdfRegion(canvas, signal) {
+export async function transcribeDevotionalPdfRegion(canvas, signal, { preserveBaithPairs = false } = {}) {
   const blob = await new Promise((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Could not encode the selected PDF image region.")), "image/png"));
   if (blob.size > 4 * 1024 * 1024) throw new Error("The selected image is over 4 MB. Select a tighter Arabic crop and retry.");
   const imageDataUrl = URL.createObjectURL(blob);
@@ -30,7 +30,7 @@ export async function transcribeDevotionalPdfRegion(canvas, signal) {
     const response = await authenticatedFetch("/api/admin/devotionals/pdf-transcribe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ imageBase64 }),
+      body: JSON.stringify({ imageBase64, ...(preserveBaithPairs ? { preserveBaithPairs: true } : {}) }),
       signal,
     });
     const body = await readResponse(response, "Arabic transcription failed.");

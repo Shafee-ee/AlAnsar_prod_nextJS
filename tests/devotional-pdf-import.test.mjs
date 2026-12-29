@@ -5,6 +5,7 @@ import { DEVOTIONAL_CATEGORIES } from "../src/lib/devotionalCategories.js";
 import { assessPdfExtraction, extractPdfPage, extractPdfTextItems, isPdfFile, joinExtractedPdfPages, needsArabicOcr } from "../src/lib/devotionalPdfImport.js";
 import { describeDevotionalPdfDraftError, validateDevotionalPdfMultiEntries } from "../src/lib/devotionalPdfMultiSave.js";
 import { isValidDevotionalPdfSourceMetadata } from "../src/lib/devotionalPdfSourceMetadata.js";
+import { parseMoulidPaste } from "../src/lib/devotionalStructure.js";
 
 function embeddedPdfPage(text) {
   return { getTextContent: async () => ({ items: [{ str: text }] }) };
@@ -104,12 +105,12 @@ test("desktop editor keeps original PDFs private and uses the existing draft pat
     readFile(new URL("../src/lib/devotionalPdfGeminiClient.js", import.meta.url), "utf8"),
     readFile(new URL("../src/components/devotionals/DevotionalPdfRegionSelector.jsx", import.meta.url), "utf8"),
   ]);
-  assert.match(editor, /<DevotionalPdfImport categories=/);
+  assert.match(editor, /<DevotionalPdfImport categoryId=\{form\.categoryId\} categories=/);
   assert.match(editor, /onImport=\{\(\{ textArabic, headingEn, headingKn, categoryId, topicId, sourceMetadata \}\)/);
   assert.match(editor, /body\.contentId = sourceMetadata\.contentId/);
   assert.match(editor, /body\.sourceMetadata = sourceMetadata/);
   assert.doesNotMatch(editor, /uploadBytes|getBlob|deleteObject|firebase\/storage/);
-  assert.match(editor, /moulidBlocks: undefined/);
+  assert.match(editor, /moulidBlocks: nextCategoryId === "moulid" \? parseMoulidPaste\(\{ text: textArabic \}\)/);
   assert.match(component, /onImport\(\{ textArabic, sourceMetadata, \.\.\.suggestions \}\)/);
   assert.match(component, /sourcePages,/);
   assert.match(component, /sourcePdfName: file\.name/);
@@ -171,14 +172,58 @@ test("desktop editor keeps original PDFs private and uses the existing draft pat
   assert.match(transcribeRoute, /withDevotionalAdmin\(\[ROLE\.USTAAD, ROLE\.ADMIN, ROLE\.SUPERADMIN\]/);
   assert.match(transcribeRoute, /process\.env\.GOOGLE_API_KEY/);
   assert.match(transcribeRoute, /consumeDevotionalPdfGeminiLimit/);
+  assert.match(transcribeRoute, /body\.preserveBaithPairs \? "moulidTranscription" : "transcription"/);
   assert.match(transcribeRoute, /Only the selected PNG image may be sent/);
   assert.match(suggestionRoute, /withDevotionalAdmin\(\[ROLE\.USTAAD, ROLE\.ADMIN, ROLE\.SUPERADMIN\]/);
   assert.match(suggestionRoute, /process\.env\.GOOGLE_API_KEY/);
-  assert.match(geminiClient, /body: JSON\.stringify\(\{ imageBase64 \}\)/);
+  assert.match(geminiClient, /preserveBaithPairs \? \{ preserveBaithPairs: true \}/);
   assert.match(geminiClient, /pdf-transcribe/);
   assert.match(geminiClient, /pdf-suggestions/);
   assert.match(selector, /Select only the Arabic passage/);
   assert.match(component, /onModeChange\("multiple"\)/);
   assert.match(editor, /\{!pdfMultiMode && <>/);
+});
+
+test("Moulid uses the shared PDF importer as one source-ordered structured draft", async () => {
+  const [editor, importer] = await Promise.all([
+    readFile(new URL("../src/components/devotionals/DevotionalEditor.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/components/devotionals/DevotionalPdfImport.jsx", import.meta.url), "utf8"),
+  ]);
+  assert.doesNotMatch(editor, /DevotionalMoulidPdfImport/);
+  assert.match(editor, /<DevotionalPdfImport categoryId=\{form\.categoryId\}/);
+  assert.match(editor, /moulidBlocks: nextCategoryId === "moulid" \? parseMoulidPaste\(\{ text: textArabic \}\)/);
+  assert.match(importer, /extractPdfPage\(pdfDocument, pageNumber/);
+  assert.match(importer, /categoryId === "moulid" && \(result\.status === "needs-region" \|\| result\.status === "done" && hasUnmappedGlyphs\)/);
+  assert.match(importer, /recognizeRegion\(canvas, options\)/);
+  assert.match(importer, /recognizeRegion\(canvas, \{ preserveBaithPairs: categoryId === "moulid" \}\)/);
+  assert.match(importer, /Clearly aligned Baith halves use one tab between the right and left halves/);
+  assert.match(importer, /categoryId !== "moulid" && <div className="flex gap-2"/);
+  assert.match(importer, /const textArabic = extractedText/);
+  assert.match(importer, /categoryId === "moulid"\) \{\s*onImport\(\{ textArabic, sourceMetadata, categoryId: "moulid", topicId: "general-moulid" \}\)/);
+});
+
+test("failed Moulid OCR retries one page and stale work cannot overwrite completed pages", async () => {
+  const [importer, selector] = await Promise.all([
+    readFile(new URL("../src/components/devotionals/DevotionalPdfImport.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/components/devotionals/DevotionalPdfRegionSelector.jsx", import.meta.url), "utf8"),
+  ]);
+  assert.match(importer, /await runPage\(pageNumber, pdfDocumentRef\.current, runGeneration\)/);
+  assert.match(importer, /current\.map\(\(page\) => page\.pageNumber === pageNumber \? \{ \.\.\.page, status: "error", error: stageError \} : page\)/);
+  assert.match(importer, /\+\+runGenerationRef\.current/);
+  assert.match(importer, /page\.status === "working" \|\| page\.status === "queued" \? \{ \.\.\.page, status: "cancelled" \}/);
+  assert.match(selector, /previousTask\.cancel\(\)/);
+  assert.match(selector, /await previousTask\.promise\.catch\(\(\) => \{\}\)/);
+  assert.match(selector, /renderTaskRef\.current\?\.cancel\?\.\(\)/);
+});
+
+test("reviewed Moulid pages stay in page order and use the manual paste parser", () => {
+  const textArabic = joinExtractedPdfPages([
+    { pageNumber: 2, status: "done", text: "خاتمة المولد" },
+    { pageNumber: 1, status: "done", text: "مقدمة المولد\nبيت أول\tبيت ثان" },
+  ]);
+  const blocks = parseMoulidPaste({ text: textArabic });
+  assert.equal(blocks[0].text, "مقدمة المولد");
+  assert.deepEqual(blocks[1], { type: "baith", rows: [{ left: "بيت ثان", right: "بيت أول", chorus: false }] });
+  assert.equal(blocks[2].text, "خاتمة المولد");
 });
 

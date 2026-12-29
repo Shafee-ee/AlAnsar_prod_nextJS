@@ -34,6 +34,13 @@ const { DEVOTIONAL_CATALOG_COLLECTION, DEVOTIONAL_RELEASE_COLLECTION,
 const { createDevotionalDraft, updateDevotionalEntry, initializeDevotionalCategories } = database;
 const { sortDevotionalEntries } = await import("../src/lib/devotionalValidation.js");
 
+test("Moulid half backgrounds participate in the published release digest", () => {
+  const item = { contentId: "dv_moulid", approvedRevision: "rev_moulid", categoryId: "moulid", headingEn: "Moulid", headingKn: "ಮೌಲಿದ್", textArabic: "يمين\tيسار", displayOrder: 1, moulidBlocks: [{ type: "baith", rows: [{ right: "يمين", left: "يسار", backgroundColorRight: "#E8F0FC", backgroundColorLeft: "#DCFCE7" }] }] };
+  const base = devotionalReleaseDigest([item], [], []);
+  const changed = devotionalReleaseDigest([{ ...item, moulidBlocks: [{ ...item.moulidBlocks[0], rows: [{ ...item.moulidBlocks[0].rows[0], backgroundColorRight: "#FCE7F3" }] }] }], [], []);
+  assert.notEqual(changed, base);
+});
+
 let app;
 let db;
 const admin = { uid: "stage4d-admin", role: "admin" };

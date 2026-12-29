@@ -43,6 +43,7 @@ function renderBlock(node, key) {
   return h(node.type === "orderedList" ? "ol" : "ul", {
     key,
     start: node.type === "orderedList" ? node.attrs?.start : undefined,
+    type: node.type === "orderedList" && node.attrs?.type ? node.attrs.type : undefined,
     className: node.type === "orderedList" ? "my-3 list-decimal ps-7" : "my-3 list-disc ps-7",
   }, children);
 }

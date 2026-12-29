@@ -12,10 +12,10 @@ import {
   Heading2, Heading3, Highlighter, Italic, Languages, List, ListOrdered,
   Pilcrow, Redo2, RemoveFormatting, RotateCcw, Underline,
 } from "lucide-react";
-import { plainTextToRichTextDocument, richTextDocumentToPlainText, validateRichTextDocument } from "@/lib/richText";
+import { plainTextToRichTextDocument, prepareRichTextChange, validateRichTextDocument } from "@/lib/richText";
 
 const TextDirection = Extension.create({
-  name: "textDirection",
+  name: "richTextDirection",
   addGlobalAttributes() {
     return [{ types: ["paragraph", "heading"], attributes: {
       direction: {
@@ -136,6 +136,7 @@ export default function RichTextEditor({ label, value = "", document = null, onC
   const incomingDocument = useMemo(() => validateRichTextDocument(document).valid
     ? document : plainTextToRichTextDocument(value), [document, value]);
   const [themeColor, setThemeColor] = useState("#013783");
+  const [documentError, setDocumentError] = useState("");
   const lastEmittedDocument = useRef(null);
   const blockStyleRef = useRef(null);
   useDismissibleDetails(blockStyleRef);
@@ -151,8 +152,14 @@ export default function RichTextEditor({ label, value = "", document = null, onC
     } },
     onUpdate: ({ editor: current }) => {
       const nextDocument = current.getJSON();
+      const change = prepareRichTextChange(nextDocument);
+      if (!change.valid) {
+        setDocumentError(`This edit could not be saved: ${change.errors.join(", ")}. Existing content was kept.`);
+        return;
+      }
+      setDocumentError("");
       lastEmittedDocument.current = JSON.stringify(nextDocument);
-      onChange?.({ document: nextDocument, text: richTextDocumentToPlainText(nextDocument) });
+      onChange?.({ document: change.document, text: change.text });
     },
   });
 
@@ -232,5 +239,6 @@ export default function RichTextEditor({ label, value = "", document = null, onC
       </div>
       <EditorContent editor={editor} />
     </div>
+    {documentError && <p role="alert" className="mt-2 text-sm text-red-700">{documentError}</p>}
   </fieldset>;
 }

@@ -1,17 +1,52 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { Editor } from "@tiptap/core";
+import { Editor, Extension } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
+import Highlight from "@tiptap/extension-highlight";
+import TextAlign from "@tiptap/extension-text-align";
 import { Color, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import {
   normalizeDevotionalRichContent,
   plainTextToRichTextDocument,
+  prepareRichTextChange,
   richTextFontSizeToEm,
   richTextDocumentToPlainText,
   validateRichTextDocument,
 } from "../src/lib/richText.js";
 import { devotionalReaderText } from "../src/lib/devotionalReaderText.js";
+
+const TestTextDirection = Extension.create({
+  name: "richTextDirection",
+  addGlobalAttributes() {
+    return [{ types: ["paragraph", "heading"], attributes: { direction: { default: null } } }];
+  },
+});
+
+function createRichEditor(content) {
+  return new Editor({
+    element: null,
+    extensions: [
+      StarterKit.configure({ heading: { levels: [2, 3] } }),
+      Highlight.configure({ multicolor: true }),
+      TextStyle,
+      Color,
+      FontSize,
+      TextAlign.configure({ types: ["paragraph", "heading"], alignments: ["left", "center", "right", "justify"] }),
+      TestTextDirection,
+    ],
+    content,
+  });
+}
+
+function findTextNode(node) {
+  if (node?.type === "text") return node;
+  for (const child of node?.content || []) {
+    const found = findTextNode(child);
+    if (found) return found;
+  }
+  return null;
+}
 
 test("rich text extracts synchronized plain text from supported paragraphs and lists", () => {
   const document = {
@@ -56,6 +91,11 @@ test("rich content rejects unsupported nodes, directions, style values and overs
     { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "textStyle", attrs: { color: "red" } }] }] }] },
   ]) assert.equal(validateRichTextDocument(document).valid, false);
   assert.throws(() => normalizeDevotionalRichContent({ textArabic: "safe", richTextArabic: { type: "doc", content: [{ type: "image" }] } }), /invalid/);
+  const failedChange = prepareRichTextChange({ type: "doc", content: [{ type: "image" }] });
+  assert.equal(failedChange.valid, false);
+  assert.ok(failedChange.errors.length > 0);
+  assert.equal(Object.hasOwn(failedChange, "text"), false);
+  assert.equal(prepareRichTextChange(plainTextToRichTextDocument("keep existing text")).text, "keep existing text");
 });
 
 test("Tiptap colour and size transactions keep Arabic, English and Kannada JSON and plain text", () => {
@@ -99,6 +139,61 @@ test("Tiptap colour and size transactions keep Arabic, English and Kannada JSON 
   }
 });
 
+test("actual Tiptap list conversions retain text, marks and ordered-list defaults", () => {
+  const editor = createRichEditor(plainTextToRichTextDocument("Preserve this text"));
+  editor.commands.setTextSelection({ from: 1, to: editor.state.doc.content.size - 1 });
+  editor.commands.toggleBold();
+  editor.commands.setColor("#7F20C0");
+  const originalText = richTextDocumentToPlainText(editor.getJSON());
+
+  assert.equal(editor.commands.toggleBulletList(), true);
+  const bullet = editor.getJSON();
+  assert.equal(validateRichTextDocument(bullet).valid, true);
+  assert.equal(richTextDocumentToPlainText(bullet), originalText);
+  assert.equal(findTextNode(bullet).marks.some((mark) => mark.type === "bold"), true);
+
+  assert.equal(editor.commands.toggleOrderedList(), true);
+  const ordered = editor.getJSON();
+  assert.deepEqual({ ...ordered.content[0].attrs }, { start: 1, type: null });
+  assert.equal(validateRichTextDocument(ordered).valid, true);
+  assert.equal(richTextDocumentToPlainText(ordered), originalText);
+  assert.equal(findTextNode(ordered).marks.some((mark) => mark.type === "textStyle"), true);
+
+  assert.equal(editor.commands.liftListItem("listItem"), true);
+  const paragraph = editor.getJSON();
+  assert.equal(validateRichTextDocument(paragraph).valid, true);
+  assert.equal(richTextDocumentToPlainText(paragraph), originalText);
+  assert.equal(findTextNode(paragraph).marks.some((mark) => mark.type === "bold"), true);
+  assert.equal(findTextNode(paragraph).marks.some((mark) => mark.type === "textStyle"), true);
+  editor.destroy();
+});
+
+test("every supported Tiptap node and mark serializes into the validation schema", () => {
+  const editor = createRichEditor(plainTextToRichTextDocument("Audit marks"));
+  editor.commands.setTextSelection({ from: 1, to: editor.state.doc.content.size - 1 });
+  for (const [command, args] of [
+    ["toggleBold", []], ["toggleItalic", []], ["toggleUnderline", []],
+    ["setHighlight", [{ color: "#FFF1A6" }]], ["setColor", ["#013783"]], ["setFontSize", ["28px"]],
+  ]) {
+    assert.equal(editor.commands[command](...args), true, command);
+    const document = editor.getJSON();
+    assert.equal(validateRichTextDocument(document).valid, true, `${command}: ${JSON.stringify(document)}`);
+    assert.equal(richTextDocumentToPlainText(document), "Audit marks");
+  }
+
+  assert.equal(editor.commands.setHeading({ level: 2 }), true);
+  assert.equal(validateRichTextDocument(editor.getJSON()).valid, true, "heading defaults");
+  assert.equal(editor.commands.setTextAlign("justify"), true);
+  assert.equal(validateRichTextDocument(editor.getJSON()).valid, true, "alignment attrs");
+  assert.equal(editor.commands.updateAttributes("heading", { direction: "rtl" }), true);
+  assert.equal(validateRichTextDocument(editor.getJSON()).valid, true, "direction attrs");
+  assert.equal(editor.commands.setParagraph(), true);
+  editor.commands.setTextSelection({ from: 1, to: 1 });
+  assert.equal(editor.commands.setHardBreak(), true);
+  assert.equal(validateRichTextDocument(editor.getJSON()).valid, true, "hardBreak node");
+  editor.destroy();
+});
+
 test("Arabic, English and Kannada emphasis commands serialize equivalent formatting marks", () => {
   for (const text of ["دعاء", "Prayer", "ಪ್ರಾರ್ಥನೆ"]) {
     const editor = new Editor({ element: null, extensions: [StarterKit.configure({ heading: { levels: [2, 3] } })], content: plainTextToRichTextDocument(text) });
@@ -127,6 +222,9 @@ test("shared editor exposes required controls and the renderer never inserts sto
   assert.match(editor, /event\.key === "Escape"/);
   assert.match(editor, /event\.type === "pointerdown"/);
   assert.match(editor, /lastEmittedDocument/);
+  assert.match(editor, /const change = prepareRichTextChange\(nextDocument\)/);
+  assert.match(editor, /if \(!change\.valid\)[\s\S]*?return;/);
+  assert.match(editor, /role="alert"/);
   assert.match(editor, /onPick=\{\(color\) => editor\.chain\(\)\.setColor/);
   assert.doesNotMatch(editor, /onPick=\{\(color\) => editor\.chain\(\)\.focus\(\)\.setColor/);
   assert.match(editor, /#013783/);

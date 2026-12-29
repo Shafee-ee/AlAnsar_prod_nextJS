@@ -2,6 +2,7 @@ const MAX_RICH_TEXT_NODES = 2000;
 const MAX_RICH_TEXT_LENGTH = 100_000;
 const ALLOWED_ALIGNMENTS = new Set(["left", "center", "right", "justify"]);
 const ALLOWED_DIRECTIONS = new Set(["ltr", "rtl", "auto"]);
+const ALLOWED_ORDERED_LIST_TYPES = new Set(["1", "a", "A", "i", "I"]);
 const ALLOWED_MARKS = new Set(["bold", "italic", "underline", "highlight", "textStyle"]);
 const ALLOWED_BLOCKS = new Set(["paragraph", "heading", "bulletList", "orderedList"]);
 
@@ -20,8 +21,10 @@ function validNodeAttributes(node) {
     if (node.type === "heading" && attrs.level !== undefined && ![2, 3].includes(attrs.level)) return false;
     return true;
   }
-  return node.type === "orderedList" && Object.keys(attrs).every((key) => key === "start")
-    && (attrs.start === undefined || Number.isInteger(attrs.start) && attrs.start > 0);
+  return node.type === "orderedList"
+    && Object.keys(attrs).every((key) => key === "start" || key === "type")
+    && (attrs.start === undefined || Number.isInteger(attrs.start) && attrs.start > 0)
+    && (attrs.type === undefined || attrs.type === null || ALLOWED_ORDERED_LIST_TYPES.has(attrs.type));
 }
 
 function validMark(mark) {
@@ -96,6 +99,12 @@ function blockPlainText(node) {
 export function richTextDocumentToPlainText(document) {
   if (!validateRichTextDocument(document).valid) return "";
   return document.content.map(blockPlainText).join("\n");
+}
+
+export function prepareRichTextChange(document) {
+  const validation = validateRichTextDocument(document);
+  if (!validation.valid) return { valid: false, errors: validation.errors };
+  return { valid: true, document, text: richTextDocumentToPlainText(document) };
 }
 
 export function richTextFontSizeToEm(fontSize) {

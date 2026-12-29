@@ -8297,3 +8297,11 @@ The shared Arabic reader now has a compact inline Counter action. It supports un
 State lives in the existing offline IndexedDB reader record, without login, backend changes or a storage migration. Each devotional record stores `count`, nullable `target`, latest undo state, `dailyCounts` keyed by local `YYYY-MM-DD`, and `hapticsEnabled`. The dated buckets provide a local foundation for Stage 3 daily routine progress. Reminders, scheduling and routines remain out of scope for Stage 2 and are not exposed.
 
 Focused tests passed: `node --test tests/devotional-counter.test.mjs tests/public-devotional-stage-one.test.mjs tests/devotional-local-store.test.mjs tests/tasbih.test.mjs` (4/4 files). `npm run build` passed with 152 generated static pages; `git diff --check` passed. Local preview is running at `http://localhost:3000/app/library`. Manual English/Kannada and light/dark phone acceptance remains; no deploy or APK rebuild was performed.
+
+## Rich text ordered-list validation follow-up — 29 December 2026
+
+The admin editor's numbered-list command emits Tiptap JSON with ordered-list attributes `start: 1` and `type: null`. The rich-text schema rejected `type`, so the shared editor could not synchronize the transaction and the reader fell back to stale plain text. Validation now accepts Tiptap's safe ordered-list type values and positive start values; the renderer preserves an explicit list type.
+
+Regression coverage now exercises actual Tiptap transactions through paragraph, bullet-list and ordered-list conversions, checking generated JSON, text and marks. A schema audit covers supported headings, alignment/direction attributes, hard breaks and bold, italic, underline, highlight, colour and font-size marks. Invalid generated JSON no longer emits a change containing empty text; the editor keeps its local content and displays a validation error. The custom direction extension has a unique name alongside Tiptap core's built-in extension.
+
+Verification: `node tests/rich-text.test.mjs` passed (10 tests); `npm run build` passed; `git diff --check` passed. Browser pointer interactions were not exercised in this headless transaction test. No deployment or integration expansion was performed.

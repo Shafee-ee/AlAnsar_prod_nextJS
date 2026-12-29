@@ -785,3 +785,28 @@ html[lang="kn"] .app-container {
 .al-rich-text-content ul { list-style: disc; padding-inline-start: 1.5rem; }
 .al-rich-text-content ol { list-style: decimal; padding-inline-start: 1.5rem; }
 .al-rich-text-content li + li { margin-top: 0.3rem; }
+
+.al-rich-text-editor {
+  --rich-editor-brand: var(--mobile-brand, #013783);
+  --rich-editor-text: var(--mobile-text, #142C54);
+  --rich-editor-muted: var(--mobile-text-secondary, #536A7E);
+  --rich-editor-surface: var(--mobile-surface, #FFFFFF);
+  --rich-editor-input: var(--mobile-surface, #FFFFFF);
+  --rich-editor-toolbar: var(--mobile-surface-secondary, #F2F5F7);
+  --rich-editor-border: var(--mobile-border, #DCE4ED);
+  --rich-editor-hover: var(--mobile-brand-tint, #EAF1FB);
+  --rich-editor-selected: var(--mobile-brand-tint, #EAF1FB);
+  color: var(--rich-editor-text);
+}
+
+html[data-mobile-theme="dark"] .al-rich-text-editor {
+  --rich-editor-brand: var(--mobile-brand, #80B8E5);
+  --rich-editor-text: var(--mobile-text, #F1F5F8);
+  --rich-editor-muted: var(--mobile-text-secondary, #C1CDD6);
+  --rich-editor-surface: var(--mobile-surface, #152736);
+  --rich-editor-input: var(--mobile-surface, #152736);
+  --rich-editor-toolbar: var(--mobile-surface-secondary, #1B3041);
+  --rich-editor-border: var(--mobile-border, #354B5C);
+  --rich-editor-hover: var(--mobile-brand-tint, #203E55);
+  --rich-editor-selected: var(--mobile-brand-tint, #203E55);
+}

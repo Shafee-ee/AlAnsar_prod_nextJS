@@ -42,6 +42,16 @@ Focused checks passed: `node --test tests/rich-text.test.mjs tests/devotional-va
 
 Stage 1 is implemented. Remaining work is browser acceptance for formatting controls, mixed-direction content, translation display, and light/dark reader sizing; confirm Sakkal Majalla embedding rights before considering that font.
 
+### Shared toolbar and all-category devotional editor — 29 December 2026
+
+The reusable toolbar now uses Lucide icons with accessible labels/tooltips, a paragraph/heading dropdown, compact alignment and direction controls, and independent text and highlight colour popovers. Each picker has a hue spectrum, HEX entry, current-colour preview and reset action. The ordinary text default inherits the AlAnsar brand token, including the configured dark-theme value. The shared component remains category-agnostic for later Q&A and Article adoption.
+
+All non-structured devotional categories use the shared Arabic/English/Kannada rich editors. Structured Moulid categories retain their source-text import, block ordering, prose/paired-verse layout, chorus and repetition controls; their editable prose and verse fields now store validated rich-text companions within `moulidBlocks`, with plain block/row strings kept in sync for existing search and serialization paths. The public reader safely renders those companions and falls back to plain values for legacy records.
+
+Focused editor, devotional structure, validation, local snapshot, database, publication and Moulid integration suites passed (7 files). `npm run build` passed with 156 generated pages. ESLint passed for `DevotionalEditor.jsx`, `MoulidStructuredEditor.jsx` and `devotionalStructure.js`; this repository configuration ignores the JSX paths without a matching config. Browser screenshot automation is unavailable in this environment. A local development preview is running for manual review at `http://127.0.0.1:3000/admin/devotionals/new`; the page requires an authorized admin session. No deployment was performed.
+
+Remaining work is manual review of the compact toolbar and colour pickers in light/dark themes, plus Moulid block formatting/preview. No database migration is required; old records remain readable and unformatted until edited.
+
 ## Public Dua detail-page client exception — 29 December 2026
 
 The shared devotional reader footer referenced `ArrowLeft` without importing it from `lucide-react`. Opening any resolved devotional detail entry therefore failed during client rendering with `ReferenceError: ArrowLeft is not defined`; Dua entries use the same route and reader. Added the missing icon import and a regression assertion that the footer icon is imported and used. `node --test tests/public-devotional-stage-one.test.mjs` passed; `npm run build` passed with 156 generated pages; `git diff --check` passed. The workspace had no active local preview server or browser automation, so browser interaction with multiple live Dua records was not available during this verification. No Quran pagination changes, deployment, push, or production data changes were made.

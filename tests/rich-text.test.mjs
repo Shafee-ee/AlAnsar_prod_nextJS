@@ -48,7 +48,16 @@ test("rich content rejects unsupported nodes, directions, style values and overs
 test("shared editor exposes required controls and the renderer never inserts stored HTML", async () => {
   const editor = await readFile(new URL("../src/components/rich-text/RichTextEditor.jsx", import.meta.url), "utf8");
   const renderer = await readFile(new URL("../src/components/rich-text/RichTextContent.jsx", import.meta.url), "utf8");
-  for (const label of ["Bold", "Italic", "Underline", "Subheading 2", "Subheading 3", "Bulleted list", "Numbered list", "Font size", "Text colour", "Highlight", "Align left", "Align center", "Align right", "Justify", "Left-to-right", "Right-to-left", "Undo", "Redo", "Clear formatting"]) assert.match(editor, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  const devotionalEditor = await readFile(new URL("../src/components/devotionals/DevotionalEditor.jsx", import.meta.url), "utf8");
+  const moulidEditor = await readFile(new URL("../src/components/devotionals/MoulidStructuredEditor.jsx", import.meta.url), "utf8");
+  for (const token of ["<Bold", "<Italic", "<Underline", "<Heading2", "<Heading3", "<List", "<ListOrdered", "Font size", "Text colour", "Highlight colour", "Align left", "Align center", "Align right", "Justify", "Set ${currentDirection", "Undo", "Redo", "Clear formatting"]) assert.ok(editor.includes(token), token);
+  assert.match(editor, /Colour spectrum/);
+  assert.match(editor, /HEX/);
+  assert.match(editor, /reset to default/);
+  assert.match(editor, /#013783/);
+  assert.match(devotionalEditor, /RichTextEditor label="Arabic content"/);
+  assert.match(moulidEditor, /richTextRight/);
+  assert.match(moulidEditor, /richTextLeft/);
   assert.match(editor, /immediatelyRender:\s*false/);
   assert.doesNotMatch(renderer, /dangerouslySetInnerHTML|innerHTML/);
   assert.match(renderer, /validateRichTextDocument\(document\)/);

@@ -84,6 +84,7 @@ export function validateMoulidBlocks(value) {
     }
     if (block.type === "prose") {
       if (typeof block.text !== "string" || !block.text.trim() || block.text.length > MAX_BLOCK_TEXT) errors.push(`moulidBlocks[${index}].text must be non-empty text`);
+      if (block.richText !== undefined && (!validateRichTextDocument(block.richText).valid || richTextDocumentToPlainText(block.richText) !== block.text)) errors.push(`moulidBlocks[${index}].richText must match its plain text`);
       return;
     }
     if (block.type !== "baith") {
@@ -99,8 +100,12 @@ export function validateMoulidBlocks(value) {
         || typeof row.left !== "string" || !row.left.trim() || typeof row.right !== "string" || !row.right.trim()
         || (row.chorus !== undefined && typeof row.chorus !== "boolean")) {
         errors.push(`moulidBlocks[${index}].rows[${rowIndex}] needs left/right text and an optional chorus boolean`);
+        return;
       }
+      if (row.richTextLeft !== undefined && (!validateRichTextDocument(row.richTextLeft).valid || richTextDocumentToPlainText(row.richTextLeft) !== row.left)) errors.push(`moulidBlocks[${index}].rows[${rowIndex}].richTextLeft must match its plain text`);
+      if (row.richTextRight !== undefined && (!validateRichTextDocument(row.richTextRight).valid || richTextDocumentToPlainText(row.richTextRight) !== row.right)) errors.push(`moulidBlocks[${index}].rows[${rowIndex}].richTextRight must match its plain text`);
     });
   });
   return { valid: errors.length === 0, errors };
 }
+import { richTextDocumentToPlainText, validateRichTextDocument } from "./richText.js";

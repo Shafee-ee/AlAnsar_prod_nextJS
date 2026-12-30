@@ -41,6 +41,132 @@ function validMark(mark) {
   return false;
 }
 
+function normalizedHexColor(value) {
+  if (typeof value !== "string") return null;
+  const clean = value.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/i.test(clean)) return clean.toUpperCase();
+  if (/^#[0-9a-f]{3}$/i.test(clean)) return `#${[...clean.slice(1)].map((part) => part + part).join("")}`.toUpperCase();
+  const named = { black: "#000000", blue: "#0000FF", gray: "#808080", green: "#008000", lime: "#00FF00", magenta: "#FF00FF", orange: "#FFA500", purple: "#800080", red: "#FF0000", white: "#FFFFFF", yellow: "#FFFF00" };
+  if (named[clean]) return named[clean];
+  const rgb = clean.match(/^rgba?\((.*)\)$/);
+  if (!rgb) return null;
+  const components = rgb[1].split(/[,\s/]+/u).filter(Boolean);
+  if (components.length < 3 || components.length > 4) return null;
+  if (components[3] !== undefined && Number(components[3]) < 1) return null;
+  const channels = components.slice(0, 3).map((part) => {
+    const percent = part.endsWith("%");
+    const numeric = Number.parseFloat(part);
+    if (!Number.isFinite(numeric)) return null;
+    const channel = percent ? numeric * 2.55 : numeric;
+    if (channel < 0 || channel > 255) return null;
+    return Math.round(channel);
+  });
+  if (channels.some((channel) => channel === null)) return null;
+  return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+}
+
+function normalizedFontSize(value) {
+  if (typeof value !== "string") return null;
+  const clean = value.trim().toLowerCase();
+  const pixels = clean.match(/^(\d+(?:\.\d+)?)px$/u);
+  const points = clean.match(/^(\d+(?:\.\d+)?)pt$/u);
+  const number = pixels ? Number(pixels[1]) : points ? Number(points[1]) * 4 / 3 : NaN;
+  if (!Number.isFinite(number) || number < 12 || number > 64) return null;
+  return `${Math.round(number)}px`;
+}
+
+function normalizeRichTextMark(mark) {
+  if (!mark || typeof mark !== "object" || Array.isArray(mark)) return null;
+  if (["bold", "italic", "underline"].includes(mark.type)) return { type: mark.type };
+  if (mark.type === "highlight") {
+    const color = normalizedHexColor(mark.attrs?.color);
+    return color ? { type: "highlight", attrs: { color } } : { type: "highlight" };
+  }
+  if (mark.type !== "textStyle") return null;
+  const attrs = {};
+  const color = normalizedHexColor(mark.attrs?.color);
+  const fontSize = normalizedFontSize(mark.attrs?.fontSize);
+  if (color) attrs.color = color;
+  if (fontSize) attrs.fontSize = fontSize;
+  return Object.keys(attrs).length ? { type: "textStyle", attrs } : null;
+}
+
+function normalizeRichTextAttrs(type, attrs) {
+  if (!attrs || typeof attrs !== "object" || Array.isArray(attrs)) return {};
+  if (type === "paragraph" || type === "heading") {
+    const normalized = {};
+    if (ALLOWED_ALIGNMENTS.has(attrs.textAlign)) normalized.textAlign = attrs.textAlign;
+    if (ALLOWED_DIRECTIONS.has(attrs.direction)) normalized.direction = attrs.direction;
+    if (type === "heading" && [2, 3].includes(attrs.level)) normalized.level = attrs.level;
+    return normalized;
+  }
+  if (type === "orderedList") {
+    const normalized = {};
+    if (Number.isInteger(attrs.start) && attrs.start > 0) normalized.start = attrs.start;
+    if (ALLOWED_ORDERED_LIST_TYPES.has(attrs.type)) normalized.type = attrs.type;
+    return normalized;
+  }
+  return {};
+}
+
+export function normalizeRichTextDocument(document) {
+  if (!document || typeof document !== "object" || Array.isArray(document)
+    || document.type !== "doc" || !Array.isArray(document.content)) return null;
+  let visited = 0;
+  let containsText = false;
+  let containsUnrecoverableNode = false;
+  let exceededSafeLimits = false;
+  function inline(node, depth = 1) {
+    visited += 1;
+    if (visited > MAX_RICH_TEXT_NODES || depth > 8) { exceededSafeLimits = true; return []; }
+    if (!node || typeof node !== "object" || Array.isArray(node)) return [];
+    if (node.type === "text" && typeof node.text === "string") {
+      if (node.text.length) containsText = true;
+      const marks = (Array.isArray(node.marks) ? node.marks : []).map(normalizeRichTextMark).filter(Boolean);
+      return [{ type: "text", text: node.text, ...(marks.length ? { marks } : {}) }];
+    }
+    if (node.type === "hardBreak") return [{ type: "hardBreak" }];
+    if (typeof node.text === "string") {
+      if (node.text.length) containsText = true;
+      return [{ type: "text", text: node.text }];
+    }
+    if (!Array.isArray(node.content)) containsUnrecoverableNode = true;
+    return Array.isArray(node.content) ? node.content.flatMap((child) => inline(child, depth + 1)) : [];
+  }
+  function blocks(nodes, depth = 1) {
+    if (!Array.isArray(nodes)) return [];
+    if (depth > 8) { exceededSafeLimits = true; return []; }
+    return nodes.flatMap((node) => {
+      visited += 1;
+      if (visited > MAX_RICH_TEXT_NODES) { exceededSafeLimits = true; return []; }
+      if (!node || typeof node !== "object" || Array.isArray(node)) return [];
+      if (node.type === "paragraph" || node.type === "heading") {
+        const type = node.type === "heading" && ![2, 3].includes(node.attrs?.level) ? "paragraph" : node.type;
+        const attrs = normalizeRichTextAttrs(type, node.attrs);
+        const content = (Array.isArray(node.content) ? node.content : []).flatMap((child) => inline(child, depth + 1));
+        return [{ type, ...(Object.keys(attrs).length ? { attrs } : {}), content }];
+      }
+      if (node.type === "bulletList" || node.type === "orderedList") {
+        const attrs = normalizeRichTextAttrs(node.type, node.attrs);
+        const items = (Array.isArray(node.content) ? node.content : []).flatMap((item) => {
+          if (item?.type === "listItem") {
+            return [{ type: "listItem", content: blocks(item.content || [], depth + 1) }];
+          }
+          const fallback = blocks([item], depth + 1);
+          return fallback.length ? [{ type: "listItem", content: fallback }] : [];
+        });
+        return [{ type: node.type, ...(Object.keys(attrs).length ? { attrs } : {}), content: items }];
+      }
+      if (Array.isArray(node.content)) return blocks(node.content, depth + 1);
+      if (typeof node.text === "string") return [{ type: "paragraph", content: [{ type: "text", text: node.text }] }];
+      if (!Array.isArray(node.content) && typeof node.text !== "string") containsUnrecoverableNode = true;
+      return [];
+    });
+  }
+  const normalized = { type: "doc", content: blocks(document.content) };
+  return exceededSafeLimits || containsUnrecoverableNode && !containsText ? null : normalized;
+}
+
 export function validateRichTextDocument(document) {
   if (!document || typeof document !== "object" || Array.isArray(document) || document.type !== "doc"
     || !Array.isArray(document.content)) return { valid: false, errors: ["Document must be a rich-text doc"] };
@@ -53,7 +179,7 @@ export function validateRichTextDocument(document) {
     if (depth > 8 || !node || typeof node !== "object" || Array.isArray(node)) { errors.push("Document node is invalid"); return; }
     if (parentType === "doc" && !ALLOWED_BLOCKS.has(node.type)) errors.push("Unsupported top-level rich-text node");
     else if (parentType === "bulletList" || parentType === "orderedList") { if (node.type !== "listItem") errors.push("Lists can contain list items only"); }
-    else if (parentType === "listItem") { if (!ALLOWED_BLOCKS.has(node.type) || node.type === "bulletList" || node.type === "orderedList") errors.push("List item contains an unsupported block"); }
+    else if (parentType === "listItem") { if (!ALLOWED_BLOCKS.has(node.type)) errors.push("List item contains an unsupported block"); }
     else if (parentType === "paragraph" || parentType === "heading") { if (node.type !== "text" && node.type !== "hardBreak") errors.push("Text blocks contain unsupported content"); }
     else if (node.type !== "paragraph" && node.type !== "heading" && node.type !== "bulletList" && node.type !== "orderedList" && node.type !== "listItem" && node.type !== "text" && node.type !== "hardBreak") errors.push("Unsupported rich-text node");
     if (node.type === "text") {
@@ -102,9 +228,11 @@ export function richTextDocumentToPlainText(document) {
 }
 
 export function prepareRichTextChange(document) {
-  const validation = validateRichTextDocument(document);
+  const normalized = normalizeRichTextDocument(document);
+  if (!normalized) return { valid: false, errors: ["Document must be a rich-text doc"] };
+  const validation = validateRichTextDocument(normalized);
   if (!validation.valid) return { valid: false, errors: validation.errors };
-  return { valid: true, document, text: richTextDocumentToPlainText(document) };
+  return { valid: true, document: normalized, text: richTextDocumentToPlainText(normalized) };
 }
 
 export function richTextFontSizeToEm(fontSize) {

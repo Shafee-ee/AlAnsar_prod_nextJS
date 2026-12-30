@@ -5,36 +5,23 @@ import { Editor, Extension } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Highlight from "@tiptap/extension-highlight";
 import TextAlign from "@tiptap/extension-text-align";
-import { Color, FontSize, TextStyle } from "@tiptap/extension-text-style";
+import { Color, FontFamily, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import {
   normalizeDevotionalRichContent,
+  normalizeRichTextDocument,
   plainTextToRichTextDocument,
   prepareRichTextChange,
   richTextFontSizeToEm,
   richTextDocumentToPlainText,
   validateRichTextDocument,
 } from "../src/lib/richText.js";
+import { createRichTextEditorExtensions } from "../src/lib/richTextEditorExtensions.js";
 import { devotionalReaderText } from "../src/lib/devotionalReaderText.js";
-
-const TestTextDirection = Extension.create({
-  name: "richTextDirection",
-  addGlobalAttributes() {
-    return [{ types: ["paragraph", "heading"], attributes: { direction: { default: null } } }];
-  },
-});
 
 function createRichEditor(content) {
   return new Editor({
     element: null,
-    extensions: [
-      StarterKit.configure({ heading: { levels: [2, 3] } }),
-      Highlight.configure({ multicolor: true }),
-      TextStyle,
-      Color,
-      FontSize,
-      TextAlign.configure({ types: ["paragraph", "heading"], alignments: ["left", "center", "right", "justify"] }),
-      TestTextDirection,
-    ],
+    extensions: createRichTextEditorExtensions(),
     content,
   });
 }
@@ -103,7 +90,7 @@ test("Tiptap colour and size transactions keep Arabic, English and Kannada JSON 
   for (const text of samples) {
     const createEditor = () => new Editor({
       element: null,
-      extensions: [StarterKit.configure({ heading: { levels: [2, 3] } }), TextStyle, Color, FontSize],
+      extensions: createRichTextEditorExtensions(),
       content: plainTextToRichTextDocument(text),
     });
     const editor = createEditor();
@@ -194,9 +181,78 @@ test("every supported Tiptap node and mark serializes into the validation schema
   editor.destroy();
 });
 
+test("previous and Word-pasted rich JSON normalizes unsupported formatting without losing Arabic text", () => {
+  const legacyDirection = Extension.create({
+    name: "richTextDirection",
+    addGlobalAttributes() { return [{ types: ["paragraph", "heading"], attributes: { direction: { default: null } } }]; },
+  });
+  const arabic = "مِنِّي رَبِّي وَنَجِّنِي، الحمدُ لِلَّٰهِ!";
+  const editor = new Editor({
+    element: null,
+    extensions: [
+      StarterKit.configure({ heading: { levels: [2, 3] } }),
+      Highlight.configure({ multicolor: true }), TextStyle, Color, FontSize, FontFamily,
+      TextAlign.configure({ types: ["paragraph", "heading"], alignments: ["left", "center", "right", "justify"] }),
+      legacyDirection,
+    ],
+    content: { type: "doc", content: [
+      { type: "paragraph", attrs: { direction: "rtl", textAlign: "justify" }, content: [{ type: "text", text: arabic, marks: [
+        { type: "strike" },
+        { type: "textStyle", attrs: { color: "rgb(31, 73, 125)", fontSize: "14pt", fontFamily: "Calibri" } },
+        { type: "highlight", attrs: { color: "yellow" } },
+      ] }] },
+      { type: "blockquote", content: [{ type: "paragraph", content: [{ type: "text", text: "Word pasted words." }] }] },
+    ] },
+  });
+  const generated = editor.getJSON();
+  assert.equal(validateRichTextDocument(generated).valid, false);
+  assert.ok(generated.content[0].content[0].marks.some((mark) => mark.type === "strike"));
+  assert.equal(generated.content[0].content[0].marks.find((mark) => mark.type === "textStyle").attrs.color, "rgb(31, 73, 125)");
+  assert.equal(generated.content[1].type, "blockquote");
+  generated.content[0].attrs.marginLeft = "720";
+
+  const change = prepareRichTextChange(generated);
+  assert.equal(change.valid, true, JSON.stringify(change.errors));
+  assert.equal(change.text, `${arabic}\nWord pasted words.`);
+  assert.equal(richTextDocumentToPlainText(change.document), change.text);
+  assert.equal(change.document.content[0].attrs.direction, "rtl");
+  assert.equal(change.document.content[0].attrs.textAlign, "justify");
+  assert.equal(change.document.content[0].attrs.marginLeft, undefined);
+  assert.deepEqual(change.document.content[0].content[0].marks, [
+    { type: "textStyle", attrs: { color: "#1F497D", fontSize: "19px" } },
+    { type: "highlight", attrs: { color: "#FFFF00" } },
+  ]);
+  editor.destroy();
+});
+
+test("pasted Word style normalization retains English and Kannada translation text", () => {
+  for (const text of ["Allah, forgive me!", "ಅಲ್ಲಾಹ್, ನನಗೆ ಕ್ಷಮಿಸು!"]) {
+    const changed = prepareRichTextChange({ type: "doc", content: [{
+      type: "paragraph", attrs: { direction: "ltr", textAlign: "center", msoTextIndent: "24pt" },
+      content: [{ type: "text", text, marks: [
+        { type: "strike" },
+        { type: "textStyle", attrs: { color: "rgb(0, 51, 153)", fontSize: "11pt", fontFamily: "Arial" } },
+      ] }],
+    }] });
+    assert.equal(changed.valid, true, text);
+    assert.equal(changed.text, text);
+    assert.equal(validateRichTextDocument(changed.document).valid, true);
+  }
+});
+
+test("editor schema excludes unsupported default StarterKit paste marks and block nodes", () => {
+  const editor = createRichEditor(plainTextToRichTextDocument("Keep this Arabic: لَا إِلٰهَ إِلَّا اللّٰهُ"));
+  assert.equal(editor.schema.marks.strike, undefined);
+  assert.equal(editor.schema.marks.code, undefined);
+  assert.equal(editor.schema.nodes.blockquote, undefined);
+  assert.equal(editor.schema.nodes.codeBlock, undefined);
+  assert.equal(editor.schema.nodes.horizontalRule, undefined);
+  editor.destroy();
+});
+
 test("Arabic, English and Kannada emphasis commands serialize equivalent formatting marks", () => {
   for (const text of ["دعاء", "Prayer", "ಪ್ರಾರ್ಥನೆ"]) {
-    const editor = new Editor({ element: null, extensions: [StarterKit.configure({ heading: { levels: [2, 3] } })], content: plainTextToRichTextDocument(text) });
+    const editor = new Editor({ element: null, extensions: createRichTextEditorExtensions(), content: plainTextToRichTextDocument(text) });
     editor.commands.setTextSelection({ from: 1, to: editor.state.doc.content.size - 1 });
     editor.commands.toggleBold();
     editor.commands.toggleItalic();
@@ -223,8 +279,11 @@ test("shared editor exposes required controls and the renderer never inserts sto
   assert.match(editor, /event\.type === "pointerdown"/);
   assert.match(editor, /lastEmittedDocument/);
   assert.match(editor, /const change = prepareRichTextChange\(nextDocument\)/);
+  assert.match(editor, /normalizeRichTextDocument\(document\)/);
   assert.match(editor, /if \(!change\.valid\)[\s\S]*?return;/);
   assert.match(editor, /role="alert"/);
+  assert.match(editor, /Existing content was kept/);
+  assert.match(editor, /Unsupported formatting was removed; text was preserved/);
   assert.match(editor, /onPick=\{\(color\) => editor\.chain\(\)\.setColor/);
   assert.doesNotMatch(editor, /onPick=\{\(color\) => editor\.chain\(\)\.focus\(\)\.setColor/);
   assert.match(editor, /#013783/);

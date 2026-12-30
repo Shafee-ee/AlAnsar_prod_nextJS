@@ -2,42 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { Extension } from "@tiptap/core";
-import StarterKit from "@tiptap/starter-kit";
-import Highlight from "@tiptap/extension-highlight";
-import TextAlign from "@tiptap/extension-text-align";
-import { Color, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Check, ChevronDown,
   Heading2, Heading3, Highlighter, Italic, Languages, List, ListOrdered,
   Pilcrow, Redo2, RemoveFormatting, RotateCcw, Underline,
 } from "lucide-react";
-import { plainTextToRichTextDocument, prepareRichTextChange, validateRichTextDocument } from "@/lib/richText";
-
-const TextDirection = Extension.create({
-  name: "richTextDirection",
-  addGlobalAttributes() {
-    return [{ types: ["paragraph", "heading"], attributes: {
-      direction: {
-        default: null,
-        parseHTML: (element) => element.getAttribute("dir"),
-        renderHTML: (attributes) => attributes.direction ? { dir: attributes.direction } : {},
-      },
-    } }];
-  },
-});
-
-const EXTENSIONS = [
-  StarterKit.configure({ heading: { levels: [2, 3] } }),
-  Highlight.configure({ multicolor: true }),
-  TextStyle,
-  Color,
-  FontSize,
-  TextAlign.configure({ types: ["paragraph", "heading"], alignments: ["left", "center", "right", "justify"] }),
-  TextDirection,
-];
+import { normalizeRichTextDocument, plainTextToRichTextDocument, prepareRichTextChange, richTextDocumentToPlainText } from "@/lib/richText";
+import { createRichTextEditorExtensions } from "@/lib/richTextEditorExtensions";
 const SIZE_OPTIONS = ["16px", "18px", "20px", "24px", "28px", "32px", "40px"];
 const HIGHLIGHT_DEFAULT = "#fff1a6";
+const RICH_TEXT_EDITOR_EXTENSIONS = createRichTextEditorExtensions();
 
 function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 
@@ -133,15 +107,18 @@ function ColorPickerPopover({ label, icon, initialColor, defaultColor, onPick, o
 }
 
 export default function RichTextEditor({ label, value = "", document = null, onChange, defaultDirection = "ltr", required = false, minHeight = "min-h-40", compact = false }) {
-  const incomingDocument = useMemo(() => validateRichTextDocument(document).valid
-    ? document : plainTextToRichTextDocument(value), [document, value]);
+  const normalizedSourceDocument = useMemo(() => normalizeRichTextDocument(document), [document]);
+  const incomingDocument = useMemo(() => normalizedSourceDocument
+    || plainTextToRichTextDocument(value), [normalizedSourceDocument, value]);
+  const unrecoverableEmptySource = Boolean(document && !normalizedSourceDocument && !value);
   const [themeColor, setThemeColor] = useState("#013783");
   const [documentError, setDocumentError] = useState("");
+  const [normalizationNotice, setNormalizationNotice] = useState("");
   const lastEmittedDocument = useRef(null);
   const blockStyleRef = useRef(null);
   useDismissibleDetails(blockStyleRef);
   const editor = useEditor({
-    extensions: EXTENSIONS,
+    extensions: RICH_TEXT_EDITOR_EXTENSIONS,
     content: incomingDocument,
     immediatelyRender: false,
     editorProps: { attributes: {
@@ -158,6 +135,8 @@ export default function RichTextEditor({ label, value = "", document = null, onC
         return;
       }
       setDocumentError("");
+      setNormalizationNotice(JSON.stringify(change.document) === JSON.stringify(nextDocument)
+        ? "" : "Unsupported formatting was removed; text was preserved.");
       lastEmittedDocument.current = JSON.stringify(nextDocument);
       onChange?.({ document: change.document, text: change.text });
     },
@@ -190,6 +169,23 @@ export default function RichTextEditor({ label, value = "", document = null, onC
     lastEmittedDocument.current = null;
     editor.commands.setContent(incomingDocument, { emitUpdate: false });
   }, [editor, incomingDocument]);
+
+  const sourceDocumentKey = document ? JSON.stringify(document) : "";
+  const normalizedDocumentKey = JSON.stringify(incomingDocument);
+  const needsInitialNormalization = Boolean(sourceDocumentKey && sourceDocumentKey !== normalizedDocumentKey);
+  const normalizedCallbackKey = useRef("");
+  useEffect(() => {
+    if (!editor || !needsInitialNormalization) return;
+    if (unrecoverableEmptySource) {
+      setDocumentError("This saved rich-text content cannot be normalized safely. Existing content was kept.");
+      return;
+    }
+    const key = `${sourceDocumentKey}:${normalizedDocumentKey}`;
+    if (normalizedCallbackKey.current === key) return;
+    normalizedCallbackKey.current = key;
+    setNormalizationNotice("Unsupported formatting was removed; text was preserved.");
+    onChange?.({ document: incomingDocument, text: richTextDocumentToPlainText(incomingDocument) });
+  }, [editor, incomingDocument, needsInitialNormalization, normalizedDocumentKey, onChange, sourceDocumentKey, unrecoverableEmptySource]);
 
   if (!editor) return <label className="block text-sm font-medium text-gray-700">{label}<div aria-busy="true" className={`mt-1 ${minHeight} animate-pulse rounded-lg border border-gray-300 bg-slate-50`} /></label>;
   const currentBlock = editor.isActive("heading") ? "heading" : "paragraph";
@@ -240,5 +236,6 @@ export default function RichTextEditor({ label, value = "", document = null, onC
       <EditorContent editor={editor} />
     </div>
     {documentError && <p role="alert" className="mt-2 text-sm text-red-700">{documentError}</p>}
+    {normalizationNotice && <p role="status" className="mt-2 text-sm text-[var(--rich-editor-muted)]">{normalizationNotice}</p>}
   </fieldset>;
 }

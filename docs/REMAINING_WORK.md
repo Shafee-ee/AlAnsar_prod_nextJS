@@ -1,5 +1,9 @@
 # AlAnsarWeekly remaining work
 
+## Shared rich-text editor schema compatibility — 30 December 2026
+
+The editor's Tiptap schema previously emitted StarterKit `strike` and `blockquote` content, and pasted style values such as RGB colors and point font sizes, that the shared server validator and safe renderer rejected. The editor now disables unexposed StarterKit marks/nodes and normalizes unsupported pasted marks, CSS values and block wrappers into the validated schema while preserving text, Arabic characters, diacritics, punctuation, direction, alignment and list content. Existing saved documents are normalized for editing; over-limit or unrecoverable non-text documents still fail without updating the form. Security validation and render allow-lists remain strict. Focused regressions cover actual Tiptap JSON, toolbar controls, legacy/pasted content and shared Q&A/devotional/Moulid consumers. A local preview is running at `http://127.0.0.1:3000/app/devotionals/manage` for manual testing; it is not deployed.
+
 ## Optional devotional translations — 30 December 2026
 
 English and Kannada devotional translations remain independently optional; category, bilingual headings and Arabic content stay required. Empty rich-text documents validate correctly. The save failure occurred when an edit supplied an updated plain translation without its rich companion: the entry merge retained the previous rich document, and validation returned `400 INVALID_CONTENT` with `richTextEnglish must match textEnglish` (or the Kannada equivalent). Edits now clear a stale rich companion when its plain translation is explicitly updated without a replacement companion. Focused unit coverage verifies empty rich documents and stale-companion clearing; the create/edit/publication matrix is also added to the existing emulator-backed devotional publication suite. No emulator infrastructure was installed; run that matrix when the repository's existing emulator is available.

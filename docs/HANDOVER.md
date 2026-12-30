@@ -10,7 +10,7 @@ Successful desktop draft creation returns to Drafts with a success message, and 
 
 Admin list audit: DigiPaper issues and devotional release/operation history already sort newest-first. Q&A intentionally offers newest/oldest. Topic rows retain editorial display order, calendar rows retain calendar-date order, and Namaz timetable rows remain alphabetic. Question-of-day candidates were sorted newest-first but compared timestamp strings lexically; this was corrected to numeric timestamp comparison.
 
-Focused verification passed: `node --test tests/devotional-admin-ordering.test.mjs tests/rich-text.test.mjs tests/devotional-editor-integration.test.mjs tests/devotional-validation.test.mjs tests/devotional-admin-api.test.mjs tests/devotional-publication.test.mjs tests/mobile-devotional-management.test.mjs` (7/7 files). `npm run build` passed and generated 156 static pages; `git diff --check` passed. No production records, Firebase rules, deployment target or APK were changed. Commit/push is authorized and will follow complete diff review.
+Focused verification passed: `node --test tests/devotional-admin-ordering.test.mjs tests/rich-text.test.mjs tests/devotional-editor-integration.test.mjs tests/devotional-validation.test.mjs tests/devotional-admin-api.test.mjs tests/devotional-publication.test.mjs tests/mobile-devotional-management.test.mjs` (7/7 files). `npm run build` passed and generated 156 static pages; `git diff --check` passed. No production records, Firebase rules, deployment target or APK were changed. The implementation was committed and pushed to `origin/main` as `f873583` (`Fix devotional admin list follow-ups`).
 
 ## Topic edit, publication and public snapshot refresh — 28 December 2026
 

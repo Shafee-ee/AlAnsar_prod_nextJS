@@ -11,7 +11,11 @@ export default function DevotionalOriginalPdf({ contentId, sourcePdfPath = null,
   useEffect(() => {
     let active = true;
     let objectUrl = "";
-    getBlob(ref(storage, sourcePdfPath || `devotional-originals/${contentId}/original.pdf`))
+    if (typeof sourcePdfPath !== "string" || !sourcePdfPath.trim()) {
+      setStatus("missing");
+      return () => { active = false; };
+    }
+    getBlob(ref(storage, sourcePdfPath))
       .then((blob) => {
         if (!active) return;
         objectUrl = URL.createObjectURL(blob);

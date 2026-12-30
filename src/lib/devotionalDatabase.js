@@ -16,6 +16,7 @@ import { DEVOTIONAL_CATEGORY_IDS, DEVOTIONAL_LEGACY_CATEGORY_IDS, canonicalDevot
 import { BASE_DEVOTIONAL_TOPICS, DEVOTIONAL_TOPIC_COLLECTION } from "./devotionalTopics.js";
 import { validateMoulidBlocks } from "./devotionalStructure.js";
 import { clearStaleDevotionalRichTextCompanions, normalizeDevotionalRichContent } from "./richText.js";
+import { sortDevotionalAdminEntries } from "./devotionalAdminOrdering.js";
 
 export const DEVOTIONAL_COLLECTION = "devotionals";
 export const DEVOTIONAL_CATEGORY_COLLECTION = "devotional_categories";
@@ -203,6 +204,7 @@ function publicEntryData(entry) {
     publishedBy: entry.publishedBy ?? null,
     unpublishedAt: entry.unpublishedAt ?? null,
     unpublishedBy: entry.unpublishedBy ?? null,
+    archivedAt: entry.archivedAt ?? null,
     lastImportId: entry.lastImportId ?? null,
   };
 }
@@ -419,6 +421,7 @@ export async function listDevotionalEntries(dbValue, {
   search,
   pageSize = 25,
   startAfter,
+  adminOrdering = false,
 } = {}) {
   const db = database(dbValue);
   assertCategoryId(categoryId);
@@ -427,13 +430,75 @@ export async function listDevotionalEntries(dbValue, {
   }
   assertStatus(status);
   const limit = pageSizeValue(pageSize);
-  const cursor = cursorValues(startAfter);
+  let cursor;
+  if (adminOrdering && startAfter != null) {
+    if (!startAfter || typeof startAfter.contentId !== "string") {
+      throw new DevotionalDatabaseError("Invalid devotional page cursor", 400, "INVALID_CURSOR");
+    }
+    assertContentId(startAfter.contentId);
+    cursor = [null, null, startAfter.contentId];
+  } else cursor = cursorValues(startAfter);
   const searchTerm = typeof search === "string" ? search.trim() : "";
   if (search !== undefined && typeof search !== "string") {
     throw new DevotionalDatabaseError("Search must be a string", 400, "INVALID_SEARCH");
   }
   if (searchTerm.length > 80) {
     throw new DevotionalDatabaseError("Search must be 80 characters or fewer", 400, "INVALID_SEARCH");
+  }
+  if (adminOrdering) {
+    // Admin chronology is separate from public editorial display order. Fetch
+    // the filtered set before slicing so timestamp ordering stays stable across
+    // pages, including legacy categories and records without lifecycle dates.
+    let scopedDocs;
+    if (topicId) {
+      const topicSnapshot = await db.collection(DEVOTIONAL_COLLECTION).where("topicId", "==", topicId).get();
+      scopedDocs = topicSnapshot.docs;
+    } else if (categoryId === "adkar") {
+      const snapshots = await Promise.all(["adkar", ...DEVOTIONAL_LEGACY_CATEGORY_IDS].map(async (storedCategoryId) => {
+        let query = db.collection(DEVOTIONAL_COLLECTION).where("categoryId", "==", storedCategoryId);
+        if (status) query = query.where("status", "==", status);
+        return query.get();
+      }));
+      scopedDocs = snapshots.flatMap((snapshot) => snapshot.docs);
+    } else {
+      let query = db.collection(DEVOTIONAL_COLLECTION);
+      if (categoryId) query = query.where("categoryId", "==", categoryId);
+      if (status) query = query.where("status", "==", status);
+      const snapshot = await query.get();
+      scopedDocs = snapshot.docs;
+    }
+    let matches = scopedDocs.map(readEntry).filter((entry) =>
+      (!categoryId || canonicalDevotionalCategoryId(entry.categoryId) === canonicalDevotionalCategoryId(categoryId))
+      && (!topicId || entry.topicId === topicId)
+      && (!status || entry.status === status));
+    if (searchTerm && matches.length > DEVOTIONAL_SEARCH_SCOPE_MAX) {
+      throw new DevotionalDatabaseError(
+        "The selected devotional search scope is too large; narrow the category or status filter",
+        413,
+        "SEARCH_SCOPE_TOO_LARGE",
+        { scopeLimit: DEVOTIONAL_SEARCH_SCOPE_MAX },
+      );
+    }
+    if (searchTerm) {
+      const normalizedSearch = searchTerm.toLocaleLowerCase("en-US").replace(/\s+/gu, " ");
+      matches = matches.filter((entry) => [entry.headingEn, entry.headingKn].some((heading) =>
+        typeof heading === "string" && heading.toLocaleLowerCase("en-US").replace(/\s+/gu, " ").includes(normalizedSearch)));
+    }
+    matches = sortDevotionalAdminEntries(matches);
+    const cursorIndex = cursor ? matches.findIndex((entry) => entry.contentId === cursor[2]) : -1;
+    if (cursor && cursorIndex < 0) throw new DevotionalDatabaseError("Admin page cursor is not in the selected result set", 400, "INVALID_CURSOR");
+    const startIndex = cursor ? cursorIndex + 1 : 0;
+    const entries = matches.slice(startIndex, startIndex + limit);
+    const last = entries.at(-1);
+    return {
+      entries,
+      nextCursor: startIndex + limit < matches.length && last ? {
+        categoryId: last.categoryId,
+        displayOrder: last.displayOrder,
+        contentId: last.contentId,
+      } : null,
+      search: searchTerm ? { scopeReadLimit: DEVOTIONAL_SEARCH_SCOPE_MAX, scopeCount: scopedDocs.length } : null,
+    };
   }
   if (topicId) {
     // Fetch the complete topic match set first; category/status/search and the

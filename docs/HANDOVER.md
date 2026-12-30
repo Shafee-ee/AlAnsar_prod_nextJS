@@ -2,6 +2,16 @@
 
 **As of:** 28 December 2026. This handover reports repository evidence, not a new release certification.
 
+## Devotional admin follow-up — 30 December 2026
+
+Admin devotional pages now opt into timestamp ordering by lifecycle state: drafts use newest creation, published entries use newest publication, and archived entries use newest archive time. Legacy records without lifecycle timestamps fall back to `updatedAt` and then `createdAt`; deterministic content ID tie-breaking keeps page boundaries stable. This is isolated from public content queries and stored `displayOrder`. Archive transitions now persist `archivedAt`, and restore clears it. Admin pagination sorts the complete filtered result set before applying its cursor, including Adkar legacy-category aliases.
+
+Successful desktop draft creation returns to Drafts with a success message, and successful publication returns to Published. A create-then-publish failure stays in the editor and retains the newly created ID/revision; retry patches that record instead of making a duplicate. Editing an existing entry does not navigate away on save; cancel restores its category/topic/status/search and pagination cursor stack. The mobile manager switches to Drafts or Published after successful completion and refreshes the same loaded depth after ordinary edits. The source PDF viewer runs only when an entry has a persisted `sourcePdfPath`, so manual and browser-only imports skip Storage lookup while legacy stored PDFs remain viewable.
+
+Admin list audit: DigiPaper issues and devotional release/operation history already sort newest-first. Q&A intentionally offers newest/oldest. Topic rows retain editorial display order, calendar rows retain calendar-date order, and Namaz timetable rows remain alphabetic. Question-of-day candidates were sorted newest-first but compared timestamp strings lexically; this was corrected to numeric timestamp comparison.
+
+Focused verification passed: `node --test tests/devotional-admin-ordering.test.mjs tests/rich-text.test.mjs tests/devotional-editor-integration.test.mjs tests/devotional-validation.test.mjs tests/devotional-admin-api.test.mjs tests/devotional-publication.test.mjs tests/mobile-devotional-management.test.mjs` (7/7 files). `npm run build` passed and generated 156 static pages; `git diff --check` passed. No production records, Firebase rules, deployment target or APK were changed. Commit/push is authorized and will follow complete diff review.
+
 ## Topic edit, publication and public snapshot refresh — 28 December 2026
 
 Verified the existing end-to-end topic-only lifecycle: topic edits save a new topic revision, the topic API publishes a targeted metadata release, and the public app reads the current manifest then downloads and activates the new immutable snapshot on opening/synchronizing. The release updates the topic heading in the snapshot without changing the approved revisions of its devotional entries; admins do not need to publish individual duas or operate release snapshots.

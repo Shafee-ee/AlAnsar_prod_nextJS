@@ -23,14 +23,20 @@ export default function DevotionalsAdminPage() {
   const searchParams = useSearchParams();
   const [categories, setCategories] = useState([]);
   const [initialized, setInitialized] = useState(null);
-  const [categoryId, setCategoryId] = useState("");
-  const [topicId, setTopicId] = useState("");
+  const [categoryId, setCategoryId] = useState(() => searchParams.get("categoryId") || "");
+  const [topicId, setTopicId] = useState(() => searchParams.get("topicId") || "");
   const [topics, setTopics] = useState([]);
-  const [status, setStatus] = useState("draft");
+  const [status, setStatus] = useState(() => ["draft", "published", "archived", "unpublished", ""].includes(searchParams.get("status")) ? searchParams.get("status") : "draft");
   const [activeTool, setActiveTool] = useState("");
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [cursorStack, setCursorStack] = useState([null]);
+  const [search, setSearch] = useState(() => searchParams.get("search") || "");
+  const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get("search") || "");
+  const [cursorStack, setCursorStack] = useState(() => {
+    try {
+      const parsed = JSON.parse(searchParams.get("cursors") || "null");
+      if (Array.isArray(parsed) && parsed.length > 0 && parsed.length <= 100 && parsed[0] === null && parsed.slice(1).every((item) => typeof item === "string")) return parsed;
+    } catch {}
+    return [null];
+  });
   const [entries, setEntries] = useState([]);
   const [nextCursor, setNextCursor] = useState(null);
   const [loadingCategories, setLoadingCategories] = useState(true);
@@ -43,6 +49,8 @@ export default function DevotionalsAdminPage() {
   const [releaseLoading, setReleaseLoading] = useState(false);
   const [releaseError, setReleaseError] = useState(null);
   const requestId = useRef(0);
+  const initialFiltersApplied = useRef(false);
+  const initialCategoryApplied = useRef(false);
 
   const allCategories = useMemo(() => {
     const fromApi = new Map(categories
@@ -112,10 +120,20 @@ export default function DevotionalsAdminPage() {
   const currentCursor = cursorStack[cursorStack.length - 1];
 
   useEffect(() => {
+    if (!initialFiltersApplied.current) {
+      initialFiltersApplied.current = true;
+      return;
+    }
     resetPaging();
   }, [categoryId, status, debouncedSearch, resetPaging]);
 
-  useEffect(() => setTopicId(""), [categoryId]);
+  useEffect(() => {
+    if (!initialCategoryApplied.current) {
+      initialCategoryApplied.current = true;
+      return;
+    }
+    setTopicId("");
+  }, [categoryId]);
 
   useEffect(() => {
     if (!authReady || !isDevotionalEditor || !user || initialized !== true) return undefined;
@@ -178,6 +196,15 @@ export default function DevotionalsAdminPage() {
     return category ? `${category.labelEn} · ${category.labelKn}` : id;
   };
   const pageNumber = cursorStack.length;
+  const editReturnTo = useMemo(() => {
+    const params = new URLSearchParams();
+    if (categoryId) params.set("categoryId", categoryId);
+    if (topicId) params.set("topicId", topicId);
+    if (status) params.set("status", status);
+    if (debouncedSearch) params.set("search", debouncedSearch);
+    params.set("cursors", JSON.stringify(cursorStack));
+    return `/admin/devotionals?${params.toString()}`;
+  }, [categoryId, topicId, status, debouncedSearch, cursorStack.length, currentCursor, pageNumber]);
   const visibleEntries = useMemo(() => topicId ? entries.filter((entry) => entry.topicId === topicId) : entries, [entries, topicId]);
   const noResultsMessage = topicId ? "No entries match this topic." : debouncedSearch ? "No devotional headings match this search." : categoryId ? "This category has no entries yet." : "The devotional library is empty.";
   const authProblem = error?.status === 401 ? "Your session has expired. Sign in again to continue." : error?.status === 403 ? "You are not authorized to manage devotional content." : error?.status === 413 || error?.code === "SEARCH_SCOPE_TOO_LARGE" ? "This search scope is too large. Narrow the category, status or heading search and try again." : error?.message;
@@ -201,6 +228,7 @@ export default function DevotionalsAdminPage() {
       </header>
 
       {searchParams.get("saved") && <div className="rounded-xl border border-green-200 bg-green-50 p-4 text-green-800" role="status">Draft saved successfully.</div>}
+      {searchParams.get("published") && <div className="rounded-xl border border-green-200 bg-green-50 p-4 text-green-800" role="status">Entry published successfully.</div>}
 
       {loadingCategories && <div className="rounded-xl bg-white p-6 text-gray-600 shadow-sm" role="status">Loading devotional categories…</div>}
       {categoryError && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800" role="alert"><p>{categoryError}</p><button type="button" className="mt-3 min-h-11 rounded-lg bg-red-700 px-4 font-semibold text-white" onClick={loadCategories}>Retry</button></div>}
@@ -227,7 +255,7 @@ export default function DevotionalsAdminPage() {
         {loadingEntries && <div className="rounded-xl bg-white p-6 text-gray-600 shadow-sm" role="status">Loading devotional entries…</div>}
         {!loadingEntries && authProblem && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800" role="alert"><p>{authProblem}</p><button type="button" className="mt-3 min-h-11 rounded-lg bg-red-700 px-4 font-semibold text-white" onClick={() => setRetryKey((value) => value + 1)}>Retry</button></div>}
         {!loadingEntries && !authProblem && visibleEntries.length === 0 && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-gray-600 shadow-sm">{noResultsMessage}</div>}
-        {!loadingEntries && !authProblem && visibleEntries.length > 0 && <DevotionalList entries={visibleEntries} categoryLabel={categoryLabel} user={user} role={role} onDeleted={() => setRetryKey((value) => value + 1)} />}
+        {!loadingEntries && !authProblem && visibleEntries.length > 0 && <DevotionalList entries={visibleEntries} categoryLabel={categoryLabel} user={user} role={role} returnTo={editReturnTo} onDeleted={() => setRetryKey((value) => value + 1)} />}
         {!loadingEntries && !authProblem && (cursorStack.length > 1 || nextCursor) && <div className="flex items-center justify-between rounded-xl bg-white p-4 shadow-sm"><button type="button" className="min-h-11 rounded-lg border border-gray-300 px-4 font-semibold disabled:opacity-50" disabled={cursorStack.length === 1} onClick={() => setCursorStack(cursorStack.slice(0, -1))}>Previous</button><span className="text-sm text-gray-600">Page {pageNumber}</span><button type="button" className="min-h-11 rounded-lg bg-gray-900 px-4 font-semibold text-white disabled:opacity-50" disabled={!nextCursor} onClick={() => setCursorStack([...cursorStack, nextCursor])}>Next</button></div>}
       </>}
     </section>

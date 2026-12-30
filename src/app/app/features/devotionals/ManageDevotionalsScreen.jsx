@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, Check, ChevronDown, LoaderCircle, Pencil, Plus, RotateCcw, Search, Send, Tags, Trash2, X } from "lucide-react";
 import { authenticatedFetch } from "@/lib/authenticatedFetch";
@@ -66,6 +66,8 @@ function ManageDevotionalsContent({ session }) {
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   const [entries, setEntries] = useState([]);
+  const loadedEntryCount = useRef(0);
+  const entriesRef = useRef([]);
   const [topics, setTopics] = useState([]);
   const [nextCursor, setNextCursor] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -92,19 +94,32 @@ function ManageDevotionalsContent({ session }) {
     setPendingTopic(nextTopics.find((item) => item.pendingPublication) || null);
   }, [session.user, t.error]);
 
-  const loadEntries = useCallback(async ({ append = false, pageCursor = null } = {}) => {
+  const loadEntries = useCallback(async ({ append = false, pageCursor = null, preserveLoadedCount = false } = {}) => {
     setLoading(true); setError("");
     try {
-      const params = new URLSearchParams({ pageSize: "50", categoryId });
-      if (topicId) params.set("topicId", topicId);
-      if (status) params.set("status", status);
-      if (search.trim()) params.set("search", search.trim());
-      if (pageCursor) params.set("cursor", pageCursor);
-      const response = await authenticatedFetch(`/api/admin/devotionals?${params}`, {}, session.user);
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(messageOf(body, t.error));
-      setEntries((current) => append ? [...current, ...(body.entries || [])] : body.entries || []);
-      setNextCursor(body.nextCursor || null);
+      const targetCount = preserveLoadedCount ? loadedEntryCount.current : 0;
+      const refreshed = [];
+      let cursor = pageCursor;
+      let next = null;
+      do {
+        const params = new URLSearchParams({ pageSize: "50", categoryId });
+        if (topicId) params.set("topicId", topicId);
+        if (status) params.set("status", status);
+        if (search.trim()) params.set("search", search.trim());
+        if (cursor) params.set("cursor", cursor);
+        const response = await authenticatedFetch(`/api/admin/devotionals?${params}`, {}, session.user);
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(messageOf(body, t.error));
+        refreshed.push(...(body.entries || []));
+        next = body.nextCursor || null;
+        if (!preserveLoadedCount || !next || refreshed.length >= targetCount) break;
+        cursor = next;
+      } while (true);
+      const nextEntries = append ? [...entriesRef.current, ...refreshed] : refreshed;
+      loadedEntryCount.current = nextEntries.length;
+      entriesRef.current = nextEntries;
+      setEntries(nextEntries);
+      setNextCursor(next);
     } catch (caught) { setError(caught.message || t.error); }
     finally { setLoading(false); }
   }, [categoryId, search, session.user, status, topicId, t.error]);
@@ -185,9 +200,21 @@ function ManageDevotionalsContent({ session }) {
         }, session.user);
         const releaseBody = await releaseResponse.json().catch(() => ({}));
         if (!releaseResponse.ok) { setEditor({ ...editor, contentId, revision, status: editor.status }); setEditFailure({ code: releaseBody?.error?.code, details: releaseBody?.error?.details }); throw new Error(`${messageOf(releaseBody, t.error)} ${t.pending}`); }
+        const statusChanges = status !== "published";
+        setStatus("published");
         setNotice(t.publishedOk);
-      } else setNotice(t.saved);
-      setEditor(null); await loadEntries();
+        setEditor(null);
+        if (!statusChanges) await loadEntries();
+      } else {
+        const statusChanges = !editor.contentId && status !== "draft";
+        if (!editor.contentId) setStatus("draft");
+        setNotice(editor.contentId ? t.saved : language === "kn" ? "ಕರಡು ಯಶಸ್ವಿಯಾಗಿ ಉಳಿಸಲಾಗಿದೆ." : "Draft saved successfully.");
+        setEditor(null);
+        if (!statusChanges) {
+          if (editor.contentId) await loadEntries({ preserveLoadedCount: true });
+          else await loadEntries();
+        }
+      }
     } catch (caught) { setError(caught.message || t.error); }
     finally { setBusy(false); }
   }

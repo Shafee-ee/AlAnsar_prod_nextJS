@@ -66,6 +66,27 @@ test("desktop and mobile keep existing edits open, support save and targeted pub
   assert.match(desktopList, /role === "admin" \|\| role === "superadmin"/);
 });
 
+test("Arabic and optional translation rich-text fields save revisions without losing retry identity", async () => {
+  assert.match(webEditor, /RichTextEditor label="Arabic content" value=\{form\.textArabic\} document=\{form\.richTextArabic\}/);
+  assert.match(webEditor, /RichTextEditor label="English translation \(optional\)" value=\{form\.textEnglish\}/);
+  assert.match(webEditor, /RichTextEditor label="Kannada translation \(optional\)" value=\{form\.textKannada\}/);
+  assert.match(webEditor, /setCreatedTarget\(\{ contentId: targetContentId, revisionId: targetRevision \}\)/);
+  assert.match(webEditor, /isEdit \? `\/api\/admin\/devotionals\/\$\{activeContentId\}` : "\/api\/admin\/devotionals"/);
+  assert.match(webEditor, /setSavedForm\(\{ \.\.\.form, displayOrder: String\(Number\(form\.displayOrder\)\) \}\)/);
+  assert.match(webEditor, /router\.push\(devotionalAdminSaveDestination\(\{ published: true, succeeded: true, returnTo: safeReturnTo \}\)\)/);
+  assert.match(webEditor, /Your entry remains here so you can review it and retry Publish/);
+});
+
+test("source PDF viewer requires a persisted path and list return state includes filters and cursors", async () => {
+  const pdf = await readFile(new URL("../src/components/devotionals/DevotionalOriginalPdf.jsx", import.meta.url), "utf8");
+  const adminPage = await readFile(new URL("../src/app/admin/devotionals/page.jsx", import.meta.url), "utf8");
+  assert.match(webEditor, /typeof sourceMetadata\?\.sourcePdfPath === "string" && sourceMetadata\.sourcePdfPath\.trim\(\)/);
+  assert.match(pdf, /getBlob\(ref\(storage, sourcePdfPath\)\)/);
+  assert.doesNotMatch(pdf, /devotional-originals\/\$\{contentId\}\/original\.pdf/);
+  assert.match(adminPage, /params\.set\("cursors", JSON\.stringify\(cursorStack\)\)/);
+  assert.match(adminPage, /searchParams\.get\("status"\)/);
+});
+
 test("website and mobile topic selectors offer bilingual category topics and use the existing topic API", () => {
   assert.match(webEditor, /devotionals\/topics", \{ method: "POST"/);
   assert.match(webEditor, /canonicalDevotionalCategoryId\(topic\.categoryId\) === canonicalDevotionalCategoryId\(form\.categoryId\)/);

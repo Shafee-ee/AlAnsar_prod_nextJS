@@ -67,9 +67,7 @@ export async function GET(request) {
         );
       })
       .sort((a, b) =>
-        String(b.data().createdAt?.toMillis?.() || 0).localeCompare(
-          String(a.data().createdAt?.toMillis?.() || 0),
-        ),
+        (b.data().createdAt?.toMillis?.() || 0) - (a.data().createdAt?.toMillis?.() || 0),
       );
     const start = (page - 1) * pageSize;
     return NextResponse.json({

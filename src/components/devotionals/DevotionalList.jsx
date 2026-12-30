@@ -16,7 +16,7 @@ function deletionCandidate(entry) {
     && !entry.unpublishedAt && !entry.unpublishedBy;
 }
 
-export default function DevotionalList({ entries, categoryLabel, user, role, onDeleted }) {
+export default function DevotionalList({ entries, categoryLabel, user, role, returnTo = "/admin/devotionals", onDeleted }) {
   const router = useRouter();
   const [selected, setSelected] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -55,14 +55,14 @@ export default function DevotionalList({ entries, categoryLabel, user, role, onD
 
   function openEntry(event, contentId) {
     if (event.target.closest("a,button,input,select,textarea")) return;
-    router.push(`/admin/devotionals/${contentId}`);
+    router.push(`/admin/devotionals/${contentId}?returnTo=${encodeURIComponent(returnTo)}`);
   }
 
   function openEntryWithKeyboard(event, contentId) {
     if (event.target !== event.currentTarget) return;
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
-    router.push(`/admin/devotionals/${contentId}`);
+    router.push(`/admin/devotionals/${contentId}?returnTo=${encodeURIComponent(returnTo)}`);
   }
 
   return (
@@ -92,7 +92,7 @@ export default function DevotionalList({ entries, categoryLabel, user, role, onD
             >
               <td className="px-4 py-4">{canDelete && deletionCandidate(entry) && <input type="checkbox" aria-label={`Select ${entry.headingEn}`} checked={selected.includes(entry.contentId)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, entry.contentId] : current.filter((id) => id !== entry.contentId))} onClick={(event) => event.stopPropagation()} />}</td>
               <td className="max-w-md px-4 py-4">
-                <Link className="font-semibold text-gray-900 hover:underline" href={`/admin/devotionals/${entry.contentId}`}>{entry.headingEn || "Untitled English heading"}</Link>
+                <Link className="font-semibold text-gray-900 hover:underline" href={`/admin/devotionals/${entry.contentId}?returnTo=${encodeURIComponent(returnTo)}`}>{entry.headingEn || "Untitled English heading"}</Link>
                 <div className="mt-1 text-gray-700" lang="kn">{entry.headingKn || "—"}</div>
               </td>
               <td className="whitespace-nowrap px-4 py-4">{categoryLabel(entry.categoryId)}</td>

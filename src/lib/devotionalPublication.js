@@ -262,6 +262,9 @@ async function lifecycleOperation(dbValue, contentId, {
       update.publishedBy = null;
       update.unpublishedAt = null;
       update.unpublishedBy = null;
+      update.archivedAt = null;
+    } else if (operation === "archive") {
+      update.archivedAt = FieldValue.serverTimestamp();
     }
     transaction.update(entryRef, update);
     if (stateSnapshot.exists) transaction.update(stateRef(db), nextApprovalState);

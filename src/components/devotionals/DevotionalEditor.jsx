@@ -11,6 +11,7 @@ import DevotionalRevisionHistory from "@/components/devotionals/DevotionalRevisi
 import MoulidStructuredEditor from "@/components/devotionals/MoulidStructuredEditor";
 import { parseMoulidPaste, parseMoulidText } from "@/lib/devotionalStructure";
 import RichTextEditor from "@/components/rich-text/RichTextEditor";
+import { devotionalAdminSaveDestination } from "@/lib/devotionalAdminNavigation";
 import { ConfirmationDialog } from "@/components/hijri-admin/controls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -68,10 +69,13 @@ function newOperationId() {
   return `devotional-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-export default function DevotionalEditor({ contentId = null, initialCategoryId = "" }) {
+export default function DevotionalEditor({ contentId = null, initialCategoryId = "", returnTo = "/admin/devotionals" }) {
   const { authReady, isDevotionalEditor, user } = useAuth();
   const router = useRouter();
-  const isEdit = Boolean(contentId);
+  const [createdTarget, setCreatedTarget] = useState(null);
+  const activeContentId = contentId || createdTarget?.contentId || null;
+  const isEdit = Boolean(activeContentId);
+  const safeReturnTo = typeof returnTo === "string" && returnTo.startsWith("/admin/devotionals?") ? returnTo : "/admin/devotionals";
   const [form, setForm] = useState({ ...EMPTY_FORM, categoryId: initialCategoryId });
   const [savedForm, setSavedForm] = useState(null);
   const [contentRevision, setContentRevision] = useState(null);
@@ -383,7 +387,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
     }
     try {
       const response = await authenticatedFetch(
-        isEdit ? `/api/admin/devotionals/${contentId}` : "/api/admin/devotionals",
+        isEdit ? `/api/admin/devotionals/${activeContentId}` : "/api/admin/devotionals",
         { method: isEdit ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
         user,
       );
@@ -409,8 +413,11 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
         }
         toast.success("Changes saved.");
       } else {
+        setCreatedTarget({ contentId: result.contentId, revisionId: result.revisionId });
+        setContentRevision(result.revisionId);
+        setSavedForm({ ...form, displayOrder: String(Number(form.displayOrder)) });
         toast.success("Draft saved.");
-        router.push("/admin/devotionals");
+        router.push(devotionalAdminSaveDestination({ created: true, succeeded: true }));
       }
     } catch (saveError) {
       if (saveError.code === "STALE_REVISION" || saveError.status === 409) {
@@ -454,7 +461,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
         setPublicationState(action === "publish" ? "current" : action === "archive" ? "archived" : "unpublished");
       }
       toast.success(action === "publish" ? "Entry published." : action === "archive" ? "Entry archived and removed from the library." : "Entry unpublished and removed from the library.");
-      if (!isEdit) router.push("/admin/devotionals");
+      if (action === "publish") router.push(devotionalAdminSaveDestination({ published: true, succeeded: true, returnTo: safeReturnTo }));
     } catch (publicationError) {
       if (publicationError.code === "STALE_REVISION" || publicationError.code === "TARGET_ENTRY_STALE" || publicationError.status === 409) {
         setConflict(publicationError.details || {});
@@ -466,10 +473,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
       } else {
         setError(`${publicationError.message || "Publication failed."} Saved editorial content is retained. Retry Publish after reviewing the entry.`);
       }
-      if (!isEdit) {
-        toast.error("The entry was saved, but publication did not finish. Open the saved entry and retry Publish.");
-        router.push(`/admin/devotionals/${targetContentId}`);
-      }
+      if (!isEdit) toast.error("The draft was saved, but publication did not finish. Your entry remains here so you can review it and retry Publish.");
     } finally {
       setPublishing(false);
       if (action !== "publish") setConfirmation(null);
@@ -480,7 +484,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
     if (publishing || saving || lifecycleAction || !validate()) return;
     setSaving(true);
     setError("");
-    let targetContentId = contentId;
+    let targetContentId = activeContentId;
     let targetRevision = contentRevision;
     try {
       const body = {
@@ -514,8 +518,11 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
         }
         targetContentId = result.contentId;
         targetRevision = result.revisionId;
+        setCreatedTarget({ contentId: targetContentId, revisionId: targetRevision });
+        setContentRevision(targetRevision);
+        setSavedForm({ ...form, displayOrder: String(Number(form.displayOrder)) });
       } else if (dirty) {
-        const response = await authenticatedFetch(`/api/admin/devotionals/${contentId}`, {
+        const response = await authenticatedFetch(`/api/admin/devotionals/${activeContentId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...body, expectedContentRevision: contentRevision }),
@@ -536,24 +543,21 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
     } catch (saveError) {
       if (saveError.code === "STALE_REVISION" || saveError.status === 409) setConflict(saveError.details || {});
       setError(saveError.message || "Unable to save content before publication.");
-      if (!isEdit && targetContentId) {
-        toast.error("Draft saved, but publication did not finish. Open it from the list and retry Publish.");
-        router.push(`/admin/devotionals/${targetContentId}`);
-      }
+      if (!isEdit && targetContentId) toast.error("Draft saved, but publication did not finish. Your entry remains here so you can review it and retry Publish.");
       setSaving(false);
     }
   }
 
   async function submitLifecycleAction(action) {
     if (action !== "restore") {
-      await publishEntry(contentId, contentRevision, action);
+      await publishEntry(activeContentId, contentRevision, action);
       return;
     }
     setLifecycleAction(action);
     setError("");
     setConflict(null);
     try {
-      const response = await authenticatedFetch(`/api/admin/devotionals/${contentId}/lifecycle`, {
+      const response = await authenticatedFetch(`/api/admin/devotionals/${activeContentId}/lifecycle`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, expectedContentRevision: contentRevision }),
@@ -627,7 +631,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
 
   function cancel() {
     if (dirty && !window.confirm("Discard unsaved devotional changes?")) return;
-    router.push("/admin/devotionals");
+    router.push(safeReturnTo);
   }
 
   if (!authReady || !isDevotionalEditor) return null;
@@ -670,7 +674,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
               {publicationState === "current" && <p className="mt-2 text-sm text-green-800">This entry is active in the public library.</p>}
             </div>
             <div className="flex flex-wrap justify-end gap-2">
-              {publicationState === "removal_pending" && <button type="button" className="min-h-11 rounded-lg border border-orange-300 px-4 font-semibold text-orange-900 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => publishEntry(contentId, contentRevision, entryStatus === "archived" ? "archive" : "unpublish")} disabled={dirty || publishing || lifecycleAction || saving}>{publishing ? "Removing…" : "Retry removal"}</button>}
+              {publicationState === "removal_pending" && <button type="button" className="min-h-11 rounded-lg border border-orange-300 px-4 font-semibold text-orange-900 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => publishEntry(activeContentId, contentRevision, entryStatus === "archived" ? "archive" : "unpublish")} disabled={dirty || publishing || lifecycleAction || saving}>{publishing ? "Removing…" : "Retry removal"}</button>}
               {entryStatus === "published" && <button type="button" className="min-h-11 rounded-lg border border-orange-300 px-4 font-semibold text-orange-900 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => runLifecycleAction("unpublish")} disabled={dirty || publishing || lifecycleAction || saving} title={dirty ? "Save changes before removing this entry from the library." : undefined}>{lifecycleAction === "unpublish" || publishing ? "Removing…" : "Remove from library"}</button>}
               {["draft", "published", "unpublished"].includes(entryStatus) && <button type="button" className="min-h-11 rounded-lg border border-gray-400 px-4 font-semibold text-gray-800 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => runLifecycleAction("archive")} disabled={dirty || publishing || lifecycleAction || saving} title={dirty ? "Save changes before archiving." : undefined}>{lifecycleAction === "archive" || publishing ? "Archiving…" : "Archive"}</button>}
               {entryStatus === "archived" && <button type="button" className="min-h-11 rounded-lg border border-blue-300 px-4 font-semibold text-blue-900 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => runLifecycleAction("restore")} disabled={dirty || publishing || lifecycleAction || saving || publicationState === "removal_pending"} title={publicationState === "removal_pending" ? "Finish removing this entry from the active library before restoring it." : dirty ? "Save changes before restoring." : undefined}>{lifecycleAction === "restore" ? "Restoring…" : "Restore to draft"}</button>}
@@ -695,7 +699,7 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
         </div>
         </>}
       </form>}
-      {isEdit && <DevotionalOriginalPdf contentId={contentId} sourcePdfPath={sourceMetadata?.sourcePdfPath} sourcePage={sourceMetadata?.sourcePage} />}
+      {isEdit && typeof sourceMetadata?.sourcePdfPath === "string" && sourceMetadata.sourcePdfPath.trim() && <DevotionalOriginalPdf contentId={contentId} sourcePdfPath={sourceMetadata.sourcePdfPath} sourcePage={sourceMetadata?.sourcePage} />}
       {isEdit && <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Advanced revision history</summary><div className="mt-4"><DevotionalRevisionHistory contentId={contentId} currentRevision={contentRevision} approvedRevision={approvedRevision} categories={allCategories} user={user} /></div></details>}
     </section>
   );

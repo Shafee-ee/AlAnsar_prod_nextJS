@@ -199,7 +199,7 @@ export async function readAdminDevotional(dbValue, contentId) {
 
 export async function listAdminDevotionals(dbValue, options = {}) {
   const db = database(dbValue);
-  const result = await listDevotionalEntries(db, options);
+  const result = await listDevotionalEntries(db, { ...options, adminOrdering: true });
   const current = await currentReleaseItems(db);
   const entries = result.entries.map((entry) => ({
     ...entry,

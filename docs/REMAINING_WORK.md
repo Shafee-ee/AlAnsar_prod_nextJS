@@ -8431,3 +8431,16 @@ Actual PDF inspection using the project PDF.js build: 19 pages, 9,987 text items
 ### Global Arabic font — Amiri — 30 December 2026
 
 Self-hosted the official Amiri regular, bold, italic and bold-italic faces with the included SIL Open Font License. The centralized Arabic family now prefers Amiri and retains Amiri Quran and Noto Naskh Arabic as fallbacks. Arabic `ss05` is explicitly disabled. The devotional admin preview no longer forces Noto inline, and the Quran reader waits for Amiri before measuring pages. Browser-rendered font confirmation for `مِنِّي` in both the public reader and admin preview remains pending because no browser automation package is present; no system font install or deployment was made.
+
+## Islamic Library Dua, Swalath and Zakat icons — 31 December 2026
+
+Refined only the shared Dua, Swalath and Zakat SVG artwork. Dua uses a balanced pair of raised, cupped hands; Swalath uses the ﷺ ligature in a centered Arabic font stack; Zakat shows an open hand offering a heart. Both the homepage grid and Islamic Library already use these same shared SVG assets, so no call sites, category names, navigation, layout or other icons changed.
+
+Local light/dark theme visual approval is pending. No commit, push, deployment or APK rebuild was performed.
+
+
+## User-supplied Dua, Swalath and Zakat SVGs — 31 December 2026 update
+
+The earlier icon-artwork note above describes the assistant's initial draft and is superseded by the user's manual replacements in `public/icons/library/dua.svg`, `swalath.svg` and `zakat.svg`. The current three SVG files were treated as user-owned and left byte-for-byte untouched. The existing shared `LibraryIcon` mapping feeds both the homepage and Islamic Library; their rendered sizes are 28px and 32px respectively, and their strokes/fills inherit theme `currentColor` through the shared 64×64 outer SVG.
+
+Static visual verification rendered the exact current SVG contents in both size contexts on light and dark surfaces (`/tmp/alansar-icons-preview.png`). The app routes `/app` and `/app/library` returned HTTP 200 from a local Next server, and each SVG endpoint matched its workspace file byte-for-byte. Live browser visual verification of both routes/themes remains pending because the available headless Firefox process crashed before producing route screenshots. Tomorrow: inspect both routes in light and dark themes in a normal browser and check console/network errors. Preserve the supplied SVGs exactly. No production build, commit, push, deployment or APK rebuild was run for this task.

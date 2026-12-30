@@ -1,6 +1,15 @@
 # Al Ansar Weekly — Development handover
 
-**As of:** 28 December 2026. This handover reports repository evidence, not a new release certification.
+**As of:** 31 December 2026. This handover reports repository evidence, not a new release certification.
+
+## Shared Dua, Swalath and Zakat icons — 31 December 2026
+
+The user manually replaced `public/icons/library/dua.svg`, `swalath.svg` and `zakat.svg`. These are user-owned assets and were left byte-for-byte untouched during this session. The homepage and Islamic Library both use the existing shared `LibraryIcon` renderer and category-to-file mapping. It loads each SVG's child content into an outer 64×64 SVG with inherited `currentColor`; the homepage uses 28px icons and the library uses 32px icons.
+
+A local static visual preview rendered the three current SVGs at both page sizes against light and dark surfaces. The image is `/tmp/alansar-icons-preview.png`. Local Next route probes returned HTTP 200 for `/app` and `/app/library`; GETs for all three SVG endpoints matched the corresponding workspace files byte-for-byte. The default sandbox rejected a local listener with `listen EPERM`; a locally authorized preview listener was used for the GET/hash checks. Live browser visual verification of both routes/themes remains pending because the available headless Firefox process crashed before producing route screenshots. Tomorrow, inspect `/app` and `/app/library` in light and dark themes in a normal browser and check console/network errors. Do not edit the three SVGs. If an integration issue appears, record it and get direction before changing the supplied artwork.
+
+**Tomorrow checkpoint:** this icon task's source inspection and static render check are complete; actual in-app visual verification is pending for the reason above. No production build, commit, push, deployment or APK rebuild was run. Other project work remains at the statuses recorded in `REMAINING_WORK.md`; this icon task does not reopen historical project items.
+
 
 ## Devotional admin follow-up — 30 December 2026
 

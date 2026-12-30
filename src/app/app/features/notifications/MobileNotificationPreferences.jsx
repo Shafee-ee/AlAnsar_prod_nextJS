@@ -13,6 +13,7 @@ import { usePersonalContent } from "../account/usePersonalContent";
 import { AuthError, AuthStatus, secondaryButton, useAuthAction } from "../auth/MobileAuthUI";
 import { mobileAccountPaths } from "../auth/mobileAuthNavigation";
 import { useNativePush } from "./NativePushProvider";
+import { nativePushAction } from "./nativePushPermission";
 import PrayerReminderSettings from "../prayer/PrayerReminderSettings.jsx";
 
 const copy = {
@@ -21,8 +22,11 @@ const copy = {
     qna: "Q&A updates", moonSightings: "Moon-sighting announcements", occasions: "Islamic occasions", staffCalendar: "Staff moon-sighting notices",
     loading: "Loading preferences…", error: "Unable to load preferences.", retry: "Try again",
     saveError: "Unable to save your preference. Try again.",
-    native: "Device push notifications", enable: "Enable push", disable: "Turn off push", enabled: "Enabled on this device",
-    off: "Off on this device", statusUnknown: "Device push registration could not be confirmed.", denied: "Permission denied. Allow notifications in your device settings.",
+    native: "Device push notifications", allow: "Allow notifications", enable: "Enable push", disable: "Turn off push", openSettings: "Open Android app settings", enabled: "Enabled on this device",
+    off: "Off on this device", notAllowed: "Notifications are not allowed yet. Choose Allow notifications to continue.",
+    denied: "Notifications are blocked. In Android Settings, open Apps → AlAnsar Weekly → Notifications and allow them.",
+    deniedOther: "Notifications are blocked. Open this app's notification permissions in device Settings.",
+    statusUnknown: "Device push registration could not be confirmed.",
     unavailable: "Push is unavailable on this device.", pushError: "Unable to update device push. Try again.",
     publicDevice: "Public calendar updates on this device", digipaper: "DigiPaper updates", articles: "Article updates",
   },
@@ -31,8 +35,11 @@ const copy = {
     qna: "ಪ್ರಶ್ನೋತ್ತರ ಮಾಹಿತಿ", moonSightings: "ಚಂದ್ರದರ್ಶನ ಪ್ರಕಟಣೆಗಳು", occasions: "ಇಸ್ಲಾಮಿಕ್ ಸಂದರ್ಭಗಳು", staffCalendar: "ಸಿಬ್ಬಂದಿ ಚಂದ್ರದರ್ಶನ ಅಧಿಸೂಚನೆಗಳು",
     loading: "ಆದ್ಯತೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…", error: "ಆದ್ಯತೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ.", retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
     saveError: "ಆದ್ಯತೆಯನ್ನು ಉಳಿಸಲು ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-    native: "ಸಾಧನದ ಪುಶ್ ಅಧಿಸೂಚನೆಗಳು", enable: "ಪುಶ್ ಸಕ್ರಿಯಗೊಳಿಸಿ", disable: "ಪುಶ್ ನಿಲ್ಲಿಸಿ", enabled: "ಈ ಸಾಧನದಲ್ಲಿ ಸಕ್ರಿಯವಾಗಿದೆ",
-    off: "ಈ ಸಾಧನದಲ್ಲಿ ನಿಷ್ಕ್ರಿಯವಾಗಿದೆ", statusUnknown: "ಸಾಧನದ ಪುಶ್ ನೋಂದಣಿಯನ್ನು ದೃಢೀಕರಿಸಲಾಗಲಿಲ್ಲ.", denied: "ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ಸಾಧನದ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅಧಿಸೂಚನೆಗಳಿಗೆ ಅನುಮತಿ ನೀಡಿ.",
+    native: "ಸಾಧನದ ಪುಶ್ ಅಧಿಸೂಚನೆಗಳು", allow: "ಅಧಿಸೂಚನೆಗಳಿಗೆ ಅನುಮತಿ ನೀಡಿ", enable: "ಪುಶ್ ಸಕ್ರಿಯಗೊಳಿಸಿ", disable: "ಪುಶ್ ನಿಲ್ಲಿಸಿ", openSettings: "ಆಂಡ್ರಾಯ್ಡ್ ಆ್ಯಪ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ತೆರೆಯಿರಿ", enabled: "ಈ ಸಾಧನದಲ್ಲಿ ಸಕ್ರಿಯವಾಗಿದೆ",
+    off: "ಈ ಸಾಧನದಲ್ಲಿ ನಿಷ್ಕ್ರಿಯವಾಗಿದೆ", notAllowed: "ಇನ್ನೂ ಅಧಿಸೂಚನೆಗಳಿಗೆ ಅನುಮತಿ ಇಲ್ಲ. ಮುಂದುವರಿಯಲು ಅನುಮತಿ ನೀಡಿ ಆಯ್ಕೆಮಾಡಿ.",
+    denied: "ಅಧಿಸೂಚನೆಗಳನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ. Android ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ Apps → AlAnsar Weekly → Notifications ತೆರೆಯಿರಿ ಮತ್ತು ಅನುಮತಿಸಿ.",
+    deniedOther: "ಅಧಿಸೂಚನೆಗಳನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ. ಸಾಧನದ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಈ ಆ್ಯಪ್‌ನ ಅಧಿಸೂಚನೆ ಅನುಮತಿಗಳನ್ನು ತೆರೆಯಿರಿ.",
+    statusUnknown: "ಸಾಧನದ ಪುಶ್ ನೋಂದಣಿಯನ್ನು ದೃಢೀಕರಿಸಲಾಗಲಿಲ್ಲ.",
     unavailable: "ಈ ಸಾಧನದಲ್ಲಿ ಪುಶ್ ಲಭ್ಯವಿಲ್ಲ.", pushError: "ಪುಶ್ ಸೆಟ್ಟಿಂಗ್ ಬದಲಾಯಿಸಲು ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
     publicDevice: "ಈ ಸಾಧನದಲ್ಲಿ ಸಾರ್ವಜನಿಕ ಕ್ಯಾಲೆಂಡರ್ ಮಾಹಿತಿ", digipaper: "ಡಿಜಿಪೇಪರ್ ಮಾಹಿತಿ", articles: "ಲೇಖನಗಳ ಮಾಹಿತಿ",
   },
@@ -42,8 +49,11 @@ const endpoint = "/api/notifications/preferences";
 
 function DevicePushSettings({ t, push }) {
   const { busy, run } = useAuthAction();
-  const state = push.failed ? t.statusUnknown : push.permission === "unavailable" ? t.unavailable : push.permission === "denied" ? t.denied
-    : push.enabled && push.permission === "granted" ? t.enabled : t.off;
+  const action = nativePushAction(push.permission, push.enabled, push.androidSettingsAvailable);
+  const state = push.permission === "unavailable" ? t.unavailable
+    : push.permission === "denied" ? (push.android ? t.denied : t.deniedOther)
+      : push.permission !== "granted" ? t.notAllowed
+        : push.enabled ? t.enabled : t.off;
   const canDisable = push.enabled && push.permission === "granted";
   const ActionIcon = canDisable ? BellOff : Bell;
   return <section className="mt-4 space-y-2 rounded-xl border border-[var(--mobile-border)] bg-[var(--mobile-surface)] p-3">
@@ -54,10 +64,11 @@ function DevicePushSettings({ t, push }) {
       <input type="checkbox" checked={push.publicOptIn} onChange={(event) => push.setPublicOptIn(event.target.checked)} />
       {t.publicDevice}
     </label>}
-    {push.platform &&
+    {push.platform && action !== "unavailable" && action !== "denied" &&
       <button type="button" className={secondaryButton} disabled={busy}
-        onClick={() => void run(canDisable ? push.disable : push.enable)}>
-        <ActionIcon size={17} aria-hidden="true" className="mr-2 shrink-0" />{canDisable ? t.disable : t.enable}
+        onClick={() => void run(action === "settings" ? push.openSettings : canDisable ? push.disable : push.enable)}>
+        <ActionIcon size={17} aria-hidden="true" className="mr-2 shrink-0" />
+        {action === "settings" ? t.openSettings : action === "allow" ? t.allow : canDisable ? t.disable : t.enable}
       </button>}
   </section>;
 }

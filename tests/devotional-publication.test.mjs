@@ -206,6 +206,52 @@ test("rich Dua documents and translations survive release and public snapshot pr
   assert.deepEqual(entry.richTextEnglish, richTextEnglish);
 });
 
+test("optional translations survive creation, editing and devotional publication", options, async () => {
+  const emptyDocument = { type: "doc", content: [{ type: "paragraph", content: [] }] };
+  const richEnglish = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "English meaning" }] }] };
+  const richKannada = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "ಕನ್ನಡ ಅರ್ಥ" }] }] };
+  const variants = [
+    { textEnglish: "", textKannada: "", richTextEnglish: emptyDocument, richTextKannada: emptyDocument },
+    { textEnglish: "English meaning", textKannada: "", richTextEnglish: richEnglish, richTextKannada: emptyDocument },
+    { textEnglish: "", textKannada: "ಕನ್ನಡ ಅರ್ಥ", richTextEnglish: emptyDocument, richTextKannada: richKannada },
+    { textEnglish: "English meaning", textKannada: "ಕನ್ನಡ ಅರ್ಥ", richTextEnglish: richEnglish, richTextKannada: richKannada },
+  ];
+  const created = [];
+  for (const [index, translations] of variants.entries()) {
+    const draft = await create(content({ categoryId: "dua", displayOrder: index + 1, ...translations }));
+    created.push(draft);
+    const published = await publishDevotionalEntryChange(db, draft.contentId, {
+      actor: admin,
+      action: "publish",
+      expectedContentRevision: draft.revisionId,
+      operationId: `optional-translations-create-${index}`,
+    });
+    assert.equal(published.state, "active");
+  }
+
+  const removed = await updateDevotionalEntry(db, created[3].contentId, {
+    textEnglish: "",
+    textKannada: "",
+  }, { actor: admin, expectedContentRevision: created[3].revisionId });
+  const editedEntry = await entry(created[3].contentId);
+  assert.equal(editedEntry.textEnglish, "");
+  assert.equal(editedEntry.textKannada, "");
+  assert.equal(editedEntry.richTextEnglish, null);
+  assert.equal(editedEntry.richTextKannada, null);
+
+  const republished = await publishDevotionalEntryChange(db, created[3].contentId, {
+    actor: admin,
+    action: "publish",
+    expectedContentRevision: removed.revisionId,
+    operationId: "optional-translations-remove-and-publish",
+  });
+  const released = (await releaseItems(republished.releaseId)).find((item) => item.contentId === created[3].contentId);
+  assert.equal(released.textEnglish, "");
+  assert.equal(released.textKannada, "");
+  assert.equal(released.richTextEnglish, undefined);
+  assert.equal(released.richTextKannada, undefined);
+});
+
 test("release uses approved revisions and does not expose unapproved edits from another entry", options, async () => {
   const first = await create(content({ displayOrder: 1 }));
   const second = await create(content({ categoryId: "dua", displayOrder: 1 }));

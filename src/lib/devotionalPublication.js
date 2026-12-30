@@ -10,6 +10,7 @@ import {
   validateDevotionalEntry,
   validateLifecycleTransition,
 } from "./devotionalValidation.js";
+import { devotionalPublicationTargetStatus } from "./devotionalPublicationStatus.js";
 import { DEVOTIONAL_CATEGORIES, DEVOTIONAL_CATEGORY_IDS, canonicalDevotionalCategoryId, devotionalCategoryById } from "./devotionalCategories.js";
 import { topicsUsedByPublishedItems } from "./devotionalReleaseTopicFilter.js";
 import { readActiveDevotionalTopicMetadata, DEVOTIONAL_TOPIC_COLLECTION } from "./devotionalTopics.js";
@@ -610,9 +611,10 @@ async function activateRelease(db, operation, actor, { rollbackReason = null } =
         const targetSnapshot = await transaction.get(targetRef);
         if (!targetSnapshot.exists) throw new DevotionalDatabaseError("The devotional entry no longer exists", 409, "TARGET_ENTRY_STALE");
         const target = targetSnapshot.data();
-        const expectedTargetState = release.targetedChange.action === "publish"
+        const expectedStatus = devotionalPublicationTargetStatus(release.targetedChange.action);
+        const expectedTargetState = expectedStatus === DEVOTIONAL_STATUS.PUBLISHED
           ? target.status === DEVOTIONAL_STATUS.PUBLISHED && target.publishedRevision === release.targetedChange.targetRevision
-          : target.status === release.targetedChange.action
+          : expectedStatus !== null && target.status === expectedStatus
             && target.contentRevision === release.targetedChange.expectedContentRevision;
         if (!expectedTargetState) {
           throw new DevotionalDatabaseError("The devotional entry changed during publication. Reload it and retry.", 409, "TARGET_ENTRY_STALE", { retryable: true });

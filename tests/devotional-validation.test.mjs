@@ -18,7 +18,7 @@ import {
   validateLifecycleTransition,
   validateRevisionReferences,
 } from "../src/lib/devotionalValidation.js";
-import { normalizeDevotionalRichContent } from "../src/lib/richText.js";
+import { clearStaleDevotionalRichTextCompanions, normalizeDevotionalRichContent } from "../src/lib/richText.js";
 
 const revisionA = "rev_018f1a2b-3c4d-5e6f-8a9b-0c1d2e3f4a5b";
 const revisionB = "rev_118f1a2b-3c4d-5e6f-8a9b-0c1d2e3f4a5b";
@@ -72,6 +72,39 @@ test("validates Dua rich companions against synchronized plain Arabic and transl
   assert.deepEqual(normalized.richTextArabic, richTextArabic);
   assert.equal(validateDevotionalEntry(entry({ categoryId: "dua", ...normalized })).valid, true);
   assert.equal(validateDevotionalEntry(entry({ categoryId: "dua", ...normalized, textArabic: "different" })).valid, false);
+});
+
+test("empty translation rich documents are valid and plain-only translation edits clear stale companions", () => {
+  const empty = { type: "doc", content: [{ type: "paragraph", content: [] }] };
+  const base = entry({ categoryId: "dua", textEnglish: "", textKannada: "", richTextEnglish: empty, richTextKannada: empty });
+  assert.equal(validateDevotionalEntry(base).valid, true);
+
+  const english = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Old English" }] }] };
+  const kannada = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "ಹಳೆಯ ಕನ್ನಡ" }] }] };
+  const current = { richTextEnglish: english, richTextKannada: kannada };
+  const cleared = clearStaleDevotionalRichTextCompanions(current, { textEnglish: "", textKannada: "" });
+  assert.deepEqual(cleared, { textEnglish: "", textKannada: "", richTextEnglish: null, richTextKannada: null });
+  assert.equal(validateDevotionalEntry({ ...base, ...cleared }).valid, true);
+
+  const changedEnglish = clearStaleDevotionalRichTextCompanions(current, { textEnglish: "New plain English" });
+  assert.deepEqual(changedEnglish, { textEnglish: "New plain English", richTextEnglish: null });
+  assert.deepEqual(clearStaleDevotionalRichTextCompanions({}, { textKannada: "" }), { textKannada: "" });
+});
+
+test("English and Kannada translations validate independently as optional content", () => {
+  const empty = { type: "doc", content: [{ type: "paragraph", content: [] }] };
+  const document = (text) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+  const variants = [
+    { textEnglish: "", textKannada: "", richTextEnglish: empty, richTextKannada: empty },
+    { textEnglish: "English meaning", textKannada: "", richTextEnglish: document("English meaning"), richTextKannada: empty },
+    { textEnglish: "", textKannada: "ಕನ್ನಡ ಅರ್ಥ", richTextEnglish: empty, richTextKannada: document("ಕನ್ನಡ ಅರ್ಥ") },
+    { textEnglish: "English meaning", textKannada: "ಕನ್ನಡ ಅರ್ಥ", richTextEnglish: document("English meaning"), richTextKannada: document("ಕನ್ನಡ ಅರ್ಥ") },
+  ];
+  for (const translations of variants) {
+    assert.equal(validateDevotionalEntry(entry({ categoryId: "dua", ...translations })).valid, true);
+  }
+  assert.equal(validateDevotionalEntry(entry({ categoryId: "dua", headingEn: "", ...variants[0] })).valid, false);
+  assert.equal(validateDevotionalEntry(entry({ categoryId: "dua", textArabic: "", ...variants[0] })).valid, false);
 });
 
 test("rejects empty Arabic content and invalid display orders", () => {

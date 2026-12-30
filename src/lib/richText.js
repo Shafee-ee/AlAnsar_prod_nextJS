@@ -135,3 +135,12 @@ export function normalizeDevotionalRichContent(input) {
   }
   return normalized;
 }
+
+export function clearStaleDevotionalRichTextCompanions(current, changes) {
+  const effective = { ...changes };
+  for (const [plainField, richField] of [["textEnglish", "richTextEnglish"], ["textKannada", "richTextKannada"]]) {
+    if (Object.hasOwn(effective, plainField) && !Object.hasOwn(effective, richField)
+      && current?.[richField] != null) effective[richField] = null;
+  }
+  return effective;
+}

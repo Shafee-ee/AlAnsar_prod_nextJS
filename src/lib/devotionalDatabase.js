@@ -15,7 +15,7 @@ import {
 import { DEVOTIONAL_CATEGORY_IDS, DEVOTIONAL_LEGACY_CATEGORY_IDS, canonicalDevotionalCategoryId, devotionalCategoryById, isKnownDevotionalCategoryId } from "./devotionalCategories.js";
 import { BASE_DEVOTIONAL_TOPICS, DEVOTIONAL_TOPIC_COLLECTION } from "./devotionalTopics.js";
 import { validateMoulidBlocks } from "./devotionalStructure.js";
-import { normalizeDevotionalRichContent } from "./richText.js";
+import { clearStaleDevotionalRichTextCompanions, normalizeDevotionalRichContent } from "./richText.js";
 
 export const DEVOTIONAL_COLLECTION = "devotionals";
 export const DEVOTIONAL_CATEGORY_COLLECTION = "devotional_categories";
@@ -602,7 +602,8 @@ export async function updateDevotionalEntry(dbValue, contentId, changes, {
         actualContentRevision: current.contentRevision,
       });
     }
-    if (noChanges(current, normalizedChanges)) {
+    const effectiveChanges = clearStaleDevotionalRichTextCompanions(current, normalizedChanges);
+    if (noChanges(current, effectiveChanges)) {
       result = { unchanged: true, entry: readEntry(snapshot) };
       return;
     }
@@ -610,20 +611,20 @@ export async function updateDevotionalEntry(dbValue, contentId, changes, {
     const next = {
       ...current,
       ...Object.fromEntries(EDITABLE_FIELDS
-        .filter((field) => Object.prototype.hasOwnProperty.call(normalizedChanges, field))
-        .map((field) => [field, normalizedChanges[field] === undefined && field === "sourceReference" ? null : normalizedChanges[field]])),
+        .filter((field) => Object.prototype.hasOwnProperty.call(effectiveChanges, field))
+        .map((field) => [field, effectiveChanges[field] === undefined && field === "sourceReference" ? null : effectiveChanges[field]])),
       contentId,
       contentRevision: newRevisionId,
       publishedRevision: current.publishedRevision ?? null,
-      sourceFingerprint: devotionalFingerprint({ ...current, ...normalizedChanges }),
+      sourceFingerprint: devotionalFingerprint({ ...current, ...effectiveChanges }),
     };
     const validation = validateDevotionalEntry(next, { requireIdentity: true, requireRevisions: true });
     if (!validation.valid) throw validationError(validation);
 
     transaction.update(entryRef, {
       ...Object.fromEntries(EDITABLE_FIELDS
-        .filter((field) => Object.prototype.hasOwnProperty.call(normalizedChanges, field))
-        .map((field) => [field, normalizedChanges[field] === undefined && field === "sourceReference" ? null : normalizedChanges[field]])),
+        .filter((field) => Object.prototype.hasOwnProperty.call(effectiveChanges, field))
+        .map((field) => [field, effectiveChanges[field] === undefined && field === "sourceReference" ? null : effectiveChanges[field]])),
       contentRevision: newRevisionId,
       sourceFingerprint: next.sourceFingerprint,
       updatedAt: FieldValue.serverTimestamp(),
@@ -644,7 +645,7 @@ export async function updateDevotionalEntry(dbValue, contentId, changes, {
       details: {
         previousRevision: current.contentRevision,
         publishedRevision: current.publishedRevision ?? null,
-        changedFields: EDITABLE_FIELDS.filter((field) => Object.prototype.hasOwnProperty.call(normalizedChanges, field)),
+        changedFields: EDITABLE_FIELDS.filter((field) => Object.prototype.hasOwnProperty.call(effectiveChanges, field)),
       },
     }));
     result = { unchanged: false, contentId, revisionId: newRevisionId };

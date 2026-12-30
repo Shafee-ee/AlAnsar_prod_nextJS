@@ -1,6 +1,6 @@
 "use client";
 
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { PushNotifications } from "@capacitor/push-notifications";
 import Link from "next/link";
@@ -10,8 +10,10 @@ import { useAuth } from "@/components/AuthProvider";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { useAppLocation } from "../location/LocationContext";
 import { clearNativePushTray, detachNativePush, nativePushDestination, nativePushSettings, saveNativePushSettings, syncNativePush } from "./nativePushClient";
+import { shouldRequestNativePushPermission } from "./nativePushPermission";
 
 const PushContext = createContext(null);
+const NotificationSettings = registerPlugin("NotificationSettings");
 
 export const useNativePush = () => useContext(PushContext);
 
@@ -55,17 +57,17 @@ export default function NativePushProvider({ children }) {
       else await handle.remove();
     };
     async function check() {
-      let status = (await PushNotifications.checkPermissions()).receive;
+      const status = (await PushNotifications.checkPermissions()).receive;
       if (!active) return;
       const stored = nativePushSettings();
-      // Capacitor's prompt states are the native permission source of truth.
-      // Requesting here uses Android's standard prompt; there is no app-level
-      // opt-in dialog. An explicit in-app opt-out suppresses the request.
+      // Preserve the established startup request for installations that have
+      // not explicitly disabled push. Rationale prompts remain requestable
+      // from the in-app Allow notifications action.
       if (status === "prompt" && stored.enabled !== false) {
         saveNativePushSettings({ asked: true });
         status = (await PushNotifications.requestPermissions()).receive;
+        if (!active) return;
       }
-      if (status === "prompt-with-rationale") status = "denied";
       setPermission(status);
       setSettings(stored);
       if (status === "granted" && stored.enabled !== false) await PushNotifications.register();
@@ -143,17 +145,22 @@ export default function NativePushProvider({ children }) {
     setFailed(false);
     try {
       let status = (await PushNotifications.checkPermissions()).receive;
-      if (status === "prompt") {
+      if (shouldRequestNativePushPermission(status)) {
         saveNativePushSettings({ asked: true });
         status = (await PushNotifications.requestPermissions()).receive;
       }
-      if (status === "prompt-with-rationale") status = "denied";
-      setPermission(status.startsWith("prompt") ? "denied" : status);
+      setPermission(status);
       if (status !== "granted") return;
       setSettings(saveNativePushSettings({ enabled: true }));
       setRefresh((value) => value + 1);
       await PushNotifications.register();
     } catch (error) { reportFailure("enable", error); }
+  }
+
+  async function openSettings() {
+    setFailed(false);
+    try { await NotificationSettings.openAppSettings(); }
+    catch (error) { reportFailure("open-settings", error); }
   }
 
   async function disable() {
@@ -168,8 +175,11 @@ export default function NativePushProvider({ children }) {
   }
 
   return <PushContext.Provider value={{
-    platform, permission, failed, enabled: pushEnabled, publicOptIn: settings.publicOptIn === true,
-    enable, disable, setPublicOptIn: (publicOptIn) => setSettings(saveNativePushSettings({ publicOptIn })),
+    platform, android: Capacitor.getPlatform() === "android",
+    androidSettingsAvailable: Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable("NotificationSettings"),
+    permission, failed, enabled: pushEnabled, publicOptIn: settings.publicOptIn === true,
+    enable, disable, openSettings,
+    setPublicOptIn: (publicOptIn) => setSettings(saveNativePushSettings({ publicOptIn })),
   }}>
     {destination && <Link ref={link} href={destination} hidden />}
     {children}

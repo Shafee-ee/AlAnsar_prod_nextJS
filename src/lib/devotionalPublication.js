@@ -39,6 +39,22 @@ function canonicalReleaseItem(item) {
   const categoryId = canonicalDevotionalCategoryId(item.categoryId);
   return { ...item, categoryId, category: devotionalCategoryById(categoryId) };
 }
+
+function sortReleaseItemsByCategoryMetadata(items, categories) {
+  if (categories.some((category) => typeof category.categoryId !== "string" || !category.categoryId
+    || typeof category.labelEn !== "string" || typeof category.labelKn !== "string"
+    || !Number.isSafeInteger(category.displayOrder) || category.displayOrder < 1
+    || typeof category.active !== "boolean")) {
+    throw new DevotionalDatabaseError("The active devotional release has invalid category metadata", 409, "ACTIVE_RELEASE_INVALID");
+  }
+  const categoryOrder = new Map(categories.map((category) => [category.categoryId, category.displayOrder]));
+  if (categoryOrder.size !== categories.length || items.some((item) => !categoryOrder.has(item.categoryId))) {
+    throw new DevotionalDatabaseError("The active devotional release has invalid category metadata", 409, "ACTIVE_RELEASE_INVALID");
+  }
+  return [...items].sort((left, right) => (categoryOrder.get(left.categoryId) - categoryOrder.get(right.categoryId))
+    || (left.displayOrder - right.displayOrder)
+    || left.contentId.localeCompare(right.contentId));
+}
 export const DEVOTIONAL_CATALOG_CURRENT_ID = "current";
 export const DEVOTIONAL_RELEASE_BATCH_LIMIT = 400;
 
@@ -695,7 +711,7 @@ async function captureTargetedReleaseSource(db, targetedChange) {
     }
     const itemSnapshot = await activeReleaseRef.collection("items").get();
     items = itemSnapshot.docs.map((doc) => ({ contentId: doc.id, ...doc.data() }));
-    const orderedBaseline = sortDevotionalEntries(items);
+    const orderedBaseline = sortReleaseItemsByCategoryMetadata(items, legacyCategories);
     if (orderedBaseline.length !== current.contentCount
       || devotionalReleaseDigest(orderedBaseline, legacyCategories, activeReleaseSnapshot.data().topicMetadata) !== current.contentDigest) {
       throw new DevotionalDatabaseError("The active devotional release failed integrity validation", 409, "ACTIVE_RELEASE_INVALID");

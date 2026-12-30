@@ -1,5 +1,11 @@
 # AlAnsarWeekly remaining work
 
+## Devotional release activation compatibility — 30 December 2026
+
+Aurad was replaced by Zakat, so the canonical category count stayed at 11. The regression was in active-release integrity validation: current `sortDevotionalEntries()` resolves legacy `aurad` to `adkar`, which changes the stored order of items from immutable releases that contain both categories. Recomputing the digest after that re-sort rejected valid older releases with `ACTIVE_RELEASE_INVALID` (“The active devotional release failed integrity validation”, HTTP 409). Both topic and devotional publication use this shared validation path. The admin API error shape is `{ "error": { "code": "ACTIVE_RELEASE_INVALID", "message": "The active devotional release failed integrity validation" } }`; production logs were not accessed, so this is the source-derived exception/response, not a captured live request.
+
+Active release items are now ordered for digest verification using that release's stored category metadata. The digest and metadata shape are still checked before canonicalization; successful targeted releases then use current categories and order. Added emulator regression cases for valid Aurad-era topic publication, valid Aurad-era devotional publication, and corrupted category metadata rejection. No records were changed. Local emulator runtime cases could not run because no emulator is available; no emulator infrastructure was installed or started.
+
 ## Reusable rich-text editing system — Dua first implementation — 29 December 2026
 
 ### Client requirement and Stage 1 audit

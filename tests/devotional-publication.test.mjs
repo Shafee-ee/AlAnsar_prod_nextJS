@@ -100,6 +100,34 @@ async function publish(contentId, revisionId, actor = admin) {
   return publishDevotionalRevision(db, contentId, { actor, expectedContentRevision: revisionId });
 }
 
+async function replaceActiveReleaseWithLegacyCategoryMetadata() {
+  const adkarEntry = await create(content({ categoryId: "adkar", topicId: "morning-adkar", topicLabelEn: "Morning Adkar", topicLabelKn: "ಬೆಳಗಿನ ಅದ್ಕಾರ್", displayOrder: 10 }));
+  const auradEntry = await create(content({ categoryId: "adkar", displayOrder: 1 }));
+  const prayerEntry = await create(content({ categoryId: "prayer", displayOrder: 1 }));
+  for (const item of [adkarEntry, auradEntry, prayerEntry]) await publish(item.contentId, item.revisionId);
+  const base = await generateDevotionalPublicationRelease(db, { actor: admin, operationId: "legacy-category-base" });
+  const releaseRef = db.collection(DEVOTIONAL_RELEASE_COLLECTION).doc(base.releaseId);
+  const saved = await release(base.releaseId);
+  const legacyCategories = [
+    ...saved.categoryMetadata.filter((category) => category.categoryId !== "zakat"),
+    { categoryId: "aurad", labelEn: "Aurad", labelKn: "ಔರಾದ್", displayOrder: 4, active: true },
+  ].sort((left, right) => left.displayOrder - right.displayOrder);
+  const auradItem = (await releaseItems(base.releaseId)).find((item) => item.contentId === auradEntry.contentId);
+  await releaseRef.collection("items").doc(auradEntry.contentId).update({
+    categoryId: "aurad",
+    category: { id: "aurad", labelEn: "Aurad", labelKn: "ಔರಾದ್", order: 4 },
+  });
+  const items = await releaseItems(base.releaseId);
+  const order = new Map(legacyCategories.map((category) => [category.categoryId, category.displayOrder]));
+  const legacySorted = [...items].sort((left, right) => order.get(left.categoryId) - order.get(right.categoryId)
+    || left.displayOrder - right.displayOrder || left.contentId.localeCompare(right.contentId));
+  const digest = devotionalReleaseDigest(legacySorted, legacyCategories, saved.topicMetadata);
+  await releaseRef.update({ categoryMetadata: legacyCategories, contentDigest: digest });
+  await db.collection(DEVOTIONAL_CATALOG_COLLECTION).doc("current").update({ contentDigest: digest });
+  assert.ok(auradItem);
+  return { releaseId: base.releaseId, adkarEntry, auradEntry, prayerEntry };
+}
+
 test("publishes drafts, explicitly approves edited revisions and is idempotent", options, async () => {
   const created = await create();
   const first = await publish(created.contentId, created.revisionId);
@@ -319,6 +347,45 @@ test("topic-only publication updates bilingual metadata without changing entries
   assert.equal(publicSnapshot.topics.find((topic) => topic.topicId === "morning-adkar").labelEn, "Morning Remembrance");
   assert.equal(publicSnapshot.topics.find((topic) => topic.topicId === "morning-adkar").labelKn, "ಬೆಳಗಿನ ಸ್ಮರಣೆ");
   assert.equal(publicSnapshot.entries.some((item) => item.contentId === unrelatedDraft.contentId), false);
+});
+
+test("targeted topic publication validates and rebases an immutable Aurad-era release", options, async () => {
+  const baseline = await replaceActiveReleaseWithLegacyCategoryMetadata();
+  const topicRef = db.collection("devotional_topics").doc("morning-adkar");
+  await topicRef.update({ labelEn: "Morning Remembrance", topicRevision: 2 });
+  const result = await publication.publishDevotionalTopicChange(db, "morning-adkar", {
+    actor: admin, topicRevision: 2, operationId: "legacy-category-topic-retry",
+  });
+  assert.equal(result.state, "active");
+  assert.notEqual(result.releaseId, baseline.releaseId);
+  assert.equal((await release(result.releaseId)).categoryMetadata.some((category) => category.categoryId === "zakat"), true);
+  assert.equal((await releaseItems(result.releaseId)).some((item) => item.categoryId === "aurad"), false);
+  assert.equal((await releaseItems(result.releaseId)).find((item) => item.contentId === baseline.auradEntry.contentId).categoryId, "adkar");
+});
+
+test("targeted devotional publication validates and rebases an immutable Aurad-era release", options, async () => {
+  await replaceActiveReleaseWithLegacyCategoryMetadata();
+  const target = await create(content({ categoryId: "dua", displayOrder: 4 }));
+  const result = await publishDevotionalEntryChange(db, target.contentId, {
+    actor: admin, action: "publish", expectedContentRevision: target.revisionId, operationId: "legacy-category-devotional-retry",
+  });
+  assert.equal(result.state, "active");
+  assert.equal((await releaseItems(result.releaseId)).some((item) => item.contentId === target.contentId), true);
+  assert.equal((await releaseItems(result.releaseId)).some((item) => item.categoryId === "aurad"), false);
+});
+
+test("targeted publication still rejects corrupted active category metadata", options, async () => {
+  await replaceActiveReleaseWithLegacyCategoryMetadata();
+  const pointer = await activePointer();
+  await db.collection(DEVOTIONAL_RELEASE_COLLECTION).doc(pointer.releaseId).update({
+    categoryMetadata: (await release(pointer.releaseId)).categoryMetadata.map((category) => category.categoryId === "aurad"
+      ? { ...category, labelEn: "Corrupted Aurad" }
+      : category),
+  });
+  const target = await create(content({ categoryId: "dua", displayOrder: 4 }));
+  await assert.rejects(() => publishDevotionalEntryChange(db, target.contentId, {
+    actor: admin, action: "publish", expectedContentRevision: target.revisionId, operationId: "legacy-category-corruption",
+  }), (error) => error.code === "ACTIVE_RELEASE_INVALID");
 });
 
 test("failed topic metadata publication can retry and refresh the public snapshot without republishing entries", options, async () => {

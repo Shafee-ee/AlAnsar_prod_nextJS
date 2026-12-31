@@ -47,9 +47,28 @@ export default function DevotionalList({ entries, categoryLabel, user, role, ret
       const response = await authenticatedFetch("/api/admin/devotionals/bulk-remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entries: targets.map((entry) => ({ contentId: entry.contentId, expectedContentRevision: entry.contentRevision })) }) }, user);
       const body = await response.json();
       if (!response.ok) throw new Error(body?.error?.message || "Bulk removal failed.");
-      setNotice(`${body.archived} archived; ${body.failed} failed. Refresh to see current states.`);
+      const failures = (body.results || []).filter((result) => result.status === "failed");
+      setNotice(`${body.archived} removed; ${body.failed} failed.${failures.length ? ` ${failures.map((item) => `${item.contentId}: ${item.message || item.code}`).join("; ")}` : ""}`);
       setSelected([]);
+      if (body.archived) onDeleted?.();
     } catch (error) { setNotice(error.message); }
+    finally { setBusy(false); }
+  }
+
+  async function retryRemoval(entry) {
+    if (busy || entry.publicationState !== "removal_pending") return;
+    setBusy(true); setNotice("");
+    try {
+      const response = await authenticatedFetch(`/api/admin/devotionals/${encodeURIComponent(entry.contentId)}/publication`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "retry_removal", operationId: `admin-retry-${crypto.randomUUID()}` }),
+      }, user);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.error?.message || "Removal retry failed.");
+      setNotice(`Removed ${entry.contentId} from the active library.`);
+      onDeleted?.();
+    } catch (error) { setNotice(`${entry.contentId}: ${error.message || "Removal retry failed."}`); }
     finally { setBusy(false); }
   }
 
@@ -97,7 +116,7 @@ export default function DevotionalList({ entries, categoryLabel, user, role, ret
               </td>
               <td className="whitespace-nowrap px-4 py-4">{categoryLabel(entry.categoryId)}</td>
               <td className="px-4 py-4">{entry.displayOrder ?? "—"}</td>
-              <td className="px-4 py-4"><DevotionalStatusBadge state={entry.publicationState} /></td>
+              <td className="px-4 py-4"><DevotionalStatusBadge state={entry.publicationState} />{entry.publicationState === "removal_pending" && <button type="button" disabled={busy} onClick={(event) => { event.stopPropagation(); retryRemoval(entry); }} className="mt-2 block min-h-9 rounded-lg border border-orange-300 px-3 text-xs font-semibold text-orange-900 disabled:opacity-50">{busy ? "Retrying…" : "Retry removal"}</button>}</td>
               <td className="whitespace-nowrap px-4 py-4 text-gray-600">{formatDate(entry.updatedAt)}</td>
               {canDelete && <td className="px-4 py-4">{deletionCandidate(entry) && <button type="button" disabled={busy} onClick={(event) => { event.stopPropagation(); permanentlyDelete([entry.contentId]); }} className="min-h-9 rounded-lg border border-red-300 px-3 text-xs font-semibold text-red-800 disabled:opacity-50">Delete permanently</button>}</td>}
             </tr>

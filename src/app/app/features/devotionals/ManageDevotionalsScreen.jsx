@@ -220,17 +220,18 @@ function ManageDevotionalsContent({ session }) {
   }
 
   async function lifecycle(item, action) {
+    const retryingRemoval = action === "retry_removal" && item.publicationState === "removal_pending";
     const question = action === "archive" ? t.confirmArchive : action === "unpublish" ? t.confirmUnpublish : t.confirmRestore;
-    if (action !== "publish" && !window.confirm(question)) return;
+    if (action !== "publish" && !retryingRemoval && !window.confirm(question)) return;
     setBusy(true); setError(""); setNotice("");
     try {
       const response = await authenticatedFetch(`/api/admin/devotionals/${encodeURIComponent(item.contentId)}/${action === "restore" ? "lifecycle" : "publication"}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(action === "restore" ? { action, expectedContentRevision: item.contentRevision } : { action, expectedContentRevision: item.contentRevision, operationId: operationId(`mobile-devotional-${action}`) }),
+        body: JSON.stringify(action === "restore" ? { action, expectedContentRevision: item.contentRevision } : retryingRemoval ? { action, operationId: operationId("mobile-devotional-retry-removal") } : { action, expectedContentRevision: item.contentRevision, operationId: operationId(`mobile-devotional-${action}`) }),
       }, session.user);
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(messageOf(body, t.error));
-      setNotice(action === "archive" ? t.archivedOk : action === "unpublish" ? t.unpublishedOk : action === "restore" ? t.restoredOk : t.publishedOk);
+      setNotice(action === "archive" ? t.archivedOk : action === "unpublish" || retryingRemoval ? t.unpublishedOk : action === "restore" ? t.restoredOk : t.publishedOk);
       await loadEntries();
     } catch (caught) { setError(caught.message || t.error); }
     finally { setBusy(false); }
@@ -344,7 +345,7 @@ function ManageDevotionalsContent({ session }) {
           <div className="flex items-start gap-3">{["admin", "superadmin"].includes(session.role) && deletionCandidate(item) && <input type="checkbox" aria-label={`${t.selected}: ${item.headingEn}`} checked={selected.includes(item.contentId)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, item.contentId] : current.filter((id) => id !== item.contentId))} className="mt-2 size-5 shrink-0 accent-[var(--mobile-brand)]" />}<div className="min-w-0 flex-1"><h2 className="break-words font-semibold leading-snug">{language === "kn" ? item.headingKn || item.headingEn : item.headingEn || item.headingKn}</h2><p lang={language === "kn" ? "en" : "kn"} className="mt-1 break-words text-sm text-[var(--mobile-text-muted)]">{language === "kn" ? item.headingEn : item.headingKn}</p><div className="mt-2 flex flex-wrap gap-1.5 text-[11px]"><span className="rounded-full bg-[var(--mobile-selected)] px-2 py-1 font-semibold text-[var(--mobile-brand)]">{entryStatusLabel(item, t)}</span>{item.topicLabelEn && <span className="rounded-full bg-[var(--mobile-surface-secondary)] px-2 py-1 text-[var(--mobile-text-muted)]">{language === "kn" ? item.topicLabelKn || item.topicLabelEn : item.topicLabelEn}</span>}</div></div><button type="button" disabled={busy} onClick={() => void startEdit(item)} className="grid size-10 shrink-0 place-items-center rounded-xl border border-[var(--mobile-border)] text-[var(--mobile-brand)]" aria-label={`${t.edit}: ${item.headingEn}`}><Pencil size={16} /></button></div>
           <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--mobile-border)] pt-3">
             {item.status !== "archived" && item.status !== "published" && <button type="button" disabled={busy} onClick={() => void lifecycle(item, "publish")} className={`${buttonClass} px-3`}><Send size={15} />{t.publish}</button>}
-            {item.status === "archived" ? <button type="button" disabled={busy} onClick={() => void lifecycle(item, "restore")} className={`${secondaryClass} px-3`}><RotateCcw size={15} />{t.restore}</button> : <button type="button" disabled={busy} onClick={() => void lifecycle(item, item.status === "published" ? "unpublish" : "archive")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-red-300 px-3 text-sm font-semibold text-red-800 dark:border-red-900 dark:text-red-300"><Archive size={15} />{t.archive}</button>}
+            {item.publicationState === "removal_pending" ? <button type="button" disabled={busy} onClick={() => void lifecycle(item, "retry_removal")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-orange-300 px-3 text-sm font-semibold text-orange-900 dark:border-orange-900 dark:text-orange-300">{busy ? t.publishing : t.retry} removal</button> : item.status === "archived" ? <button type="button" disabled={busy} onClick={() => void lifecycle(item, "restore")} className={`${secondaryClass} px-3`}><RotateCcw size={15} />{t.restore}</button> : <button type="button" disabled={busy} onClick={() => void lifecycle(item, item.status === "published" ? "unpublish" : "archive")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-red-300 px-3 text-sm font-semibold text-red-800 dark:border-red-900 dark:text-red-300"><Archive size={15} />{t.archive}</button>}
             {["admin", "superadmin"].includes(session.role) && deletionCandidate(item) && <button type="button" disabled={busy} onClick={() => void permanentlyDelete([item.contentId])} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-red-400 px-3 text-sm font-semibold text-red-800 dark:border-red-900 dark:text-red-300"><Trash2 size={15} />{t.deletePermanent}</button>}
           </div>
         </li>)}</ul>}

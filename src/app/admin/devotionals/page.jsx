@@ -26,7 +26,7 @@ export default function DevotionalsAdminPage() {
   const [categoryId, setCategoryId] = useState(() => searchParams.get("categoryId") || "");
   const [topicId, setTopicId] = useState(() => searchParams.get("topicId") || "");
   const [topics, setTopics] = useState([]);
-  const [status, setStatus] = useState(() => ["draft", "published", "archived", "unpublished", ""].includes(searchParams.get("status")) ? searchParams.get("status") : "draft");
+  const [status, setStatus] = useState(() => ["draft", "published", "archived", "unpublished", "removal_pending", ""].includes(searchParams.get("status")) ? searchParams.get("status") : "draft");
   const [activeTool, setActiveTool] = useState("");
   const [search, setSearch] = useState(() => searchParams.get("search") || "");
   const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get("search") || "");
@@ -218,7 +218,7 @@ export default function DevotionalsAdminPage() {
         <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950">Devotionals</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Create and manage devotional entries across the approved categories. Publishing an entry remains an individual editorial action.</p>
         <nav className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4" aria-label="Devotional manager">
-          {[{ value: "draft", label: "Drafts" }, { value: "published", label: "Published" }, { value: "archived", label: "Archived" }].map((tab) => <button key={tab.value} type="button" aria-pressed={status === tab.value} onClick={() => setStatus(tab.value)} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition ${status === tab.value ? "bg-blue-700 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>{tab.label}</button>)}
+          {[{ value: "draft", label: "Drafts" }, { value: "published", label: "Published" }, { value: "archived", label: "Archived" }, { value: "removal_pending", label: "Removal pending" }].map((tab) => <button key={tab.value} type="button" aria-pressed={status === tab.value} onClick={() => { setStatus(tab.value); setCursorStack([null]); }} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition ${status === tab.value ? "bg-blue-700 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>{tab.label}</button>)}
           <span className="mx-1 hidden h-7 border-l border-slate-200 sm:block" />
           <Link className="inline-flex min-h-10 items-center rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-700" href={`/admin/devotionals/new${categoryId ? `?categoryId=${encodeURIComponent(categoryId)}` : ""}`}>Add entry</Link>
           {isAdmin && <button type="button" aria-expanded={activeTool === "bulk"} onClick={() => setActiveTool((value) => value === "bulk" ? "" : "bulk")} className={`min-h-10 rounded-lg border px-4 text-sm font-semibold ${activeTool === "bulk" ? "border-blue-300 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>Bulk upload</button>}
@@ -255,7 +255,7 @@ export default function DevotionalsAdminPage() {
         {loadingEntries && <div className="rounded-xl bg-white p-6 text-gray-600 shadow-sm" role="status">Loading devotional entries…</div>}
         {!loadingEntries && authProblem && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800" role="alert"><p>{authProblem}</p><button type="button" className="mt-3 min-h-11 rounded-lg bg-red-700 px-4 font-semibold text-white" onClick={() => setRetryKey((value) => value + 1)}>Retry</button></div>}
         {!loadingEntries && !authProblem && visibleEntries.length === 0 && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-gray-600 shadow-sm">{noResultsMessage}</div>}
-        {!loadingEntries && !authProblem && visibleEntries.length > 0 && <DevotionalList entries={visibleEntries} categoryLabel={categoryLabel} user={user} role={role} returnTo={editReturnTo} onDeleted={() => setRetryKey((value) => value + 1)} />}
+        {!loadingEntries && !authProblem && visibleEntries.length > 0 && <DevotionalList entries={visibleEntries} categoryLabel={categoryLabel} user={user} role={role} returnTo={editReturnTo} onDeleted={() => { setRetryKey((value) => value + 1); loadReleases().catch(() => {}); }} />}
         {!loadingEntries && !authProblem && (cursorStack.length > 1 || nextCursor) && <div className="flex items-center justify-between rounded-xl bg-white p-4 shadow-sm"><button type="button" className="min-h-11 rounded-lg border border-gray-300 px-4 font-semibold disabled:opacity-50" disabled={cursorStack.length === 1} onClick={() => setCursorStack(cursorStack.slice(0, -1))}>Previous</button><span className="text-sm text-gray-600">Page {pageNumber}</span><button type="button" className="min-h-11 rounded-lg bg-gray-900 px-4 font-semibold text-white disabled:opacity-50" disabled={!nextCursor} onClick={() => setCursorStack([...cursorStack, nextCursor])}>Next</button></div>}
       </>}
     </section>

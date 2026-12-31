@@ -17,6 +17,7 @@ import {
 import { getDevotionalEntry } from "./devotionalDatabase.js";
 import { DEVOTIONAL_CATEGORY_IDS, canonicalDevotionalCategoryId, devotionalCategoryById } from "./devotionalCategories.js";
 import { DEVOTIONAL_STATUS, DEVOTIONAL_STATUSES, hasUnpublishedChanges } from "./devotionalValidation.js";
+import { sortDevotionalAdminEntries } from "./devotionalAdminOrdering.js";
 
 const RELEASE_ID = /^release_[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const OPERATION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
@@ -60,6 +61,12 @@ function safeDetails(error) {
     return Object.fromEntries(["expectedContentRevision", "actualContentRevision"]
       .filter((key) => error.details[key] !== undefined)
       .map((key) => [key, error.details[key]]));
+  }
+  if (["TARGET_ENTRY_STALE", "STALE_LIFECYCLE_STATE"].includes(error.code)) {
+    return Object.fromEntries([
+      "contentId", "action", "expectedStatus", "actualStatus", "expectedContentRevision",
+      "actualContentRevision", "expectedTargetRevision", "actualPublishedRevision", "retryable",
+    ].filter((key) => error.details[key] !== undefined).map((key) => [key, error.details[key]]));
   }
   if (["INVALID_CONTENT"].includes(error.code)) {
     return { errors: error.details.errors, warnings: error.details.warnings };
@@ -199,12 +206,45 @@ export async function readAdminDevotional(dbValue, contentId) {
 
 export async function listAdminDevotionals(dbValue, options = {}) {
   const db = database(dbValue);
-  const result = await listDevotionalEntries(db, { ...options, adminOrdering: true });
   const current = await currentReleaseItems(db);
-  const entries = result.entries.map((entry) => ({
-    ...entry,
-    publicationState: releaseProjection(current.items.get(entry.contentId), entry),
-  }));
+  let result;
+  let entries;
+  if (options.status === "removal_pending") {
+    const snapshot = await db.collection(DEVOTIONAL_COLLECTION)
+      .where("status", "in", [DEVOTIONAL_STATUS.ARCHIVED, DEVOTIONAL_STATUS.UNPUBLISHED]).get();
+    if (options.search !== undefined && (typeof options.search !== "string" || options.search.length > 80)) {
+      throw new DevotionalDatabaseError("Search must be a string of at most 80 characters", 400, "INVALID_SEARCH");
+    }
+    if (options.search?.trim() && snapshot.size > DEVOTIONAL_SEARCH_SCOPE_MAX) {
+      throw new DevotionalDatabaseError("The selected devotional search scope is too large; narrow the category or search", 413, "SEARCH_SCOPE_TOO_LARGE", { scopeLimit: DEVOTIONAL_SEARCH_SCOPE_MAX });
+    }
+    const searchTerm = (options.search || "").trim().toLocaleLowerCase("en-US").replace(/\s+/gu, " ");
+    const ordered = sortDevotionalAdminEntries(snapshot.docs.map((doc) => ({ contentId: doc.id, ...doc.data() }))
+      .filter((entry) => (!options.categoryId || canonicalDevotionalCategoryId(entry.categoryId) === canonicalDevotionalCategoryId(options.categoryId))
+        && (!options.topicId || entry.topicId === options.topicId)
+        && releaseProjection(current.items.get(entry.contentId), entry) === "removal_pending"
+        && (!searchTerm || [entry.headingEn, entry.headingKn].some((heading) => typeof heading === "string"
+          && heading.toLocaleLowerCase("en-US").replace(/\s+/gu, " ").includes(searchTerm))))
+      .map((entry) => ({ ...entry, publicationState: "removal_pending" })));
+    const cursorIndex = options.startAfter?.contentId
+      ? ordered.findIndex((entry) => entry.contentId === options.startAfter.contentId) : -1;
+    if (options.startAfter && cursorIndex < 0) throw new DevotionalAdminError("Invalid devotional page cursor", 400, "INVALID_CURSOR");
+    const start = cursorIndex + 1;
+    const pageSize = Math.max(1, Math.min(100, Number(options.pageSize) || 25));
+    entries = ordered.slice(start, start + pageSize);
+    const last = entries.at(-1);
+    result = {
+      entries,
+      nextCursor: start + pageSize < ordered.length && last ? { contentId: last.contentId } : null,
+      search: searchTerm ? { scopeReadLimit: DEVOTIONAL_SEARCH_SCOPE_MAX, scopeCount: snapshot.size } : null,
+    };
+  } else {
+    result = await listDevotionalEntries(db, { ...options, adminOrdering: true });
+    entries = result.entries.map((entry) => ({
+      ...entry,
+      publicationState: releaseProjection(current.items.get(entry.contentId), entry),
+    }));
+  }
   return {
     ...result,
     entries,

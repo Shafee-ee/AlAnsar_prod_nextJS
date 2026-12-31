@@ -177,6 +177,7 @@ function checkExpectedRevision(current, expectedContentRevision) {
 async function lifecycleOperation(dbValue, contentId, {
   actor: actorInput,
   expectedContentRevision,
+  expectedCurrentStatus,
   targetStatus,
   operation,
   event,
@@ -196,6 +197,15 @@ async function lifecycleOperation(dbValue, contentId, {
     const entrySnapshot = await transaction.get(entryRef);
     if (!entrySnapshot.exists) throw new DevotionalDatabaseError("Devotional entry not found", 404, "NOT_FOUND");
     const current = entrySnapshot.data();
+    if (expectedCurrentStatus && current.status !== expectedCurrentStatus) {
+      throw new DevotionalDatabaseError("The devotional lifecycle state changed during removal recovery. Reload and retry.", 409, "STALE_LIFECYCLE_STATE", {
+        contentId,
+        expectedStatus: expectedCurrentStatus,
+        actualStatus: current.status,
+        expectedContentRevision,
+        actualContentRevision: current.contentRevision,
+      });
+    }
     const currentValidation = validateDevotionalEntry(current, { requireIdentity: true, requireRevisions: true });
     if (!currentValidation.valid) throw new DevotionalDatabaseError("Stored devotional entry is invalid", 500, "STORED_CONTENT_INVALID", { errors: currentValidation.errors });
 
@@ -456,6 +466,7 @@ function nextStateValue(state) {
 
 async function failRelease(db, releaseIdValue, operationId, actor, error) {
   const message = error instanceof DevotionalDatabaseError ? error.message : "Release generation failed";
+  const failureDetails = error?.details && typeof error.details === "object" ? error.details : null;
   try {
     await db.runTransaction(async (transaction) => {
       const releaseDocument = releaseRef(db, releaseIdValue);
@@ -466,6 +477,7 @@ async function failRelease(db, releaseIdValue, operationId, actor, error) {
           state: "failed",
           failureCode: error?.code || "RELEASE_FAILED",
           failureMessage: message,
+          ...(failureDetails ? { failureDetails } : {}),
           failedAt: FieldValue.serverTimestamp(),
           failedBy: actor.uid,
         });
@@ -474,6 +486,7 @@ async function failRelease(db, releaseIdValue, operationId, actor, error) {
         state: "failed",
         failureCode: error?.code || "RELEASE_FAILED",
         failureMessage: message,
+        ...(failureDetails ? { failureDetails } : {}),
         failedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
     });
@@ -610,17 +623,37 @@ async function activateRelease(db, operation, actor, { rollbackReason = null } =
           throw new DevotionalDatabaseError("The topic changed during publication. Retry the topic update.", 409, "TOPIC_REVISION_STALE", { retryable: true });
         }
       } else {
+        const expectedStatus = devotionalPublicationTargetStatus(release.targetedChange.action);
         const targetRef = db.collection(DEVOTIONAL_COLLECTION).doc(release.targetedChange.contentId);
         const targetSnapshot = await transaction.get(targetRef);
-        if (!targetSnapshot.exists) throw new DevotionalDatabaseError("The devotional entry no longer exists", 409, "TARGET_ENTRY_STALE");
+        if (!targetSnapshot.exists) throw new DevotionalDatabaseError("The devotional entry no longer exists", 409, "TARGET_ENTRY_STALE", {
+          retryable: false,
+          contentId: release.targetedChange.contentId,
+          action: release.targetedChange.action,
+          expectedStatus: expectedStatus,
+          actualStatus: null,
+          expectedContentRevision: release.targetedChange.expectedContentRevision,
+          actualContentRevision: null,
+          expectedTargetRevision: release.targetedChange.targetRevision ?? null,
+          actualPublishedRevision: null,
+        });
         const target = targetSnapshot.data();
-        const expectedStatus = devotionalPublicationTargetStatus(release.targetedChange.action);
         const expectedTargetState = expectedStatus === DEVOTIONAL_STATUS.PUBLISHED
           ? target.status === DEVOTIONAL_STATUS.PUBLISHED && target.publishedRevision === release.targetedChange.targetRevision
           : expectedStatus !== null && target.status === expectedStatus
             && target.contentRevision === release.targetedChange.expectedContentRevision;
         if (!expectedTargetState) {
-          throw new DevotionalDatabaseError("The devotional entry changed during publication. Reload it and retry.", 409, "TARGET_ENTRY_STALE", { retryable: true });
+          throw new DevotionalDatabaseError("The devotional entry changed during publication. Reload it and retry.", 409, "TARGET_ENTRY_STALE", {
+            retryable: true,
+            contentId: release.targetedChange.contentId,
+            action: release.targetedChange.action,
+            expectedStatus,
+            actualStatus: target.status,
+            expectedContentRevision: release.targetedChange.expectedContentRevision,
+            actualContentRevision: target.contentRevision,
+            expectedTargetRevision: release.targetedChange.targetRevision ?? null,
+            actualPublishedRevision: target.publishedRevision ?? null,
+          });
         }
       }
     }
@@ -801,6 +834,7 @@ export async function publishDevotionalEntryChange(dbValue, contentId, {
   actor: actorInput,
   action,
   expectedContentRevision,
+  expectedCurrentStatus,
   operationId,
   failAfterItems = null,
 } = {}) {
@@ -834,7 +868,7 @@ export async function publishDevotionalEntryChange(dbValue, contentId, {
   if (!operation) {
     const lifecycle = action === "publish" ? publishDevotionalRevision
       : action === "unpublish" ? unpublishDevotionalEntry : archiveDevotionalEntry;
-    const lifecycleResultValue = await lifecycle(db, contentId, { actor, expectedContentRevision });
+    const lifecycleResultValue = await lifecycle(db, contentId, { actor, expectedContentRevision, expectedCurrentStatus });
     operation = await beginRelease(db, actor, operationId, { targetedChange });
     if (["active", "superseded", "failed"].includes(operation.state)) return operation;
     operation.lifecycleResult = lifecycleResultValue;
@@ -861,6 +895,44 @@ export async function publishDevotionalEntryChange(dbValue, contentId, {
   } catch (error) {
     return failRelease(db, operation.releaseId, operation.operationId, actor, error);
   }
+}
+
+export async function retryPendingDevotionalRemoval(dbValue, contentId, {
+  actor: actorInput,
+  operationId,
+} = {}) {
+  const db = database(dbValue);
+  const actor = actorValue(actorInput);
+  assertContentId(contentId);
+  assertOperationId(operationId);
+  const entry = await getEntry(db, contentId);
+  if (![DEVOTIONAL_STATUS.UNPUBLISHED, DEVOTIONAL_STATUS.ARCHIVED].includes(entry.status)) {
+    throw new DevotionalDatabaseError("Only an unpublished or archived entry can retry removal", 409, "REMOVAL_NOT_PENDING", {
+      contentId,
+      expectedStatus: [DEVOTIONAL_STATUS.UNPUBLISHED, DEVOTIONAL_STATUS.ARCHIVED],
+      actualStatus: entry.status,
+      expectedContentRevision: entry.contentRevision,
+      actualContentRevision: entry.contentRevision,
+    });
+  }
+  const pointerSnapshot = await currentRef(db).get();
+  const pointer = pointerSnapshot.exists ? pointerSnapshot.data() : null;
+  if (!pointer?.releaseId) return { state: "active", unchanged: true, entry };
+  const activeReleaseSnapshot = await releaseRef(db, pointer.releaseId).get();
+  if (!activeReleaseSnapshot.exists || activeReleaseSnapshot.data().state !== "active") {
+    throw new DevotionalDatabaseError("The active devotional release is unavailable; removal cannot be verified", 409, "ACTIVE_RELEASE_INVALID", { releaseId: pointer.releaseId });
+  }
+  const itemSnapshot = await activeReleaseSnapshot.ref.collection("items").doc(contentId).get();
+  if (!itemSnapshot.exists) return { state: "active", unchanged: true, releaseId: pointer.releaseId, releaseNumber: pointer.releaseNumber, entry };
+  const statusAtRead = entry.status;
+  const result = await publishDevotionalEntryChange(db, contentId, {
+    actor,
+    action: statusAtRead === DEVOTIONAL_STATUS.ARCHIVED ? "archive" : "unpublish",
+    expectedContentRevision: entry.contentRevision,
+    expectedCurrentStatus: statusAtRead,
+    operationId,
+  });
+  return result;
 }
 
 export async function publishDevotionalTopicChange(dbValue, topicId, {

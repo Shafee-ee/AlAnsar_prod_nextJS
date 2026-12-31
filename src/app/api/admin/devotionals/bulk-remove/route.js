@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getDevotionalEntry } from "@/lib/devotionalDatabase";
+import { readAdminDevotional } from "@/lib/devotionalAdmin";
 import { archiveDevotionalEntry, publishDevotionalEntryChange } from "@/lib/devotionalPublication";
 import { ROLE } from "@/lib/roles";
 import { readJson, withDevotionalAdmin } from "@/lib/devotionalAdmin";
@@ -15,15 +16,21 @@ export const POST = withDevotionalAdmin([ROLE.USTAAD, ROLE.ADMIN, ROLE.SUPERADMI
   for (const item of body.entries) {
     try {
       const entry = await getDevotionalEntry(undefined, item.contentId);
-      if (entry.status === "archived") { results.push({ contentId: item.contentId, status: "already_archived" }); continue; }
-      if (entry.status === "published" || entry.status === "unpublished") {
-        const result = await publishDevotionalEntryChange(undefined, item.contentId, { actor, action: "archive", expectedContentRevision: item.expectedContentRevision, operationId: `bulk-${randomUUID()}` });
-        results.push({ contentId: item.contentId, status: result.state === "active" ? "archived" : "failed" });
+      const adminEntry = entry.status === "archived" ? await readAdminDevotional(undefined, item.contentId) : null;
+      if (entry.status === "archived" && adminEntry?.publicationState !== "removal_pending") {
+        results.push({ contentId: item.contentId, status: "already_archived", message: "Already archived and absent from the active release." });
+        continue;
+      }
+      if (["published", "unpublished"].includes(entry.status) || adminEntry?.publicationState === "removal_pending") {
+        const result = await publishDevotionalEntryChange(undefined, item.contentId, { actor, action: "archive", expectedContentRevision: item.expectedContentRevision, expectedCurrentStatus: entry.status, operationId: `bulk-${randomUUID()}` });
+        results.push(result.state === "active"
+          ? { contentId: item.contentId, status: "archived" }
+          : { contentId: item.contentId, status: "failed", code: result.failureCode || "RELEASE_NOT_ACTIVE", message: result.failureMessage || "Release activation did not complete." });
       } else {
         await archiveDevotionalEntry(undefined, item.contentId, { actor, expectedContentRevision: item.expectedContentRevision });
         results.push({ contentId: item.contentId, status: "archived" });
       }
-    } catch (error) { results.push({ contentId: item.contentId, status: "failed", code: error?.code || "REMOVAL_FAILED" }); }
+    } catch (error) { results.push({ contentId: item.contentId, status: "failed", code: error?.code || "REMOVAL_FAILED", message: error?.message || "Removal failed." }); }
   }
   return Response.json({ results, archived: results.filter((item) => item.status === "archived" || item.status === "already_archived").length, failed: results.filter((item) => item.status === "failed").length }, { headers: { "Cache-Control": "private, no-store" } });
 });

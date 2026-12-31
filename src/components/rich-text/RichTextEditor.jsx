@@ -7,7 +7,7 @@ import {
   Heading2, Heading3, Highlighter, Italic, Languages, List, ListOrdered,
   Pilcrow, Redo2, RemoveFormatting, RotateCcw, Underline,
 } from "lucide-react";
-import { normalizeRichTextDocument, plainTextToRichTextDocument, prepareRichTextChange, richTextDocumentToPlainText } from "@/lib/richText";
+import { normalizeRichTextDocument, plainTextToRichTextDocument, prepareRichTextChange } from "@/lib/richText";
 import { createRichTextEditorExtensions } from "@/lib/richTextEditorExtensions";
 const SIZE_OPTIONS = ["16px", "18px", "20px", "24px", "28px", "32px", "40px"];
 const HIGHLIGHT_DEFAULT = "#fff1a6";
@@ -184,7 +184,9 @@ export default function RichTextEditor({ label, value = "", document = null, onC
     if (normalizedCallbackKey.current === key) return;
     normalizedCallbackKey.current = key;
     setNormalizationNotice("Unsupported formatting was removed; text was preserved.");
-    onChange?.({ document: incomingDocument, text: richTextDocumentToPlainText(incomingDocument) });
+    // Initial rendering is not an editorial change. Keep the caller's saved
+    // baseline intact; normalized content is emitted after an actual edit or
+    // accepted by the server's normal save normalization.
   }, [editor, incomingDocument, needsInitialNormalization, normalizedDocumentKey, onChange, sourceDocumentKey, unrecoverableEmptySource]);
 
   if (!editor) return <label className="block text-sm font-medium text-gray-700">{label}<div aria-busy="true" className={`mt-1 ${minHeight} animate-pulse rounded-lg border border-gray-300 bg-slate-50`} /></label>;

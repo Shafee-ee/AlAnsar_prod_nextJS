@@ -2,14 +2,28 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [categories, webEditor, mobileEditor, structured, desktopList, sharedMoulidContent] = await Promise.all([
+const [categories, webEditor, mobileEditor, structured, desktopList, sharedMoulidContent, richTextEditor, publicationSource] = await Promise.all([
   readFile(new URL("../src/lib/devotionalCategories.js", import.meta.url), "utf8"),
   readFile(new URL("../src/components/devotionals/DevotionalEditor.jsx", import.meta.url), "utf8"),
   readFile(new URL("../src/app/app/features/devotionals/ManageDevotionalsScreen.jsx", import.meta.url), "utf8"),
   readFile(new URL("../src/components/devotionals/MoulidStructuredEditor.jsx", import.meta.url), "utf8"),
   readFile(new URL("../src/components/devotionals/DevotionalList.jsx", import.meta.url), "utf8"),
   readFile(new URL("../src/components/devotionals/MoulidBlocksContent.jsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/components/rich-text/RichTextEditor.jsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/lib/devotionalPublication.js", import.meta.url), "utf8"),
 ]);
+
+test("legacy rich-text initialization does not dirty entries or block removal recovery", () => {
+  assert.match(richTextEditor, /Initial rendering is not an editorial change/);
+  assert.doesNotMatch(richTextEditor, /onChange\?\.\(\{ document: incomingDocument/);
+  assert.match(webEditor, /activeContentId, contentRevision, "retry_removal"/);
+  assert.match(webEditor, /disabled=\{publishing \|\| lifecycleAction \|\| saving\}>\{publishing \? "Removing…" : "Retry removal"\}/);
+  assert.match(webEditor, /dirty && publicationState !== "removal_pending"/);
+  assert.match(publicationSource, /retryPendingDevotionalRemoval/);
+  assert.match(publicationSource, /expectedStatus,\s*actualStatus: target\.status/);
+  assert.match(publicationSource, /expectedContentRevision: release\.targetedChange\.expectedContentRevision/);
+  assert.match(publicationSource, /failureDetails/);
+});
 
 test("the real website Moulid category selection mounts visible structured editing and preview", () => {
   assert.match(categories, /id: "moulid", labelEn: "Moulid"/);

@@ -29,6 +29,7 @@ const { DEVOTIONAL_CATALOG_COLLECTION, DEVOTIONAL_RELEASE_COLLECTION,
   devotionalReleaseDigest,
   generateDevotionalPublicationRelease, publishDevotionalRevision,
   publishDevotionalEntryChange,
+  retryPendingDevotionalRemoval,
   unpublishDevotionalEntry, archiveDevotionalEntry, restoreArchivedDevotionalEntry,
   rollbackDevotionalRelease } = publication;
 const { createDevotionalDraft, updateDevotionalEntry, initializeDevotionalCategories } = database;
@@ -565,15 +566,49 @@ test("failed unpublish or archive reports pending removal and can safely retry",
   }), (error) => error.code === "FORCED_RELEASE_FAILURE");
   assert.equal((await entry(first.contentId)).status, "unpublished");
   assert.equal((await entry(second.contentId)).status, "archived");
-  const unpublishRetry = await publishDevotionalEntryChange(db, first.contentId, {
-    actor: admin, action: "unpublish", expectedContentRevision: first.revisionId, operationId: "targeted-unpublish-retry",
+  const unpublishRetry = await retryPendingDevotionalRemoval(db, first.contentId, {
+    actor: admin, operationId: "targeted-unpublish-retry",
   });
-  const archiveRetry = await publishDevotionalEntryChange(db, second.contentId, {
-    actor: admin, action: "archive", expectedContentRevision: second.revisionId, operationId: "targeted-archive-retry",
+  const archiveRetry = await retryPendingDevotionalRemoval(db, second.contentId, {
+    actor: admin, operationId: "targeted-archive-retry",
   });
   assert.equal(unpublishRetry.state, "active");
   assert.equal(archiveRetry.state, "active");
   assert.equal((await releaseItems((await activePointer()).releaseId)).length, 0);
+});
+
+test("pending-removal retry uses the current server revision and rejects non-pending lifecycle states", options, async () => {
+  const target = await create(content({ categoryId: "dua", displayOrder: 1 }));
+  await publish(target.contentId, target.revisionId);
+  await generateDevotionalPublicationRelease(db, { actor: admin, operationId: "pending-server-revision-base" });
+  await unpublishDevotionalEntry(db, target.contentId, { actor: admin, expectedContentRevision: target.revisionId });
+  const edited = await updateDevotionalEntry(db, target.contentId, { headingEn: "Saved while removal pending" }, { actor: admin, expectedContentRevision: target.revisionId });
+  const result = await retryPendingDevotionalRemoval(db, target.contentId, { actor: admin, operationId: "pending-server-revision-retry" });
+  assert.equal(result.state, "active");
+  assert.equal((await entry(target.contentId)).contentRevision, edited.revisionId);
+  assert.equal((await releaseItems(result.releaseId)).some((item) => item.contentId === target.contentId), false);
+  const draft = await create(content({ categoryId: "adkar", displayOrder: 1 }));
+  await assert.rejects(() => retryPendingDevotionalRemoval(db, draft.contentId, { actor: admin, operationId: "pending-server-revision-not-pending" }), (error) => error.code === "REMOVAL_NOT_PENDING");
+});
+
+test("an already archived entry still in the active release can be retried without touching other items", options, async () => {
+  const target = await create(content({ categoryId: "ramadan", displayOrder: 1 }));
+  const unrelated = await create(content({ categoryId: "dua", displayOrder: 1 }));
+  await publish(target.contentId, target.revisionId);
+  await publish(unrelated.contentId, unrelated.revisionId);
+  const base = await generateDevotionalPublicationRelease(db, { actor: admin, operationId: "archived-pending-base" });
+
+  // Reproduce a lifecycle commit whose release activation did not run.
+  await archiveDevotionalEntry(db, target.contentId, { actor: admin, expectedContentRevision: target.revisionId });
+  assert.deepEqual((await releaseItems(base.releaseId)).map((item) => item.contentId).sort(), [target.contentId, unrelated.contentId].sort());
+
+  const retried = await publishDevotionalEntryChange(db, target.contentId, {
+    actor: admin, action: "archive", expectedContentRevision: target.revisionId, operationId: "archived-pending-retry",
+  });
+  assert.equal(retried.state, "active");
+  assert.deepEqual((await releaseItems(retried.releaseId)).map((item) => item.contentId), [unrelated.contentId]);
+  const snapshot = await readPublishedDevotionalSnapshot(db);
+  assert.deepEqual(snapshot.items.map((item) => item.contentId), [unrelated.contentId]);
 });
 
 test("targeted operation IDs are idempotent and duplicate requests do not create active releases", options, async () => {

@@ -453,14 +453,19 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
         publicationError.details = result?.error?.details;
         throw publicationError;
       }
+      if (result.state !== "active") {
+        const publicationError = new Error(result.failureMessage || "The lifecycle changed, but its public release was not activated. Retry removal to finish the update.");
+        publicationError.code = result.failureCode || "RELEASE_NOT_ACTIVE";
+        throw publicationError;
+      }
       const nextEntry = result.entry;
       if (nextEntry) {
         setContentRevision(nextEntry.contentRevision);
         setApprovedRevision(nextEntry.publishedRevision || null);
         setEntryStatus(nextEntry.status || null);
-        setPublicationState(action === "publish" ? "current" : action === "archive" ? "archived" : "unpublished");
+        setPublicationState(action === "publish" ? "current" : action === "archive" || action === "retry_removal" && nextEntry.status === "archived" ? "archived" : "unpublished");
       }
-      toast.success(action === "publish" ? "Entry published." : action === "archive" ? "Entry archived and removed from the library." : "Entry unpublished and removed from the library.");
+      toast.success(action === "publish" ? "Entry published." : action === "archive" || action === "retry_removal" && nextEntry?.status === "archived" ? "Entry archived and removed from the library." : "Entry unpublished and removed from the library.");
       if (action === "publish") router.push(devotionalAdminSaveDestination({ published: true, succeeded: true, returnTo: safeReturnTo }));
     } catch (publicationError) {
       if (publicationError.code === "STALE_REVISION" || publicationError.code === "TARGET_ENTRY_STALE" || publicationError.status === 409) {
@@ -597,7 +602,8 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
     const allowed = action === "unpublish" ? entryStatus === "published"
       : action === "archive" ? ["draft", "published", "unpublished"].includes(entryStatus)
         : action === "restore" ? entryStatus === "archived" : false;
-    if (!isEdit || !allowed || dirty || publishing || lifecycleAction || saving || !contentRevision) return;
+    const recoveringRemoval = publicationState === "removal_pending" && ["archive", "unpublish"].includes(action);
+    if (!isEdit || !allowed || (dirty && !recoveringRemoval) || publishing || lifecycleAction || saving || !contentRevision) return;
     const confirmations = {
       unpublish: "This removes only this entry from the active public library. Its editorial history is retained.",
       archive: "This archives and removes only this entry from the active public library. Its editorial history can be restored.",
@@ -674,9 +680,9 @@ export default function DevotionalEditor({ contentId = null, initialCategoryId =
               {publicationState === "current" && <p className="mt-2 text-sm text-green-800">This entry is active in the public library.</p>}
             </div>
             <div className="flex flex-wrap justify-end gap-2">
-              {publicationState === "removal_pending" && <button type="button" className="min-h-11 rounded-lg border border-orange-300 px-4 font-semibold text-orange-900 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => publishEntry(activeContentId, contentRevision, entryStatus === "archived" ? "archive" : "unpublish")} disabled={dirty || publishing || lifecycleAction || saving}>{publishing ? "Removing…" : "Retry removal"}</button>}
+              {publicationState === "removal_pending" && <button type="button" className="min-h-11 rounded-lg border border-orange-300 px-4 font-semibold text-orange-900 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => publishEntry(activeContentId, contentRevision, "retry_removal")} disabled={publishing || lifecycleAction || saving}>{publishing ? "Removing…" : "Retry removal"}</button>}
               {entryStatus === "published" && <button type="button" className="min-h-11 rounded-lg border border-orange-300 px-4 font-semibold text-orange-900 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => runLifecycleAction("unpublish")} disabled={dirty || publishing || lifecycleAction || saving} title={dirty ? "Save changes before removing this entry from the library." : undefined}>{lifecycleAction === "unpublish" || publishing ? "Removing…" : "Remove from library"}</button>}
-              {["draft", "published", "unpublished"].includes(entryStatus) && <button type="button" className="min-h-11 rounded-lg border border-gray-400 px-4 font-semibold text-gray-800 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => runLifecycleAction("archive")} disabled={dirty || publishing || lifecycleAction || saving} title={dirty ? "Save changes before archiving." : undefined}>{lifecycleAction === "archive" || publishing ? "Archiving…" : "Archive"}</button>}
+              {["draft", "published", "unpublished"].includes(entryStatus) && <button type="button" className="min-h-11 rounded-lg border border-gray-400 px-4 font-semibold text-gray-800 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => runLifecycleAction("archive")} disabled={dirty && publicationState !== "removal_pending" || publishing || lifecycleAction || saving} title={dirty && publicationState !== "removal_pending" ? "Save changes before archiving." : undefined}>{lifecycleAction === "archive" || publishing ? "Archiving…" : "Archive"}</button>}
               {entryStatus === "archived" && <button type="button" className="min-h-11 rounded-lg border border-blue-300 px-4 font-semibold text-blue-900 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => runLifecycleAction("restore")} disabled={dirty || publishing || lifecycleAction || saving || publicationState === "removal_pending"} title={publicationState === "removal_pending" ? "Finish removing this entry from the active library before restoring it." : dirty ? "Save changes before restoring." : undefined}>{lifecycleAction === "restore" ? "Restoring…" : "Restore to draft"}</button>}
             </div>
           </div>

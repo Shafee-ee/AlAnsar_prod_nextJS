@@ -46,11 +46,7 @@ export default function LatestDigiPaperCard() {
   const status = !result ? home.publicationLoading : result.error ? home.publicationError : home.publicationEmpty;
 
   return <section aria-labelledby="home-digipaper-heading">
-    <MobileSectionHeading id="home-digipaper-heading" className="mb-1 text-[14px]">
-      <Link href={archivePath} prefetch={false} className="flex min-h-9 items-center justify-between gap-1 rounded-lg text-[var(--mobile-brand)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]">
-        <span className="min-w-0">{home.digiPaper}</span><ChevronRight size={15} className="shrink-0" aria-hidden="true" />
-      </Link>
-    </MobileSectionHeading>
+    <MobileSectionHeading id="home-digipaper-heading" className="mb-1 text-[14px]">{home.digiPaper}</MobileSectionHeading>
     <div className="home-premium-container">
       <PublicationCarousel snap linkSlides={false} stateKey="home:digipaper" title={home.digiPaper} items={slides} hrefFor={(slide) => hrefFor(slide.issues[0])} slideLabel={slideLabel}
         linkClass="flex flex-col gap-2 rounded-[14px] bg-[var(--mobile-surface)]"
@@ -70,6 +66,9 @@ export default function LatestDigiPaperCard() {
             <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-[var(--mobile-text-muted)]">{status}</p>
           </div>
         </>} />
+      <Link href={archivePath} prefetch={false} className="-mx-2.5 -mb-2.5 mt-2 flex min-h-11 items-center justify-between gap-2 border-t border-[var(--mobile-border)] px-5 text-xs font-semibold leading-5 text-[var(--mobile-brand)] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--mobile-focus)]">
+        {home.allIssues}<ChevronRight size={16} className="shrink-0" aria-hidden="true" />
+      </Link>
     </div>
   </section>;
 }

@@ -48,11 +48,7 @@ export function HomeLatestArticlesSection() {
   const href = articleLibraryHref(new URLSearchParams());
   const slideLabel = (index, total) => language === "kn" ? `ಲೇಖನ ${index} / ${total}` : `Article ${index} of ${total}`;
   return <section aria-labelledby="home-articles-heading">
-    <MobileSectionHeading id="home-articles-heading" className="mb-1 text-[14px]">
-      <Link href={href} className="flex min-h-9 items-center justify-between gap-1 rounded-lg text-[var(--mobile-brand)] focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]">
-        <span className="min-w-0">{t.articles}</span><ChevronRight size={15} className="shrink-0" aria-hidden="true" />
-      </Link>
-    </MobileSectionHeading>
+    <MobileSectionHeading id="home-articles-heading" className="mb-1 text-[14px]">{t.articles}</MobileSectionHeading>
     <div className="home-premium-container">
       <PublicationCarousel snap stateKey={`home:articles:${language}`} title={t.articles} items={articles} hrefFor={(article) => articleDetailHref(article.slug, new URLSearchParams())}
         slideLabel={slideLabel} linkClass="flex flex-col gap-2 rounded-[14px] bg-[var(--mobile-surface)]"
@@ -61,6 +57,9 @@ export function HomeLatestArticlesSection() {
           <h3 lang={article.language} className="line-clamp-2 h-9 min-h-0 overflow-hidden px-2.5 text-[13px] font-semibold leading-[18px] text-[var(--mobile-text)]">{article.title}</h3>
         </>}
         fallback={<ArticleStatus label={result.loading ? t.articleLoading : result.error ? t.articleError : t.articlesEmpty} />} />
+      <Link href={href} className="-mx-2.5 -mb-2.5 mt-2 flex min-h-11 items-center justify-between gap-2 border-t border-[var(--mobile-border)] px-5 text-xs font-semibold leading-5 text-[var(--mobile-brand)] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--mobile-focus)]">
+        {t.allArticles}<ChevronRight size={16} className="shrink-0" aria-hidden="true" />
+      </Link>
     </div>
   </section>;
 }

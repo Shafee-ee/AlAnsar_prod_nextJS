@@ -1,5 +1,11 @@
 # AlAnsarWeekly remaining work
 
+## Homepage article and DigiPaper carousel actions — 31 December 2026
+
+Replaced the Articles and DigiPaper heading chevrons with translated “All articles” and “All issues” links beneath their carousels. The links retain the former `/app/articles` and `/app/digipaper` destinations; carousel card destinations and swipe handling are unchanged. Both carousels retain the same fixed 176px viewport in the two-column home layout, so the cards stay equal in height at 320px, 360px and 390px. Light/dark colors use the existing theme variables. The local preview is running at `http://127.0.0.1:3001/app`; manual visual approval in English/Kannada and both themes remains.
+
+Both actions now sit inside their matching rounded cards, after pagination, with a shared divider and full width tappable footer row. Footer anchors remain siblings of slide/cover links, with no nested anchors. Both use identical footer sizing to preserve equal card heights.
+
 ## Devotional publication/removal recovery — 31 December 2026
 
 Local implementation now treats initial rich-text normalization as display initialization, so it does not set the devotional editor dirty. Pending removal retry works independently of dirty form state and preserves unsaved edits. Publication endpoints/UI report removal success only when the targeted release reaches `active`. Targeted removal can safely retry an already archived or unpublished entry still referenced by the active release. Bulk removal now attempts that recovery, includes per-content failure codes/messages, and refreshes the list and release dashboard after successful removal. The admin list has a Pending removals view and row-level retry action. Awaiting release includes pending removals.

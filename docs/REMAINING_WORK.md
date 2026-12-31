@@ -1,5 +1,11 @@
 # AlAnsarWeekly remaining work
 
+## Dua devotional reader redesign — 31 December 2026
+
+Implemented locally for the Dua category only. The reader uses a full-page devotional surface, compact blue Back/category/Bookmark header, localized topic and centered heading, ornamental divider, Sakkal Majalla Arabic content with editorial formatting and saved font size, separate available English and Kannada translations, source reference, sticky Counter/More controls, and persistent Previous/position/Next navigation above the app navigation. Existing bookmarks, progress, counter targets/undo/reset/haptics, reminders, reader preferences, focus/auto-scroll, copy/share and topic ordering continue through their existing state and handlers. No content, Firebase data, saved preferences or progress were changed. Focused existing tests passed (5 files), `npm run build` passed with 156 static pages, and `git diff --check` passed. Responsive visual approval at 320px, 360px and 390px remains pending because Firefox headless crashes before capturing a preview screenshot.
+
+Local preview: `http://127.0.0.1:3003/app/library/dv_142df333-4527-4c63-be66-5ba8759f7297`. The approved splash-screen concept is recorded for later implementation; no splash assets or launch behavior changed here.
+
 ## Homepage prayer location and Hijri date row — 31 December 2026
 
 Approved. The homepage location selector uses one full-area button with an inline map pin, localized “Prayer location” label, selected city, and downward chevron. Long city names truncate within the available mobile width. The Hijri date remains an independent calendar link; location selection, prayer timing and calendar routing behavior are unchanged. Existing theme tokens cover light/dark mode. Local preview: `http://127.0.0.1:3001/app`.

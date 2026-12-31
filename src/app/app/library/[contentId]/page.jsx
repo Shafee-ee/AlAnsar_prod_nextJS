@@ -19,6 +19,9 @@ export default function DevotionalReaderPage() {
   const { entries, categories, state, updateState, status } = useDevotionalLibrary();
   const entry = entries.find((item) => item.contentId === contentId);
   const category = useMemo(() => categories.find((item) => item.categoryId === entry?.categoryId), [categories, entry]);
+  const topicLabel = language === "kn"
+    ? entry?.topicLabelKn || entry?.topicLabelEn || entry?.topicId
+    : entry?.topicLabelEn || entry?.topicLabelKn || entry?.topicId;
   const topicEntries = useMemo(() => entry ? entries.filter((item) => item.categoryId === entry.categoryId
     && (!state.selectedTopicId || state.selectedTopicId === "all" || item.topicId === state.selectedTopicId)) : [], [entries, entry, state.selectedTopicId]);
   const index = topicEntries.findIndex((item) => item.contentId === entry?.contentId);
@@ -43,5 +46,6 @@ export default function DevotionalReaderPage() {
 
   if (status.loading && !entry) return <main data-theme={theme} className="al-library-shell min-h-[100dvh] px-4 pt-[calc(var(--mobile-safe-top)+12px)]">{t.loading}</main>;
   if (!entry) return <main data-theme={theme} className="al-library-shell min-h-[100dvh] px-4 pt-[calc(var(--mobile-safe-top)+12px)]"><MobileBackButton href="/app/library" label={t.back} /><p className="mt-6 text-sm library-muted">{t.empty}</p></main>;
-  return <main data-theme={theme} className="al-library-shell min-h-[100dvh] px-3 pb-5 pt-[calc(var(--mobile-safe-top)+4px)] sm:px-4"><ArabicReader entry={entry} categoryLabel={language === "kn" ? category?.labelKn : category?.labelEn} position={index >= 0 ? `${index + 1} / ${topicEntries.length}` : ""} language={language} previous={previous} next={next} onPrevious={() => openEntry(previous)} onNext={() => openEntry(next)} state={state} updateState={updateState} isSaved={isSaved} onToggleSaved={toggleSaved} onBack={() => router.push("/app/library")} /></main>;
+  const isDua = entry.categoryId === "dua";
+  return <main data-theme={theme} className={`al-library-shell min-h-[100dvh] ${isDua ? "px-0 pb-16 pt-0" : "px-3 pb-5 pt-[calc(var(--mobile-safe-top)+4px)] sm:px-4"}`}><ArabicReader entry={entry} categoryLabel={language === "kn" ? category?.labelKn : category?.labelEn} topicLabel={topicLabel} position={index >= 0 ? `${index + 1} / ${topicEntries.length}` : ""} language={language} previous={previous} next={next} onPrevious={() => openEntry(previous)} onNext={() => openEntry(next)} state={state} updateState={updateState} isSaved={isSaved} onToggleSaved={toggleSaved} onBack={() => router.push("/app/library")} /></main>;
 }

@@ -2,6 +2,14 @@
 
 **As of:** 31 December 2026. This handover reports repository evidence, not a new release certification.
 
+## Dua devotional reader redesign — 31 December 2026
+
+The Dua category now uses a full-page, card-free reading surface. Its compact blue header holds Back, the localized Dua category name and Bookmark. The page shows the localized entry topic above its centered heading and subtle divider, then Arabic in the existing Sakkal Majalla/rich-text renderer at the saved user font size. Available English and Kannada translations are shown in separate sections, followed by the source reference. Counter and More remain reachable in a sticky action row. Previous, topic-relative entry position and Next stay fixed above the existing app bottom navigation, with additional scroll clearance while the counter is expanded. The redesign is gated by `entry.categoryId === "dua"`; other devotional reader layouts are unchanged.
+
+Existing handlers and storage remain in use for bookmarks, saved entries, counter count/target/undo/reset/haptics, reminder schedules, font/background preferences, focus mode, auto-scroll, copy/share and topic ordering. No devotional content or Firebase data was changed, and no stored preference or progress was reset. Existing reader/counter/reminder regressions passed (5 test files); `npm run build` passed and generated 156 static pages. The preview route returns HTTP 200. Firefox headless failed before producing screenshots (`RenderCompositorSWGL failed mapping default framebuffer`) both inside and outside the default sandbox. Manual visual review remains at 320px, 360px and 390px in English/Kannada and light/dark/sepia, including long passages and counter settings. Local preview: `http://127.0.0.1:3003/app/library/dv_142df333-4527-4c63-be66-5ba8759f7297`.
+
+The approved splash-screen concept remains pending implementation. This reader stage did not alter splash artwork, native launch behavior or the APK.
+
 ## Devotional publication/removal recovery — 31 December 2026
 
 A read-only production reconciliation compared all 504 devotional records against the 467 items in active release 239 (`release_40be127b-a54c-4d81-b0ff-926fd0379dd8`). It found nine `unpublished` records still in that release across all categories, including five Ramadan records (Ramalan-01, -02, -03 and two distinct -15 IDs); no orphan release IDs; and one additional published Adkar entry whose current content revision differs from its approved release revision. The details and exact IDs are in [the reconciliation report](reports/devotional-publication-reconciliation-2026-12-31.md).

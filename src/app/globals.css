@@ -168,6 +168,7 @@
 .al-library-shell .library-surface { background: var(--library-surface); }
 .al-library-shell .library-rule { border-color: var(--library-rule); }
 .al-library-shell .library-muted { color: var(--library-muted); }
+.app-container:has(.al-dua-reader) > .app-compact-header { display: none; }
 .al-library-shell[data-theme="dark"] .library-surface { background: #153447; color: #F5F1E8; }
 .al-library-shell[data-theme="dark"] .library-muted { color: #B8C4C8; }
 .al-library-shell[data-theme="light"] .library-category-tile {

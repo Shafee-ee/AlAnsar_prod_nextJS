@@ -10,6 +10,7 @@ import { deleteDevotionalReminder, localDevotionalDateKey, normalizeDevotionalRe
 import { requestDevotionalReminderPermission } from "@/app/app/features/devotionals/devotionalReminderNative";
 import RichTextContent from "@/components/rich-text/RichTextContent";
 import MoulidBlocksContent from "@/components/devotionals/MoulidBlocksContent";
+import { adaptiveDuaFontSize } from "@/lib/devotionalTypography";
 
 export default function ArabicReader({ entry, categoryLabel, topicLabel, position, language, previous, next, onPrevious, onNext, state, updateState, isSaved, onToggleSaved, onBack }) {
   const [moreOpen, setMoreOpen] = useState(false);
@@ -24,6 +25,8 @@ export default function ArabicReader({ entry, categoryLabel, topicLabel, positio
   const [reminderStatus, setReminderStatus] = useState("");
   const fontSize = Number.isFinite(state.fontSize) ? state.fontSize : 26;
   const isDuaReader = entry.categoryId === "dua";
+  const isMarkaziReader = isDuaReader || entry.categoryId === "ramadan";
+  const renderedArabicFontSize = isDuaReader ? adaptiveDuaFontSize(fontSize, entry.textArabic) : fontSize;
   const dark = state.background === "dark";
   const background = state.background === "sepia" ? "bg-[#F5EBD8] text-[#3D3022]" : dark ? "bg-[#101E2B] text-[#F6F0E4]" : "bg-[var(--mobile-surface)] text-[var(--mobile-text)]";
   const control = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-current/15 px-3 text-sm font-semibold";
@@ -153,7 +156,7 @@ export default function ArabicReader({ entry, categoryLabel, topicLabel, positio
 
   const duaReaderSurface = state.background === "sepia" ? "#F5EBD8" : dark ? "#101E2B" : "var(--mobile-surface)";
 
-  return <article style={isDuaReader ? { "--dua-reader-surface": duaReaderSurface } : undefined} className={`al-library-reader relative ${isDuaReader ? `al-dua-reader min-h-[calc(100dvh-var(--app-nav-clearance))] ${background}` : `rounded-2xl border border-[var(--mobile-border)] ${background}`}`}>
+  return <article style={isDuaReader ? { "--dua-reader-surface": duaReaderSurface } : undefined} className={`al-library-reader relative ${isMarkaziReader ? "al-markazi-reader" : ""} ${isDuaReader ? `al-dua-reader min-h-[calc(100dvh-var(--app-nav-clearance))] ${background}` : `rounded-2xl border border-[var(--mobile-border)] ${background}`}`}>
     {isDuaReader ? <header className="flex min-h-14 items-center gap-2 bg-[var(--mobile-brand)] px-2.5 pt-[var(--mobile-safe-top)] text-[var(--mobile-on-brand)] shadow-sm">
       <button type="button" onClick={onBack} aria-label={language === "kn" ? "ಹಿಂದೆ" : "Back"} className="grid size-10 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><ArrowLeft size={20} aria-hidden="true" /></button>
       <span className="min-w-0 flex-1 truncate text-sm font-semibold">{categoryLabel}</span>
@@ -193,15 +196,15 @@ export default function ArabicReader({ entry, categoryLabel, topicLabel, positio
       </div></details></div></div>}
     <div className={`${isDuaReader ? "px-5 pb-12 pt-4 sm:px-8" : "px-4 py-8 sm:px-7"} ${focusMode ? "min-h-[65dvh] py-12" : ""} ${counterVisible ? (isDuaReader ? "pb-20" : "pb-[calc(6rem+var(--app-nav-clearance))]") : ""}`}>
       {isDuaReader ? <div className="mx-auto max-w-3xl">
-        <RichTextContent document={entry.richTextArabic} text={entry.textArabic} direction="rtl" language="ar" fontSize={`${fontSize}px`} className="quran-arabic text-right leading-[2.55]" />
-        {entry.textEnglish && <section aria-label="English translation" lang="en" className="mt-9 border-t border-current/15 pt-5 text-left leading-relaxed"><h2 className="mb-2 text-xs font-semibold uppercase tracking-wide opacity-65">English translation</h2><RichTextContent document={entry.richTextEnglish} text={entry.textEnglish} direction="ltr" language="en" fontSize={`${Math.max(16, fontSize - 8)}px`} /></section>}
-        {entry.textKannada && <section aria-label="Kannada translation" lang="kn" className="mt-8 border-t border-current/15 pt-5 text-left leading-relaxed"><h2 className="mb-2 text-xs font-semibold uppercase tracking-wide opacity-65">ಕನ್ನಡ ಅನುವಾದ</h2><RichTextContent document={entry.richTextKannada} text={entry.textKannada} direction="ltr" language="kn" fontSize={`${Math.max(16, fontSize - 8)}px`} /></section>}
+        <RichTextContent document={entry.richTextArabic} text={entry.textArabic} direction="rtl" language="ar" fontSize={`${renderedArabicFontSize}px`} ignoreInlineTextStyles className="quran-arabic text-right leading-[2.55]" />
+        {entry.textEnglish && <section aria-label="English translation" lang="en" className="mt-9 border-t border-current/15 pt-5 text-left leading-relaxed"><h2 className="mb-2 text-xs font-semibold uppercase tracking-wide opacity-65">English translation</h2><RichTextContent document={entry.richTextEnglish} text={entry.textEnglish} direction="ltr" language="en" fontSize={`${Math.max(16, fontSize - 8)}px`} ignoreInlineTextStyles /></section>}
+        {entry.textKannada && <section aria-label="Kannada translation" lang="kn" className="mt-8 border-t border-current/15 pt-5 text-left leading-relaxed"><h2 className="mb-2 text-xs font-semibold uppercase tracking-wide opacity-65">ಕನ್ನಡ ಅನುವಾದ</h2><RichTextContent document={entry.richTextKannada} text={entry.textKannada} direction="ltr" language="kn" fontSize={`${Math.max(16, fontSize - 8)}px`} ignoreInlineTextStyles /></section>}
         {entry.sourceReference && <p className="mt-8 border-t border-current/10 pt-4 text-xs leading-relaxed opacity-75">{entry.sourceReference}</p>}
       </div> : <>
         {Array.isArray(entry.moulidBlocks) && entry.moulidBlocks.length ? <MoulidBlocksContent blocks={entry.moulidBlocks} language={language} fontSize={fontSize} /> : <div className="mx-auto max-w-3xl">
-          <RichTextContent document={entry.richTextArabic} text={entry.textArabic} direction="rtl" language="ar" fontSize={`${fontSize}px`} className="quran-arabic text-right leading-[2.45]" />
-          {language === "en" && entry.textEnglish && <section aria-label="English translation" className="mt-8 border-t border-current/15 pt-5 text-left leading-relaxed opacity-90"><h2 className="mb-2 text-sm font-semibold opacity-75">English translation</h2><RichTextContent document={entry.richTextEnglish} text={entry.textEnglish} direction="ltr" language="en" fontSize={`${Math.max(16, fontSize - 8)}px`} /></section>}
-          {language === "kn" && entry.textKannada && <section aria-label="Kannada translation" className="mt-8 border-t border-current/15 pt-5 text-left leading-relaxed opacity-90"><h2 className="mb-2 text-sm font-semibold opacity-75">ಕನ್ನಡ ಅನುವಾದ</h2><RichTextContent document={entry.richTextKannada} text={entry.textKannada} direction="ltr" language="kn" fontSize={`${Math.max(16, fontSize - 8)}px`} /></section>}
+          <RichTextContent document={entry.richTextArabic} text={entry.textArabic} direction="rtl" language="ar" fontSize={`${fontSize}px`} ignoreInlineTextStyles={isMarkaziReader} className="quran-arabic text-right leading-[2.45]" />
+          {language === "en" && entry.textEnglish && <section aria-label="English translation" className="mt-8 border-t border-current/15 pt-5 text-left leading-relaxed opacity-90"><h2 className="mb-2 text-sm font-semibold opacity-75">English translation</h2><RichTextContent document={entry.richTextEnglish} text={entry.textEnglish} direction="ltr" language="en" fontSize={`${Math.max(16, fontSize - 8)}px`} ignoreInlineTextStyles={isMarkaziReader} /></section>}
+          {language === "kn" && entry.textKannada && <section aria-label="Kannada translation" className="mt-8 border-t border-current/15 pt-5 text-left leading-relaxed opacity-90"><h2 className="mb-2 text-sm font-semibold opacity-75">ಕನ್ನಡ ಅನುವಾದ</h2><RichTextContent document={entry.richTextKannada} text={entry.textKannada} direction="ltr" language="kn" fontSize={`${Math.max(16, fontSize - 8)}px`} ignoreInlineTextStyles={isMarkaziReader} /></section>}
         </div>}
         {Array.isArray(entry.moulidBlocks) && entry.moulidBlocks.length && language === "en" && entry.textEnglish && <section aria-label="English translation" className="mx-auto mt-8 max-w-3xl border-t border-current/15 px-1 pt-5 text-left leading-relaxed opacity-90"><h2 className="mb-2 text-sm font-semibold opacity-75">English translation</h2><RichTextContent document={entry.richTextEnglish} text={entry.textEnglish} direction="ltr" language="en" fontSize={`${Math.max(16, fontSize - 8)}px`} /></section>}
         {Array.isArray(entry.moulidBlocks) && entry.moulidBlocks.length && language === "kn" && entry.textKannada && <section aria-label="Kannada translation" className="mx-auto mt-8 max-w-3xl border-t border-current/15 px-1 pt-5 text-left leading-relaxed opacity-90"><h2 className="mb-2 text-sm font-semibold opacity-75">ಕನ್ನಡ ಅನುವಾದ</h2><RichTextContent document={entry.richTextKannada} text={entry.textKannada} direction="ltr" language="kn" fontSize={`${Math.max(16, fontSize - 8)}px`} /></section>}

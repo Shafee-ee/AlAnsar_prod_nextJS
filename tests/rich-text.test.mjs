@@ -17,6 +17,7 @@ import {
 } from "../src/lib/richText.js";
 import { createRichTextEditorExtensions } from "../src/lib/richTextEditorExtensions.js";
 import { devotionalReaderText } from "../src/lib/devotionalReaderText.js";
+import { adaptiveDuaFontSize, countArabicLetters } from "../src/lib/devotionalTypography.js";
 
 function createRichEditor(content) {
   return new Editor({
@@ -63,6 +64,15 @@ test("admin font sizes remain proportional to the public reader size control", (
   const scale = Number.parseFloat(richTextFontSizeToEm("28px"));
   assert.equal(26 * scale, 36.4);
   assert.equal(40 * scale, 56);
+});
+
+test("Dua typography adapts short and long text without changing the saved baseline", () => {
+  assert.equal(countArabicLetters("اَلسَّلَامُ عليكم"), 11);
+  assert.equal(adaptiveDuaFontSize(26, "دعاء"), 29.1);
+  assert.equal(adaptiveDuaFontSize(26, "ا".repeat(300)), 26);
+  assert.equal(adaptiveDuaFontSize(26, "ا".repeat(700)), 23.4);
+  assert.equal(adaptiveDuaFontSize(46, "دعاء"), 46);
+  assert.equal(adaptiveDuaFontSize(18, "ا".repeat(700)), 18);
 });
 
 test("Dua copy and share text include the selected translation while preserving Arabic", () => {
@@ -271,6 +281,7 @@ test("shared editor exposes required controls and the renderer never inserts sto
   const devotionalEditor = await readFile(new URL("../src/components/devotionals/DevotionalEditor.jsx", import.meta.url), "utf8");
   const moulidEditor = await readFile(new URL("../src/components/devotionals/MoulidStructuredEditor.jsx", import.meta.url), "utf8");
   const styles = await readFile(new URL("../src/app/globals.css", import.meta.url), "utf8");
+  const reader = await readFile(new URL("../src/components/ArabicReader.jsx", import.meta.url), "utf8");
   for (const token of ["<Bold", "<Italic", "<Underline", "<Heading2", "<Heading3", "<List", "<ListOrdered", "Font size", "Text colour", "Highlight colour", "Align left", "Align center", "Align right", "Justify", "Set ${currentDirection", "Undo", "Redo", "Clear formatting"]) assert.ok(editor.includes(token), token);
   assert.match(editor, /Colour spectrum/);
   assert.match(editor, /HEX/);
@@ -293,6 +304,11 @@ test("shared editor exposes required controls and the renderer never inserts sto
   assert.match(editor, /immediatelyRender:\s*false/);
   assert.doesNotMatch(renderer, /dangerouslySetInnerHTML|innerHTML/);
   assert.match(renderer, /validateRichTextDocument\(document\)/);
+  assert.match(renderer, /ignoreInlineTextStyles/);
+  assert.match(reader, /isDuaReader \|\| entry\.categoryId === "ramadan"/);
+  assert.match(reader, /ignoreInlineTextStyles=\{isMarkaziReader\}/);
+  assert.match(reader, /adaptiveDuaFontSize\(fontSize, entry\.textArabic\)/);
+  assert.match(styles, /Markazi Text/);
   assert.match(styles, /font-weight: 400 700/);
   assert.match(styles, /font-synthesis: weight style/);
   assert.match(styles, /text-underline-offset: 0\.16em/);

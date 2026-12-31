@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" color="#103D64"><circle cx="52.0" cy="32.0" r="2.65" fill="currentColor" stroke="none"/><circle cx="50.48" cy="39.65" r="2.65" fill="currentColor" stroke="none"/><circle cx="46.14" cy="46.14" r="2.65" fill="currentColor" stroke="none"/><circle cx="39.65" cy="50.48" r="2.65" fill="currentColor" stroke="none"/><circle cx="32.0" cy="52.0" r="2.65" fill="currentColor" stroke="none"/><circle cx="24.35" cy="50.48" r="2.65" fill="currentColor" stroke="none"/><circle cx="17.86" cy="46.14" r="2.65" fill="currentColor" stroke="none"/><circle cx="13.52" cy="39.65" r="2.65" fill="currentColor" stroke="none"/><circle cx="12.0" cy="32.0" r="2.65" fill="currentColor" stroke="none"/><circle cx="13.52" cy="24.35" r="2.65" fill="currentColor" stroke="none"/><circle cx="17.86" cy="17.86" r="2.65" fill="currentColor" stroke="none"/><circle cx="24.35" cy="13.52" r="2.65" fill="currentColor" stroke="none"/><circle cx="32.0" cy="12.0" r="2.65" fill="currentColor" stroke="none"/><circle cx="39.65" cy="13.52" r="2.65" fill="currentColor" stroke="none"/><circle cx="46.14" cy="17.86" r="2.65" fill="currentColor" stroke="none"/><circle cx="50.48" cy="24.35" r="2.65" fill="currentColor" stroke="none"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 7 H49 Q53 7 53 11 V49 H16 Q9 49 9 54 V14 Q9 7 14 7 Z M16 8 V48 M9 54 Q9 59 16 59 H35 M20 54 H35 M53 49 V54"/>
+    <path d="M39 49 V61 L45 57 L50 61 V49"/>
+    <path d="M34 14 L39 20 L46 21 L43 28 L46 35 L39 36 L34 42 L29 36 L22 35 L25 28 L22 21 L29 20 Z"/>
+    <path d="M34 23 L39 28 L34 33 L29 28 Z"/>
+  </g>
+</svg>

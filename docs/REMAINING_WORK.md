@@ -1,10 +1,18 @@
 # AlAnsarWeekly remaining work
 
+## Homepage prayer location and Hijri date row — 31 December 2026
+
+Approved. The homepage location selector uses one full-area button with an inline map pin, localized “Prayer location” label, selected city, and downward chevron. Long city names truncate within the available mobile width. The Hijri date remains an independent calendar link; location selection, prayer timing and calendar routing behavior are unchanged. Existing theme tokens cover light/dark mode. Local preview: `http://127.0.0.1:3001/app`.
+
 ## Homepage article and DigiPaper carousel actions — 31 December 2026
 
-Replaced the Articles and DigiPaper heading chevrons with translated “All articles” and “All issues” links beneath their carousels. The links retain the former `/app/articles` and `/app/digipaper` destinations; carousel card destinations and swipe handling are unchanged. Both carousels retain the same fixed 176px viewport in the two-column home layout, so the cards stay equal in height at 320px, 360px and 390px. Light/dark colors use the existing theme variables. The local preview is running at `http://127.0.0.1:3001/app`; manual visual approval in English/Kannada and both themes remains.
+Approved. Replaced the Articles and DigiPaper heading chevrons with translated “All articles” and “All issues” links beneath their carousels. The links retain the former `/app/articles` and `/app/digipaper` destinations; carousel card destinations and swipe handling are unchanged. Both carousels retain the same fixed 176px viewport in the two-column home layout, so the cards stay equal in height at 320px, 360px and 390px. Light/dark colors use the existing theme variables. The local preview is running at `http://127.0.0.1:3001/app`.
 
-Both actions now sit inside their matching rounded cards, after pagination, with a shared divider and full width tappable footer row. Footer anchors remain siblings of slide/cover links, with no nested anchors. Both use identical footer sizing to preserve equal card heights.
+Both actions sit inside their matching rounded cards, after pagination, with a shared divider and full width tappable footer row. Footer anchors remain siblings of slide/cover links, with no nested anchors. Both use identical footer sizing to preserve equal card heights.
+
+## Islamic Library icon redesign — 31 December 2026
+
+The approved replacement artwork is in place for Adkar, Dua, Jalsa, Moulid, Prayer, Qasida Baith, Quran, Ramadan, Rathib Mala, Swalath and Zakat. Quran uses are covered by the same shared renderer on the homepage and in Islamic Library, including the Quran Read & Listen shortcut and Quran Essentials link. Hajj / Umrah and the unused Aurad asset are unchanged. All replacement SVGs retain `currentColor` and the shared 64×64 viewBox; static rendering through the shared icon wrapper was inspected in light and dark colors at category and Quran sizes. Asset artwork was not changed during verification. Route-level visual inspection in the running app remains the final check; see `docs/HANDOVER.md` for the headless browser limitation.
 
 ## Devotional publication/removal recovery — 31 December 2026
 

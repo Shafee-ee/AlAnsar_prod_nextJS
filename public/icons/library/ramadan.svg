@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" color="#103D64"><path d="M43 6 C19 1 5 20 10 39 C15 59 41 64 55 44 C35 53 17 32 29 15 Q35 8 43 6Z" fill="currentColor" stroke="none"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <g fill="currentColor" stroke="none">
+    <path d="M43 6 C19 1 5 20 10 39 C15 59 41 64 55 44 C35 53 17 32 29 15 Q35 8 43 6Z"/>
+    <polygon points="44.50 15.50 46.73 21.43 53.06 21.72 48.11 25.67 49.79 31.78 44.50 28.30 39.21 31.78 40.89 25.67 35.94 21.72 42.27 21.43"/>
+  </g>
+</svg>

@@ -17,7 +17,7 @@ import {
 } from "../src/lib/richText.js";
 import { createRichTextEditorExtensions } from "../src/lib/richTextEditorExtensions.js";
 import { devotionalReaderText } from "../src/lib/devotionalReaderText.js";
-import { adaptiveDuaFontSize, countArabicLetters } from "../src/lib/devotionalTypography.js";
+import { adaptiveDevotionalFontSize, countArabicLetters, FULL_PAGE_DEVOTIONAL_CATEGORY_IDS, isFullPageDevotionalCategory, isShortArabicPassage } from "../src/lib/devotionalTypography.js";
 
 function createRichEditor(content) {
   return new Editor({
@@ -66,13 +66,25 @@ test("admin font sizes remain proportional to the public reader size control", (
   assert.equal(40 * scale, 56);
 });
 
-test("Dua typography adapts short and long text without changing the saved baseline", () => {
+test("devotional typography adapts short and long text without changing the saved baseline", () => {
   assert.equal(countArabicLetters("اَلسَّلَامُ عليكم"), 11);
-  assert.equal(adaptiveDuaFontSize(26, "دعاء"), 29.1);
-  assert.equal(adaptiveDuaFontSize(26, "ا".repeat(300)), 26);
-  assert.equal(adaptiveDuaFontSize(26, "ا".repeat(700)), 23.4);
-  assert.equal(adaptiveDuaFontSize(46, "دعاء"), 46);
-  assert.equal(adaptiveDuaFontSize(18, "ا".repeat(700)), 18);
+  assert.equal(adaptiveDevotionalFontSize(26, "دعاء"), 33.8);
+  assert.equal(adaptiveDevotionalFontSize(32, "دعاء"), 41.6);
+  assert.equal(isShortArabicPassage("دعاء"), true);
+  assert.equal(isShortArabicPassage("ا".repeat(150)), false);
+  assert.equal(adaptiveDevotionalFontSize(26, "ا".repeat(300)), 26);
+  assert.equal(adaptiveDevotionalFontSize(26, "ا".repeat(500)), 26);
+  assert.equal(adaptiveDevotionalFontSize(26, "ا".repeat(501)), 23.4);
+  assert.equal(adaptiveDevotionalFontSize(26, "ا".repeat(594)), 23.4);
+  assert.equal(adaptiveDevotionalFontSize(26, "ا".repeat(700)), 23.4);
+  assert.equal(adaptiveDevotionalFontSize(46, "دعاء"), 46);
+  assert.equal(adaptiveDevotionalFontSize(18, "ا".repeat(700)), 18);
+});
+
+test("all requested non-Moulid categories use the full-page reader scope", () => {
+  assert.deepEqual(FULL_PAGE_DEVOTIONAL_CATEGORY_IDS, ["adkar", "dua", "swalath", "prayer", "qasida-baith", "rathib-mala", "jalsa", "hajj-umrah", "ramadan", "zakat"]);
+  for (const categoryId of FULL_PAGE_DEVOTIONAL_CATEGORY_IDS) assert.equal(isFullPageDevotionalCategory(categoryId), true, categoryId);
+  assert.equal(isFullPageDevotionalCategory("moulid"), false);
 });
 
 test("Dua copy and share text include the selected translation while preserving Arabic", () => {
@@ -304,10 +316,25 @@ test("shared editor exposes required controls and the renderer never inserts sto
   assert.match(editor, /immediatelyRender:\s*false/);
   assert.doesNotMatch(renderer, /dangerouslySetInnerHTML|innerHTML/);
   assert.match(renderer, /validateRichTextDocument\(document\)/);
-  assert.match(renderer, /ignoreInlineTextStyles/);
-  assert.match(reader, /isDuaReader \|\| entry\.categoryId === "ramadan"/);
-  assert.match(reader, /ignoreInlineTextStyles=\{isMarkaziReader\}/);
-  assert.match(reader, /adaptiveDuaFontSize\(fontSize, entry\.textArabic\)/);
+  assert.doesNotMatch(renderer, /ignoreInline/);
+  assert.match(renderer, /if \(attrs\.color\) style\.color = attrs\.color/);
+  assert.match(renderer, /if \(attrs\.fontSize\) style\.fontSize = richTextFontSizeToEm\(attrs\.fontSize\)/);
+  assert.match(reader, /isFullPageDevotionalCategory\(entry\.categoryId\) && !isMoulidReader/);
+  assert.doesNotMatch(reader, /ignoreInline/);
+  assert.match(reader, /style=\{shortArabicPassage \? \{ fontWeight: 600 \} : undefined\}/);
+  assert.match(reader, /adaptiveDevotionalFontSize\(fontSize, entry\.textArabic\)/);
+  assert.match(reader, /useLayoutEffect\(\(\) => \{[\s\S]*?readingContentRef\.current\.scrollTop = 0/);
+  assert.match(reader, /getDevotionalCounterProgress\(progressById, entry\.contentId\)/);
+  assert.match(reader, /incrementDevotionalCounter\(progressById, entry\.contentId, dateKey\)/);
+  assert.match(reader, /aria-expanded=\{counterVisible\} aria-controls="devotional-counter"/);
+  assert.match(reader, /setFocusMode\(true\)/);
+  assert.match(reader, /setRemindersOpen\(true\)/);
+  assert.match(reader, /const target = isFullPageReader \? readingContentRef\.current : window/);
+  assert.match(reader, /ref=\{isFullPageReader \? readingContentRef : undefined\}/);
+  assert.match(styles, /\.app-container:has\(\.al-fullpage-reader\) \.app-bottom-nav \{ display: none; \}/);
+  assert.match(reader, /pb-\[var\(--mobile-safe-bottom\)\]/);
+  assert.match(styles, /--reader-navigation-height: calc\(53px \+ var\(--mobile-safe-bottom\)\)/);
+  assert.match(styles, /\.app-container:has\(\.al-fullpage-reader\) \.app-with-bottom-nav > :first-child:not\(\.app-bottom-nav\) \{[\s\S]*?padding: 0;/);
   assert.match(styles, /Markazi Text/);
   assert.match(styles, /font-weight: 400 700/);
   assert.match(styles, /font-synthesis: weight style/);

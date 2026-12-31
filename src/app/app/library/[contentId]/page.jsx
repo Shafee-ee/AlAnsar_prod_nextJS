@@ -9,6 +9,7 @@ import { useDevotionalLibrary } from "../../features/devotionals/useDevotionalLi
 import { toggleSavedDevotionalId } from "../../../../lib/devotionalLocalStore";
 import { devotionalCopy } from "../../features/devotionals/devotionalCopy";
 import { MobileBackButton } from "../../components/MobilePrimitives";
+import { isFullPageDevotionalCategory } from "@/lib/devotionalTypography";
 
 export default function DevotionalReaderPage() {
   const { language } = useAppLanguage();
@@ -46,6 +47,7 @@ export default function DevotionalReaderPage() {
 
   if (status.loading && !entry) return <main data-theme={theme} className="al-library-shell min-h-[100dvh] px-4 pt-[calc(var(--mobile-safe-top)+12px)]">{t.loading}</main>;
   if (!entry) return <main data-theme={theme} className="al-library-shell min-h-[100dvh] px-4 pt-[calc(var(--mobile-safe-top)+12px)]"><MobileBackButton href="/app/library" label={t.back} /><p className="mt-6 text-sm library-muted">{t.empty}</p></main>;
-  const isDua = entry.categoryId === "dua";
-  return <main data-theme={theme} className={`al-library-shell min-h-[100dvh] ${isDua ? "px-0 pb-16 pt-0" : "px-3 pb-5 pt-[calc(var(--mobile-safe-top)+4px)] sm:px-4"}`}><ArabicReader entry={entry} categoryLabel={language === "kn" ? category?.labelKn : category?.labelEn} topicLabel={topicLabel} position={index >= 0 ? `${index + 1} / ${topicEntries.length}` : ""} language={language} previous={previous} next={next} onPrevious={() => openEntry(previous)} onNext={() => openEntry(next)} state={state} updateState={updateState} isSaved={isSaved} onToggleSaved={toggleSaved} onBack={() => router.push("/app/library")} /></main>;
+  const isMoulid = entry.categoryId === "moulid" || (Array.isArray(entry.moulidBlocks) && entry.moulidBlocks.length > 0);
+  const isFullPage = isFullPageDevotionalCategory(entry.categoryId) && !isMoulid;
+  return <main data-theme={theme} className={`al-library-shell ${isFullPage ? "al-fullpage-reader-shell px-0" : "min-h-[100dvh] px-3 pb-5 pt-[calc(var(--mobile-safe-top)+4px)] sm:px-4"}`}><ArabicReader entry={entry} categoryLabel={language === "kn" ? category?.labelKn : category?.labelEn} topicLabel={topicLabel} position={index >= 0 ? `${index + 1} / ${topicEntries.length}` : ""} language={language} previous={previous} next={next} onPrevious={() => openEntry(previous)} onNext={() => openEntry(next)} state={state} updateState={updateState} isSaved={isSaved} onToggleSaved={toggleSaved} onBack={() => router.push("/app/library")} /></main>;
 }

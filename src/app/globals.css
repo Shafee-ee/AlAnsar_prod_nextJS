@@ -176,7 +176,6 @@
 .al-library-shell .library-surface { background: var(--library-surface); }
 .al-library-shell .library-rule { border-color: var(--library-rule); }
 .al-library-shell .library-muted { color: var(--library-muted); }
-.app-container:has(.al-dua-reader) > .app-compact-header { display: none; }
 .al-library-shell[data-theme="dark"] .library-surface { background: #153447; color: #F5F1E8; }
 .al-library-shell[data-theme="dark"] .library-muted { color: #B8C4C8; }
 .al-library-shell[data-theme="light"] .library-category-tile {
@@ -482,8 +481,33 @@ html[lang="kn"] .app-container {
 .al-markazi-reader {
   --font-arabic: "Markazi Text", "Amiri", "Noto Naskh Arabic", serif;
   --mobile-font-arabic: "Markazi Text", "Amiri", "Noto Naskh Arabic", serif;
+  --reader-navigation-height: calc(53px + var(--mobile-safe-bottom));
   font-synthesis: weight;
 }
+
+.app-container:has(.al-fullpage-reader) {
+  display: flex;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-container:has(.al-fullpage-reader) > .app-compact-header { display: none; }
+.app-container:has(.al-fullpage-reader) .app-with-bottom-nav {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  padding: 0;
+}
+.app-container:has(.al-fullpage-reader) .app-with-bottom-nav > :first-child:not(.app-bottom-nav) {
+  min-height: 0;
+  flex: 1;
+  padding: 0;
+}
+.app-container:has(.al-fullpage-reader) .app-bottom-nav { display: none; }
+.al-fullpage-reader-shell { height: 100%; min-height: 0; overflow: hidden; padding: 0; }
 
 .mobile-surface {
   border: 1px solid var(--mobile-border);

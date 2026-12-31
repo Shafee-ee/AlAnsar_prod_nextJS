@@ -1,14 +1,13 @@
 import { createElement as h } from "react";
 import { richTextFontSizeToEm, validateRichTextDocument } from "@/lib/richText";
 
-function renderMark(content, mark, key, ignoreInlineTextStyles) {
+function renderMark(content, mark, key) {
   const attrs = mark.attrs || {};
   if (mark.type === "bold") return h("strong", { key }, content);
   if (mark.type === "italic") return h("em", { key }, content);
   if (mark.type === "underline") return h("u", { key }, content);
   if (mark.type === "highlight") return h("mark", { key, style: attrs.color ? { backgroundColor: attrs.color } : undefined, className: "rounded px-0.5 text-inherit" }, content);
   if (mark.type === "textStyle") {
-    if (ignoreInlineTextStyles) return content;
     const style = {};
     if (attrs.color) style.color = attrs.color;
     if (attrs.fontSize) style.fontSize = richTextFontSizeToEm(attrs.fontSize);
@@ -17,11 +16,11 @@ function renderMark(content, mark, key, ignoreInlineTextStyles) {
   return content;
 }
 
-function renderInline(content = [], ignoreInlineTextStyles = false) {
+function renderInline(content = []) {
   return content.map((node, index) => {
     if (node.type === "hardBreak") return h("br", { key: index });
     let result = node.text;
-    (node.marks || []).forEach((mark, markIndex) => { result = renderMark(result, mark, `${index}-${markIndex}`, ignoreInlineTextStyles); });
+    (node.marks || []).forEach((mark, markIndex) => { result = renderMark(result, mark, `${index}-${markIndex}`); });
     return h("span", { key: index }, result);
   });
 }
@@ -34,13 +33,13 @@ function blockProps(node) {
   };
 }
 
-function renderBlock(node, key, ignoreInlineTextStyles = false) {
-  if (node.type === "paragraph") return h("p", { key, ...blockProps(node), className: "my-3 whitespace-pre-wrap" }, renderInline(node.content, ignoreInlineTextStyles));
+function renderBlock(node, key) {
+  if (node.type === "paragraph") return h("p", { key, ...blockProps(node), className: "my-3 whitespace-pre-wrap" }, renderInline(node.content));
   if (node.type === "heading") {
     const level = node.attrs?.level || 2;
-    return h(level === 3 ? "h3" : "h2", { key, ...blockProps(node), className: "my-4 font-semibold leading-snug" }, renderInline(node.content, ignoreInlineTextStyles));
+    return h(level === 3 ? "h3" : "h2", { key, ...blockProps(node), className: "my-4 font-semibold leading-snug" }, renderInline(node.content));
   }
-  const children = (node.content || []).map((item, index) => h("li", { key: index, className: "my-1" }, (item.content || []).map((child, childIndex) => renderBlock(child, childIndex, ignoreInlineTextStyles))));
+  const children = (node.content || []).map((item, index) => h("li", { key: index, className: "my-1" }, (item.content || []).map((child, childIndex) => renderBlock(child, childIndex))));
   return h(node.type === "orderedList" ? "ol" : "ul", {
     key,
     start: node.type === "orderedList" ? node.attrs?.start : undefined,
@@ -49,9 +48,9 @@ function renderBlock(node, key, ignoreInlineTextStyles = false) {
   }, children);
 }
 
-export default function RichTextContent({ document, text = "", direction = "ltr", language, fontSize, style, className = "", ignoreInlineTextStyles = false }) {
+export default function RichTextContent({ document, text = "", direction = "ltr", language, fontSize, style, className = "" }) {
   const valid = validateRichTextDocument(document).valid;
   const combinedStyle = { ...(fontSize ? { fontSize } : {}), ...style };
   if (!valid) return <p dir={direction} lang={language} style={combinedStyle} className={`whitespace-pre-wrap ${className}`}>{text}</p>;
-  return <div dir={direction} lang={language} style={combinedStyle} className={className}>{document.content.map((node, index) => renderBlock(node, index, ignoreInlineTextStyles))}</div>;
+  return <div dir={direction} lang={language} style={combinedStyle} className={className}>{document.content.map(renderBlock)}</div>;
 }

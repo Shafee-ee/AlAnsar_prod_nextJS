@@ -343,8 +343,13 @@ test("shared editor exposes required controls and the renderer never inserts sto
   assert.match(reader, /pane\.scrollTop = Math\.max\(0, \(pane\.scrollHeight - pane\.clientHeight\) \* ratio\)/);
   assert.match(reader, /getDevotionalCounterProgress\(progressById, entry\.contentId\)/);
   assert.match(reader, /incrementDevotionalCounter\(progressById, entry\.contentId, dateKey\)/);
-  assert.match(reader, /aria-expanded=\{counterVisible\} aria-controls="devotional-counter"/);
-  assert.match(reader, /setFocusMode\(true\)/);
+  assert.match(reader, /aria-expanded=\{activePanel === item\.id\}/);
+  assert.match(reader, /aria-controls=\{activePanel === item\.id \? `devotional-\$\{item\.id === "recitations"/);
+  assert.match(reader, /id="devotional-recitation-panel" aria-label=/);
+  assert.match(reader, /Personal target \(optional\).*?<input type="text" inputMode="numeric"/s);
+  assert.match(reader, /aria-pressed=\{progress\.hapticsEnabled\} onClick=\{\(\) => void updateState\(\{ devotionalProgressById: setDevotionalCounterHaptics/);
+  assert.match(reader, /Close recitations panel/);
+  assert.match(reader, /setFocusMode\(\(active\) => !active\)/);
   assert.match(reader, /setRemindersOpen\(true\)/);
   assert.match(reader, /const target = isFullPageReader \? readingContentRef\.current : window/);
   assert.match(reader, /ref=\{isFullPageReader \? readingContentRef : undefined\}/);

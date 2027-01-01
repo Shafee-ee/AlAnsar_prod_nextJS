@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildQuranSurahMetadata } from "../../../../lib/quranSurahMetadata.js";
 import { quranAyahContentId, searchQuran } from "../../../../lib/quranSearch.js";
 import { DEFAULT_QURAN_FONT_SIZE } from "../../../../lib/quranPagination.js";
@@ -11,6 +11,8 @@ const entryId = quranAyahContentId;
 export function useQuranReader() {
   const [dataset, setDataset] = useState(null);
   const [state, setState] = useState({ entryId: null, fontSize: DEFAULT_QURAN_FONT_SIZE, background: "white", textColor: "ink" });
+  const stateRef = useRef(state);
+  const persistenceRef = useRef(Promise.resolve());
   const [status, setStatus] = useState({ loading: true, error: null, local: false });
 
   const load = useCallback(async () => {
@@ -18,7 +20,11 @@ export function useQuranReader() {
       const local = await readLocalQuran().catch(() => null);
       const saved = await readQuranState().catch(() => null);
       if (local) { validateQuranDataset(local); setDataset(local); setStatus({ loading: false, error: null, local: true }); }
-      if (saved) setState((current) => ({ ...current, ...saved }));
+      if (saved) {
+        const restored = { ...stateRef.current, ...saved };
+        stateRef.current = restored;
+        setState(restored);
+      }
       if (!local || navigator.onLine) {
         const response = await fetch("/quran/quran.json", { cache: "no-store" });
         if (!response.ok) throw new Error("The local Quran package is unavailable");
@@ -43,7 +49,13 @@ export function useQuranReader() {
       textArabic: ayah.text, sourceReference: `${metadata.canonicalName} ${surah.number}:${ayah.number}`,
     }));
   }), [dataset, surahMetadata]);
-  const updateState = useCallback(async (changes) => { const next = { ...state, ...changes }; setState(next); await writeQuranState(next).catch(() => {}); }, [state]);
+  const updateState = useCallback((changes) => {
+    const next = { ...stateRef.current, ...changes };
+    stateRef.current = next;
+    setState(next);
+    persistenceRef.current = persistenceRef.current.then(() => writeQuranState(next)).catch(() => {});
+    return persistenceRef.current;
+  }, []);
   return { dataset, entries, surahMetadata, state, status, updateState, reload: load, entryId };
 }
 

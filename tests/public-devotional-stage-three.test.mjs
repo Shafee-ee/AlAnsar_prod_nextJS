@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-test("reader exposes localized reminder management while retaining Stage 2 counter controls", async () => {
+test("reader exposes localized reminder management and the recitation counter in the shared toolbar", async () => {
   const reader = await readFile(new URL("../src/components/ArabicReader.jsx", import.meta.url), "utf8");
-  assert.match(reader, /Remind me/);
-  assert.match(reader, /ಜ್ಞಾಪಿಸಿ/);
+  assert.match(reader, /Reminder/);
+  assert.match(reader, /ಜ್ಞಾಪನೆ/);
   assert.match(reader, /value="once"/);
   assert.match(reader, /value="daily"/);
   assert.match(reader, /value="weekly"/);
@@ -13,8 +13,18 @@ test("reader exposes localized reminder management while retaining Stage 2 count
   assert.match(reader, /setDevotionalReminderEnabled/);
   assert.match(reader, /deleteDevotionalReminder/);
   assert.match(reader, /requestDevotionalReminderPermission/);
-  assert.match(reader, /Counter settings/);
+  assert.match(reader, /Recitations of this dua/);
+  assert.match(reader, /Tap after each recitation/);
+  assert.match(reader, /Personal target \(optional\)/);
+  assert.match(reader, /setDevotionalCounterHaptics/);
   assert.match(reader, /incrementDevotionalCounter/);
+  assert.match(reader, /entryReminders.length > 0/);
+  assert.match(reader, /Copy dua/);
+  assert.match(reader, /Share dua/);
+  assert.match(reader, /Auto-scroll/);
+  assert.match(reader, /Reading background/);
+  assert.match(reader, /setActivePanel\(\(current\) => current === panel \? null : panel\)/);
+  assert.doesNotMatch(reader, /counterSettingsOpen|counterVisible|Counter settings/);
 });
 
 test("global reminder coordinator reconciles on app resume, visibility, online and notification action", async () => {

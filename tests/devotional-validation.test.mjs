@@ -107,6 +107,17 @@ test("English and Kannada translations validate independently as optional conten
   assert.equal(validateDevotionalEntry(entry({ categoryId: "dua", textArabic: "", ...variants[0] })).valid, false);
 });
 
+test("rich-only translations are normalized with plain text before persistence", () => {
+  const richEnglish = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Formatted meaning" }] }] };
+  const normalized = normalizeDevotionalRichContent({ richTextEnglish: richEnglish });
+  assert.equal(normalized.textEnglish, "Formatted meaning");
+  assert.deepEqual(normalized.richTextEnglish, richEnglish);
+  assert.equal(validateDevotionalEntry(entry({ categoryId: "dua", ...normalized })).valid, true);
+  const richOnlyUnnormalized = validateDevotionalEntry(entry({ categoryId: "dua", richTextEnglish: richEnglish }));
+  assert.equal(richOnlyUnnormalized.valid, false);
+  assert.ok(richOnlyUnnormalized.errors.some((error) => error.includes("richTextEnglish must match textEnglish")));
+});
+
 test("rejects empty Arabic content and invalid display orders", () => {
   const empty = validateDevotionalEntry(entry({ textArabic: " \n\t" }));
   assert.equal(empty.valid, false);

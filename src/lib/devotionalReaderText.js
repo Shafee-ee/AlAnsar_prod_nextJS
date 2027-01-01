@@ -1,6 +1,25 @@
+import { richTextDocumentToPlainText } from "./richText.js";
+
+const TRANSLATION_FIELDS = {
+  en: { text: "textEnglish", richText: "richTextEnglish" },
+  kn: { text: "textKannada", richText: "richTextKannada" },
+};
+
+export function devotionalTranslationText(entry, language) {
+  const fields = TRANSLATION_FIELDS[language];
+  if (!fields) return "";
+  const plainText = typeof entry?.[fields.text] === "string" ? entry[fields.text] : "";
+  if (plainText.trim()) return plainText;
+  return richTextDocumentToPlainText(entry?.[fields.richText]).trim();
+}
+
+export function hasDevotionalTranslation(entry, language) {
+  return Boolean(devotionalTranslationText(entry, language).trim());
+}
+
 export function devotionalReaderText(entry, language = "en") {
   if (entry?.categoryId === "dua") {
-    const translation = language === "kn" ? entry.textKannada : entry.textEnglish;
+    const translation = devotionalTranslationText(entry, language);
     return [entry.textArabic || "", translation || ""].filter(Boolean).join("\n\n");
   }
   if (!Array.isArray(entry?.moulidBlocks) || !entry.moulidBlocks.length) return entry?.textArabic || "";

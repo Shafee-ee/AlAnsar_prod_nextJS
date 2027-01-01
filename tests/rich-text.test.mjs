@@ -16,7 +16,7 @@ import {
   validateRichTextDocument,
 } from "../src/lib/richText.js";
 import { createRichTextEditorExtensions } from "../src/lib/richTextEditorExtensions.js";
-import { devotionalReaderText } from "../src/lib/devotionalReaderText.js";
+import { devotionalReaderText, devotionalTranslationText, hasDevotionalTranslation } from "../src/lib/devotionalReaderText.js";
 import { adaptiveDevotionalFontSize, countArabicLetters, FULL_PAGE_DEVOTIONAL_CATEGORY_IDS, isFullPageDevotionalCategory, isShortArabicPassage } from "../src/lib/devotionalTypography.js";
 
 function createRichEditor(content) {
@@ -91,6 +91,23 @@ test("Dua copy and share text include the selected translation while preserving 
   const entry = { categoryId: "dua", textArabic: "دعاء", textEnglish: "English meaning", textKannada: "ಕನ್ನಡ ಅರ್ಥ" };
   assert.equal(devotionalReaderText(entry, "en"), "دعاء\n\nEnglish meaning");
   assert.equal(devotionalReaderText(entry, "kn"), "دعاء\n\nಕನ್ನಡ ಅರ್ಥ");
+});
+
+test("selected translation availability supports rich-only data and does not fall back", () => {
+  const englishRich = plainTextToRichTextDocument("Formatted English meaning");
+  const kannadaRich = plainTextToRichTextDocument("ಶೈಲಿಯ ಕನ್ನಡ ಅರ್ಥ");
+  const englishOnly = { textArabic: "دعاء", richTextEnglish: englishRich };
+  const kannadaOnly = { textArabic: "دعاء", richTextKannada: kannadaRich };
+  const empty = { textEnglish: "  ", richTextEnglish: plainTextToRichTextDocument("\n") };
+
+  assert.equal(hasDevotionalTranslation(englishOnly, "en"), true);
+  assert.equal(hasDevotionalTranslation(englishOnly, "kn"), false);
+  assert.equal(devotionalTranslationText(englishOnly, "en"), "Formatted English meaning");
+  assert.equal(hasDevotionalTranslation(kannadaOnly, "kn"), true);
+  assert.equal(hasDevotionalTranslation(kannadaOnly, "en"), false);
+  assert.equal(devotionalReaderText({ categoryId: "dua", ...englishOnly }, "en"), "دعاء\n\nFormatted English meaning");
+  assert.equal(hasDevotionalTranslation(empty, "en"), false);
+  assert.equal(devotionalTranslationText(englishOnly, "ar"), "");
 });
 
 test("rich content rejects unsupported nodes, directions, style values and oversized documents", () => {
@@ -319,11 +336,11 @@ test("shared editor exposes required controls and the renderer never inserts sto
   assert.doesNotMatch(renderer, /ignoreInline/);
   assert.match(renderer, /if \(attrs\.color\) style\.color = attrs\.color/);
   assert.match(renderer, /if \(attrs\.fontSize\) style\.fontSize = richTextFontSizeToEm\(attrs\.fontSize\)/);
-  assert.match(reader, /isFullPageDevotionalCategory\(entry\.categoryId\) && !isMoulidReader/);
+  assert.match(reader, /isMoulidReader \|\| \(isFullPageDevotionalCategory\(entry\.categoryId\) && !hasStructuredBlocks\)/);
   assert.doesNotMatch(reader, /ignoreInline/);
   assert.match(reader, /style=\{shortArabicPassage \? \{ fontWeight: 600 \} : undefined\}/);
   assert.match(reader, /adaptiveDevotionalFontSize\(fontSize, entry\.textArabic\)/);
-  assert.match(reader, /useLayoutEffect\(\(\) => \{[\s\S]*?readingContentRef\.current\.scrollTop = 0/);
+  assert.match(reader, /pane\.scrollTop = Math\.max\(0, \(pane\.scrollHeight - pane\.clientHeight\) \* ratio\)/);
   assert.match(reader, /getDevotionalCounterProgress\(progressById, entry\.contentId\)/);
   assert.match(reader, /incrementDevotionalCounter\(progressById, entry\.contentId, dateKey\)/);
   assert.match(reader, /aria-expanded=\{counterVisible\} aria-controls="devotional-counter"/);

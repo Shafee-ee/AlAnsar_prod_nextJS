@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [categories, webEditor, mobileEditor, structured, desktopList, sharedMoulidContent, richTextEditor, publicationSource] = await Promise.all([
+const [categories, webEditor, mobileEditor, structured, desktopList, sharedMoulidContent, richTextEditor, publicationSource, readerRoute] = await Promise.all([
   readFile(new URL("../src/lib/devotionalCategories.js", import.meta.url), "utf8"),
   readFile(new URL("../src/components/devotionals/DevotionalEditor.jsx", import.meta.url), "utf8"),
   readFile(new URL("../src/app/app/features/devotionals/ManageDevotionalsScreen.jsx", import.meta.url), "utf8"),
@@ -11,6 +11,7 @@ const [categories, webEditor, mobileEditor, structured, desktopList, sharedMouli
   readFile(new URL("../src/components/devotionals/MoulidBlocksContent.jsx", import.meta.url), "utf8"),
   readFile(new URL("../src/components/rich-text/RichTextEditor.jsx", import.meta.url), "utf8"),
   readFile(new URL("../src/lib/devotionalPublication.js", import.meta.url), "utf8"),
+  readFile(new URL("../src/app/app/library/[contentId]/page.jsx", import.meta.url), "utf8"),
 ]);
 
 test("legacy rich-text initialization does not dirty entries or block removal recovery", () => {
@@ -30,6 +31,8 @@ test("the real website Moulid category selection mounts visible structured editi
   assert.match(webEditor, /isStructuredMoulidCategory\(form\.categoryId, form\.moulidBlocks\)\s*\?\s*<MoulidStructuredEditor/);
   assert.match(structured, /data-testid="moulid-structured-editor"/);
   assert.match(structured, /parseMoulidText\(textArabic \|\| ""\)/);
+  assert.match(readerRoute, /const isMoulid = entry\.categoryId === "moulid"/);
+  assert.match(readerRoute, /const isFullPage = isMoulid \|\| \(isFullPageDevotionalCategory\(entry\.categoryId\) && !hasStructuredBlocks\)/);
   assert.match(structured, /Live reader preview/);
   assert.match(structured, /type="checkbox" checked=\{Boolean\(row\.chorus\)\}/);
   assert.match(structured, /<textarea dir="rtl" lang="ar" spellCheck="false" rows=\{3\}/);

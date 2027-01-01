@@ -18,6 +18,8 @@ test("rich Dua snapshots retain synchronized companions while legacy plain entri
   const richTextArabic = { type: "doc", content: [{ type: "paragraph", attrs: { direction: "rtl" }, content: [{ type: "text", text: "اللَّهُمَّ" }] }] };
   const rich = snapshot({ entries: [{ ...snapshot().entries[0], textArabic: "اللَّهُمَّ", richTextArabic, textEnglish: "O Allah", richTextEnglish: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "O Allah" }] }] } }] });
   assert.equal(validateDevotionalSnapshot(rich).entries[0].textEnglish, "O Allah");
+  const richOnly = snapshot({ entries: [{ ...snapshot().entries[0], richTextEnglish: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "O Allah" }] }] } }] });
+  assert.throws(() => validateDevotionalSnapshot(richOnly), /rich devotional entry/);
   assert.equal(validateDevotionalSnapshot(snapshot()).entries[0].textArabic, "اَلْحَمْدُ لِلَّهِ");
   assert.throws(() => validateDevotionalSnapshot({ ...rich, entries: [{ ...rich.entries[0], textArabic: "altered" }] }), /rich devotional entry/);
 });

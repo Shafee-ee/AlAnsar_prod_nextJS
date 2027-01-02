@@ -16,6 +16,13 @@ retained in both metadata source files. The generated `quran.json` is a
 read-only navigation/search index whose displayed Arabic strings are copied
 from the preserved source lines without normalization or rewriting.
 
+Canonical 604-page Medina Mushaf pagination is taken from the `pages` table in
+`source/tanzil-quran-data.xml` (Tanzil Quran Metadata v1.0). The offline page
+start index in `src/lib/quranMushafPageStarts.js` is a direct ordered copy of
+that table and is verified against it by `tests/quran-mushaf-pages.test.mjs`.
+Page metadata copyright and CC BY 3.0 terms are retained in the XML and JS
+metadata sources; using this navigation index does not change the Quran text.
+
 The local Arabic font is Noto Naskh Arabic from the Noto Project, licensed
 under the SIL Open Font License 1.1. Its license is retained in
 `../fonts/NotoNaskhArabic-OFL.txt`.

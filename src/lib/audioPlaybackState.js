@@ -27,3 +27,13 @@ export function normalizeListeningProgress(value) {
     : { number: value.surahNumber, canonicalName: `Surah ${value.surahNumber}`, arabicName: "" };
   return { version: 1, surahNumber: value.surahNumber, position: value.position, duration: value.duration, url: url.toString(), metadata };
 }
+
+export function readDeferredListeningProgress(raw) {
+  try { return normalizeListeningProgress(typeof raw === "string" ? JSON.parse(raw || "null") : raw); }
+  catch { return null; }
+}
+
+export function completedProgressMatches(saved, completedTrack) {
+  const normalized = normalizeListeningProgress(saved);
+  return Boolean(normalized && completedTrack?.kind === "recitation" && normalized.surahNumber === completedTrack.surahNumber && normalized.url === completedTrack.url);
+}

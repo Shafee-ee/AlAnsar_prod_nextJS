@@ -16,11 +16,11 @@ test("whole-Surah bookmark identity is distinct from existing Ayah identifiers",
   assert.equal(parseQuranBookmarkId("quran:036:000"), null);
   assert.deepEqual(resolveQuranBookmark("quran-surah:036"), {
     type: "quran", id: "quran-surah:036", contentKind: "surah", surahNumber: 36,
-    title: "Ya-Sin", href: "/app/quran?surah=36&ayah=1",
+    title: "Ya-Sin", href: "/app/quran/read?surah=36&ayah=1",
   });
   assert.deepEqual(resolveQuranBookmark("quran:036:012"), {
     type: "quran", id: "quran:036:012", contentKind: "ayah", surahNumber: 36, ayahNumber: 12,
-    title: "Ya-Sin 12", href: "/app/quran?surah=36&ayah=12",
+    title: "Ya-Sin 12", href: "/app/quran/read?surah=36&ayah=12",
   });
   assert.equal(resolveQuranBookmark("quran-surah:115"), null);
 });

@@ -1934,10 +1934,10 @@ test(
     assert.equal(items.length, 2);
     assert.deepEqual(items.find((item) => item.id === surahId), {
       type: "quran", id: surahId, contentKind: "surah", surahNumber: 36,
-      title: "Ya-Sin", href: "/app/quran?surah=36&ayah=1",
+      title: "Ya-Sin", href: "/app/quran/read?surah=36&ayah=1",
     });
     assert.equal(items.find((item) => item.id === ayahId)?.contentKind, "ayah");
-    assert.equal(items.find((item) => item.id === ayahId)?.href, "/app/quran?surah=36&ayah=1");
+    assert.equal(items.find((item) => item.id === ayahId)?.href, "/app/quran/read?surah=36&ayah=1");
     assert.equal((await remove(surahId)).status, 200);
     assert.deepEqual((await (await list()).json()).items.map((item) => item.id), [ayahId]);
     assert.equal((await collection.get()).size, 1);
@@ -1971,10 +1971,10 @@ test(
     assert.equal(items.length, 2);
     assert.deepEqual(items.find((item) => item.id === surahId), {
       type: "quran", id: surahId, contentKind: "surah", surahNumber: 36,
-      title: "Ya-Sin", href: "/app/quran?surah=36&ayah=1",
+      title: "Ya-Sin", href: "/app/quran/read?surah=36&ayah=1",
     });
     assert.equal(items.find((item) => item.id === ayahId)?.contentKind, "ayah");
-    assert.equal(items.find((item) => item.id === ayahId)?.href, "/app/quran?surah=36&ayah=1");
+    assert.equal(items.find((item) => item.id === ayahId)?.href, "/app/quran/read?surah=36&ayah=1");
     assert.equal((await remove(surahId)).status, 200);
     const remaining = (await (await list()).json()).items;
     assert.deepEqual(remaining.map((item) => item.id), [ayahId]);

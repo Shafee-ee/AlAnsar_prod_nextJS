@@ -1,5 +1,5 @@
-import QuranContinuousReader from "../../features/quran/QuranContinuousReader";
+import QuranMushafReader from "../../features/quran/QuranMushafReader";
 
 export default function QuranReadPage() {
-  return <QuranContinuousReader />;
+  return <QuranMushafReader />;
 }

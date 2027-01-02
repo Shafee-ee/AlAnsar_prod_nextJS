@@ -1,5 +1,38 @@
 # Al Ansar Weekly — Development handover
 
+## Quran Mushaf default reader promotion — 2 January 2027
+
+`/app/quran/read` is now the default reader reached by Quran reading actions. The Quran landing page keeps its Surah/Juz/search/saved navigation and its Radio and recitation controls; the temporary experimental **Read Quran** button and old inline continuous Surah reader were removed. Surah and Juz rows, search, Continue reading, Quran Essentials, home shortcuts, saved bookmark destinations and the audio player’s Read Surah action now point to the canonical Mushaf reader with their original Surah/Ayah destination. Existing `/app/quran?surah=…&ayah=…` deep links redirect there without changing the destination. Local IndexedDB position/font/theme values and existing bookmark IDs were not reset.
+
+`QuranSurahReader.jsx` was confirmed to have only one runtime consumer, the retired inline branch in `src/app/app/quran/page.jsx`, and was removed. Shared data, bookmark resolution, listening features and `quranPagination.js` utilities remain. The Light choice now produces a white reading surface even when the global app theme is dark, and the ornament palette follows the selected reading appearance.
+
+All ten Quran regression suites passed. Chromium checked legacy Ayah deep links, reading-position continuation, search, Juz, Essentials, homepage Surah shortcut, the absent temporary CTA, preserved Radio/recitation controls, and effective Light/Dark selection. `npm run build` and `git diff --check` passed. The local preview is running at `http://localhost:3007/app/quran/read?surah=1&ayah=1`; page 299 is at `http://localhost:3007/app/quran/read?surah=18&ayah=46`. Manual visual acceptance remains.
+
+## Quran reader controls redesign — 2 January 2027
+
+The approved controls redesign is implemented on `/app/quran/read` only. Its left drawer is 80% of the mobile viewport, capped at 400px, and contains canonical Surah/Ayah/Juz/page navigation, the existing text-size and light/sepia/dark preferences, shared reciter play/pause, reading position, and a link to the existing saved Ayah section. The top bar has Back, centered Mushaf page number and settings; the bottom has Previous, current Ayah bookmark and Next. The drawer closes through X, backdrop, Escape or system/browser back, closes after destination selection, locks background scroll and page swipes, and restores focus. The existing provider has no playback-speed API, so none was added. Existing content, canonical pages, six ornaments, bookmarks, audio, offline state and production `/app/quran` reader remain intact.
+
+Nine Quran regression suites passed. Local Chromium verified page-medallion reachability above the bottom bar, drawer width/scroll and swipe lock, page selection, Escape and system back, and English/Kannada labels. `npm run build` and `git diff --check` passed. Manual visual and native-back acceptance on a phone remains. The production preview is available at `http://localhost:3007/app/quran/read?surah=1&ayah=1` (Kannada: add `&lang=kn`). No commit, deployment, APK rebuild or production data write was made.
+
+## Quran Mushaf kit integration — 2 January 2027
+
+The approved AlAnsar-MushafKit artwork is integrated into `/app/quran/read`. The six permanent components live in `src/app/app/features/quran/ornaments/`. Their embedded SVG vector markup is preserved. The reader renders canonical Medina pages from the existing Tanzil page starts, preserves text and stable Ayah IDs, and uses `Amiri Quran`, the existing local state, bookmarks and responsive inline Arabic flow. The page header receives every Surah and Juz present on a page. Surah headings and separate Bismillah ornaments follow the existing source-backed opening rules. Source attribution remains available in the reader information panel.
+
+The production `/app/quran` reader remains intact. The temporary kit is untracked reference material and is not imported by runtime code. No dependency, Firebase data, APK, deployment, commit or branch changed.
+
+Nine Quran suites passed, including focused checks that reconstruct each verse exactly around the new ending ornament. Chromium checked pages 1, 2, 299, 604, At-Tawbah 9:1, Al-Baqarah 2:282 and 2:286, and Al-Mulk 67:1 at 320, 360 and 390px with light, dark and sepia state at 44px type. The browser checks found no horizontal overflow, clipping, decoration overlap or orphaned rosettes. Page selection and edges, local-position resume and production-reader navigation passed. `npm run build` and `git diff --check` passed. Phone acceptance is still needed for touch swipes and visual comfort with the full Mushaf ornaments.
+
+The original kit visual review used port 3006. Current controls review runs on port 3007. Page 299 starts at Surah 18:46, and page 604 starts at Surah 112:1.
+
+- `http://localhost:3006/app/quran/read?surah=1&ayah=1`
+- `http://localhost:3006/app/quran/read?surah=2&ayah=1`
+- `http://localhost:3006/app/quran/read?surah=18&ayah=46`
+- `http://localhost:3006/app/quran/read?surah=112&ayah=1`
+- `http://localhost:3006/app/quran/read?surah=9&ayah=1`
+- `http://localhost:3006/app/quran/read?surah=2&ayah=282`
+- `http://localhost:3006/app/quran/read?surah=2&ayah=286`
+- `http://localhost:3006/app/quran/read?surah=67&ayah=1`
+
 **As of:** 1 January 2027. This handover reports repository evidence, not a new release certification.
 
 ## Approved Islamic Library and devotional reader — production preparation — 1 January 2027
@@ -552,3 +585,10 @@ Focused PDF/import/editor/database/publication suites passed (4 files, zero fail
 Removed source-PDF uploads from both single and multiple-entry imports. PDF.js still reads the user-selected file in browser memory; reviewed devotional fields now go directly through the authenticated draft API. New metadata retains stable source/item/content IDs, source filename and source page(s) without a Storage path. Server metadata validation accepts this pathless format and continues accepting old path-bearing source metadata. The edit screen's protected original viewer remains available for entries that already reference an original PDF.
 
 Removed create/update/delete grants from the two PDF-specific Storage matches while preserving read access for existing source PDFs. All unrelated Storage match blocks are unchanged. Five focused suites passed (zero failures); targeted ESLint had no errors and one existing selected-crop `<img>` warning; `git diff --check` passed. No production build, Storage deployment or production write occurred. The restarted local dev preview at `http://127.0.0.1:3000/admin/devotionals/new` returned HTTP 200.
+## Audio player lifecycle and Mushaf clearance — 2 January 2027
+
+The shared audio provider now separates local Quran listening progress from its active session and mini-player visibility. Startup reads the existing `alansar-quran-listening-progress-v1` record into deferred resume data only; it does not attach an audio source, activate a track or display the mini-player. Explicit Quran or Radio playback activates the visible player, pause keeps it visible, and close stops audio, saves valid Quran progress, clears the active session and hides both player surfaces. The expanded player has separate Collapse and Close actions. Provider cleanup and stale audio events are guarded so a closed session cannot be reopened by late media events or automatic queue advancement.
+
+Automatic queue advancement and repeat modes retain their active session. Terminal completion clears saved progress only when its Surah and audio URL match the completed recitation; Radio completion and unrelated Quran progress are preserved. Media Session controls remain connected. No native background playback infrastructure was added. On `/app/quran/read`, the mini-player measures the Mushaf footer and sits above it while visible; other routes keep their existing offset.
+
+Focused lifecycle and Quran regression coverage passed: `node --test tests/audio-session-lifecycle.test.mjs tests/quran-audio-playback-state.test.mjs tests/quran-mushaf-pages.test.mjs tests/quran-reader-navigation.test.mjs tests/quran-mushaf-ornaments.test.mjs tests/quran-essentials.test.mjs tests/quran-surah-bookmark.test.mjs` (**7 files, 0 failures**). `npm run build` passed with 157 generated pages. Chromium checks at 320px, 360px and 390px confirmed the mini-player remains 8px above the Mushaf footer; after Close the mini-player is absent and the footer remains visible. Local production preview: `http://localhost:3010/app/quran/read`. Manual acceptance should confirm playback/resume and Radio behavior in that preview.

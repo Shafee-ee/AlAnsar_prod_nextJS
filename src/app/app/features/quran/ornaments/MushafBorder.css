@@ -1,0 +1,17 @@
+.al-mushaf-border{position:relative;box-sizing:border-box;min-height:210px;min-width:288px;padding:28px 20px 60px}
+.al-mushaf-trim{position:absolute;inset:0 0 20px;pointer-events:none;direction:ltr;--gold:var(--quran-ornament-accent,#c4984c)}
+.al-mushaf-trim svg{position:absolute;display:block}
+.al-mushaf-trim .r{transform:scaleX(-1);right:0}
+.al-mushaf-trim .b{transform:scaleY(-1);bottom:0}
+.al-mushaf-trim .r.b{transform:scale(-1)}
+.al-mushaf-trim .l{left:0}
+.al-mushaf-trim .u{top:0}
+.al-mushaf-trim .mid{top:calc(50% - 29px)}
+.al-mushaf-trim .vertical{position:absolute;top:53px;bottom:53px;width:16px;background:linear-gradient(to right,transparent 5.3px,var(--gold) 5.3px 6.7px,transparent 6.7px 9.6px,var(--gold) 9.6px 10.4px,transparent 10.4px)}
+.al-mushaf-trim .across{left:53px;width:calc(100% - 106px)}
+.al-mushaf-trim .foot{width:calc(50% - 135px)}
+.al-mushaf-trim .foot.l{left:53px}
+.al-mushaf-trim .foot.r{right:53px}
+.al-mushaf-trim .join.l{left:calc(50% - 82px)}
+.al-mushaf-trim .join.r{right:calc(50% - 82px)}
+.al-mushaf-number{position:absolute;bottom:0;left:50%;transform:translateX(-50%);display:flex;width:156px;justify-content:center}

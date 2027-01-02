@@ -1,0 +1,13 @@
+.al-ayah-rosette {
+ display:inline-block; position:relative; vertical-align:-.23em;
+ width:1.18em; height:1.18em; margin-inline:.1em; line-height:1;
+ white-space:nowrap; isolation:isolate;
+}
+.al-ayah-rosette svg {position:absolute; inset:0; width:100%; height:100%}
+.al-ayah-rosette bdi {
+ position:absolute; inset:0; display:grid; place-items:center;
+ font:600 .57em/1 "Noto Naskh Arabic",serif;
+ color:var(--quran-ornament-text,#10345a);
+ letter-spacing:normal; word-spacing:normal;
+}
+.al-ayah-rosette[data-digits="3"] bdi {font-size:.46em}

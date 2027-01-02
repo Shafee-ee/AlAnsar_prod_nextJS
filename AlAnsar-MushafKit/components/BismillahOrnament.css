@@ -1,0 +1,4 @@
+.al-bismillah{display:flex;align-items:center;justify-content:center;direction:ltr;gap:3%;width:100%;padding-block:.4em}
+.al-bismillah>svg{flex:0 1 17%;min-width:0;height:auto;max-width:76px}
+.al-bismillah>svg:last-child{transform:scaleX(-1)}
+.al-bismillah>span{flex:0 0 auto;max-width:94%;text-align:center;white-space:normal;text-wrap:balance}

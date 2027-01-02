@@ -38,5 +38,5 @@ test("homepage Quran sections and full selected Surahs screen use the approved b
   assert.match(copy, /selectedSurahs: "Selected Surahs"/);
   assert.match(copy, /selectedSurahs: "ಪ್ರಮುಖ ಸೂರತ್‌ಗಳು"/);
   assert.match(screen, /kn \? "ಪ್ರಮುಖ ಸೂರತ್‌ಗಳು ಮತ್ತು ಆಯತ್‌ಗಳು" : "Selected Surahs & Ayahs"/);
-  assert.match(homepage, /`\/app\/quran\?surah=\$\{metadata\.number\}&ayah=1`/);
+  assert.match(homepage, /quranReaderHref\(metadata\.number, 1\)/);
 });

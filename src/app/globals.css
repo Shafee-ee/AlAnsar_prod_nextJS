@@ -510,106 +510,86 @@ html[lang="kn"] .app-container {
 .app-container:has(.al-fullpage-reader) .app-bottom-nav { display: none; }
 .al-fullpage-reader-shell { height: 100%; min-height: 0; overflow: hidden; padding: 0; }
 
-.app-container:has(.quran-continuous-reader) {
+.app-container:has(.quran-mushaf-reader) {
   display: flex;
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
 }
-.app-container:has(.quran-continuous-reader) > .app-compact-header { display: none; }
-.app-container:has(.quran-continuous-reader) .app-with-bottom-nav {
+.app-container:has(.quran-mushaf-reader) > .app-compact-header { display: none; }
+.app-container:has(.quran-mushaf-reader) .app-with-bottom-nav {
   display: flex;
   min-height: 0;
   flex: 1;
   overflow: hidden;
   padding: 0;
 }
-.app-container:has(.quran-continuous-reader) .app-with-bottom-nav > :first-child:not(.app-bottom-nav) {
+.app-container:has(.quran-mushaf-reader) .app-with-bottom-nav > :first-child:not(.app-bottom-nav) {
   display: flex;
   min-height: 0;
   flex: 1;
   padding: 0;
 }
-.app-container:has(.quran-continuous-reader) .app-bottom-nav { display: none; }
-.quran-continuous-reader { height: 100%; min-height: 0; overflow: hidden; }
-.quran-continuous-scroll { scrollbar-width: thin; scrollbar-color: var(--mobile-border) transparent; }
-.quran-continuous-text { padding-inline: 0.1rem 0.65rem; }
-.quran-marker-layer {
-  position: absolute;
-  z-index: 4;
-  inset: 0;
-  pointer-events: none;
+.app-container:has(.quran-mushaf-reader) .app-bottom-nav { display: none; }
+.quran-mushaf-reader { height: 100%; min-height: 0; overflow: hidden; }
+.quran-reader-drawer-layer { overscroll-behavior: contain; }
+.quran-reader-drawer-panel { padding-bottom: 0; overscroll-behavior: contain; }
+.quran-reader-drawer-panel select { max-width: 100%; }
+.quran-mushaf-scroll { scrollbar-width: thin; scrollbar-color: var(--mobile-border) transparent; touch-action: pan-y; }
+.quran-mushaf-page-text {
+  padding-inline: 0.1rem 0.35rem;
+  text-align: justify;
+  text-align-last: start;
+  text-justify: inter-word;
+  overflow-wrap: anywhere;
 }
-.quran-margin-marker {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 20px;
+.quran-page-verse-wrap { display: inline; }
+.quran-surah-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  margin: 0.55rem 0 0.35rem;
   color: var(--mobile-quran-accent);
-  pointer-events: none;
+  text-align: center;
+  line-height: 1.5;
 }
-.quran-marker-hitbox {
-  position: absolute;
-  z-index: 2;
-  top: 50%;
-  left: 0;
-  display: grid;
-  width: 25px;
-  height: 30px;
-  padding: 0;
-  place-items: center;
-  transform: translateY(-50%);
-  border: 0;
-  background: transparent;
-  color: inherit;
-  pointer-events: auto;
-  cursor: pointer;
-}
-.quran-bookmark-tip {
-  display: block;
-  width: 15px;
-  height: 18px;
-  overflow: visible;
-  fill: currentColor;
-}
-.quran-margin-marker.is-saved { color: #b99a58; }
-.quran-margin-marker.is-current { color: var(--mobile-quran-accent); }
-.quran-margin-marker .quran-bookmark-tip {
-  opacity: 0.2;
-  transition: opacity 180ms ease;
-}
-.quran-margin-marker .quran-marker-line {
-  position: absolute;
-  top: 50%;
-  right: auto;
-  left: 18px;
-  width: 8px;
+.quran-surah-heading::before,
+.quran-surah-heading::after {
+  content: "";
+  width: min(18vw, 4rem);
   height: 1px;
-  transform: translateY(-50%) scaleX(1);
-  transform-origin: left center;
   background: currentColor;
-  opacity: 0.12;
-  transition: opacity 180ms ease;
+  opacity: 0.42;
 }
-.quran-margin-marker.is-current.is-scrolling .quran-bookmark-tip { opacity: 0.75; }
-.quran-margin-marker.is-current.is-scrolling .quran-marker-line { opacity: 0.45; }
-.quran-margin-marker.is-saved .quran-bookmark-tip { opacity: 1; }
-.quran-margin-marker.is-saved .quran-marker-line { opacity: 0.55; }
-.quran-margin-marker.is-saved.can-span .quran-marker-line {
-  right: 0;
-  width: auto;
-  transform: translateY(-50%) scaleX(1);
-  animation: quran-marker-extend 200ms ease-out both;
+.quran-surah-heading-name { padding-inline: 0.25rem; font-size: 0.68em; font-weight: 700; }
+.quran-bismillah {
+  display: block;
+  margin: 0.1rem 0 0.45rem;
+  color: var(--mobile-quran-accent);
+  font-size: 0.92em;
+  text-align: center;
+  line-height: 1.8;
 }
-.quran-marker-hitbox:focus-visible { outline: 2px solid var(--mobile-focus); outline-offset: -1px; border-radius: 5px; }
-@keyframes quran-marker-extend {
-  from { transform: translateY(-50%) scaleX(0); }
-  to { transform: translateY(-50%) scaleX(1); }
+.quran-juz-break {
+  display: block;
+  width: max-content;
+  margin: 0.35rem auto;
+  padding: 0.08rem 0.7rem;
+  border-block: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  color: var(--mobile-text-muted);
+  font-family: var(--mobile-font-sans);
+  font-size: 0.38em;
+  line-height: 1.6;
+  text-align: center;
 }
+.quran-mushaf-scroll.is-next { animation: quran-page-next 180ms ease-out both; }
+.quran-mushaf-scroll.is-previous { animation: quran-page-previous 180ms ease-out both; }
+@keyframes quran-page-next { from { opacity: 0.72; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes quran-page-previous { from { opacity: 0.72; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
 @media (prefers-reduced-motion: reduce) {
-  .quran-margin-marker .quran-bookmark-tip,
-  .quran-margin-marker .quran-marker-line { transition: none; }
-  .quran-margin-marker.is-saved.can-span .quran-marker-line { animation: none; }
+  .quran-mushaf-scroll.is-next,
+  .quran-mushaf-scroll.is-previous { animation: none; }
 }
 
 .mobile-surface {

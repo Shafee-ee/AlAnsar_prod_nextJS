@@ -1,0 +1,3 @@
+:where([data-theme="light"]) .al-mushaf-border, .al-mushaf-border[data-theme="light"]{--quran-ornament-primary:#10345a;--quran-ornament-secondary:#168085;--quran-ornament-accent:#c4984c;--quran-ornament-fill:#fffcf1;--quran-ornament-text:#10345a;}
+:where([data-theme="dark"]) .al-mushaf-border, .al-mushaf-border[data-theme="dark"]{--quran-ornament-primary:#102740;--quran-ornament-secondary:#30717b;--quran-ornament-accent:#dbb671;--quran-ornament-fill:#152b3d;--quran-ornament-text:#f4e3bf;}
+:where([data-theme="sepia"]) .al-mushaf-border, .al-mushaf-border[data-theme="sepia"]{--quran-ornament-primary:#462f27;--quran-ornament-secondary:#85613a;--quran-ornament-accent:#d8ac61;--quran-ornament-fill:#fff1d6;--quran-ornament-text:#442d21;}

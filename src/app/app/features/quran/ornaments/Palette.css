@@ -1,0 +1,33 @@
+.quran-mushaf-reader{--quran-reader-paper:#fff;--quran-reader-text:#172535;--quran-ornament-primary:#10345a;--quran-ornament-secondary:#168085;--quran-ornament-accent:#c4984c;--quran-ornament-fill:#fffcf1;--quran-ornament-text:#10345a;}
+
+:where([data-mobile-theme="dark"]) .quran-mushaf-reader, .quran-mushaf-reader[data-paper="dark"]{--quran-reader-paper:#182331;--quran-reader-text:#F6F0E4;--quran-ornament-primary:#102740;--quran-ornament-secondary:#30717b;--quran-ornament-accent:#dbb671;--quran-ornament-fill:#152b3d;--quran-ornament-text:#f4e3bf;}
+
+.quran-mushaf-reader[data-paper="white"]{--quran-reader-paper:#fff;--quran-reader-text:#172535;--quran-ornament-primary:#10345a;--quran-ornament-secondary:#168085;--quran-ornament-accent:#c4984c;--quran-ornament-fill:#fffcf1;--quran-ornament-text:#10345a;}
+
+.quran-mushaf-reader[data-paper="sepia"]{--quran-reader-paper:#F5EBD8;--quran-reader-text:#3D3022;--quran-ornament-primary:#462f27;--quran-ornament-secondary:#85613a;--quran-ornament-accent:#d8ac61;--quran-ornament-fill:#fff1d6;--quran-ornament-text:#442d21;}
+
+.quran-mushaf-reader .al-mushaf-border {
+  min-height: 100%;
+  min-width: 0;
+  max-width: 45rem;
+  margin-inline: auto;
+  padding: 32px clamp(18px, 4vw, 32px) 58px;
+  font-family: "Amiri Quran", var(--font-arabic);
+}
+.quran-mushaf-reader .quran-mushaf-page-text {
+  padding: 0;
+  margin-block-start: .35em;
+  font-family: inherit;
+}
+.quran-mushaf-reader .al-quran-pair bdi,
+.quran-mushaf-reader .al-surah-frame h2,
+.quran-mushaf-reader .al-bismillah > span { font-family: inherit; text-align-last: center; }
+.quran-mushaf-reader .al-quran-pair { margin-block-end: .5rem; }
+.quran-mushaf-reader .al-surah-frame { margin-block: .25em; }
+.quran-mushaf-reader .al-bismillah { gap: 1%; padding-block: .15em; }
+.quran-mushaf-reader .al-bismillah > span { flex: 0 1 auto; }
+.quran-mushaf-reader .al-bismillah > svg { flex: 0 1 13%; }
+.quran-mushaf-reader .quran-verse-ending { white-space: nowrap; }
+.quran-mushaf-reader .al-ayah-rosette,
+.quran-mushaf-reader .al-mushaf-number,
+.quran-mushaf-reader svg { pointer-events: none; user-select: none; }

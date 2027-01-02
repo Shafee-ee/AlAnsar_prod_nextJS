@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { useAppLanguage } from "../../AppLanguageContext";
 import { MobileBackButton, MobileScreenHeader, MobileSegmentedControl } from "../../components/MobilePrimitives";
 import { useQuranReader } from "./useQuranReader";
-import { saveRecentSurah } from "../../../../lib/quranRecent.js";
+import { quranReaderHref } from "../../../../lib/quranReaderNavigation.js";
 import { QURAN_ESSENTIAL_AYAH_ANCHORS, QURAN_ESSENTIAL_SURAH_NUMBERS } from "../../../../lib/quranEssentials.js";
 
 const ESSENTIAL_SURAHS = QURAN_ESSENTIAL_SURAH_NUMBERS;
@@ -28,8 +28,7 @@ export default function QuranEssentialsScreen() {
   const [tab, setTab] = useState("surahs");
   const rows = useMemo(() => ESSENTIAL_SURAHS.map((number) => surahMetadata[number - 1]).filter(Boolean), [surahMetadata]);
   const open = (surah, ayah = 1) => {
-    saveRecentSurah(surah);
-    router.push(`/app/quran?surah=${surah}&ayah=${ayah}`);
+    router.push(quranReaderHref(surah, ayah));
   };
   const tabs = [{ value: "surahs", label: kn ? "ಸೂರಾಗಳು" : "Surahs" }, { value: "ayahs", label: kn ? "ಆಯತ್‌ಗಳು" : "Ayahs" }];
 

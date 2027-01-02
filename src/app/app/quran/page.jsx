@@ -11,13 +11,14 @@ import SurahListRow from "../features/quran/SurahListRow";
 import QuranSavedSections from "../features/quran/QuranSavedSections";
 import { useAudioPlayer } from "../features/audio/AudioPlayerContext";
 import { quranReaderHref } from "../../../lib/quranReaderNavigation.js";
+import QuranJourneySection from "../features/quran/QuranJourneySection";
 
 export default function QuranPage() {
   const { language } = useAppLanguage();
   const kn = language === "kn";
   const params = useSearchParams();
   const router = useRouter();
-  const { dataset, entries, surahMetadata, state, status } = useQuranReader();
+  const { dataset, entries, surahMetadata, state, status, updateState } = useQuranReader();
   const player = useAudioPlayer();
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState(() => params.get("section") === "saved" ? "saved" : "surah");
@@ -75,6 +76,8 @@ export default function QuranPage() {
       <p className="text-[11px] font-semibold text-[var(--mobile-text-muted)]">{kn ? "ಓದುವುದನ್ನು ಮುಂದುವರಿಸಿ" : "Continue reading"}</p>
       <Link href={quranReaderHref(selected.surah, selected.number)} className="mt-1 flex min-h-11 w-full items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)]"><BookOpen size={18} className="shrink-0 text-[var(--mobile-quran-accent)]" /><span className="min-w-0 flex-1"><span className="block font-semibold">{selectedSurahMetadata.canonicalName}</span><span className="block text-xs leading-5 text-[var(--mobile-text-secondary)]">{kn ? `ಸೂರಾ ${selected.surah} · ಆಯತ್ ${selected.number}` : `Surah ${selected.surah} · Ayah ${selected.number}`}</span></span><ChevronRight size={18} className="shrink-0 text-[var(--mobile-quran-accent)]" /></Link>
     </MobileSurface>}
+
+    <QuranJourneySection dataset={dataset} state={state} updateState={updateState} />
 
     <section className="mx-3 mt-4 sm:mx-4" aria-label={kn ? "ಕುರ್‌ಆನ್ ವಿಷಯ" : "Quran content"}>
       <MobileSegmentedControl items={segmentItems} value={tab} onChange={setTab} label={kn ? "ಕುರ್‌ಆನ್ ವಿಭಾಗ" : "Quran sections"} />

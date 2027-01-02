@@ -19,6 +19,7 @@ import { toArabicIndicNumber } from "../../../../lib/quranPagination.js";
 import { quranAyahContentId } from "../../../../lib/quranSearch.js";
 import { buildQuranMushafPages, quranMushafAdjacentPageIndex, quranMushafPageIndexForAyah, quranMushafPageIndexForEntryId, quranMushafRtlSwipeStep } from "../../../../lib/quranMushafPages.js";
 import { saveRecentSurah } from "../../../../lib/quranRecent.js";
+import { continueGoalPage, correctQuranPageCompletion, markQuranPageCompleted, normalizeQuranJourney } from "../../../../lib/quranReadingGoals.js";
 
 const BACKGROUNDS = {
   white: "bg-[var(--quran-reader-paper)] text-[var(--quran-reader-text)]",
@@ -27,6 +28,7 @@ const BACKGROUNDS = {
 };
 
 function ayahId(surah, ayah) { return quranAyahContentId(surah, ayah); }
+function translatedGoalCopy(isKannada, english, kannada) { return isKannada ? kannada : english; }
 
 export default function QuranMushafReader() {
   const { language } = useAppLanguage();
@@ -64,6 +66,7 @@ export default function QuranMushafReader() {
   }, [activeId, dataset]);
   const activePageIndex = activeEntry ? quranMushafPageIndexForAyah(pages, activeEntry.surah, activeEntry.number) : 0;
   const activePage = pages[activePageIndex] || null;
+  const journey = useMemo(() => normalizeQuranJourney(state.quranJourney), [state.quranJourney]);
   const fontSize = Number.isFinite(state.fontSize) ? Math.max(20, Math.min(44, state.fontSize)) : 28;
   const background = BACKGROUNDS[state.background] || BACKGROUNDS.white;
   const pageSurahNames = activePage?.surahNumbers.map((number) => dataset.surahs[number - 1].nameAr) || [];
@@ -224,6 +227,24 @@ export default function QuranMushafReader() {
   const pageLabel = kn ? `ಪುಟ ${pageNumber} / 604` : `Page ${pageNumber} of 604`;
   const pageDirection = transition === "next" ? "is-next" : transition === "previous" ? "is-previous" : "";
   const visibleAyahs = activePage.ayahs;
+  const latestCompletedCycle = !journey.activeGoal && journey.completionHistory.find((item) => item.id === journey.recentCompletionId);
+  const pageRead = journey.activeGoal
+    ? Boolean(journey.completedPages[String(pageNumber)])
+    : Boolean(latestCompletedCycle?.completedPages?.[String(pageNumber)]);
+
+  async function confirmPageRead() {
+    if (pageRead) {
+      await updateState({ quranJourney: correctQuranPageCompletion(journey, pageNumber, latestCompletedCycle?.id) });
+      return;
+    }
+    const result = markQuranPageCompleted(journey, pageNumber);
+    if (!result.changed) return;
+    await updateState({ quranJourney: result.journey });
+    if (result.completed) { router.push("/app/quran"); return; }
+    const nextPage = continueGoalPage(result.journey, pageNumber);
+    const nextIndex = pages.findIndex((item) => item.number === nextPage);
+    if (nextIndex >= 0) goToPage(nextIndex);
+  }
 
   return <main data-paper={state.background} className={`quran-mushaf-reader flex min-h-0 flex-1 flex-col text-[var(--mobile-text)] ${background}`}>
     <header className="quran-mushaf-header shrink-0 border-b border-current/10 px-2 pt-[calc(var(--mobile-safe-top)+3px)]">
@@ -262,6 +283,13 @@ export default function QuranMushafReader() {
           </Fragment>;
         })}
         </div>
+        {(journey.activeGoal || pageRead) && <div className="mt-4 flex justify-center border-t border-current/10 pt-3">
+          <button type="button" onClick={() => void confirmPageRead()} aria-pressed={pageRead} className={`min-h-11 max-w-full rounded-xl border px-4 text-center text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[var(--mobile-focus)] ${pageRead ? "border-[var(--mobile-quran-accent)] bg-[var(--mobile-selected)] text-[var(--mobile-quran-accent)]" : "border-[var(--mobile-quran-accent)] bg-[var(--mobile-interactive)] text-[var(--mobile-on-brand)]"}`}>
+            {pageRead
+              ? translatedGoalCopy(kn, "Page completed · Correct", "ಪುಟ ಪೂರ್ಣಗೊಂಡಿದೆ · ಸರಿಪಡಿಸಿ")
+              : translatedGoalCopy(kn, "Mark as read & continue", "ಓದಿದೆ ಎಂದು ಗುರುತಿಸಿ ಮತ್ತು ಮುಂದುವರಿಸಿ")}
+          </button>
+        </div>}
       </MushafBorder>
     </div>
 
